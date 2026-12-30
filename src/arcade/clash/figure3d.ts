@@ -46,6 +46,8 @@ export class Figure {
   /** A sculpted body, when this fighter has one and it has arrived. */
   private sculpt: Sculpt | null
   private body: SculptPose | null = null
+  /** What outlines, shadow, reflection and afterimages draw. */
+  private shape: THREE.BufferGeometry
   private cell = { value: new THREE.Vector2() }
   private size: { scale: number; broad: number }
   private bones: number
@@ -72,7 +74,7 @@ export class Figure {
     const keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
     if (wear?.pose) this.memory.win = WIN2[id]
     const tint = wear && DYES[wear.dye].color, rgb = tint ? hex(tint) : 0, dye = { value: new THREE.Vector4((rgb >> 16) / 255, (rgb >> 8 & 255) / 255, (rgb & 255) / 255, tint ? 0.86 : 0) }
-    keep(geometry); keep(this.skeleton); if (sculpt) keep(sculpt.face)
+    keep(geometry); keep(this.skeleton); const shape = this.shape = sculpt ? keep(shareOf(sculpt)) : geometry; if (sculpt) keep(sculpt.face)
     const left = { value: new THREE.Color(light.left) }, right = { value: new THREE.Color(light.right) }
     const plain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false })
     plain.onBeforeCompile = s => {
@@ -92,13 +94,13 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     const ink = keep(inkMaterial(2.1))
     const rim = keep(new THREE.MeshBasicMaterial({ color: RIM[player], side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); swell(rim, 5.2, true)
     for (const material of [rim, ink, toon]) {
-      const m = new THREE.SkinnedMesh(geometry, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
+      const m = new THREE.SkinnedMesh(material === toon ? geometry : shape, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
     }
-    this.meshes[2].castShadow = shadow
+    this.meshes[1].castShadow = shadow
     // Reflection on the floor first, then two afterimages; the stencil paints each pixel of those once.
     for (let i = 0; i < 3; i++) {
       const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide, forceSinglePass: true }))
-      const skeleton = keep(freeSkeleton(this.bones)), mesh = new THREE.SkinnedMesh(geometry, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
+      const skeleton = keep(freeSkeleton(this.bones)), mesh = new THREE.SkinnedMesh(shape, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
     }
     scene.add(this.group)
   }
@@ -152,7 +154,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       const cell = faceCell(f, !reduced && time % 190 < 6); this.cell.value.set(cell % 4, 1 - Math.floor(cell / 4))
       this.body.bare = this.bare
       this.body.write(r, f, rigName(f, m, memory), k, { ahead: k ? (x - this.lastX) / k * f.facing : 0, up: f.vy, time, still: reduced, lying: dead && m.rot < -60 }); if (k) this.lastX = x
-      const hands = this.body.open ? this.sculpt!.open : this.sculpt!.shut; this.meshes[0].geometry.setDrawRange(hands[0], hands[1])
+      const { sculpt } = this, hands = this.body.open ? 'open' : 'shut'; this.meshes[2].geometry.setDrawRange(...sculpt![hands]); this.shape.setDrawRange(...sculpt!.far[hands])
       this.finish(k, order, fast); return
     }
     const lean = -r.lean * RAD, chest = new THREE.Matrix4().makeRotationZ(lean).multiply(local.makeRotationY(r.yaw * RAD)).setPosition(r.hx, r.hy + 8, 0)

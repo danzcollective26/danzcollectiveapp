@@ -13,7 +13,7 @@ export const SCULPTED: readonly FighterId[] = ['chicharro', 'juanfranela', 'joka
 type V = [number, number, number]
 type Side = 'L' | 'R'
 type Joints = Record<Side, Record<'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | 'ankle', V>> & { hips: V; chest: V; neck: V; item: V; /** Where hanging cloth or hair bends. */ tail?: [V, V, V] }
-export interface Sculpt { geometry: THREE.BufferGeometry; face: THREE.Texture; bones: string[]; joints: Joints; scale: number; /** Triangles to draw with the hands closed and open. */ shut: readonly [number, number]; open: readonly [number, number] }
+export interface Sculpt { geometry: THREE.BufferGeometry; face: THREE.Texture; bones: string[]; joints: Joints; scale: number; /** Triangles to draw with the hands closed and open. */ shut: readonly [number, number]; open: readonly [number, number]; /** The same two in the far body: only the shape, for outlines, shadows and reflections. */ far: { shut: readonly [number, number]; open: readonly [number, number] } }
 const SCALE: Record<FighterId, number> = { juanfranela: 1.03, chicharro: 1, jokannon: 0.98, luismisil: 0.97, mesm: 0.95, roncero: 1.07, cosanostra: 1.01, leonidas: 1.03, bauldozer: 1.02, tomyhawk: 0.94, monolito: 1.12, alpixel: 1.04 }
 
 const ready = new Map<FighterId, Sculpt>(), coming = new Map<FighterId, Promise<void>>()
@@ -21,14 +21,15 @@ const ready = new Map<FighterId, Sculpt>(), coming = new Map<FighterId, Promise<
 export const sculptOf = (id: FighterId): Sculpt | null => ready.get(id) ?? null
 /** The crowd of the stages, so it is already there when the fight starts. */
 const picture = (name: string) => { const i = new Image(); i.src = `/arcade/tekno-ko/${name}.webp`; return i.decode().catch(() => {}) }
-/** Fetches the bodies these fighters need. It never fails nor waits long: without them the plain bodies fight. */
-export const loadSculpts = (ids: readonly FighterId[]): Promise<unknown> => Promise.race([new Promise(done => { setTimeout(done, 5000) }), Promise.all([...['publico', 'dj'].map(picture), ...ids.filter(id => SCULPTED.includes(id)).map(id => {
+/** Fetches the bodies these fighters need, and says how much is there, from 0 to 1. It never fails nor waits for ever: without them the plain bodies fight. */
+export const loadSculpts = (ids: readonly FighterId[], seen: (share: number) => void = () => {}): Promise<unknown> => Promise.race([new Promise(done => { setTimeout(done, 15000) }), whole(seen, [...['publico', 'dj'].map(picture), ...ids.filter(id => SCULPTED.includes(id)).map(id => {
   const old = coming.get(id); if (old) { coming.delete(id); coming.set(id, old); return old }
   const job = fetchSculpt(id).then(s => { ready.set(id, s) }).catch(() => { coming.delete(id) }); coming.set(id, job)
   // Six bodies at hand are enough; whoever is on stage keeps theirs.
   for (const far of coming.keys()) { if (coming.size <= 6) break; if (!ids.includes(far)) { coming.delete(far); ready.delete(far) } }
   return job
 })])])
+function whole(seen: (share: number) => void, jobs: Promise<unknown>[]) { let n = 0; return Promise.all(jobs.map(j => j.then(() => seen(++n / jobs.length)))) }
 
 async function fetchSculpt(id: FighterId): Promise<Sculpt> {
   const at = `/arcade/tekno-ko/cuerpos/${id}`
@@ -38,7 +39,7 @@ async function fetchSculpt(id: FighterId): Promise<Sculpt> {
 }
 /** The file, packed: 2 KB of JSON, then positions, face coordinates, triangles, normals, colours, paint, bones and weights, each column as steps from the value before. */
 export function readSculpt(packed: ArrayBuffer) {
-  const raw = unzlibSync(new Uint8Array(packed)), { count: n, index, fist, body, bones, joints } = JSON.parse(new TextDecoder().decode(raw.subarray(0, 2048))) as { count: number; index: number; fist: number; body: number; bones: string[]; joints: Joints }
+  const raw = unzlibSync(new Uint8Array(packed)), { count: n, index, fist, body, far, end, bones, joints } = JSON.parse(new TextDecoder().decode(raw.subarray(0, 2048))) as { count: number; index: number; fist: number; body: number; /** Where the far body starts, and its two cuts. */ far: [number, number, number]; end: number; bones: string[]; joints: Joints }
   let at = 2048
   const wide = (rows: number, size: number) => { const out = new Uint16Array(rows * size), all = rows * size; for (let c = 0; c < size; c++) { let v = 0; for (let r = 0; r < rows; r++) { const z = raw[at + c * rows + r] | raw[at + all + c * rows + r] << 8; v += z & 1 ? ~(z >> 1) : z >> 1; out[r * size + c] = v } } at += all * 2; return out }
   const byte = (rows: number, size: number) => { const out = new Uint8Array(rows * size); for (let c = 0; c < size; c++) { let v = 0; for (let r = 0; r < rows; r++) out[r * size + c] = v += raw[at + c * rows + r] } at += rows * size; return out }
@@ -50,7 +51,7 @@ export function readSculpt(packed: ArrayBuffer) {
   const g = new THREE.BufferGeometry(), set = (name: string, a: THREE.TypedArray, size: number, normalized = false) => g.setAttribute(name, new THREE.BufferAttribute(a, size, normalized))
   set('position', position, 3); set('normal', normal, 3); set('uv', uv, 2, true); set('color', Uint16Array.from(srgb, v => linear[v]), 3, true); set('paint', paint, 2); set('ink', ink, 1); set('skinIndex', skinIndex, 4); set('skinWeight', skinWeight, 4, true)
   g.setIndex(new THREE.BufferAttribute(triangles, 1))
-  return { geometry: g, bones, joints, shut: [0, body] as const, open: [fist, index - fist] as const }
+  return { geometry: g, bones, joints, shut: [0, body] as const, open: [fist, end - fist] as const, far: { shut: [far[0], far[2] - far[0]] as const, open: [far[1], index - far[1]] as const } }
 }
 
 /** The same arrays under another name, so each fighter on stage chooses which hands to draw. */

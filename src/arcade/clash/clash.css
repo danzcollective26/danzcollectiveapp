@@ -463,3 +463,6 @@
 .clash-prize b{color:#ffd23f}
 /* Whole names on a narrow phone: four to a row. */
 @media (max-width:520px){.clash-menu .clash-fighters{grid-template-columns:repeat(4,minmax(0,1fr))}.clash-menu .clash-fighters strong{font-size:clamp(12px,3.6vw,15px)}}
+/* The card stays up while the place is on its way, and says how much is left. */
+.clash .clash-intro[data-load]{animation-play-state:paused!important}
+.clash-load i{display:block;width:min(300px,60vw);height:8px;margin:6px auto 0;border-radius:4px;background:linear-gradient(90deg,#ffd23f calc(var(--v)*100%),#ffffff33 0)}

@@ -574,3 +574,11 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - **Primera clase** en la primera pelea de ARCADE, EL DE HOY o CONTRA LA IA; no gasta el intento del día. APRENDE tiene una lección más.
 - **Quién es cada uno** al elegirlo, con el nombre entero.
 - Textos de las fichas y frases nuevas: de Claude, pendientes del visto bueno. En el PR 203, **sin publicar** y sin probar en un teléfono.
+
+## TEKNO K.O. · Hacia el 10, bloque 5 (30/12/2026)
+
+- **Cuerpos más ligeros** (`scripts/tekno-sculpt/slim.mjs`): unos 36.000 a 50.000 triángulos de cerca, y 14.000 a 19.000 para el contorno, la sombra, el reflejo y las estelas (antes, 72.000 a 106.000 en todo). Cada archivo pasa de 460-605 KB a 290-400 KB. Comparados uno a uno con los anteriores.
+- **Tope de 60 imágenes por segundo** (`cap.ts`): una pantalla de 120 Hz pinta una de cada dos; a 90 Hz las pinta todas.
+- **Carga por adelantado**: desde la portada se descargan la pista y los dos luchadores (no con el ahorro de datos puesto), y durante el resultado, el rival siguiente. Si falta algo, la presentación enseña una barra.
+- **Volver a un duelo a distancia** (`room.ts`, `rollback.ts`): si un móvil recarga o se corta, el otro lo espera 45 segundos (antes 12). Quien vuelve recibe los botones de los dos y rehace el mismo combate. El sitio se guarda solo en el móvil (`danz-clash-seat-v1`) y se borra al acabar o salir.
+- En el PR 203, **sin publicar**. Falta medir la fluidez en un teléfono real.

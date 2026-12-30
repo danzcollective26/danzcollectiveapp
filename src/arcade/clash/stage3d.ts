@@ -12,6 +12,7 @@ import { fighterMotion } from './motion'
 import { dropTime } from './rig3d'
 import { Objects } from './objects3d'
 import { CanvasPen } from './pen'
+import { Cap } from './cap'
 import { LABELS, LABEL_LIFE, STEP, Show, hex, labelPop, labelY, type ClashStage, type ClashStageHooks, type LabelName } from './show'
 import { buildVenue } from './venue3d'
 
@@ -131,9 +132,11 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     laps.sort((a, b) => a - b); const { render } = renderer.info
     gauge.textContent = `${Math.round(1000 / laps[30])} FPS · peor ${Math.round(laps[57])} ms · nivel ${level}\n${render.calls} dibujos · ${Math.round(render.triangles / 1000)}k triángulos`; laps.length = 0
   }
+  const cap = new Cap()
   const loop = (now: number) => {
     if (disposed) return
     running = requestAnimationFrame(loop)
+    if (cap.skip(now)) return
     const took = show.advance(now), paused = hooks.paused()
     if (gauge) measure(took)
     // A paused fight does not move: repaint only now and then, in case the window changed.

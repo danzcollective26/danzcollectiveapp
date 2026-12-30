@@ -62,6 +62,18 @@ export class Rollback {
 
   /** Buttons of P1 and P2 in every frame played, for the replay. */
   get said(): [number[], number[]] { const mine = this.mine.slice(0, this.n), theirs = this.theirs.slice(0, this.n); return this.me === 0 ? [mine, theirs] : [theirs, mine] }
+  /** The whole fight as this phone knows it, for a rival who comes back after a cut: their buttons and mine. */
+  get past(): [theirs: number[], mine: number[]] { return [[...this.theirs], [...this.mine]] }
+  /** Back in a fight from what the rival kept of it. Everything both know is played at once, without showing it. */
+  static back(state: ClashState, me: PlayerId, [mine, theirs]: [number[], number[]], send: (p: InputPacket) => void): Rollback {
+    const net = new Rollback(state, me, send), n = Math.max(0, Math.min(mine.length, theirs.length) - DELAY)
+    for (let k = 0; k < n; k++) { const a = unpackInput(mine[k]!), b = unpackInput(theirs[k]!); stepClash(state, me === 0 ? [a, b] : [b, a]) }
+    state.events = []
+    net.mine = [...mine]; net.theirs = [...theirs]; net.guessed = theirs.slice(0, n); net.acked = mine.length - 1; net.n = n
+    // The rest, already said but not known by both, is played as always: guessing.
+    while (net.n < mine.length - DELAY) { net.play(net.n, []); net.n++ }
+    return net
+  }
   /** Last frame known of the rival. */
   get known() { return this.theirs.length - 1 }
 

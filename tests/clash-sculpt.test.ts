@@ -14,7 +14,9 @@ test('every sculpted fighter has a complete body and faces', async () => {
   for (const id of SCULPTED) {
     const s = await open(id), g = s.geometry, n = g.attributes.position.count
     assert.ok(n > 5000 && n < 65536); assert.ok((await readFile(`public/arcade/tekno-ko/cuerpos/${id}-caras.webp`)).length > 1000)
-    assert.ok(Array.from(g.index!.array).every(i => i < n)); assert.equal(s.open[0] + s.open[1], g.index!.count)
+    assert.ok(Array.from(g.index!.array).every(i => i < n)); assert.equal(s.far.open[0] + s.far.open[1], g.index!.count); assert.equal(s.open[0] + s.open[1], s.far.shut[0])
+    // What makes a cheap phone warm: every image draws the near body once and the far one up to six times.
+    assert.ok(s.shut[1] < 150_000 && s.far.shut[1] < 60_000, `${id}: ${s.shut[1] / 3} y ${s.far.shut[1] / 3} triángulos`)
     const bones = g.attributes.skinIndex.array, weights = g.attributes.skinWeight.array
     for (let i = 0; i < n; i++) {
       const sum = weights[i * 4] + weights[i * 4 + 1] + weights[i * 4 + 2] + weights[i * 4 + 3]

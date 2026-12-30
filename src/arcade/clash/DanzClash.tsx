@@ -29,7 +29,7 @@ import type { ClashStageName } from './scenery'
 import type { ClashStage, ClashStageHooks } from './show'
 import { ClashOnline } from './ClashOnline'
 import ClashNight from './ClashNight'
-import type { ClashRoom, RoomView } from './room'
+import { savedSeat, type ClashRoom, type RoomView } from './room'
 import { ClashButtons, ClashDirection, type ClashControlKind, type PadValue } from './ClashPad'
 import { canVibrate, createFeel } from './feel'
 import { DEFAULT_PAD, ClashSettings, parsePad, type PadSetup } from './ClashSettings'
@@ -135,7 +135,7 @@ const readVisit = (): Finale | 'old' | 'broken' | null => {
 }
 
 export default function DanzClash({ onBack }: { onBack: () => void }) {
-  const [setup, setSetup] = useState<Setup>(() => wantsDaily() ? { ...readSetup(), mode: 'daily' } : invitedRoom() ? { ...readSetup(), mode: 'online' } : startSetup())
+  const [setup, setSetup] = useState<Setup>(() => wantsDaily() ? { ...readSetup(), mode: 'daily' } : invitedRoom() || savedSeat() ? { ...readSetup(), mode: 'online' } : startSetup())
   /** The room with a friend, and what it says right now. */
   const room = useRef<ClashRoom | null>(null), [online, setOnline] = useState<RoomView | null>(null)
   /** The cover, the fighter select of the chosen mode (and the room with a friend), the fight and the big screen. */
@@ -143,6 +143,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const [picking, setPicking] = useState<PlayerId>(0)
   const [paused, setPaused] = useState(false)
   const [broken, setBroken] = useState(false)
+  /** How much of the fight has arrived, from 0 to 1. */
+  const [loaded, setLoaded] = useState(0)
   const [result, setResult] = useState<{ winner: PlayerId | 'draw'; text: string; tip: string } | null>(null)
   const [record, setRecord] = useState(readRecord)
   const [arcade, setArcade] = useState(readArcade)
@@ -334,6 +336,14 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     clubRef.current = next.save; setClub(next.save); setNews(next.news); keepClub(next.save)
   }
   const wearIt = (id: FighterId, wear: Partial<Wear>) => { const next = dress(club, id, wear); setClub(next); keepClub(next) }
+  // Whoever is about to fight is fetched beforehand: from the cover, and the next rival while the result is read.
+  const nextRung = result && bout?.rung && !bout.film ? arcadeLadder(bout.fighters[0])[climbOf(arcade, bout.fighters[0]).step] : null
+  const soon = setup.look !== '3d' ? '' : nextRung ? `${bout!.fighters[0]},${nextRung.rival}` : screen !== 'lobby' ? '' : (setup.mode === 'daily' ? dailyFor(dayKey(new Date())).fighters : setup.mode === 'arcade' ? [setup.fighters[0], arcadeLadder(setup.fighters[0])[climbOf(arcade, setup.fighters[0]).step].rival] : setup.fighters).join()
+  useEffect(() => {
+    if (!soon || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+    const t = window.setTimeout(() => { void Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts(soon.split(',') as FighterId[]))]).catch(() => undefined) }, 900)
+    return () => window.clearTimeout(t)
+  }, [soon])
   /** Your own replay gives way to the result you had; a visitor gets one of their own. */
   const endFilm = () => {
     const back = before.current, s = film.current!.state
@@ -366,16 +376,18 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     // Your colours, on your side; the machine and a friend far away wear their own.
     const wearOf = (i: PlayerId): Wear | null => (cfg.film ? false : mode === 'versus' || i === (mode === 'online' ? room.current?.view.me ?? 0 : 0)) ? cardOf(clubRef.current, cfg.fighters[i]).wear : null, wears: [Wear | null, Wear | null] = [wearOf(0), wearOf(1)]
     let destroy: (() => void) | null = null, cancelled = false
-    setBroken(false)
+    setBroken(false); setLoaded(0)
     const open = async (look: Setup['look'] | 'plain') => {
       let handle: ClashStage | null = null
       // Signs and labels are painted once, so the lettering has to be there first; a slow network does not hold the fight.
       await Promise.race([document.fonts?.load('40px "Clash Anton"').catch(() => undefined), new Promise(done => setTimeout(done, 900))])
       if (cancelled || !stage.current) return
       const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, boxes: mode === 'training' && !cfg.film, stage: cfg.stage, wear: wears, lost: () => { destroy?.(); destroy = null; void raise('plain') } }
-      if (look === '3d') { const [{ createStage3d }] = await Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts(state.current!.fighters.map(f => f.def)))]); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
+      if (look === '3d') { const [{ createStage3d }] = await Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts(state.current!.fighters.map(f => f.def), share => { if (!cancelled) setLoaded(0.2 + share * 0.75) }))]); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
       if (!handle) { const { createClashStage } = await import('./render'); if (cancelled || !stage.current) return; handle = createClashStage(stage.current, hooks, look === 'retro') }
-      destroy = handle.destroy
+      destroy = handle.destroy; setLoaded(1)
+      // Between two phones the fight does not wait for the card: if it took long, or the fight was already going, straight in.
+      if (mode === 'online' && !cfg.film && (performance.now() - opened.current > CARD_MS || (room.current?.net?.n ?? 0) > 0)) setSkipped(matchId)
     }
     // A cut in the network while the stage downloads: try again, then the drawn stage, and if nothing arrives say so.
     const raise = async (look: Setup['look'] | 'plain') => {
@@ -670,13 +682,13 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`} data-hand={setup.pad.left ? 'left' : undefined} data-teach={bout.lesson ? lesson?.steps[0].slot : undefined} style={{ '--pad': setup.pad.size / 100, '--pad-see': setup.pad.see / 100 } as CSSProperties}>
     <div className="clash-stage" ref={stage} aria-hidden="true" />
     <ClashHud box={hud} fighters={bout.fighters} time={lessons ? '∞' : ROUND_FRAMES / 60} tag={i => i === 1 && cpuFight ? <span className="clash-level"> · CPU {DIFFICULTY_LABEL[levelName(bout.level)]}</span> : together && i === side ? <b className="clash-you">TÚ</b> : null} />
-    {!watching && <div className="clash-intro" key={matchId} data-skip={!together || undefined} data-gone={skipped === matchId || undefined} aria-hidden="true" onPointerDown={skipIntro}>
+    {!watching && <div className="clash-intro" key={matchId} data-skip={!together || undefined} data-gone={skipped === matchId || undefined} data-load={loaded < 1 || undefined} aria-hidden="true" onPointerDown={skipIntro}>
       {([0, 1] as PlayerId[]).map(i => { const f = FIGHTERS[bout.fighters[i]], talk = talkOf(bout.fighters[i], bout.fighters[i ? 0 : 1]); return <figure key={i} className={`clash-intro-side clash-intro-side-${i}`} style={{ '--c': f.color } as CSSProperties}>
         <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" /><figcaption>{f.name}<small data-late={(talk.rivals ? talk.answers : i === 1) || undefined}>«{talk.intro}»</small></figcaption>
       </figure> })}
       <b>VS</b>
       {talkOf(...bout.fighters).rivals && <i>RIVALES</i>}
-      {!together && <span>TOCA PARA EMPEZAR</span>}
+      {loaded < 1 ? <span className="clash-load" style={{ '--v': Math.max(0.06, loaded) } as CSSProperties}>MONTANDO LA PISTA<i /></span> : !together && <span>TOCA PARA EMPEZAR</span>}
       {bout.lesson ? <em>PRIMERA CLASE</em> : bout.rung && <em>{bout.rung.boss ? 'JEFE FINAL' : `COMBATE ${bout.step + 1} DE ${ARCADE_STEPS}`}</em>}
       {bout.daily && <em>{RULES[bout.daily.rule][0]}</em>}
     </div>}
@@ -704,7 +716,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     {count > 0 && <div className="clash-count" key={`n${count}`} role="status">{count}</div>}
     {paused && !result && panel === 'settings' && <ClashSettings pad={setup.pad} control={setup.controls[0]} muted={setup.muted} vibration={canVibrate()} onPad={pad => { update({ pad }); if (pad.vibrate && !setup.pad.vibrate) navigator.vibrate?.(25) }} onControl={k => pickControl(0, k)} onMuted={muted => update({ muted })} onDone={() => setPanel(null)} />}
     {paused && !result && panel === 'moves' && <ClashMoves fighter={bout.fighters[0]} onDone={() => setPanel(null)} />}
-    {together && !gone && !result && online?.quiet && <p className="clash-wait" role="status">SIN SEÑAL DE TU RIVAL. ESPERANDO…</p>}
+    {together && !gone && !result && online?.quiet && <p className="clash-wait" role="status">TU RIVAL SE HA CORTADO. TIENE 45 SEGUNDOS PARA VOLVER</p>}
     {broken && !gone && <div className="clash-overlay" role="dialog" aria-label="No ha cargado">
       <h2>NO HA CARGADO</h2><p>Se ha cortado la conexión mientras se montaba la sala.</p>
       {!together && <button type="button" className="clash-go" onClick={() => setMatchId(id => id + 1)}>REINTENTAR</button>}

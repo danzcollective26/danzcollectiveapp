@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { FIGHTER_IDS } from '../src/arcade/clash/fighters.ts'
 import { clashSignature, createClash, type ClashEvent, type ClashInput, type PlayerId } from '../src/arcade/clash/engine.ts'
 import { MAX_AHEAD, Rollback, isPacket, packInput, unpackInput } from '../src/arcade/clash/rollback.ts'
-import { AWAY, ClashRoom, GONE, cleanCode, type RoomView } from '../src/arcade/clash/room.ts'
+import { AWAY, ClashRoom, GONE, RETURN, cleanCode, savedSeat, type RoomView } from '../src/arcade/clash/room.ts'
+import { Cap } from '../src/arcade/clash/cap.ts'
 
 function random(seed: number) { return () => { seed = Math.imul(seed ^ seed >>> 15, seed | 1); seed ^= seed + Math.imul(seed ^ seed >>> 7, seed | 61); return ((seed ^ seed >>> 14) >>> 0) / 4294967296 } }
 /** Somebody mashing: holds a direction for a while and taps buttons. */
@@ -102,7 +103,7 @@ test('somebody with an old version opening the link does not stop a fight in pro
 })
 
 test('leaving, silence and a wrong code say so', async t => {
-  const a = await pair(t); a.host.ready(); a.guest.ready(); a.clock.t += GONE + 1; a.host.beat(); assert.equal(a.host.view.status, 'fight', 'the other phone may still be loading'); a.clock.t += 30000; a.host.beat(); assert.deepEqual([a.host.view.status, a.guest.view.status], ['left', 'left'])
+  const a = await pair(t); a.host.ready(); a.guest.ready(); a.clock.t += GONE + 1; a.host.beat(); assert.equal(a.host.view.status, 'fight', 'the other phone may still be loading'); a.clock.t += 30000; a.host.beat(); assert.equal(a.host.view.status, 'fight', 'a cut can still come back'); a.clock.t += RETURN; a.host.beat(); assert.deepEqual([a.host.view.status, a.guest.view.status], ['left', 'left'])
   const b = await pair(t); b.guest.close(); assert.equal(b.host.view.status, 'waiting')
   const c = await pair(t); c.host.ready(); c.guest.ready(); c.host.close(); assert.equal(c.guest.view.status, 'left')
   const clock = { t: 0 }, lost = new ClashRoom(hub(), 'ZZZZZ', false, 'roncero', 'pista', () => {}, () => clock.t); t.after(() => lost.close()); await settle(); clock.t = 7000; lost.beat(); assert.equal(lost.view.status, 'missing')
@@ -116,4 +117,46 @@ test('whoever comes by invitation waits while the friend is away sending it', as
   await settle(); guest.beat(); host.beat(); assert.equal(guest.view.status, 'room')
   // The host's phone goes quiet again before the fight: the guest stays, for three minutes at most.
   clock.t += 60000; guest.beat(); assert.equal(guest.view.status, 'room'); clock.t += AWAY; guest.beat(); assert.equal(guest.view.status, 'left')
+})
+
+test('a phone whose page goes away in a fight comes back to the very same fight', async t => {
+  const store = new Map<string, string>(), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) } })
+  t.after(() => { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete (globalThis as { localStorage?: unknown }).localStorage })
+  for (const who of ['host', 'guest'] as const) for (const at of [1, 40, 700, 2600]) {
+    const { open, clock, host, guest } = await pair(t); host.ready(); guest.ready()
+    const hands = [masher(at + 11), masher(at + 12)], stays = who === 'host' ? guest : host, goes = who === 'host' ? host : guest
+    for (let i = 0; i < at; i++) { host.step(hands[0]!()); guest.step(hands[1]!()) }
+    assert.equal(host.view.status, 'fight', `the fight is still on at ${at}`)
+    goes.beat(); const seat = savedSeat(clock.t)!; assert.equal(seat.host, who === 'host'); assert.equal(savedSeat(clock.t + RETURN + 1), null)
+    // The page dies without a goodbye; the other phone runs on for a moment and then waits.
+    const dead = goes as unknown as { closed: boolean; timer: ReturnType<typeof setInterval>; live: { cierra: () => void } }; dead.closed = true; clearInterval(dead.timer); dead.live.cierra()
+    for (let i = 0; i < 200; i++) stays.step(hands[who === 'host' ? 1 : 0]!())
+    clock.t += 20000; stays.beat(); assert.deepEqual([stays.view.status, stays.view.quiet, stays.net!.waiting], ['fight', true, true])
+    const back = new ClashRoom(open, seat.code, seat.host, 'monolito', 'pista', () => {}, () => clock.t, undefined, null, seat); t.after(() => back.close()); await settle()
+    assert.deepEqual([back.view.status, back.view.match, back.view.fighters], ['fight', stays.view.match, stays.view.fighters])
+    const [p1, p2] = who === 'host' ? [back, stays] : [stays, back]
+    for (let i = 0; i < 12000 && (p1.view.status === 'fight' || p2.view.status === 'fight'); i++) { p1.step(hands[0]!()); p2.step(hands[1]!()) }
+    assert.deepEqual([p1.view.status, p2.view.status], ['over', 'over'], `${who} at ${at}`); assert.equal(clashSignature(p1.net!.state), clashSignature(p2.net!.state)); assert.deepEqual(p1.view.wins, p2.view.wins)
+    p1.ready(); p2.ready(); assert.deepEqual([p1.view.status, p2.view.status], ['fight', 'fight'], 'and they can play again')
+    p1.close(); assert.equal(savedSeat(clock.t), null, 'leaving on purpose leaves no way back')
+  }
+})
+
+test('coming back when nobody is there any more ends by itself', async t => {
+  const { open, clock, host, guest } = await pair(t); host.ready(); guest.ready()
+  const seat = { code: 'ABCDE', host: true, id: (host as unknown as { id: string }).id, rival: (guest as unknown as { id: string }).id, match: 1, fighters: host.view.fighters, stage: host.view.stage, wins: host.view.wins, at: clock.t }
+  host.close(); assert.equal(guest.view.status, 'left')
+  const back = new ClashRoom(open, seat.code, true, 'monolito', 'pista', () => {}, () => clock.t, undefined, null, seat); t.after(() => back.close()); await settle()
+  assert.equal(back.view.status, 'left')
+  const alone = new ClashRoom(hub(), seat.code, true, 'monolito', 'pista', () => {}, () => clock.t, undefined, null, seat); t.after(() => alone.close()); await settle()
+  assert.equal(alone.view.status, 'connecting'); clock.t += RETURN + 1; alone.beat(); assert.equal(alone.view.status, 'left')
+})
+
+test('a fast screen paints sixty times a second and the rest paint every time', () => {
+  for (const [hz, want] of [[60, 60], [90, 90], [120, 60], [144, 72], [240, 60]] as const) {
+    const cap = new Cap(); let painted = 0
+    for (let i = 1; i <= hz * 3; i++) if (!cap.skip(i * 1000 / hz) && i > hz * 2) painted++
+    assert.ok(Math.abs(painted - want) <= 2, `${hz} Hz paints ${painted}`)
+  }
 })

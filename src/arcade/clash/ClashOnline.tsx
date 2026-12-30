@@ -3,7 +3,7 @@ import { forgetInvite, shareInvite } from '../invite'
 import { directo } from '../directo'
 import { turnText } from '../turno'
 import type { FighterDef } from './fighters'
-import { AWAY, ClashRoom, cleanCode, newCode, type RoomView } from './room'
+import { AWAY, ClashRoom, cleanCode, newCode, savedSeat, type RoomView, type Seat } from './room'
 import type { ClashStageName } from './scenery'
 
 const STOPPED: Partial<Record<RoomView['status'], string>> = {
@@ -16,19 +16,22 @@ const STOPPED: Partial<Record<RoomView['status'], string>> = {
 
 /** With a friend: one tap opens a room and sends the link; whoever opens the link is already inside. */
 export function ClashOnline({ room, view, fighter, stage, invited, onView, onReady, onLocal, onNight, onBack }: { room: RefObject<ClashRoom | null>; view: RoomView | null; fighter: FighterDef['id']; stage: ClashStageName; invited: () => string; onView: (view: RoomView | null) => void; onReady: () => void; onLocal: () => void; onNight: () => void; onBack: () => void }) {
-  const [code, setCode] = useState(''), [note, setNote] = useState(''), [busy, setBusy] = useState(false)
-  const enter = async (with_: string, host: boolean, patience?: number) => {
+  const [code, setCode] = useState(''), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [back, setBack] = useState(false)
+  const enter = async (with_: string, host: boolean, patience?: number, seat: Seat | null = null) => {
     setNote(''); setBusy(true)
     const client = await import('../../auth/client').then(m => m.supabase, () => null)
     setBusy(false)
     if (!client) { setNote('El online no está disponible ahora mismo.'); return }
     room.current?.close()
     const { open, ask } = directo(client)
-    const next: ClashRoom = new ClashRoom(open, with_, host, fighter, stage, v => { if (room.current === next || room.current === null) onView(v) }, undefined, patience, ask)
+    const next: ClashRoom = new ClashRoom(open, with_, host, fighter, stage, v => { if (room.current === next || room.current === null) onView(v) }, undefined, patience, ask, seat)
     room.current = next; onView(next.view)
   }
   useEffect(() => {
-    const asked = cleanCode(invited()); if (asked.length !== 5 || room.current) return
+    const asked = cleanCode(invited()); if (room.current) return
+    // The page went away in the middle of a fight: straight back to it.
+    const seat = asked ? null : savedSeat(); if (seat) { setBack(true); void enter(seat.code, seat.host, undefined, seat).then(() => undefined); return }
+    if (asked.length !== 5) return
     forgetInvite()
     void enter(asked, false, AWAY)
   }, [])
@@ -55,7 +58,7 @@ export function ClashOnline({ room, view, fighter, stage, invited, onView, onRea
       <button type="button" onClick={onBack}>JUGAR SOLO</button>
       <small>PANTALLA GRANDE es para un ordenador o una tele con dos mandos: el que gana se queda.</small>
     </> : <>
-      {view.status === 'connecting' ? <p role="status">Conectando…</p>
+      {view.status === 'connecting' ? <p role="status">{back ? 'Volviendo al combate…' : 'Conectando…'}</p>
         : view.status === 'waiting' ? view.me === 0
           ? <><p role="status">Esperando a tu amigo. Puedes ir eligiendo luchador.</p><button type="button" className="clash-go" onClick={() => void send(view.code)}>INVITAR</button></>
           : <p role="status">Ya estás dentro. En cuanto tu amigo vuelva al juego, empezáis. Ve eligiendo luchador.</p>
