@@ -80,7 +80,7 @@ export const CITIES: City[] = [
   },
   {
     id: 'pekin', number: 2, name: 'PEKÍN', country: 'China', tagline: 'La muralla, las bicis y un dragón de papel con muy malas pulgas.',
-    duration: 360, hp: 1.25, speed: 1.04, dmg: 0.66, spawnBase: 1.55, spawnRamp: 0.72, cap: 240,
+    duration: 360, hp: 1.25, speed: 1.04, dmg: 0.76, spawnBase: 1.55, spawnRamp: 0.72, cap: 240,
     waves: [
       { at: 0, kind: 'pesado', weight: 10 }, { at: 20, kind: 'timbre', weight: 4 }, { at: 50, kind: 'selfi', weight: 3 },
       { at: 80, kind: 'prestame', weight: 3 }, { at: 120, kind: 'taichi', weight: 4 }, { at: 160, kind: 'mochila', weight: 2 },

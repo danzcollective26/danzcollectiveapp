@@ -1,4 +1,5 @@
 import { NO_PERKS, type Perks } from './taller.ts'
+import { heatRules } from './heat.ts'
 import { BOSS_INFO, buildMap, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, type BossId, type City, type CityId, type EnemyKind, type Obstacle } from './cities.ts'
 
 /**
@@ -16,13 +17,13 @@ export type PassiveId = 'reloj' | 'zapatillas' | 'iman' | 'inversion' | 'agua'
 export type UpgradeId = WeaponId | PassiveId
 
 export const WEAPONS: Record<WeaponId, { name: string; text: string }> = {
-  fajo: { name: 'Fajo de billetes', text: 'Billetes rectos al zombi más cercano.' },
-  lluvia: { name: 'Lluvia de billetes', text: 'Una ráfaga de billetes en todas direcciones.' },
-  cadena: { name: 'Cadena dorada', text: 'Gira a tu alrededor y golpea a quien se acerca.' },
-  monedas: { name: 'Monedas', text: 'Rebotan de zombi en zombi.' },
-  impresora: { name: 'Impresora', text: 'Deja una impresora que dispara sola.' },
-  maletin: { name: 'Maletín', text: 'Vuela en parábola y explota al caer.' },
-  guardas: { name: 'Guardaespaldas', text: 'Escoltas que dan vueltas y apartan zombis.' },
+  fajo: { name: 'Fajo de billetes', text: 'Rápido y directo: apunta siempre al más cercano.' },
+  lluvia: { name: 'Lluvia de billetes', text: 'Una ráfaga en todas direcciones para cuando te rodean.' },
+  cadena: { name: 'Cadena dorada', text: 'Golpea a quien se acerca y rompe lo que te lanzan.' },
+  monedas: { name: 'Monedas', text: 'Cada rebote pega más fuerte: cuantos más zombis, mejor.' },
+  impresora: { name: 'Impresora', text: 'Dispara sola y los zombis se paran a por ella, no a por ti.' },
+  maletin: { name: 'Maletín', text: 'Explota al caer. A los jefes les hace cuatro veces más.' },
+  guardas: { name: 'Guardaespaldas', text: 'Apartan zombis y, cada poco, paran un golpe por ti.' },
 }
 export const PASSIVES: Record<PassiveId, { name: string; text: string }> = {
   reloj: { name: 'Reloj dorado', text: 'Todas las armas disparan un 8 % más rápido.' },
@@ -46,7 +47,7 @@ export type Mike = { x: number; y: number; r: number; hp: number; maxHp: number;
 export type Enemy = {
   id: number; kind: EnemyKind | 'boss'; boss?: BossId; x: number; y: number; vx: number; vy: number; r: number
   hp: number; maxHp: number; speed: number; dmg: number; age: number; cd: number; state: string; timer: number
-  leader?: number; lost?: number; wind?: number; aimX?: number; aimY?: number; raged?: boolean; hits: Record<string, number>; value: number; segment?: number; flash: number
+  leader?: number; lost?: number; /** Busy with a printer instead of Mike. */ lured?: boolean; wind?: number; aimX?: number; aimY?: number; raged?: boolean; hits: Record<string, number>; value: number; segment?: number; flash: number
 }
 export type Shot = { id: number; from: 'mike' | 'zombi'; kind: string; x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; pierce: number; bounces: number; hit: number[]; tx?: number; ty?: number; t?: number; total?: number; radius?: number }
 export type Pickup = { id: number; kind: 'billete' | 'agua' | 'caja'; x: number; y: number; value: number }
@@ -74,12 +75,29 @@ export type Game = {
   /** Permanent upgrades bought with the money of earlier runs. */
   perks: Perks; bailUsed: boolean
   wave: Wave | null
+  /** Level of JALEO, 1 to 5. */
+  heat: number
+  /** This run's situations: the city's own, in an order and at times of their own. */
+  plan: City['patterns']; miniAt: number
+  /** Times the cards can still be changed, and seconds until the bodyguards can stop another blow. */
+  rerolls: number; guardCd: number
+  /** The money to the cent; `mike.money` is what is shown and kept, always whole. */
+  purse: number
 }
+/** How many times a run lets you ask for other cards. */
+export const REROLLS = 2
 
 export function seeded(seed: number) { let s = (seed >>> 0) || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
 
-export function createGame(cityId: CityId, seed = Date.now(), perks: Perks = NO_PERKS): Game {
-  const rnd = seeded(seed), city = cityById(cityId), life = 100 + 8 * perks.chaleco
+/** Neighbouring situations may swap places and none keeps its minute. The first one stays: it is the one that teaches. */
+function planOf(city: City, rnd: () => number): City['patterns'] {
+  const list = [...city.patterns]
+  for (let i = 1; i + 1 < list.length; i++) if (rnd() < 0.5) [list[i], list[i + 1]] = [list[i + 1], list[i]]
+  return list.map((p, i) => ({ ...p, at: city.patterns[i].at + (i ? (rnd() - 0.5) * 16 : 0) })).sort((a, b) => a.at - b.at)
+}
+
+export function createGame(cityId: CityId, seed = Date.now(), perks: Perks = NO_PERKS, heat = 1): Game {
+  const dice = seeded(seed ^ 0x5eed), rnd = seeded(seed), city = cityById(cityId), life = 100 + 8 * perks.chaleco
   // MM41: spawnAcc starts at 6, so a first handful of zombis walks in right away.
   const g: Game = {
     city, rnd, time: 0, phase: 'playing',
@@ -88,7 +106,7 @@ export function createGame(cityId: CityId, seed = Date.now(), perks: Perks = NO_
     weapons: [{ id: 'fajo', level: 1, cd: 0.3 }], passives: [], choices: [], pendingLevels: 0, drop: 0, kills: 0, nextId: 1, spawnAcc: 6,
     patternsDone: 0, legendCd: {}, minibossSpawned: false, bossSpawned: false, bossAlive: false, winAt: 0, events: [],
     view: { w: 560, h: 900 }, input: { x: 0, y: 0 }, quipCd: 2, chainAngle: 0, guardAngle: 0, dragonPath: [], mikeCd: 4, moneyMark: 40, minorGap: 0, legendGap: 0,
-    perks, bailUsed: false, wave: null,
+    perks, bailUsed: false, wave: null, heat, plan: planOf(city, dice), miniAt: city.miniboss.at + (dice() - 0.5) * 24, rerolls: REROLLS, guardCd: 0, purse: 0,
   }
   // Three slow pesados walk in straight away, so the first seconds are not empty.
   for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * 0.7; addEnemy(g, 'pesado', g.mike.x + Math.cos(a) * 330, g.mike.y + Math.sin(a) * 330) }
@@ -119,7 +137,7 @@ const BASE: Record<EnemyKind, { hp: number; speed: number; r: number; dmg: numbe
 function addEnemy(g: Game, kind: EnemyKind, x: number, y: number): Enemy {
   const b = BASE[kind], m = minuteOf(g)
   const hp = Math.round(b.hp * g.city.hp * (1 + 0.16 * m))
-  const e: Enemy = { id: g.nextId++, kind, x, y, vx: 0, vy: 0, r: b.r, hp, maxHp: hp, speed: b.speed * g.city.speed * (1 + 0.03 * m), dmg: Math.round(b.dmg * (1 + 0.08 * m)), age: 0, cd: 1 + g.rnd() * 2, state: 'go', timer: 0, hits: {}, value: b.value, flash: 0 }
+  const e: Enemy = { id: g.nextId++, kind, x, y, vx: 0, vy: 0, r: b.r, hp, maxHp: hp, speed: b.speed * g.city.speed * heatRules(g.heat).speed * (1 + 0.03 * m), dmg: Math.round(b.dmg * (1 + 0.08 * m)), age: 0, cd: 1 + g.rnd() * 2, state: 'go', timer: 0, hits: {}, value: b.value, flash: 0 }
   g.enemies.push(e)
   return e
 }
@@ -161,7 +179,7 @@ function excursion(g: Game, count: number) {
 }
 
 function runPatterns(g: Game) {
-  const list = g.city.patterns
+  const list = g.plan
   while (g.patternsDone < list.length && g.time >= list[g.patternsDone].at) {
     const p = list[g.patternsDone++]
     if (p.label) g.events.push({ type: 'situation', x: g.mike.x, y: g.mike.y, text: p.label, color: g.city.palette.accent })
@@ -183,8 +201,8 @@ function runPatterns(g: Game) {
 
 function spawnBoss(g: Game, id: BossId) {
   const info = BOSS_INFO[id], p = edgePoint(g, 20, id === 'dragon' ? 16 : info.r)
-  const hp = Math.round(info.hp * (1 + 0.02 * (g.mike.level - 1)))
-  const e: Enemy = { id: g.nextId++, kind: 'boss', boss: id, x: p.x, y: p.y, vx: 0, vy: 0, r: info.r, hp, maxHp: hp, speed: 60, dmg: id === 'dragon' ? 22 : id === 'tapon' ? 16 : 14, age: 0, cd: 2, state: 'chase', timer: 3, hits: {}, value: 30, flash: 0 }
+  const { bossHp, angry } = heatRules(g.heat), hp = Math.round(info.hp * bossHp * (1 + 0.02 * (g.mike.level - 1)))
+  const e: Enemy = { id: g.nextId++, kind: 'boss', boss: id, x: p.x, y: p.y, vx: 0, vy: 0, r: info.r, hp, maxHp: hp, speed: 60, dmg: id === 'dragon' ? 22 : id === 'tapon' ? 16 : 14, age: 0, cd: 2, state: 'chase', timer: 3, hits: {}, value: 30, flash: 0, raged: angry || undefined }
   g.enemies.push(e)
   if (id === 'dragon') { g.dragonPath = Array.from({ length: 200 }, () => ({ x: p.x, y: p.y })); for (let i = 1; i <= 12; i++) { const s = addEnemySegment(g, e, i); s.x = p.x; s.y = p.y } }
   g.events.push({ type: 'boss', x: e.x, y: e.y, text: info.name })
@@ -218,11 +236,11 @@ function legends(g: Game, dt: number) {
 function director(g: Game, dt: number) {
   runPatterns(g)
   legends(g, dt)
-  if (!g.minibossSpawned && g.time >= g.city.miniboss.at) { g.minibossSpawned = true; spawnBoss(g, g.city.miniboss.id) }
+  if (!g.minibossSpawned && g.time >= g.miniAt) { g.minibossSpawned = true; spawnBoss(g, g.city.miniboss.id) }
   if (!g.bossSpawned && g.time >= g.city.duration) { g.bossSpawned = true; g.bossAlive = true; spawnBoss(g, g.city.boss) }
   const living = g.enemies.length
   // During the final boss the crowd thins out so the fight stays readable.
-  const rate = (g.city.spawnBase + g.city.spawnRamp * minuteOf(g)) * (g.bossSpawned ? 0.35 : 1)
+  const rate = (g.city.spawnBase + g.city.spawnRamp * minuteOf(g)) * heatRules(g.heat).crowd * (g.bossSpawned ? 0.35 : 1)
   if (living >= g.city.cap) return
   g.spawnAcc += rate * dt
   const pool = g.city.waves.filter(w => w.at <= g.time), total = pool.reduce((s, w) => s + w.weight, 0)
@@ -292,20 +310,22 @@ function nearest(g: Game, x: number, y: number, range: number, skip: number[] = 
 
 /** What each weapon does at levels 1 to 5 and in its special version. The game and the cards read the same numbers. */
 export const STATS = {
-  fajo: { n: [1, 1, 2, 2, 3, 5], dmg: [12, 14, 16, 18, 21, 24], pierce: [0, 0, 0, 1, 1, 3] },
+  fajo: { n: [1, 1, 2, 2, 3, 5], dmg: [12, 14, 15, 16, 17, 19], pierce: [0, 0, 0, 1, 1, 3] },
   lluvia: { n: [6, 7, 8, 10, 12, 16], dmg: [7, 8, 9, 11, 13, 16], every: [1.9, 1.75, 1.6, 1.45, 1.3, 0.9] },
   cadena: { n: [1, 2, 3, 3, 4, 5], dmg: [8, 10, 12, 14, 17, 24], reach: [72, 72, 72, 84, 84, 98] },
   monedas: { n: [1, 1, 1, 1, 1, 3], dmg: [10, 12, 14, 16, 19, 21], bounces: [2, 3, 4, 5, 6, 9], every: [1.5, 1.4, 1.3, 1.2, 1.05, 0.95] },
   impresora: { n: [1, 1, 1, 1, 1, 3], dmg: [6, 7, 8, 9, 11, 13], life: [4, 4.5, 5, 5.5, 6.5, 7], every: [7.5, 7, 6.5, 6, 5.5, 5] },
   maletin: { dmg: [20, 24, 28, 32, 38, 56], reach: [62, 70, 78, 86, 96, 150], every: [2.5, 2.3, 2.1, 1.9, 1.7, 1.5] },
-  guardas: { n: [2, 2, 3, 3, 4, 5], dmg: [11, 13, 15, 18, 22, 32] },
+  guardas: { n: [2, 2, 3, 3, 4, 5], dmg: [11, 13, 15, 18, 22, 32], shield: [14, 13, 12, 10, 9, 6] },
 } as const
+/** A briefcase does this many times more to a boss, a coin hits this much harder after each bounce, and a printer calls zombis from this far. */
+export const BOSS_BLAST = 4, BOUNCE_GAIN = 1.18, LURE = 150
 
 function shoot(g: Game, s: Omit<Shot, 'id' | 'hit'>) { g.shots.push({ ...s, id: g.nextId++, hit: [] }) }
 
 function fireWeapons(g: Game, dt: number) {
   const m = g.mike, cdm = cooldownMult(g), dm = damageMult(g)
-  g.chainAngle += dt * 3.4; g.guardAngle -= dt * 1.9
+  g.guardCd = Math.max(0, g.guardCd - dt); g.chainAngle += dt * 3.4; g.guardAngle -= dt * 1.9
   for (const w of g.weapons) {
     const L = w.level
     if (w.id === 'cadena' || w.id === 'guardas') continue
@@ -403,7 +423,14 @@ function kill(g: Game, e: Enemy, fromX: number, fromY: number, blast: boolean) {
 function hurtMike(g: Game, amount: number, x: number, y: number) {
   const m = g.mike
   if (m.invuln > 0 || amount <= 0 || g.phase !== 'playing') return
-  m.hp -= amount * g.city.dmg; m.invuln = 0.8
+  // The bodyguards take one for him every so often.
+  const guards = g.weapons.find(w => w.id === 'guardas')
+  if (guards && g.guardCd <= 0) {
+    g.guardCd = STATS.guardas.shield[guards.level - 1]; m.invuln = 0.6
+    g.events.push({ type: 'boom', x: m.x, y: m.y, color: '#ffd23f', r: 58 }, { type: 'quip', x: m.x, y: m.y - 60, text: '¡Golpe parado!', color: '#ffd23f', mike: true })
+    return
+  }
+  m.hp -= amount * g.city.dmg * heatRules(g.heat).blow; m.invuln = 0.8
   g.events.push({ type: 'hurt', x, y })
   // La fianza: once per run Mike pays his way out, with a breather to escape the crowd.
   if (m.hp <= 0 && g.perks.fianza > 0 && !g.bailUsed) {
@@ -445,7 +472,12 @@ function updateEnemy(g: Game, e: Enemy, dt: number, byId: Map<number, Enemy>) {
   e.age += dt; e.cd -= dt; e.timer -= dt; e.flash = Math.max(0, e.flash - dt)
   if (dist < 260 && e.kind !== 'boss') quip(g, e, 0.004)
   switch (e.kind) {
-    case 'pesado': case 'mochila': seek(e, m.x, m.y); break
+    case 'pesado': case 'mochila': {
+      // A machine that prints money is more interesting than Mike.
+      const t = g.turrets.find(t => Math.hypot(t.x - e.x, t.y - e.y) < LURE); e.lured = Boolean(t)
+      if (!t) seek(e, m.x, m.y); else seek(e, t.x, t.y, Math.hypot(t.x - e.x, t.y - e.y) > e.r + 22 ? e.speed : 1)
+      break
+    }
     case 'prestame':
       if (e.state === 'flee') { seek(e, e.x * 2 - m.x, e.y * 2 - m.y, e.speed * 1.2); if (e.timer <= 0) e.state = 'go' } else seek(e, m.x, m.y)
       break
@@ -491,7 +523,7 @@ function updateEnemy(g: Game, e: Enemy, dt: number, byId: Map<number, Enemy>) {
     if (e.kind === 'foto') {
       if (m.rootImmune <= 0) { m.rooted = 0.7; m.rootImmune = 2.2; g.events.push({ type: 'quip', x: e.x, y: e.y - 26, text: '¡Clic! ¡Gracias!', color: '#ffffff' }); g.events.push({ type: 'boom', x: e.x, y: e.y, color: '#ffffff', r: 50 }); e.hp = -1 }
     } else if (e.kind === 'prestame' && e.state !== 'flee') {
-      const stolen = Math.min(m.xp, 3); m.xp -= stolen; m.money = Math.max(0, m.money - stolen)
+      const stolen = Math.min(m.xp, 3); m.xp -= stolen; g.purse = Math.max(0, g.purse - stolen); m.money = Math.floor(g.purse)
       hurtMike(g, e.dmg, e.x, e.y); e.state = 'flee'; e.timer = 2
       g.events.push({ type: 'quip', x: e.x, y: e.y - 26, text: stolen ? `−${stolen} € ¡Gracias, crack!` : '¿Nada? Vaya…', color: '#ffd23f' })
     } else hurtMike(g, e.dmg, e.x, e.y)
@@ -512,7 +544,7 @@ function burst(g: Game, e: Enemy, angry: boolean) {
 }
 
 function updateBoss(g: Game, e: Enemy, dist: number, byId: Map<number, Enemy>) {
-  const m = g.mike, angry = e.hp < e.maxHp / 2
+  const m = g.mike, angry = e.hp < e.maxHp / 2 || heatRules(g.heat).angry
   // MM43: crossing half health is announced, so the second phase reads as a change, not as a random speed-up.
   if (angry && !e.raged && e.state !== 'segment') { e.raged = true; e.cd = Math.min(e.cd, 0.8); g.events.push({ type: 'rage', x: e.x, y: e.y, r: e.r, text: BOSS_INFO[e.boss ?? 'tapon'].name }) }
   if (e.state === 'segment') {
@@ -620,7 +652,7 @@ export function step(g: Game, dt = STEP) {
       p.value = -p.value
       if (p.kind === 'caja') openChest(g, p.x, p.y)
       else if (p.kind === 'agua') { m.hp = Math.min(m.maxHp, m.hp - p.value); g.events.push({ type: 'quip', x: m.x, y: m.y - 30, text: '¡Hidratado!', color: '#6bd5ff', mike: true }) }
-      else { m.xp -= p.value; m.money -= p.value; g.events.push({ type: 'pickup', x: p.x, y: p.y, r: -p.value }) }
+      else { m.xp -= p.value; g.purse -= p.value * heatRules(g.heat).pay; m.money = Math.floor(g.purse); g.events.push({ type: 'pickup', x: p.x, y: p.y, r: -p.value }) }
     }
   }
   g.pickups = g.pickups.filter(p => p.value > 0)
@@ -670,7 +702,7 @@ function separate(g: Game) {
 }
 
 function updateShots(g: Game, dt: number) {
-  const m = g.mike
+  const m = g.mike, links = g.weapons.some(w => w.id === 'cadena') ? orbiters(g).filter(o => o.kind === 'cadena') : []
   for (const s of g.shots) {
     s.life -= dt
     if (s.kind === 'maletin') {
@@ -681,13 +713,14 @@ function updateShots(g: Game, dt: number) {
       if (k >= 1) {
         s.life = -1
         const before = g.kills
-        for (const e of g.enemies) if (Math.hypot(e.x - s.x, e.y - s.y) < (s.radius ?? 60) + e.r) damage(g, e, s.dmg, 28, s.x, s.y, true)
+        for (const e of g.enemies) if (Math.hypot(e.x - s.x, e.y - s.y) < (s.radius ?? 60) + e.r) damage(g, e, e.kind === 'boss' ? s.dmg * BOSS_BLAST : s.dmg, 28, s.x, s.y, true)
         g.events.push({ type: 'boom', x: s.x, y: s.y, color: '#ffd23f', r: s.radius, n: g.kills - before })
       }
       continue
     }
     s.x += s.vx * dt; s.y += s.vy * dt
     if (s.from === 'zombi') {
+      if (links.some(o => Math.hypot(o.x - s.x, o.y - s.y) < o.r + s.r + 6)) { s.life = -1; g.events.push({ type: 'boom', x: s.x, y: s.y, color: '#ffd23f', r: 26 }); continue }
       if (Math.hypot(m.x - s.x, m.y - s.y) < m.r + s.r) { hurtMike(g, s.dmg, s.x, s.y); s.life = -1 }
       continue
     }
@@ -698,7 +731,7 @@ function updateShots(g: Game, dt: number) {
       damage(g, e, s.dmg, 6, s.x - s.vx, s.y - s.vy)
       g.events.push({ type: 'hit', x: s.x, y: s.y })
       if (s.bounces > 0) {
-        s.bounces--
+        s.bounces--; s.dmg *= BOUNCE_GAIN
         const next = nearest(g, s.x, s.y, 200, s.hit)
         if (next) { const a = Math.atan2(next.y - s.y, next.x - s.x), sp = Math.hypot(s.vx, s.vy); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; s.life = Math.max(s.life, 0.6); break }
         s.life = -1
@@ -724,9 +757,20 @@ export function upgradeOptions(g: Game): UpgradeId[] {
 
 /** Odds of each card against a plain one. */
 export const CARD_ODDS = { owned: 2, fuses: 1.7 }
+/** Other cards for the same level, none of them repeated while there is something else to show. */
+export function reroll(g: Game) {
+  if (g.phase !== 'levelup' || g.rerolls <= 0 || upgradeOptions(g).length <= g.choices.length) return false
+  g.rerolls--; deal(g, g.choices); return true
+}
 function openLevelUp(g: Game) {
-  const pool = upgradeOptions(g)
-  if (!pool.length) { g.pendingLevels = 0; g.mike.hp = Math.min(g.mike.maxHp, g.mike.hp + 20); return }
+  if (!deal(g)) return
+  g.phase = 'levelup'
+  g.events.push({ type: 'level', x: g.mike.x, y: g.mike.y, text: `NIVEL ${g.mike.level}` })
+  mikeSays(g, MIKE_LINES.level, 0.6)
+}
+function deal(g: Game, seen: UpgradeId[] = []) {
+  const all = upgradeOptions(g), fresh = all.filter(id => !seen.includes(id) || fusionReady(g, id)), pool = [...fresh]
+  if (!pool.length) { g.pendingLevels = 0; g.mike.hp = Math.min(g.mike.maxHp, g.mike.hp + 20); return false }
   // Prefer new weapons early so the first minutes feel varied.
   const picks: UpgradeId[] = []
   // A special version is always on the table as soon as it is ready.
@@ -739,9 +783,8 @@ function openLevelUp(g: Game) {
     const i = pool.findIndex(id => (at -= weigh(id)) < 0)
     picks.push(pool.splice(i < 0 ? pool.length - 1 : i, 1)[0])
   }
-  g.choices = picks; g.phase = 'levelup'
-  g.events.push({ type: 'level', x: g.mike.x, y: g.mike.y, text: `NIVEL ${g.mike.level}` })
-  mikeSays(g, MIKE_LINES.level, 0.6)
+  for (const id of seen) if (picks.length < 3 && !picks.includes(id)) picks.push(id)
+  g.choices = picks; return true
 }
 
 /** Mike talks too, but rarely: one line every few seconds at most. */
@@ -782,6 +825,7 @@ export function gainsOf(g: Game, id: UpgradeId): Gain[] {
     if (L >= FUSION_LEVEL) return []
     const s = STATS[id as WeaponId], what = { fajo: 'Billetes', lluvia: 'Billetes', cadena: 'Eslabones', monedas: 'Monedas', impresora: 'Disparos', guardas: 'Escoltas', maletin: '' }[id as WeaponId]
     if ('n' in s && (L || s.n[0] > 1 || id === 'cadena')) line(what, s.n)
+    if ('shield' in s) line('Para un golpe cada', s.shield, v => `${num(v)} s`)
     line('Daño', s.dmg, dmg)
     if ('bounces' in s) line('Rebotes', s.bounces)
     if ('pierce' in s) line('Atraviesa', s.pierce)
