@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { heldRadius, barsOf, beltAt, CASE, GROW, HAND_Y, landing, left, OVERFLOW, PIECES, radius, SHAKE_BLOWS, SHAKE_TIME, tiltAt, type Event, type Game, type Kind, type Level, type Twist } from './engine.ts'
+import { heldRadius, barsOf, beltAt, CASE, fall as wayDown, GROW, HAND_Y, landing, left, OVERFLOW, PIECES, radius, SHAKE_BLOWS, SHAKE_TIME, tiltAt, topOf, type Event, type Game, type Kind, type Level, type Twist } from './engine.ts'
 import { ACID, COLORS, createPieces, drawIcons, INK, paint, PAPER, PINK } from './pieces3d.ts'
 import { BOX_H, boxAt, effectOf, HEAVY, POST as POLE, toneOf, TONES } from './shots.ts'
 import { SKINS, type Skin } from './skins.ts'
-import { blades, placeArt, spots, type Place } from './places.ts'
+import { blades, placeArt, sky, spots, type Place } from './places.ts'
 import { drawSticker, STICKERS } from './stickers.ts'
-import { boards, boxSign, chevrons, dashes, flowerSticker, lidInside, lidOutside, metal, plate, pow, rays, smallSign, stripes, tape, wall } from './scenery.ts'
+import { boards, boxSign, chevrons, dashes, flowerSticker, lidInside, lidOutside, links, metal, plate, pow, rays, smallSign, stripes, tape, wall } from './scenery.ts'
 
 /**
  * LA MALETA in 3D: a flight case in front of a wall of torn posters. It only draws engine.ts; the rules never look here.
@@ -47,7 +47,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   const full = new URLSearchParams(location.search).get('maleta3d') === 'full', lite = software && !full
   // A slow phone gives up some sharpness, but never below 1.5: under that the stickers look smudged.
   const sharp = Math.min(window.devicePixelRatio || 1, 2), least = Math.min(sharp, 1.5)
-  let ratio = lite ? .6 : sharp, slow = 0
+  let ratio = lite ? .6 : sharp, slow = 0, pace = 1 / 60, before = 0, settled = false, since = 0
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1
   const el = renderer.domElement; el.className = 'maleta-canvas'; el.setAttribute('aria-hidden', 'true'); host.prepend(el)
   const lost = (e: globalThis.Event) => { e.preventDefault(); options.onLost() }; el.addEventListener('webglcontextlost', lost)
@@ -96,7 +96,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   for (const [mat, list] of stock) flight.add(new THREE.Mesh(keep(mergeGeometries(list)), mat))
   stock.forEach(list => list.forEach(g => g.dispose()))
   mesh(plane, printed(plate()), [0, -.98, D + .24], [5.1, 1.03, 1], flight).rotation.z = -.012
-  const petal = [printed(flowerSticker(ACID)), printed(flowerSticker(PINK))]; mesh(plane, petal[0], [PX - .02, 2.3, D + .24], [.92, .92, 1], flight).rotation.z = .3; mesh(plane, petal[1], [-PX + .05, 8.6, D + .24], [.84, .84, 1], flight).rotation.z = -.2
+  const petal = [printed(flowerSticker(ACID)), printed(flowerSticker(PINK))]; mesh(plane, petal[0], [PX - .02, 2.3, D + .24], [.92, .92, 1], flight).rotation.z = .3; const bloom = mesh(plane, petal[1], [-PX + .05, 8.6, D + .24], [.84, .84, 1], flight); bloom.rotation.z = -.2
   // The handles of the latches are apart, because they turn when the case shuts.
   const handleGeo = keep(new RoundedBoxGeometry(.94, .3, .16, 2, .07)), handles = [-1, 1].map(s => { const o = mesh(handleGeo, kit.chrome, [s * 3.5, -.98, D + .33], [1, 1, 1], flight); o.rotation.z = s * .62; return o })
   // Foam: calm violet with shallow diagonal grooves and a printed vignette. It must never be the first thing you see.
@@ -122,10 +122,16 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   // Shut, the lid hangs in front of the case and covers it whole: it slides forward and grows on the way, when it is too fast to see.
   const SHUT = Math.PI, LONG = (H + .55) / 5.7, cover = mesh(plane, printed(lidOutside(), { transparent: false }), [0, 2.72, -.605], [W + .9, 4.75, 1], lid); cover.rotation.x = Math.PI
   // The tape says how high you can pack; the striped one takes over when it is about to go wrong.
-  const limit = mesh(plane, printed(tape(), { transparent: false }), [0, H - .02, -D + .03], [W, .42, 1], flight)
+  const limit = mesh(plane, printed(tape(), { transparent: false }), [0, H - .02, -D + .03], [W, .62, 1], flight)
   // What turns in each place: the fan, the lights of the floor, the rays of the sun.
-  const wheels = { blades: keep(blades()), lights: keep(spots()), rays: keep(rays()) }, wheelMat = printed(null, { map: wheels.rays }), wheel = mesh(plane, wheelMat, [0, 0, -D + .015], [1, 1, 1], flight); wheel.visible = false; let turning = 0
+  const wheels = { blades: keep(blades()), lights: keep(spots()), rays: keep(rays()) }, wheelMat = printed(null, { map: wheels.rays }), wheel = mesh(plane, wheelMat, [0, H / 2, -D + .015], [W, H, 1], flight); wheel.visible = false; let swing = 0, clouds: THREE.Texture | null = null
+  // The picture turns inside a sheet as big as the back of the case, so nothing is ever painted outside it.
+  const turnTo = (a: number, t: NonNullable<Place['turn']>) => { const c = Math.cos(a) / t.size, s = Math.sin(a) / t.size; wheelMat.map!.matrix.set(c * W, s * H, .5 - c * t.x - s * t.y, -s * W, c * H, .5 + s * t.x - c * t.y, 0, 0, 1) }
+  for (const t of Object.values(wheels)) t.matrixAutoUpdate = false
   const hazardTex = stripes(); hazardTex.wrapS = THREE.RepeatWrapping; hazardTex.repeat.x = 14; const hazard = printed(hazardTex, { opacity: 0 }), hazardStrip = mesh(plane, hazard, [0, H - .02, -D + .05], [W, .62, 1], flight)
+  // A lower roof is seen: everything over the tape is in the dark, and the tape hangs from two chains.
+  const roof = new THREE.Group(), shadeOver = mesh(plane, kit.flat({ color: INK, transparent: true, opacity: .62, depthWrite: false }), [0, 0, -D + .02], [W, 1, 1], roof), chains = [-1, 1].map(s => mesh(plane, printed(links(), { depthWrite: false }), [s * 3.6, 0, -D + .04], [.34, 1, 1], roof)); roof.visible = false; flight.add(roof); let topNow = H
+  const setTop = (top: number) => { topNow = top; limit.position.y = hazardStrip.position.y = top - .02; const tall = H - top; roof.visible = tall > .1; if (tall > .1) { shadeOver.scale.y = tall; for (const o of [shadeOver, ...chains]) o.position.y = top + tall / 2; for (const o of chains) { o.scale.y = tall; const map = (o.material as THREE.MeshBasicMaterial).map!; map.wrapT = THREE.RepeatWrapping; map.repeat.y = Math.max(1, Math.round(tall / .5)); map.needsUpdate = true } } }
 
   // Foam that makes the case narrower in some gigs of LA GIRA.
   const padMat = kit.std({ color: 0x2a1450, roughness: .9, envMapIntensity: .2 }), padEdge = kit.flat({ color: ACID }), padInk = kit.flat({ color: INK }), pads = [-1, 1].map(side => {
@@ -135,7 +141,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   setPad(0)
 
   // What the mode with obstacles puts inside: pink pins and bars with the same ink and paper edge as the pieces, a belt and a spirit level.
-  const twistBox = new THREE.Group(), barInk = kit.flat({ color: INK }), barPaper = kit.flat({ color: PAPER }), barSide = kit.flat({ color: '#8a1256' }), barBody = kit.std({ color: PINK, roughness: .32, envMapIntensity: .9 }), kickBody = kit.std({ color: '#ffc82e', roughness: .3, envMapIntensity: .9 }), capGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), boxGeo = keep(new THREE.BoxGeometry(1, 1, 1)), starGeo = keep(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 20 }, (_, i) => new THREE.Vector2(Math.cos(i * Math.PI / 10), Math.sin(i * Math.PI / 10)).multiplyScalar(i % 2 ? .8 : 1.12))), { depth: 1.1, bevelEnabled: false }).translate(0, 0, -.55)); flight.add(twistBox)
+  const twistBox = new THREE.Group(), barInk = kit.flat({ color: INK }), barPaper = kit.flat({ color: PAPER }), barSide = kit.flat({ color: '#8a1256' }), barBody = kit.std({ color: PINK, roughness: .32, envMapIntensity: .9 }), moveBody = kit.std({ color: '#2f7bff', roughness: .32, envMapIntensity: .9 }), moveSide = kit.flat({ color: '#143a86' }), track = kit.flat({ color: PAPER, transparent: true, opacity: .34, depthWrite: false }), arrow = kit.flat({ color: PAPER }), headGeo = keep(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-.5, -.8), new THREE.Vector2(.7, 0), new THREE.Vector2(-.5, .8)]))), kickBody = kit.std({ color: '#ffc82e', roughness: .3, envMapIntensity: .9 }), capGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), boxGeo = keep(new THREE.BoxGeometry(1, 1, 1)), starGeo = keep(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 20 }, (_, i) => new THREE.Vector2(Math.cos(i * Math.PI / 10), Math.sin(i * Math.PI / 10)).multiplyScalar(i % 2 ? .8 : 1.12))), { depth: 1.1, bevelEnabled: false }).translate(0, 0, -.55)); flight.add(twistBox)
   let twistNow: Twist | null = null, bars: THREE.Group[] = [], beltRun = 0, leaning = 0
   const arrowTex = keep(chevrons()); arrowTex.wrapS = THREE.RepeatWrapping; arrowTex.repeat.x = 9
   const beltMat = kit.flat({ map: arrowTex }), belt = new THREE.Group(); mesh(plane, beltMat, [0, .02, 0], [W, D * 2, 1], belt).rotation.x = -Math.PI / 2; mesh(plane, beltMat, [0, -.12, D + .27], [W + .2, .62, 1], belt); for (const s of [-1, 1]) mesh(capGeo, alu, [s * (W / 2 + .1), -.12, D + .2], [.4, .4, .34], belt); belt.visible = false; flight.add(belt)
@@ -143,11 +149,17 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   const setTwist = (twist: Twist | null) => {
     twistNow = twist; twistBox.clear(); beltRun = 0; belt.visible = Boolean(twist?.belt); level.visible = Boolean(twist?.tilt)
     bars = (twist?.bars ?? []).map(b => {
-      const o = new THREE.Group(), long = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), deep = 1.1
+      const o = new THREE.Group(), long = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), deep = 1.1, lively = Boolean(b.move || b.spin), side = lively ? moveSide : barSide
       // Nested shapes, each one a little closer: dark sides, ink edge, paper inside it and the pink body on top.
-      for (const [r, mat, z, d] of [[b.r, barSide, 0, deep], [b.r, barInk, deep / 2 - .01, .06], [b.r - .06, barPaper, .04, deep], [b.r - .11, b.kick ? kickBody : barBody, .07, deep]] as const) { for (const s of long > 0 ? [-1, 1] : [0]) mesh(capGeo, mat, [s * long / 2, 0, z], [r, r, d], o); if (long > 0) mesh(boxGeo, mat, [0, 0, z], [long, r * 2, d], o) }
+      for (const [r, mat, z, d] of [[b.r, side, 0, deep], [b.r, barInk, deep / 2 - .01, .06], [b.r - .06, barPaper, .04, deep], [b.r - .11, b.kick ? kickBody : lively ? moveBody : barBody, .07, deep]] as const) { for (const s of long > 0 ? [-1, 1] : [0]) mesh(capGeo, mat, [s * long / 2, 0, z], [r, r, d], o); if (long > 0) mesh(boxGeo, mat, [0, 0, z], [long, r * 2, d], o) }
       // A trampoline is a spiky star with a pink heart: round and yellow it looked like one more golden ball.
       if (b.kick) { o.clear(); for (const [r, mat, z] of [[1.36, barSide, -.1], [1.34, barInk, .02], [1.16, barPaper, .1], [1, kickBody, .16]] as const) mesh(starGeo, mat, [0, 0, z], [b.r * r, b.r * r, 1], o); mesh(capGeo, barInk, [0, 0, .24], [b.r * .56, b.r * .56, deep], o); mesh(capGeo, barBody, [0, 0, .28], [b.r * .42, b.r * .42, deep], o) }
+      // What moves is blue, points where it goes and has its way drawn behind.
+      if (b.move && !b.kick) {
+        const { x, y } = b.move, a = Math.atan2(y, x), far = Math.hypot(x, y), cx = (b.x1 + b.x2) / 2 - W / 2, cy = (b.y1 + b.y2) / 2, k = Math.min(b.r * .55, .2)
+        for (const s of [-1, 1]) { const head = mesh(headGeo, arrow, [Math.cos(a) * s * Math.max(k * 1.1, Math.abs(Math.cos(a)) * long / 2), Math.sin(a) * s * k * 1.1, deep / 2 + .1], [k, k * .8, 1], o); head.rotation.z = a + (s < 0 ? Math.PI : 0) }
+        const line = mesh(boxGeo, track, [cx, cy, -D + .1], [far * 2 + Math.abs(Math.cos(a)) * long, .12, .02], twistBox); line.rotation.z = a; for (const s of [-1, 1]) { const end = (far + Math.abs(Math.cos(a)) * long / 2) * s, stop = mesh(boxGeo, track, [cx + Math.cos(a) * end, cy + Math.sin(a) * end, -D + .1], [.12, .6, .02], twistBox); stop.rotation.z = a }
+      }
       if (b.spin) mesh(capGeo, kit.chrome, [0, 0, .12], [b.r * .62, b.r * .62, deep], o)
       twistBox.add(o); return o
     })
@@ -172,15 +184,15 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   const setPlace = (place: Place | null, hour = '06:00') => {
     hourNow = hour; if (place !== here) {
       here = place; drop(art); if (place && ahead?.place === place) { art = ahead.art; ahead = null } else art = place ? keep(placeArt(place)) : null; backFoam.uniforms.art.value = art; backFoam.uniforms.drawn.value = art ? 1 : 0; wallTint.set(place?.wall ?? '#ffffff'); if (place) wallTint.multiplyScalar(1.5)
-      const t = place?.turn; wheel.visible = Boolean(t); turning = 0
-      if (t) { wheelMat.map = wheels[t.kind]; wheelMat.color.set(t.color); wheelMat.opacity = t.opacity; wheelMat.blending = t.kind === 'blades' ? THREE.NormalBlending : THREE.AdditiveBlending; wheelMat.needsUpdate = true; wheel.position.set(t.x - W / 2, t.y, -D + .015); wheel.scale.set(t.size, t.size, 1) }
+      const t = place?.turn; wheel.visible = Boolean(t); swing = 0
+      if (t) { wheelMat.map = wheels[t.kind]; wheelMat.color.set(t.color); wheelMat.opacity = t.opacity; wheelMat.blending = t.kind === 'blades' ? THREE.NormalBlending : THREE.AdditiveBlending; drop(clouds); clouds = place && sky(place); if (clouds) keep(clouds); wheelMat.alphaMap = clouds; wheelMat.needsUpdate = true; turnTo(0, t) }
     }
     dress(lined)
   }
   setSkin(SKINS[0])
   // Stickers on the two posts of the case.
   const stuck = STICKERS.map((_, i) => { const o = mesh(plane, printed(null), [(i % 2 ? 1 : -1) * (PX + (i % 4 < 2 ? .03 : -.05)), 9.9 - Math.floor(i / 2) * 1.62 - i % 2 * .5, D + .235], [1.16, 1.16, 1], flight); o.rotation.z = [.16, -.2, -.12, .14, .22, -.1, -.16, .18, .1][i]; o.visible = false; return o })
-  const setStickers = (won: readonly number[]) => stuck.forEach((o, i) => { const n = won[i] ?? 0, mat = o.material as THREE.MeshBasicMaterial; o.visible = n > 0; if (n && o.userData.n !== n) { o.userData.n = n; drop(mat.map); mat.map = keep(paint(256, 256, g => drawSticker(g, i, n > 1))); mat.needsUpdate = true } })
+  const setStickers = (won: readonly number[]) => { bloom.visible = !(won[0] || won[2]); stuck.forEach((o, i) => { const n = won[i] ?? 0, mat = o.material as THREE.MeshBasicMaterial; o.visible = n > 0; if (n && o.userData.n !== n) { o.userData.n = n; drop(mat.map); mat.map = keep(paint(256, 256, g => drawSticker(g, i, n > 1))); mat.needsUpdate = true } }) }
   // LA BOLA with two boxes: the small one is golden, stands still and raises the ball one colour.
   const small = new THREE.Group(); small.visible = false; flight.add(small)
   const smallFront = mesh(boxGeo, barInk, [0, BOX_H / 2, .98], [1, BOX_H, .08], small), smallFace = mesh(boxGeo, kit.flat({ color: '#ffc82e' }), [0, BOX_H / 2, 1.02], [1, BOX_H - .14, .08], small), smallBack = mesh(boxGeo, kit.flat({ color: '#7a4c08' }), [0, BOX_H / 2, -.9], [1, BOX_H, .08], small), smallPoles = [-1, 1].map(() => mesh(boxGeo, barInk, [0, BOX_H / 2, 0], [POLE * 2, BOX_H, 1.9], small)); mesh(plane, printed(smallSign()), [0, BOX_H / 2, 1.07], [1.42, .88, 1], small)
@@ -220,6 +232,8 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   // --- Aim, scraps of paper, bursts ----------------------------------------
   const dashTex = dashes(); dashTex.wrapT = THREE.RepeatWrapping
   const guide = mesh(plane, printed(dashTex, { opacity: .85, color: PAPER }), [0, 0, -D + .3], [.13, 1, 1], flight); guide.renderOrder = 2
+  // When something moves inside, the way down is not straight: dots along it.
+  const DOTS = 40, dotGeo = keep(new THREE.CircleGeometry(1, 14)), dotInk = instanced(dotGeo, kit.flat({ color: INK }), DOTS, flight), dotPaper = instanced(dotGeo, kit.flat({ color: PAPER }), DOTS, flight)
   const over = { depthTest: false, depthWrite: false } as const, ghostRings = PIECES.map(p => keep(new THREE.RingGeometry(1 - .09 / p.r, 1, 56))), ghostRing = mesh(ghostRings[0], kit.flat({ transparent: true, depthWrite: false }), [0, 0, .75], [1, 1, 1], flight), ghostFill = mesh(keep(new THREE.CircleGeometry(.95, 48)), kit.flat({ transparent: true, opacity: .28, depthWrite: false }), [0, 0, .74], [1, 1, 1], flight)
   // Outline for the twin that would join, and the countdown of the piece that sticks out.
   const twin = mesh(keep(new THREE.RingGeometry(1.03, 1.13, 56)), kit.flat({ color: ACID, transparent: true, ...over }), [0, 0, .4], [1, 1, 1], flight); twin.renderOrder = 6
@@ -249,7 +263,8 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   const span = { left: -W / 2 - 1.25, right: W / 2 + 1.25, bottom: -2.1, top: HAND_Y + 1.5 }
   // Everything that will appear later is prepared now: the first blow of the night must not stop the picture.
   renderer.compile(scene, camera); for (const t of [powTex, ...Object.values(wheels)]) renderer.initTexture(t)
-  return {
+  let game: Game | null = null, posing = false
+  const stage: Stage = {
     icons,
     resize(width, height, inset) {
       w = Math.max(1, width); h = Math.max(1, height); renderer.setPixelRatio(ratio); renderer.setSize(w, h)
@@ -262,8 +277,14 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       const wide = camera.aspect > 1.15, zoom = wide ? .7 : 1, need = 2.4 * (dist + 14) * tan * Math.max(camera.aspect, .5), high = 32; lining.offset.y = wide ? .2 : 0; backdrop.scale.set(need, high, 1); backdrop.position.y = high / 2 - 3.4; posters.repeat.set(need / high * 1.5 * zoom, zoom); posters.offset.y = wide ? .12 : 0; posters.offset.x = .5 - posters.repeat.x / 2
     },
     render(g, dt, beat) {
-      time += dt; kit.time.value = reduced ? 0 : time; if (!lite && !full && dt > 0) { slow = slow * .97 + (dt > .024 ? 1 : 0) * .03; if (slow > .6 && ratio > least) { ratio = Math.max(least, ratio - .25); slow = 0; renderer.setPixelRatio(ratio); renderer.setSize(w, h) } }
+      time += dt; kit.time.value = reduced ? 0 : time; if (!lite && !full && dt > 0 && !settled) {
+        pace += (dt - pace) * .03; slow = slow * .97 + (dt > .024 ? 1 : 0) * .03; since++; const resize = (to: number) => { ratio = to; slow = since = 0; renderer.setPixelRatio(ratio); renderer.setSize(w, h) }
+        // A phone that saves battery draws thirty times a second whatever it is given: if less sharpness did not help, it gets it back.
+        if (before && since > 120) { if (pace > before * .9) { settled = true; resize(sharp) } before = 0 }
+        else if (slow > .6 && !before && ratio > least) { before = pace; resize(Math.max(least, ratio - .25)) }
+      }
       if (reduced) beat = 0
+      game = g; const top = topOf(g); if (top !== topNow) setTop(top)
       jolt = Math.max(0, jolt - dt * 5); party = Math.max(0, party - dt); counts.fill(0); shadeCount = 0
       const ended = g.phase === 'over'; overAt = ended ? overAt + dt : 0; const won = g.phase === 'won'; wonAt = won ? wonAt + dt : 0; if (padNow !== g.pad) { padNow = g.pad; setPad(padNow) }
       const twist = g.twist, age = g.time - g.twistAt; if (twist !== twistNow) setTwist(twist)
@@ -286,7 +307,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       if (winker < 0) winker = g.pieces.filter(p => p.level === 6).sort((a, b) => a.age - b.age)[0]?.id ?? 0
       if (g.drops !== lastDrop) { lastDrop = g.drops; calm = 0 } else calm += dt; cheer = Math.max(0, cheer - dt / 1.1); const falling = g.pieces.at(-1), prey = falling && falling.age < 1.1 && falling.level < 6 ? { x: falling.x, y: falling.y } : { x: g.handX, y: HAND_Y }, asleep = !reduced && g.phase === 'playing' ? clamp((calm - 7) / 1.2) : 0
       last.clear(); let highest = 0, worst: Game['pieces'][number] | null = null
-      const y0 = landing(g), hx = g.handX, near = (p: Game['pieces'][number]) => !g.shots && p.level === g.current && p.kind !== 'junk' && g.currentKind !== 'junk' && Math.hypot(p.x - hx, p.y - y0) < PIECES[p.level].r * 2 + .12, twinPiece = held > .5 ? g.pieces.find(near) : undefined
+      const bent = !posing && Boolean(g.twist?.tilt || g.twist?.bars?.some(b => b.move || b.spin)) ? wayDown(g) : null, end = bent?.at(-1), y0 = end?.y ?? landing(g), hx = end?.x ?? g.handX, near = (p: Game['pieces'][number]) => !g.shots && p.level === g.current && p.kind !== 'junk' && g.currentKind !== 'junk' && Math.hypot(p.x - hx, p.y - y0) < PIECES[p.level].r * 2 + .12, twinPiece = held > .5 ? g.pieces.find(near) : undefined
       for (const p of g.pieces) {
         if (wonAt > .45 && p.y > H) continue
         last.set(p.id, { level: p.level, x: p.x - W / 2, y: p.y, a: p.a }); const r = radius(p), hit = hits.get(p.id) ?? { peak: 0, was: 0 }
@@ -314,19 +335,25 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       // Junk leaves over the rim, spinning.
       for (let i = flung.length - 1; i >= 0; i--) { const d = flung[i]; d.t += dt / 1.1; if (d.t >= 1 || reduced) { flung.splice(i, 1); continue } put(d.level ?? JUNK, 1, { x: d.x + d.side * d.t * 7, y: d.y + 26 * d.t - 17 * d.t * d.t, z: 2.5 + d.t * 2, a: d.side * d.t * -11, r: d.level === undefined ? 1.1 : PIECES[d.level].r, shadow: false }) }
       // The piece in your hand.
-      const playing = g.phase === 'playing' && left(g) > 0, r = heldRadius(g); if (heldLevel !== g.current || g.cooldown > .24) { heldLevel = g.current; held = 0 } held = playing ? Math.min(1, held + dt * (g.cooldown > .24 ? 0 : 5)) : 0
-      const dx = hx - W / 2 - heldX; heldX += dx * (1 - Math.exp(-dt * 28)); const show = held > .02, bob = reduced ? 0 : Math.sin(time * 3) * .06
+      const playing = g.phase === 'playing' && left(g) > 0 && !posing, r = heldRadius(g); if (heldLevel !== g.current || g.cooldown > .24) { heldLevel = g.current; held = 0 } held = playing ? Math.min(1, held + dt * (g.cooldown > .24 ? 0 : 5)) : 0
+      const dx = g.handX - W / 2 - heldX; heldX += dx * (1 - Math.exp(-dt * 28)); const show = held > .02, bob = reduced ? 0 : Math.sin(time * 3) * .06
       const tone = g.shots?.queue[g.drops]; if (show) (tone === undefined ? (o: Pose) => wear(g.currentKind, g.current, 999, o) : (o: Pose) => ball(tone, 999, o))({ x: heldX, y: HAND_Y + bob, z: 1, a: clamp(dx * -.4, -.5, .5), r: r * (reduced ? held : back(held)), pump: beat, shadow: false })
       guide.visible = ghostRing.visible = ghostFill.visible = show; twin.visible = show && Boolean(twinPiece)
       if (show) {
-        const top = HAND_Y - r - .1, low = y0 + r, len = Math.max(.01, top - low); guide.visible = len > .3; guide.position.set(heldX, low + len / 2, -D + .3); guide.scale.y = len; dashTex.repeat.y = len / .62; dashTex.offset.y = reduced ? 0 : -time * 1.2 % 1
-        const color = g.currentKind === 'junk' ? '#ff2e3d' : COLORS[g.current]; ghostRing.geometry = ghostRings[g.current]; for (const o of [ghostRing, ghostFill]) { o.position.set(heldX, y0, o === ghostRing ? .75 : .74); o.scale.setScalar(r); (o.material as THREE.MeshBasicMaterial).color.set(color) } (ghostFill.material as THREE.MeshBasicMaterial).opacity = twinPiece ? .5 : .28
+        const high = HAND_Y - r - .1, low = y0 + r, len = Math.max(.01, high - low), aimX = end ? hx - W / 2 : heldX; guide.visible = len > .3 && !bent; guide.position.set(heldX, low + len / 2, -D + .3); guide.scale.y = len; dashTex.repeat.y = len / .62; dashTex.offset.y = reduced ? 0 : -time * 1.2 % 1
+        const color = g.currentKind === 'junk' ? '#ff2e3d' : COLORS[g.current]; ghostRing.geometry = ghostRings[g.current]; for (const o of [ghostRing, ghostFill]) { o.position.set(aimX, y0, o === ghostRing ? .75 : .74); o.scale.setScalar(r); (o.material as THREE.MeshBasicMaterial).color.set(color) } (ghostFill.material as THREE.MeshBasicMaterial).opacity = twinPiece ? .5 : .28
         if (twinPiece) { twin.position.set(twinPiece.x - W / 2, twinPiece.y, .4); twin.scale.setScalar(r * (reduced ? 1 : 1 + .03 * Math.sin(time * 9))) }
       }
-      countdown.visible = Boolean(worst) && !ended; if (worst) { clock.uniforms.k.value = clamp(worst.over / OVERFLOW); countdown.position.set(worst.x - W / 2, worst.y, .5); countdown.scale.setScalar(radius(worst)) }
+      let dots = 0
+      if (show && bent) {
+        const GAP = .62; let walked = reduced ? 0 : -(time * .74 % GAP), last = bent[0]
+        for (const to of bent.slice(1)) { const long = Math.hypot(to.x - last.x, to.y - last.y); while (walked + GAP <= long && dots < DOTS) { walked += GAP; const k = walked / Math.max(.001, long), x = last.x + (to.x - last.x) * k - W / 2, y = last.y + (to.y - last.y) * k; if (y < HAND_Y - r && Math.hypot(x - hx + W / 2, y - y0) > r) { n.makeScale(.15, .15, 1); n.setPosition(x, y, -D + .3); dotInk.setMatrixAt(dots, n); n.makeScale(.1, .1, 1); n.setPosition(x, y, -D + .32); dotPaper.setMatrixAt(dots++, n) } } walked -= long; last = to }
+      }
+      for (const o of [dotInk, dotPaper]) { o.count = dots; o.visible = dots > 0; o.instanceMatrix.needsUpdate = true }
+      countdown.visible = Boolean(worst) && !ended && !posing; if (worst) { clock.uniforms.k.value = clamp(worst.over / OVERFLOW); countdown.position.set(worst.x - W / 2, worst.y, .5); countdown.scale.setScalar(radius(worst)) }
       sets.forEach((parts, l) => parts.forEach((_, j) => { const o = drawn[l][j]; o.count = counts[l]; o.visible = counts[l] > 0; o.instanceMatrix.needsUpdate = true })); shadows.count = shadeCount; shadows.instanceMatrix.needsUpdate = true
       // Near the rim, over it, and out of time: three steps you can tell apart without colour.
-      const close = clamp((highest - H + 1.6) / 1), want = g.danger > .02 || ended ? 1 : close * .62; alarm += (want - alarm) * (1 - Math.exp(-dt * 7)); hazard.opacity = alarm > .02 ? clamp(alarm * 1.8) : 0; hazard.color.set(g.danger > .02 || ended ? '#ff4a55' : '#ffb13d'); hazardStrip.scale.y = .42 + alarm * .34 + (reduced ? 0 : beat * alarm * .14); hazardTex.offset.x = reduced ? 0 : time * (g.danger > .02 ? 1.6 : .4) % 1
+      const close = clamp((highest - top + 1.6) / 1), want = g.danger > .02 || ended ? 1 : close * .62; alarm += (want - alarm) * (1 - Math.exp(-dt * 7)); hazard.opacity = alarm > .02 ? clamp(alarm * 1.8) : 0; hazard.color.set(g.danger > .02 || ended ? '#ff4a55' : '#ffb13d'); hazardStrip.scale.y = .62 + alarm * .34 + (reduced ? 0 : beat * alarm * .14); hazardTex.offset.x = reduced ? 0 : time * (g.danger > .02 ? 1.6 : .4) % 1
       // MENEO: it crouches, and each blow throws the whole case to one side; it comes back like a spring.
       const shaking = reduced ? 0 : g.shaking, crouch = shaking > SHAKE_BLOWS[0] ? Math.sin((SHAKE_TIME - shaking) / (SHAKE_TIME - SHAKE_BLOWS[0]) * Math.PI / 2) : 0; knock *= Math.exp(-dt * 7); const spring = knock * Math.cos(Math.max(0, time - knockAt) * 26)
       flight.position.x = spring * .62 - leaning * .045 * 6; flight.rotation.z = -leaning * .045 - spring * .05; flight.position.y = reduced ? 0 : -jolt * jolt * .12 - crouch * .34 + Math.abs(spring) * .3; flight.scale.y = 1 - crouch * .03
@@ -339,7 +366,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       else { kickAt = 0; clack = 0 }
       handles.forEach((o, i) => { const s = i ? 1 : -1, open = s * .62, k = won ? ease(clamp((wonAt - (i ? .88 : .76)) / .1)) : 0; o.rotation.z = open + (s * Math.PI / 2 - open) * k })
       const fall = clamp((angle - .5) / (SHUT - .9)), front = fall * fall * (3 - 2 * fall); lid.rotation.x = angle; lid.scale.set(1 + .012 * front, 1 + (LONG - 1) * front, 1); lid.position.z = -D - .3 + (D * 2 + .7) * front; cover.visible = angle > 1.3
-      wallMat.color.copy(wallTint).multiplyScalar(.8 + beat * .1 + (party > 0 && !reduced ? .22 : 0)); turning += dt; wheel.rotation.z = reduced ? 0 : turning * (here?.turn?.speed ?? 0) * (1 + (party > 0 ? 3 : 0)); if (here?.turn && here.turn.kind !== 'blades') wheelMat.opacity = here.turn.opacity * (reduced ? 1 : .75 + beat * .5); backFoam.uniforms.glow.value.setRGB(.05, .02, .06).multiplyScalar(beat * .7 + (party > 0 ? .8 : 0))
+      wallMat.color.copy(wallTint).multiplyScalar(.8 + beat * .1 + (party > 0 && !reduced ? .22 : 0)); if (here?.turn) { swing += reduced ? 0 : dt * here.turn.speed * (party > 0 ? 4 : 1); turnTo(swing, here.turn) } if (here?.turn && here.turn.kind !== 'blades') wheelMat.opacity = here.turn.opacity * (reduced ? 1 : .75 + beat * .5); backFoam.uniforms.glow.value.setRGB(.05, .02, .06).multiplyScalar(beat * .7 + (party > 0 ? .8 : 0))
       const shine = sunburst.material as THREE.MeshBasicMaterial; shine.opacity += ((party > 0 ? .55 : 0) - shine.opacity) * Math.min(1, dt * 5); sunburst.visible = shine.opacity > .01; sunburst.rotation.z = reduced ? 0 : time * .35
       sunburst.position.x = burstX; sunburst.position.y = burstY; const queen = g.pieces.find(p => p.id === winker); winkAt += dt; spotAt += dt; if (queen && party > 0) { burstX = queen.x - W / 2; burstY = queen.y }
       const spot = reduced ? 0 : clamp(spotAt / .1) * clamp((1.15 - spotAt) / .35); veil.visible = spot > .01; if (veil.visible) { veilMat.uniforms.k.value = spot; veilMat.uniforms.at.value.set(burstX + flight.position.x, burstY + flight.position.y); veilMat.uniforms.r.value = 3.1 + ease(clamp(spotAt / .25)) * .7 }
@@ -363,7 +390,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
     setSkin, setPlace, prepare, setStickers,
     photo() {
       // The buffer is only there right after drawing.
-      renderer.render(scene, camera); const a = v.set(-W / 2 - 1.35, HAND_Y + 1.1, D).project(camera), x0 = (a.x + 1) / 2, y0 = (1 - a.y) / 2, b = v.set(W / 2 + 1.35, -2.1, D).project(camera), x1 = (b.x + 1) / 2, y1 = (1 - b.y) / 2, c = document.createElement('canvas')
+      posing = true; if (game) stage.render(game, 0, 0); else renderer.render(scene, camera); posing = false; const a = v.set(-W / 2 - 1.35, HAND_Y + 1.1, D).project(camera), x0 = (a.x + 1) / 2, y0 = (1 - a.y) / 2, b = v.set(W / 2 + 1.35, -2.1, D).project(camera), x1 = (b.x + 1) / 2, y1 = (1 - b.y) / 2, c = document.createElement('canvas')
       const px = Math.max(0, x0) * el.width, py = Math.max(0, y0) * el.height, pw = Math.min(1, x1) * el.width - px, ph = Math.min(1, y1) * el.height - py; if (pw < 10 || ph < 10) return null
       const k = Math.min(1, 900 / pw); c.width = Math.round(pw * k); c.height = Math.round(ph * k); const to = c.getContext('2d'); if (!to) return null
       to.drawImage(el, px, py, pw, ph, 0, 0, c.width, c.height); return c
@@ -372,4 +399,5 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
     project(x, y) { v.set(x - W / 2, y, 0).project(camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h } },
     dispose() { el.removeEventListener('webglcontextlost', lost); trash.forEach(o => o.dispose()); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
   }
+  return stage
 }

@@ -17,7 +17,7 @@ import { HudFoot, HudTop, type Hud, type Mode } from './hud'
 import { num, sum } from './numbers'
 import { CHANGE, COURSE } from './obstacles'
 import { Album, CasePicker, DayMap, Help, ShotMap, TourMap } from './panels'
-import { drawPhoto, sharePhoto } from './photo'
+import { drawPhoto, sendsPhotos, sharePhoto } from './photo'
 import { GIG_HOURS, GIG_PLACES, hourOf, NIGHT, nightAt, PLACES, placeOfDay, ZONE_PLACES, type Place } from './places'
 import { lastSlot, pack, parseSlots, putSlot, SAVED, slotKey, unpack, writeSlots, type Slots } from './saved'
 import { leave as leaveFor, openTill, parseSkips, TRIED, tried, TRIES, triesOf } from './skips'
@@ -63,7 +63,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   const [safe] = useState(canSave), owed = useRef(false), mapAt = useRef(0), kept = useRef({ stars, shots, records, hard, weeks, days, feats, skips }), slots = useRef<Slots>(parseSlots(get(SAVED))), skinRef = useRef(skin), dayRef = useRef(0)
   const [gig, setGig] = useState(0), [map, setMap] = useState(false), [intro, setIntro] = useState(false), [run, setRun] = useState(0), [view, setView] = useState(0), [paused, setPausedState] = useState(false), [resumed, setResumed] = useState(false), [asking, setAsking] = useState(false), [help, setHelp] = useState(false)
   const [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<Banner | null>(null), [icons, setIcons] = useState<string[]>([]), [failed, setFailed] = useState(false), [status, setStatus] = useState(''), [hint, setHint] = useState(0), [chain, setChain] = useState<{ id: number; n: number } | null>(null)
-  const [end, setEnd] = useState<End | null>(null), [count, setCount] = useState(0), [photo, setPhoto] = useState(''), [flash, setFlash] = useState(0), [shared, setShared] = useState(''), [bar, setBar] = useState(0)
+  const [end, setEnd] = useState<End | null>(null), [count, setCount] = useState(0), [photo, setPhoto] = useState(''), [flash, setFlash] = useState(0), [big, setBig] = useState(false), [shared, setShared] = useState(''), [bar, setBar] = useState(0)
   const host = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null), card = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), game = useRef<Game | null>(null), audio = useRef<ReturnType<typeof createAudio> | null>(null)
   const pausedRef = useRef(false), ids = useRef(0), keys = useRef(0), seeds = useRef(0), gigRef = useRef(0), timers = useRef<number[]>([]), finger = useRef<number | null>(null), wanted = useRef(0), falls = useRef(0), lost = useRef(false), refit = useRef<() => void>(() => {}), sending = useRef(false), shot = useRef<HTMLCanvasElement | null>(null), picture = useRef<HTMLCanvasElement | null>(null), endedAt = useRef(0), where = useRef<{ place: Place | null; hour?: string }>({ place: null })
   const later = (ms: number, job: () => void) => { timers.current.push(window.setTimeout(job, ms)) }, forgetTimers = () => { timers.current.forEach(t => window.clearTimeout(t)); timers.current = [] }
@@ -140,7 +140,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
       later(wait, () => {
         const prize = result.gig?.prize ?? result.shot?.prize; if (prize) live.current.wearSkin(prize)
         v.setStickers(worn()); picture.current = result.photo ? drawPhoto(shot.current, result.photo, where.current.place?.foam ?? '#6632b3') : null; setPhoto(picture.current?.toDataURL('image/jpeg', .8) ?? ''); if (picture.current) { audio.current?.shutter(); if (!reduced) setFlash(n => n + 1) }
-        endedAt.current = performance.now(); setBanner(null); setShared(''); setEnd(result); if (result.finale) save(FINALE, '1')
+        endedAt.current = performance.now(); setBanner(null); setShared(''); setBig(false); setEnd(result); if (result.finale) save(FINALE, '1')
         const got = result.gig?.stars ?? result.shot?.stars ?? 0; for (let i = 0; i < got; i++) later(260 + i * 170, () => audio.current?.star(i)); if (prize || result.sticker || result.finale || result.isRecord) later(300 + got * 170, () => audio.current?.prize())
       })
 
@@ -281,8 +281,8 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     const i = old ? slot!.gig : at ?? 0, z = zoneOf(i), card = !old && (mode === 'gira' && !redo || mode === 'bola' && i % 10 === 0 && !kept.current.shots[i]), wait = card || Boolean(old); gigRef.current = i; setGig(i); setMap(false); setIntro(card); setResumed(Boolean(old))
     const own = mode === 'obstaculos' ? kept.current.hard : kept.current.records; setBar(old && slot?.bar !== undefined ? slot.bar : mode !== 'dia' ? own.best : kept.current.days[dayRef.current] ?? 0)
     game.current = old ?? fresh(i); keys.current = 0; wanted.current = 0; finger.current = null; falls.current = 0; endedAt.current = 0
-    const night = mode === 'libre' || mode === 'obstaculos' ? nightAt(game.current.drops, mode === 'obstaculos' ? CHANGE : 0) : null, id = night ? night.place : mode === 'bola' ? ZONE_PLACES[z] : mode === 'gira' ? ALL_GIGS[i].place ?? GIG_PLACES[i] : mode === 'dia' ? placeOfDay(dayRef.current) : null; where.current = { place: id && PLACES[id], hour: mode === 'bola' ? hourOf(i) : mode === 'gira' ? GIG_HOURS[i] : night?.hour }; stage.current?.setPlace(where.current.place, where.current.hour)
-    pausedRef.current = wait; setPausedState(wait); setAsking(false); setHelp(false); setEnd(null); setHud(old ? look(old, i) : null); setPops([]); setHint(get(JOINED) === '1' && mode !== 'bola' ? 2 : 0); setChain(null); setFailed(false)
+    const night = mode === 'libre' || mode === 'obstaculos' ? nightAt(game.current.drops, mode === 'obstaculos' ? CHANGE : 0) : null, id = night ? night.place : mode === 'bola' ? ZONE_PLACES[z] : mode === 'gira' ? ALL_GIGS[i].place ?? GIG_PLACES[i] : mode === 'dia' ? placeOfDay(dayRef.current) : null; where.current = { place: id && PLACES[id], hour: mode === 'bola' ? hourOf(i) : mode === 'gira' ? ALL_GIGS[i].hour ?? GIG_HOURS[i] : night?.hour }; stage.current?.setPlace(where.current.place, where.current.hour)
+    pausedRef.current = wait; setPausedState(wait); setAsking(false); setHelp(false); setBig(false); setEnd(null); setHud(old ? look(old, i) : null); setPops([]); setHint(get(JOINED) === '1' && mode !== 'bola' ? 2 : 0); setChain(null); setFailed(false)
     setBanner(old ? null : mode === 'bola' ? { id: ++ids.current, text: `NIVEL ${i + 1}`, note: shotNote(i) } : mode === 'obstaculos' ? { id: ++ids.current, text: COURSE[0].name, note: COURSE[0].text } : mode === 'dia' ? { id: ++ids.current, text: specialOf(dayRef.current).name || dayName(dayRef.current), note: specialOf(dayRef.current).text } : null)
     audio.current?.start(where.current.place?.key ?? 0); if (wait) audio.current?.pause(); requestArcadeFullscreen(); if (!run) setRun(n => n + 1); else if (failed || lost.current) setView(n => n + 1)
   }
@@ -292,7 +292,10 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   const again = () => { const g = game.current; if (!asking && g && g.drops > 2) { setAsking(true); return } if (g?.phase === 'playing') bank(g); start(gig, true) }
   const redraw = () => { falls.current = 0; setFailed(false); if (game.current) setView(n => n + 1); else start(gig) }
   const share = async () => {
-    const p = end?.photo; if (!p || sending.current) return; sending.current = true
+    const p = end?.photo; if (!p || sending.current) return
+    // Where the picture cannot be sent it is shown whole, to be kept with a finger.
+    if (!big && !sendsPhotos()) { setShared(''); setBig(true); return }
+    sending.current = true
     const got = await sharePhoto(picture.current, end.dare && !end.finale ? dareText(end.dare, p.title) : 'LA MALETA: quince bolos, sesenta niveles y todo dentro. ¿Cuánto te cabe a ti?', end.dare && !end.finale ? dareLink(end.dare) : `${window.location.origin}/maleta`); sending.current = false; setShared(got === 'copied' ? 'ENLACE COPIADO' : got === 'failed' ? 'NO SE HA PODIDO' : got === 'shared' ? 'ENVIADO' : '')
   }
   // To LA DE HOY from the end of another game: it starts once the mode has changed.
@@ -301,17 +304,17 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   const click = (e: React.PointerEvent) => { if (e.target instanceof Element && e.target.closest('button:not(:disabled):not(.maleta-shake)')) audio.current?.tap() }
 
   /** Leaves the gig or level for later and opens the next one. */
-  const later1 = () => { const k = kept.current, way = mode as 'gira' | 'bola'; k.skips = leaveFor(k.skips, way, gig); setSkips(k.skips); save(TRIED, JSON.stringify(k.skips)); start(gig + 1) }
+  const leaveIt = () => { const k = kept.current, way = mode as 'gira' | 'bola'; k.skips = leaveFor(k.skips, way, gig); setSkips(k.skips); save(TRIED, JSON.stringify(k.skips)); start(gig + 1) }
   const dropDare = () => { drop0(DARED); setDare(null); if (run) leave() }
   const daily = days[today()] ?? 0, ball = sum(shots), upcoming = nextGig(stars, skips.gira), fresh1 = weeks[weekNow(new Date())] ? '' : WEEKS[weekNow(new Date())].name, waiting = useMemo(() => { const s = lastSlot(slots.current, mode); return !run && s && dare?.mode !== mode && (mode !== 'dia' || stillOpen(s.day)) ? s : undefined }, [mode, run, dare])
   const half = useMemo(() => new Set(map ? Object.entries(slots.current).flatMap(([k, s]) => s && k.startsWith(`${mode}:`) ? [s.gig] : []) : []), [mode, map])
   /** One step back inside the pause. */
-  const back = () => { if (help) { setHelp(false); return true } if (asking) { setAsking(false); return true } return false }
+  const back = () => { if (big) { setBig(false); return true } if (help) { setHelp(false); return true } if (asking) { setAsking(false); return true } return false }
   useEffect(() => { live.current.back = back })
   const toMap = mode !== 'obstaculos' && mode !== 'libre' && !(mode === 'gira' && !stars[0] && !isWeek(gig))
   useBackStep(run > 0 || map, () => { if (!run) setMap(false); else if (back()) return; else if (paused || end || failed) leave(toMap); else setPaused(true) })
   const soundPicker = <div className="maleta-sounds" role="group" aria-label="Sonido">{SOUNDS.map(s => <button key={s.id} type="button" aria-pressed={sound === s.id} onClick={() => setSound(s.id)}>{s.name}</button>)}</div>
-  const quiet = IPHONE && sound !== 'nada' && <small>¿No suena? Puede que el iPhone esté en silencio.</small>
+  const quiet = IPHONE && sound !== 'nada' && <small>¿No suena? Quita el modo silencio del iPhone.</small>
   // A double tap on JUGAR must not go through to the map.
   if (!run && map) return <div onPointerDownCapture={click} onClickCapture={e => { if (performance.now() - mapAt.current < 450) { e.preventDefault(); e.stopPropagation() } }}>{mode === 'bola' ? <ShotMap stars={shots} left={skips.bola} half={half} onBack={() => setMap(false)} onPick={i => start(i)}/> : mode === 'dia' ? <DayMap days={days} today={today()} onBack={() => setMap(false)} onPlay={() => start(0)}/> : <TourMap stars={stars} left={skips.gira} weeks={weeks} half={half} onBack={() => setMap(false)} onPick={i => start(i)}/>}</div>
   if (!run) {
@@ -342,8 +345,9 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     if (failed) return <><h1 className="is-name">NO SE VE LA MALETA</h1><p>El móvil se ha quedado sin sitio para dibujarla. Cierra alguna aplicación y vuelve a intentarlo. {safe ? 'Tu partida está guardada.' : ''}</p><button type="button" className="is-main" autoFocus onClick={redraw}>REINTENTAR</button></>
     if (help) return <><h1 className="is-name">CÓMO JUGAR</h1><div className="maleta-how"><Help only={mode}/></div><button type="button" className="is-main" autoFocus onClick={() => setHelp(false)}>ENTENDIDO</button></>
     if (intro) return <IntroCard mode={mode} i={gig} stars={mode === 'gira' ? stars[gig] ?? 0 : shots[gig]} icons={icons} go={go}/>
-    if (end) return <EndCard mode={mode} end={end} i={gig} count={count} share={shareRow} start={start} own={end.gig?.shut || end.shot?.shut ? { label: mode === 'gira' ? stars[0] ? 'IR A MI BOLO' : 'EMPIEZA TU GIRA' : shots[0] ? 'IR A MI NIVEL' : 'EMPIEZA TU CAMINO', go: () => { drop0(DARED); setDare(null); start(mode === 'gira' ? upcoming : nextShot(shots, skips.bola)) } } : undefined} skip={(end.gig ?? end.shot) && (end.gig ?? end.shot)!.tries >= TRIES ? later1 : undefined} free={rival && 'score' in rival && mode !== 'dia' ? dropDare : undefined} bridge={mode !== 'dia' && !daily ? bridge : undefined} repeats={mode === 'dia' || Boolean(rival)}/>
-    if (asking) return <><h1 className="is-name">¿EMPEZAR OTRA VEZ?</h1><p>La partida que llevas se pierde.</p><button type="button" className="is-main" autoFocus onClick={() => setAsking(false)}>NO, SIGO</button><button type="button" onClick={again}>SÍ, EMPEZAR</button></>
+    if (end && big) return <><img className="maleta-print" src={photo} alt="La foto de las seis: tu maleta tal como la has dejado" width="216" height="270"/><p>Mantén el dedo en la foto para guardarla.</p><a className="maleta-save" href={photo} download="la-maleta.jpg">GUARDAR FOTO</a><button type="button" className="is-main" autoFocus onClick={() => void share()}>{shared || 'ENVIAR EL ENLACE'}</button><button type="button" onClick={() => setBig(false)}>VOLVER</button></>
+    if (end) return <EndCard mode={mode} end={end} i={gig} count={count} share={shareRow} start={start} own={end.gig?.shut || end.shot?.shut ? { label: mode === 'gira' ? stars[0] ? 'IR A MI BOLO' : 'EMPIEZA TU GIRA' : shots[0] ? 'IR A MI NIVEL' : 'EMPIEZA TU CAMINO', go: () => { drop0(DARED); setDare(null); start(mode === 'gira' ? upcoming : nextShot(shots, skips.bola)) } } : undefined} skip={(end.gig ?? end.shot) && (end.gig ?? end.shot)!.tries >= TRIES ? leaveIt : undefined} free={rival && 'score' in rival && mode !== 'dia' ? dropDare : undefined} bridge={mode !== 'dia' && !daily ? bridge : undefined} repeats={mode === 'dia' || Boolean(rival)}/>
+    if (asking) return <><h1 className="is-name">¿EMPEZAR OTRA VEZ?</h1><p>{mode === 'gira' || mode === 'bola' ? 'La partida que llevas se pierde.' : 'Tus puntos cuentan, pero esta maleta se vacía.'}</p><button type="button" className="is-main" autoFocus onClick={() => setAsking(false)}>NO, SIGO</button><button type="button" onClick={again}>SÍ, EMPEZAR</button></>
     return <><h1 className={resumed ? 'is-name' : undefined}>{resumed ? 'TE ESTABA ESPERANDO' : 'EN PAUSA'}</h1>{resumed && <p>{mode === 'bola' ? `Nivel ${gig + 1}` : mode === 'gira' ? order.name : `${mode === 'dia' && dayRef.current !== today() ? 'Es la de ayer. ' : ''}${num(game.current?.score ?? 0)} puntos`}. La maleta sigue como la dejaste.</p>}<button type="button" className="is-main" autoFocus onClick={() => setPaused(false)}>SEGUIR</button><div className="maleta-pair"><button type="button" onClick={again}>REPETIR</button><button type="button" onClick={() => setHelp(true)}>CÓMO JUGAR</button></div>{soundPicker}{quiet}{!safe && <small>Este navegador no deja guardar: al cerrar se pierde lo que lleves.</small>}</>
   }
   return <section ref={root} className={`maleta${hud?.danger ? ' is-danger' : ''}${mode === 'gira' && hud?.phase === 'playing' && hud.left < 4 ? ' is-last' : ''}`} aria-label="Partida de LA MALETA" data-phase={hud?.phase ?? 'playing'} data-score={hud?.score ?? 0} onPointerDownCapture={click}>
@@ -358,6 +362,6 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     {flash > 0 && end && <i key={flash} className="maleta-flash" aria-hidden="true"/>}
     {over && <div className="maleta-over" role="dialog" aria-modal="true" aria-label={label} onKeyDown={e => keepTabInside(e, card.current)}
       // The tap that was meant for the last piece must not press what has just come up.
-      onClickCapture={e => { if (end && performance.now() - endedAt.current < 500) { endedAt.current = performance.now(); e.preventDefault(); e.stopPropagation() } }}><div ref={card}>{panel()}{!help && !asking && exit}</div></div>}
+      onClickCapture={e => { if (end && performance.now() - endedAt.current < 500) { endedAt.current = performance.now(); e.preventDefault(); e.stopPropagation() } }}><div ref={card}>{panel()}{!help && !asking && !big && exit}</div></div>}
   </section>
 }

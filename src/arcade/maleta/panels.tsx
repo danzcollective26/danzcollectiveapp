@@ -85,12 +85,14 @@ function WeekPass({ i, stars, half, onPick, now }: Pass & { now?: boolean }) {
     <span><small>{now ? 'EL BOLO DE LA SEMANA' : `SEMANA ${i + 1}`}</small><strong>{gig.name}</strong>{now && <em>{soft(gig.goals.map(say).join(' y '))}</em>}</span><Stars n={stars}/></button>
 }
 export function TourMap({ stars, left, weeks, half, onBack, onPick }: { stars: readonly number[]; /** Left for later. */ left: readonly number[]; /** Stars of the gigs of the week. */ weeks: readonly number[]; half: ReadonlySet<number>; onBack: () => void; onPick: (i: number) => void }) {
-  const total = sum(stars), upcoming = nextGig(stars, left), till = openTill(stars, left), [now, ...before] = useMemo(() => weeksOpen(new Date()), []), pass = (i: number): Pass => ({ i, stars: weeks[i], half: half.has(GIGS.length + i), onPick })
+  const total = sum(stars), upcoming = nextGig(stars, left), till = openTill(stars, left), [now, ...before] = useMemo(() => weeksOpen(new Date()), []), here = useRef<HTMLButtonElement>(null), pass = (i: number): Pass => ({ i, stars: weeks[i], half: half.has(GIGS.length + i), onPick })
+  // Only as far as needed: the gig of the week stays whole if both fit.
+  useEffect(() => { here.current?.focus({ preventScroll: true }); here.current?.scrollIntoView({ block: 'nearest' }) }, [])
   return <section className="maleta-lobby maleta-map" role="dialog" aria-modal="true" aria-label="LA GIRA" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onBack() } }}>
     <header><button type="button" aria-label="Volver" onClick={onBack}>←</button><h1>LA GIRA</h1><b aria-label={`${total} de ${GIGS.length * 3} estrellas`}><i/>{total}/{GIGS.length * 3}</b></header>
     <div className="maleta-scroll">
       <WeekPass {...pass(now)} now/>
-      <ol>{GIGS.map((g, i) => <li key={g.name}><button type="button" disabled={i > till} data-half={half.has(i) || undefined} data-big={g.big || undefined} data-next={i === upcoming && !stars[i] || undefined} autoFocus={i === upcoming} aria-label={i > till ? `Bolo ${i + 1}, cerrado` : `Bolo ${i + 1}: ${g.name}. ${label(stars[i], half.has(i))}`} onClick={() => onPick(i)}>
+      <ol>{GIGS.map((g, i) => <li key={g.name}><button type="button" disabled={i > till} data-half={half.has(i) || undefined} data-big={g.big || undefined} data-next={i === upcoming && !stars[i] || undefined} ref={i === upcoming ? here : undefined} aria-label={i > till ? `Bolo ${i + 1}, cerrado` : `Bolo ${i + 1}: ${g.name}. ${label(stars[i], half.has(i))}`} onClick={() => onPick(i)}>
         <strong>{i + 1}</strong><span>{i > till ? '···' : g.name}</span><Stars n={stars[i]}/>{!stars[i] && prizeOf(i) && <CaseIcon skin={prizeOf(i)!}/>}</button></li>)}</ol>
       {before.length > 0 && <><h2>DE OTRAS SEMANAS</h2><div className="maleta-weeks">{before.map(i => <WeekPass key={i} {...pass(i)}/>)}</div></>}
     </div>

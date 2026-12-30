@@ -3,12 +3,21 @@ const PREFIX = 'danz-shell-v1-'
 const CACHE = PREFIX + BUILD.version
 const allowed = new Set(BUILD.paths)
 
+/** A dare of LA MALETA: what it is and the mark to beat, nothing about anybody. */
+const DARE = /^[lohgb]\d{1,6}-[0-9a-z]{1,8}$/
+/** The short address of LA MALETA is a page that jumps to the game: without a connection the jump is made here. */
+function shortMaleta(url) {
+  if (!['/maleta', '/maleta/', '/maleta/index.html'].includes(url.pathname)) return null
+  const dare = url.searchParams.get('r') || ''
+  return `/?seccion=arcade&juego=la-maleta${DARE.test(dare) ? `&r=${dare}` : ''}`
+}
 function publicGameNavigation(url) {
   if (!['/', '/index.html', '/test', '/test/'].includes(url.pathname)) return false
   if (!url.search) return true
   const params = url.searchParams
   if (new Set(params.keys()).size !== [...params].length) return false
   if (params.get('seccion') !== 'arcade') return false
+  if (params.get('juego') === 'la-maleta' && DARE.test(params.get('r') || '')) params.delete('r')
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
   return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta', 'operacion-bafle'].includes(params.get('juego')))
 }
@@ -65,6 +74,11 @@ self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  const short = request.mode === 'navigate' && shortMaleta(url)
+  if (short) {
+    event.respondWith(fetch(request).catch(() => Response.redirect(new URL(short, self.location.origin), 302)))
+    return
+  }
   // Only explicit public game navigation can carry a query. Never callbacks,
   // passes, photo signatures, arbitrary parameters or duplicate parameters.
   if (url.search && (request.mode !== 'navigate' || !publicGameNavigation(url))) return
