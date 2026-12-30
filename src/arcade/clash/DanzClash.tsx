@@ -364,10 +364,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     if (screen !== 'fight') return
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) { if (pausedRef.current && !counting.current) resume(); else pause() } return }
-      if (!KEYS[e.code] || pausedRef.current) return
+      if (!KEYS[e.code] || (pausedRef.current && !counting.current)) return
       e.preventDefault(); keys.current.add(e.code); if (!e.repeat) skipIntroRef.current()
       const [owner, field] = KEYS[e.code]
-      if (field === 'a' || field === 'b' || field === 'c') latched.current[setupRef.current.mode === 'versus' ? owner : 0].add(field)
+      if (!counting.current && (field === 'a' || field === 'b' || field === 'c')) latched.current[setupRef.current.mode === 'versus' ? owner : 0].add(field)
     }
     const up = (e: KeyboardEvent) => { if (KEYS[e.code]) { e.preventDefault(); keys.current.delete(e.code) } }
     // A fight against a friend does not stop for a call or a turn of the phone: it only lets the buttons go.

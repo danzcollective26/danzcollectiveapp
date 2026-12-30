@@ -37,7 +37,7 @@ test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leav
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toBeVisible()
   await expect(fight.getByRole('button', { name: 'P2 GOLPE' })).toHaveCount(0)
   // The first lesson passes with a real hit, not with the button.
-  await expect(fight.getByRole('status')).toContainText('1/8')
+  await expect(fight.locator('.clash-trial')).toContainText('1/8')
   await page.keyboard.down('KeyD')
   await expect.poll(async () => { await page.keyboard.press('KeyF'); return hp(page, 1) }, { ...FIGHT_WAIT, intervals: [120] }).toBeLessThan(1)
   await page.keyboard.up('KeyD')

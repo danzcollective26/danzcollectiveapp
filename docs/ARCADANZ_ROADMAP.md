@@ -448,8 +448,13 @@ Sin publicar. No cambian las reglas de pelea ni `RULES`.
 - **Peso**: los cuerpos van comprimidos, de 450 a 592 KB cada uno (7 MB los doce con sus caras). En una pelea solo se cargan dos; la descarga para jugar sin conexión crece unos 7,5 MB. Si un cuerpo no llega, pelea el muñeco anterior.
 - **Público**: ocho personas inventadas y el DJ, esculpidos igual y fotografiados en poses de baile (`gente.mjs`, `crowd.mjs`). En la escena son láminas en una sola llamada de dibujo.
 - **Escenarios**: contorno de tinta, sombras violetas, ladrillo, baldosas, valla, carteles, estanterías, plantas y alfombra dibujados por código.
-- **Portada y carteles** se sacan de la escena real con `posters.mjs`. Repetirlo si cambian los muñecos o los sitios.
+- **Carteles de los modos** se sacan de la escena real con `posters.mjs`. Repetirlo si cambian los muñecos o los sitios.
 - **Pendiente**: visto bueno del parecido de los doce y fluidez en un teléfono físico.
+- **Tras probarlo el propietario (30/12, «funciona de puta madre»)**, cuatro cambios pedidos, sin publicar:
+  - Al entrar ya no sale el menú de pausa: cuenta 3, 2, 1. Antes, el cambio a pantalla completa o el giro del móvil contaban como salir. Girarlo a mitad de combate también repite la cuenta.
+  - JOYSTICK nuevo y puesto de serie: sale donde cae el pulgar, le sigue, mezcla direcciones y corre si se empuja a tope hacia delante. FLECHAS sigue en AJUSTES.
+  - NORMAL baja de 1 a 0,6 en la escala de la máquina y la escalera del ARCADE acaba en 0,9 en vez de 1,4; cada derrota seguida afloja un poco más. Un jugador simulado que pulsa casi al azar pasa de ganar el 36 % a cerca del 70 % en NORMAL. Sin medir con personas.
+  - Portada nueva (`portada/portada.mjs`): cartel con los retratos dibujados de los doce. La de los muñecos, rechazada («cutrísima»).
 
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 
