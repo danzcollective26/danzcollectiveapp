@@ -4,7 +4,7 @@ test.use({ hasTouch: true })
 // Deterministic clock scenarios exercise the offline practice loop. Real media
 // playback and its independent clock are verified in groove-music.spec.ts.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem('danz-groove-music-v1', 'practice'); if (!localStorage.getItem('danz-arcade-lobby-groove-v1')) localStorage.setItem('danz-arcade-lobby-groove-v1', 'cut'); localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done') })
+  await page.addInitScript(() => { localStorage.setItem('danz-groove-music-v1', 'practice'); if (!localStorage.getItem('danz-arcade-lobby-groove-v1')) localStorage.setItem('danz-arcade-lobby-groove-v1', 'cut') })
 })
 
 async function openGroove(page: Page, query = '') {
@@ -46,8 +46,8 @@ test('game selection opens Groove directly in full viewport, ready to play', asy
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
   await page.waitForTimeout(3200)
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
-  await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'scratch')
+  await selectReel(page,'Modo de Groove Ninja','RETRO')
+  await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'cut')
   await expect(page.locator('.gn-panel')).toHaveClass(/gn-immersive/)
   await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()
   await expect(page.locator('.gn-panel')).toHaveCount(0)
@@ -132,60 +132,6 @@ test('pause, tab hiding and exit freeze play; local record and sound choice surv
   await menuTab(page,'AJUSTES');await expect(page.locator('.arcade-console-menu').getByRole('button', { name: 'SONIDO OFF', exact: true })).toBeVisible();await menuTab(page,'JUGAR')
   await expect(page.locator('.gn-bottom')).toContainText('RÉCORD LOCAL 100')
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')
-})
-async function nextScratchPulse(page: Page) {
-  const target = Number(await page.locator('.gn-scratch').getAttribute('data-target'))
-  const elapsed = Number(await page.locator('.gn-panel').getAttribute('data-elapsed'))
-  await page.clock.runFor(Math.max(0, target - elapsed))
-}
-async function keyboardPhrase(page: Page) {
-  const count = Number(await page.locator('.gn-scratch').getAttribute('data-pattern')) === 1 ? 3 : 4
-  for (let i = 0; i < count; i++) {
-    const dir = await page.locator('.gn-scratch').getAttribute('data-dir')
-    await nextScratchPulse(page)
-    await page.keyboard.press(`Arrow${dir![0].toUpperCase()}${dir!.slice(1)}`)
-  }
-}
-const SWIPE = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const
-async function swipe(page: Page, dir: keyof typeof SWIPE) {
-  const rect = (await page.locator('.gn-board').boundingBox())!
-  const sx = rect.x + rect.width / 2, sy = rect.y + rect.height * .45, [dx, dy] = SWIPE[dir], d = rect.width * .16
-  await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx + dx * d, sy + dy * d, { steps: 3 }); await page.mouse.up()
-}
-test('scratch is a dance pad: early swipes wait, and swiping each arrow on its pulse completes the phrase', async ({ page }) => {
-  await openGroove(page)
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
-  await start(page)
-  for (const dir of ['left', 'right', 'up'] as const) await swipe(page, dir)
-  await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '0')
-  await expect(page.getByTestId('groove-score')).toHaveText('00000')
-  for (let i = 0; i < 4; i++) {
-    const dir = await page.locator('.gn-scratch').getAttribute('data-dir') as keyof typeof SWIPE
-    await nextScratchPulse(page)
-    await swipe(page, dir)
-    if (i < 3) await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', String(i + 1))
-  }
-  await expect(page.locator('.gn-scratch')).toHaveCount(0)
-  await expect(page.getByTestId('groove-score')).toHaveText('00700')
-  await expect(page.getByRole('status').filter({ hasText: 'FRASE COMPLETA' })).toBeVisible()
-})
-test('a wrong arrow does not advance, and a missed warm-up arrow costs no life', async ({ page }) => {
-  await openGroove(page)
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
-  await start(page); await keyboardPhrase(page); await page.clock.runFor(700)
-  await expect(page.locator('.gn-scratch')).toHaveAttribute('data-pattern', '1')
-  const dir = await page.locator('.gn-scratch').getAttribute('data-dir') as keyof typeof SWIPE
-  await nextScratchPulse(page)
-  await swipe(page, dir === 'up' ? 'down' : 'up')
-  await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '0')
-  await swipe(page, dir)
-  await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '1')
-  // Warm-up phrases keep a ±300 ms window, so the second arrow expires 800 ms after the first pulse.
-  // Score: first phrase 700 (4 arrows × 100 + bonus 300) plus the one arrow of this phrase (100).
-  await page.clock.runFor(1500)
-  await expect(page.getByTestId('groove-score')).toHaveText('00800')
-  await expect(page.getByRole('status').filter({ hasText: 'SE ESCAPÓ LA FLECHA' })).toBeVisible()
-  await expect(page.locator('.gn-board')).toHaveAttribute('aria-label', /5 vidas/)
 })
 test('weapons change during play without resetting score or time', async ({ page }) => {
   await openGroove(page); await start(page); await slice(page)
@@ -281,27 +227,6 @@ test('audio starts only from play, suspends on pause and closes when leaving the
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   await expect.poll(() => page.evaluate(() => (window as any).__grooveContexts[0]?.state)).toBe('closed')
 })
-test('changing modes starts the selected challenge and keeps each local record separate', async ({ page }) => {
-  await openGroove(page); await start(page); await slice(page)
-  await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
-  await page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'}).click()
-  await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
-  await page.clock.runFor(3000)
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
-  await expect(page.locator('.gn-bottom')).toContainText('RÉCORD LOCAL 0')
-  await start(page)
-  await expect(page.locator('.gn-vinyl')).toHaveCount(0)
-  await keyboardPhrase(page)
-  await expect(page.getByTestId('groove-score')).toHaveText('00700')
-  await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
-  await page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'}).click()
-  await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
-  await page.clock.runFor(3000)
-  await selectReel(page,'Modo de Groove Ninja','RETRO')
-  await expect(page.locator('.gn-bottom')).toContainText('RÉCORD LOCAL 100')
-  await expect(page.getByTestId('groove-score')).toHaveText('00000')
-})
-
 test('visual options pause the session, keep keyboard focus and persist softer effects', async ({ page }) => {
   await openGroove(page); await start(page); await slice(page)
   await page.getByRole('button', { name: 'AJUSTES', exact: true }).click()
@@ -466,26 +391,6 @@ test('cancelling a secondary pointer does not pause an active Groove cut', async
   }
 })
 
-test('first Scratch Session opens a guided practice that teaches swiping each way and on time', async ({ page }) => {
-  await page.addInitScript(() => localStorage.removeItem('danz-groove-scratch-tutorial-v2'))
-  await page.goto('/?seccion=arcade&juego=groove-ninja')
-  await selectReel(page,'Modo de Groove Ninja','SCRATCH')
-  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: /DESLIZA → A LA DERECHA/ })).toBeVisible()
-  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')
-  const deck = (await page.locator('.gn-tutorial-deck').boundingBox())!
-  const cx = deck.x + deck.width / 2, cy = deck.y + deck.height / 2, d = deck.width * .25
-  await page.mouse.move(cx - d / 2, cy); await page.mouse.down(); await page.mouse.move(cx + d / 2, cy, { steps: 4 }); await page.mouse.up()
-  await expect(page.getByRole('dialog', { name: /AHORA ↑ HACIA ARRIBA/ })).toBeVisible()
-  await page.mouse.move(cx, cy + d / 2); await page.mouse.down(); await page.mouse.move(cx, cy - d / 2, { steps: 4 }); await page.mouse.up()
-  await expect(page.getByRole('dialog', { name: /CUANDO LA FLECHA TOQUE LA MARCA/ })).toBeVisible()
-  await page.getByRole('button', { name: 'SALTAR PRÁCTICA', exact: true }).click()
-  await expect(page.locator('.gn-tutorial')).toHaveCount(0)
-  expect(await page.evaluate(() => localStorage.getItem('danz-groove-scratch-tutorial-v2'))).toBe('done')
-  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
-  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing')
-  await expect(page.locator('.gn-scratch')).toContainText('CALENTAMIENTO')
-})
 test('Vinyl Cut draws its records in 3D (WebGL) when it can, otherwise keeps the SVG records, and cuts still score', async ({ page }) => {
   // ?groove3d=1 asks for the 3D layer even on software WebGL. Where the browser cannot build it (no or limited
   // WebGL, as on some CI machines) the game must fall back to the Blender SVG records without breaking play.

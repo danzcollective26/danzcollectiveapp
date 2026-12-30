@@ -1,0 +1,5 @@
+/* SCRATCH: el DROP es la galleta del propio disco, siempre en el centro. */
+.gv.gv-scratch .gv-drop{left:50%;right:auto;width:92px;height:92px;margin:0 0 0 -46px;bottom:max(10px,env(safe-area-inset-bottom))}
+.gv-scratch .gv-banner[data-big=true]{top:21%}
+.gv-scratch .gv-pops small{font-size:17px}
+@media(orientation:landscape) and (max-height:560px){.gv.gv-scratch .gv-drop{width:76px;height:76px;margin-left:-38px;bottom:6px}.gv-scratch .gv-banner[data-big=true]{top:20%}}

@@ -255,6 +255,7 @@ test('with the keyboard, Space on a defense opens its sheet', async ({ page }) =
   await expect(page.locator('.drop-sheet')).toBeVisible(); await expect(page.locator('.drop-game')).toHaveAttribute('data-phase', 'wave')
 })
 
+// One test per screen: twelve sheets over a software-drawn 3D board already fill a slow machine's minute.
 for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 844, height: 390 }]) test(`the sheet never hides the defense it is about at ${size.width}x${size.height}`, async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize(size)
@@ -309,4 +310,14 @@ test('the night has music, the defenses are heard, pausing silences it and each 
   await expect.poll(made, { timeout: 10_000 }).toBeGreaterThan(before + 12)
   await page.getByRole('button', { name: 'Silenciar', exact: true }).click()
   const muted = await made(); await page.waitForTimeout(1500); expect(await made()).toBe(muted)
+})
+
+test('calling a wave on top of another says what it costs, and wave 8 turns the lights out', async ({ page }) => {
+  await openNight(page, { wave: 7 })
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  const game = page.locator('.drop-game'), call = page.getByRole('button', { name: /^Llamar ya la siguiente oleada: más \d+ de caja, pero vienen un \d+ % más duros/ })
+  await expect(page.locator('.drop-preview')).toHaveAttribute('aria-label', /APAGÓN/); await expect(call).toContainText('CON PRISA ×1')
+  await expect(game).not.toHaveClass(/is-dark/)
+  await call.click()
+  await expect(game).toHaveAttribute('data-wave', '8'); await expect(game).toHaveClass(/is-dark/); await expect(page.locator('.drop-message')).toContainText('vienen con prisa')
 })

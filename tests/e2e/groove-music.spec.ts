@@ -32,7 +32,6 @@ async function open(page: Page, fixture = true) {
   await installMockSession(page)
   await useMediaFixture(page, fixture)
   await page.addInitScript(() => {
-    localStorage.setItem('danz-groove-scratch-tutorial-v2', 'done')
     localStorage.setItem('danz-yeppo-welcome-v1', 'done')
     sessionStorage.setItem('danz-yeppo-visit-peek-v1', 'done')
     Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unavailable', 'NotSupportedError'))
@@ -78,31 +77,12 @@ test('song media starts after play, clocks real cuts, mutes without resetting, p
   await expect(page.locator('.gn-music-audio')).toHaveCount(0)
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
 })
-test('WTHIMH selection persists and decoded media clocks the first Scratch gesture at 127 BPM', async ({ page }, testInfo) => {
+test('WTHIMH selection persists and going back to ENSAYO starts a clean session', async ({ page }, testInfo) => {
   await open(page)
   await menuTab(page, 'AJUSTES'); await selectReel(page, 'Música de Groove', 'WTHIMH')
   await page.reload()
   await expect(page.locator('.gn-track-name')).toHaveAttribute('data-track', 'wthimh')
-  await selectReel(page, 'Modo de Groove Ninja', 'SCRATCH')
   await realPlayback(page)
-  await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '0')
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const end = performance.now() + 2000
-    const tick = () => {
-      const scratch = document.querySelector('.gn-scratch'), panel = document.querySelector('.gn-panel')!
-      // If the phrase expired between frames, fail now with a clear reason instead of hanging until the test timeout.
-      if (!scratch) { reject(new Error(`The Scratch phrase expired before its first pulse (elapsed ${panel.getAttribute('data-elapsed')})`)); return }
-      const time = Number(panel.getAttribute('data-elapsed')), target = Number(scratch.getAttribute('data-target'))
-      if (time >= target - 20 && time <= target + 90) {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: ({ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' } as Record<string, string>)[scratch.getAttribute('data-dir') ?? 'left'], bubbles: true }))
-        resolve(); return
-      }
-      if (performance.now() >= end) { reject(new Error('The first music pulse did not arrive')); return }
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  }))
-  await expect(page.locator('.gn-scratch')).toHaveAttribute('data-turns', '1')
   await page.getByRole('button', { name: 'PAUSAR ↗', exact: true }).click()
   await page.locator('.gn-actions').getByRole('button', { name: 'AJUSTES', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'TU CABINA.' })).toBeVisible()
@@ -177,4 +157,12 @@ test('the 3D night plays the chosen song, pauses it and drops it on sign-out', a
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused), { timeout: 10_000 }).toBe(false)
   await switchMockSession(page, null)
   await expect(audio).not.toHaveAttribute('src', /mp3/); await expect(page.getByRole('dialog', { name: 'Pausa', exact: true })).toBeVisible()
+})
+test('SCRATCH follows the DANZ song: it starts with the game and stops with the pause', async ({ page }) => {
+  await open(page); await selectReel(page, 'Modo de Groove Ninja', 'SCRATCH')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  const audio = page.locator('.gv-scratch audio'), at = () => audio.evaluate((a: HTMLAudioElement) => a.currentTime)
+  await expect.poll(at, { timeout: 20_000 }).toBeGreaterThan(.5)
+  await page.keyboard.press('Escape'); await expect(page.getByRole('dialog', { name: 'Pausa', exact: true })).toBeVisible()
+  const stopped = await at(); await page.waitForTimeout(400); expect(await at()).toBe(stopped)
 })
