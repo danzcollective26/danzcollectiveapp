@@ -163,7 +163,7 @@ test('«Retos de hoy» shows what is done and opens each game on its daily chall
   await expect(page.getByRole('button', { name: /RETO DE HOY/ })).toBeVisible()
   await page.goto('/?seccion=arcade')
   await block.getByRole('button', { name: /^Merendola/ }).click()
-  await expect(page.frameLocator('.merendola-game iframe').locator('#mon')).toContainText(/hoy/i, { timeout: 30_000 })
+  await expect(page.frameLocator('.merendola-game iframe').getByText('EL DE HOY').first()).toBeVisible({ timeout: 30_000 })
   // Leaving forgets the challenge: next time the game opens as usual.
   await page.goto('/?seccion=arcade&juego=seis&reto=hoy')
   await expect(lobby).toContainText('EL DE HOY')
