@@ -89,7 +89,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const table = useRef<Table | null>(null), builtWith = useRef('')
   const controls = useRef<TableControls & { taps: { left: number; right: number } }>({ left: false, right: false, plunger: 0, tilted: false, taps: { left: 0, right: 0 } })
   const chargeStart = useRef<number | null>(null), releaseFingers = useRef(() => {}), syncFingers = useRef(() => {})
-  const counting = useRef(false), heldKeys = useRef(new Set<'left' | 'right'>()), launchedAt = useRef(-1e9), guideAgain = useRef(false)
+  const counting = useRef(false), heldKeys = useRef(new Set<'left' | 'right'>()), launchedAt = useRef(-1e9), touchedAt = useRef(-1e9), guideAgain = useRef(false)
   const running = isLive(game), choosing = !tableId && !running
 
   // ---- What is kept: record, challenge of the week and progress. Written on every ball and whenever the app is left.
@@ -166,7 +166,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
             mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level, boss: bossLeft(s, now), bossMax: s.bossMax, shots: shotLights(s, now),
           }
         },
-        onExtraDrain: () => { audio.current?.drain(); commit(drainExtra(state.current)) },
+        onExtraDrain: () => { audio.current?.drain(); commit(drainExtra(state.current, clock.current)) },
         use3d: !flat && params().get('vista') !== '2d',
         on3dFail: () => { table.current?.destroy(); table.current = null; setFlat(true) },
         onContextLost: () => { setLost(true); if (isLive(state.current)) setPaused(true) },
@@ -253,8 +253,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   }, [game.phase, game.shootAgain, paused]) // eslint-disable-line react-hooks/exhaustive-deps
   const doNudge = (dx: number) => { if (pausedRef.current || state.current.phase !== 'playing') return; const next = nudge(state.current, clock.current); audio.current?.nudge(); buzz(20); commit(next); if (next.phase === 'playing') table.current?.nudge(dx) }
 
-  /** Letting go of LANZAR near its edge also clicks the button that takes its place: that click is not a push. */
-  const clickNudge = (dx: number) => { if (performance.now() - launchedAt.current > 400) doNudge(dx) }
+  /** Letting go of LANZAR near its edge also clicks the button that takes its place: that click is not a push. Nor is the one a phone sends after a touch that already counted. */
+  const clickNudge = (dx: number) => { if (performance.now() - Math.max(launchedAt.current, touchedAt.current) > 700) doNudge(dx) }
 
   useEffect(() => {
     const keys: Record<string, 'left' | 'right'> = { z: 'left', arrowleft: 'left', m: 'right', arrowright: 'right' }
@@ -303,7 +303,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       for (const t of Array.from(e.changedTouches)) {
         // A push of the table answers on contact, like the flippers; preventDefault keeps the later click from repeating it.
         const push = (t.target as HTMLElement | null)?.closest?.('[data-nudge]') as HTMLElement | null
-        if (push) { doNudge(Number(push.dataset.nudge)); handled = true; continue }
+        if (push) { touchedAt.current = performance.now(); doNudge(Number(push.dataset.nudge)); handled = true; continue }
         const side = sideOf(t.target, t.clientX); if (!side) continue
         fingers.set(t.identifier, side); handled = true
         // If the button disappears under the finger, its end only reaches the button itself.
@@ -471,10 +471,9 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       <button type="button" className="pinball-play" disabled={lost} onClick={resume}>SEGUIR LA SESIÓN</button>
       {def.missions.length > 0 && <ul className="pinball-missions" aria-label="Misiones">{def.missions.map((m, i) => <li key={m.label} data-done={game.missionsDone[i] || undefined}>{m.label}</li>)}</ul>}
       {weekCard(def)}
-      <NightLine night={night}/>
       <details className="pinball-more"><summary>Ajustes</summary><SettingsPanel value={settings} onChange={changeSettings} onGuide={() => { setGuideSeen(false); guideAgain.current = true }}/></details>
       <button type="button" className="pinball-back" onClick={askToLeave}>{leaving ? 'SÍ, TERMINAR LA PARTIDA Y SALIR' : 'SALIR AL MENÚ'}</button>
-      {leaving && <small role="status">Se guarda tu puntuación, pero la partida acaba aquí.</small>}
+      {leaving && <small role="status">Tu récord se guarda en este móvil, pero la partida acaba aquí.</small>}
     </Sheet>}
     {tableId && game.phase === 'over' && ended && <EndSheet onAgain={() => begin(def)} onOpen={t => playTable(t)} onExit={toTables} info={{
       def, score: game.score, before: before.current, challenge: challenge?.table === def.id ? challenge.score : null,

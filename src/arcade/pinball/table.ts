@@ -123,6 +123,9 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       // (The prototype's guides started at the outer wall and closed the outlanes into a pocket where the ball got stuck.)
       for (const [x1, y1, x2, y2] of INLANE_GUIDES) wall(x1, y1, x2, y2)
       wall(40, 456, 40, 516, 'inlane-wall', 4); wall(286, 456, 286, 516, 'inlane-wall', 4)
+      // Rounded ends: on a flat one the ball could stand still.
+      const tip = (x: number, y: number) => m.add.circle(x, y, 3, { isStatic: true, label: 'wall', friction: 0 })
+      tip(40, 456); tip(286, 456); for (const l of [SL.left, SL.right]) if (l) tip(l.x, l.top)
       // Level 1 closes both outlanes with return guides; higher levels open them (see LEVELS in scoring.ts).
       if (L.boss) this.boss = m.add.circle(L.boss.x, 2000, L.boss.r, { isStatic: true, label: 'boss', restitution: 0.6 })
       for (const [x1, y1, x2, y2] of LANE_STUBS) wall(x1, y1, x2, y2)
@@ -202,7 +205,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     }
     /** Matter's own circle is a ten-sided coin that turns: the same shot came off up to 26° apart. Forty sides that never turn act as a ball. */
     newBall(x: number, y: number) {
-      const b = this.matter.add.polygon(x, y, 40, BALL_R, { label: 'ball', restitution: 0, friction: 0.002, frictionAir: 0.0006, density: 0.004 })
+      const b = this.matter.add.polygon(x, y, 40, BALL_R, { label: 'ball', restitution: 0, friction: 0, frictionStatic: 0, frictionAir: 0.0006, density: 0.004 })
       this.matter.body.setInertia(b, Infinity); return b
     }
     get allBalls() { return [this.ball, ...this.extras] }
@@ -415,9 +418,17 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         if ((x > 322 && y > 560) || this.held?.ball === ball || this.riders.some(r => r.ball === ball) || !was || was.cradled !== cradled || Math.hypot(x - was.x, y - was.y) > 1.5) { this.still.set(ball, { x, y, since: now, told: false, cradled }); continue }
         const quiet = now - was.since
         if (cradled && quiet > 12_000 && !was.told) { was.told = true; hooks.onHeldLong?.() }
-        if (quiet > (cradled ? 15_000 : 3000)) { this.matter.body.setVelocity(ball, { x: x < 180 ? 2.5 : -2.5, y: -4 }); this.still.delete(ball) }
+        if (quiet > (cradled ? 15_000 : 3000)) {
+          // Never the same push twice in a place that gives the ball back; the third time it returns to the plunger lane.
+          const last = this.pushed, again = last && Math.hypot(x - last.x, y - last.y) < 15 && now - last.at < 20_000 ? last.n + 1 : 1
+          this.pushed = { x, y, at: now, n: again }; this.still.delete(ball)
+          if (again > 2) { this.pushed = null; this.matter.body.setPosition(ball, { x: 337, y: 608 }); this.matter.body.setVelocity(ball, { x: 0, y: 0 }) }
+          else this.matter.body.setVelocity(ball, { x: (x < 180 ? 1 : -1) * (again > 1 ? -3.5 : 2.5), y: -4 })
+        }
       }
     }
+    /** The last automatic push. */
+    pushed: { x: number; y: number; at: number; n: number } | null = null
     /** Where to draw a ball: between its last two physics steps, so it moves evenly at any frame rate. */
     drawn(b: MatterJS.BodyType) {
       const k = 1 - this.acc / SUB_MS, q = (b as unknown as { positionPrev: { x: number; y: number } }).positionPrev, dx = b.position.x - q.x, dy = b.position.y - q.y
@@ -433,7 +444,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     reset() {
       for (const e of this.extras) this.matter.world.remove(e)
       this.extras = []; this.held = null; this.riders = []; this.ball.collisionFilter.mask = 0xffffffff
-      this.down.fill(false); this.cooldown.clear(); this.flash.clear(); this.still.clear(); this.gone.clear(); this.laneRestAt = 0; this.levelAt = -1e9; this.moverT = this.bossT = 0
+      this.down.fill(false); this.cooldown.clear(); this.flash.clear(); this.still.clear(); this.pushed = null; this.gone.clear(); this.laneRestAt = 0; this.levelAt = -1e9; this.moverT = this.bossT = 0
       this.kickAt = [-1e9, -1e9]; this.setLevel(hooks.view().level); this.levelAt = -1e9; this.placeInLane()
     }
     camY = 0

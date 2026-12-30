@@ -103,3 +103,22 @@ test('steel ball: walls give it back, a held ball rolls off the bat, a weak shot
   })
   expect(seen.back).toBeGreaterThan(3); expect(seen).toMatchObject({ held: true, rolled: true, weak: false, strong: true })
 })
+
+test('in the real game a multiball gives lost balls back for ten seconds, and one touch is one push', async ({ page }) => {
+  await openTable(page, 'antro')
+  await page.keyboard.down(' '); await page.waitForTimeout(500); await page.keyboard.up(' ')
+  await expect(page.locator('.pinball-game')).toHaveAttribute('data-phase', 'playing')
+  const balls = await page.evaluate(() => {
+    const s = (window as Dev).__pinball!(), h = (window as Dev).__pinballHooks
+    s.game.loop.sleep(); h.onDrain = () => {}
+    for (let lock = 0; lock < 2; lock++) { for (const i of [0, 1, 2]) h.onHit('jko', i); h.onHit('saucer', 0) }
+    const lose = () => { s.update(0, 16.7); s.matter.body.setPosition(s.extras[0], { x: 163, y: 700 }); s.update(0, 16.7); return h.view().extraBalls }
+    const early = lose(); h.onTick(10_000); return { early, late: lose() }
+  })
+  expect(balls).toEqual({ early: 2, late: 1 })
+  await page.locator('[data-nudge="2.5"]').evaluate(b => {
+    const touch = new Touch({ identifier: 5, target: b, clientX: 1, clientY: 1 })
+    b.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: false, touches: [touch], changedTouches: [touch] })); (b as HTMLElement).click()
+  })
+  await expect(page.locator('.pinball-nudge small')).toHaveText('2 antes del TILT')
+})

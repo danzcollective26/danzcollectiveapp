@@ -78,8 +78,8 @@ test('the second set of letters starts a three-ball multiball with double points
   for (let set = 0; set < 2; set++) for (const i of [0, 1, 2]) s = hit(s, 'jko', set * 100 + i, i)
   assert.equal(s.extraBalls, 2); assert.match(s.message, /MULTIBALL/)
   const before = s.score; s = hit(s, 'sling', 1000); assert.equal(s.score - before, 110 * 2 * 1.25, 'double points (the two sets also reached level 2: +25 %)')
-  s = drainExtra(s); s = drainExtra(s); assert.equal(s.extraBalls, 0); assert.equal(s.ball, 1, 'extra drains never cost a ball')
-  assert.equal(drainExtra(s), s)
+  s = drainExtra(s, 60_000); s = drainExtra(s, 60_000); assert.equal(s.extraBalls, 0); assert.equal(s.ball, 1, 'extra drains never cost a ball')
+  assert.equal(drainExtra(s, 60_000), s)
 })
 
 test('levels rise with progress: faster game, shorter ball save, side lanes open, more points', async () => {
@@ -276,7 +276,7 @@ test('every text of the display fits in its 128 dots, on every table', async () 
     const t = tableById(id); let now = 0, s = readyBall(createPinball(0, t.text, t.layout.drops.count, t.missions, t.tier, t.layout.boss?.hits))
     for (let i = 0; i < 900 && s.phase !== 'over'; i++) {
       now += 400; const was = s.events
-      s = s.phase === 'launch' ? launch(s, now) : rnd(150) === 0 ? (s.extraBalls ? drainExtra(s) : drain(s, now)) : rnd(200) === 0 ? nudge(nudge(nudge(nudge(s, now), now), now), now) : hit(s, kinds[rnd(kinds.length)], now, rnd(3))
+      s = s.phase === 'launch' ? launch(s, now) : rnd(150) === 0 ? (s.extraBalls ? drainExtra(s, now) : drain(s, now)) : rnd(200) === 0 ? nudge(nudge(nudge(nudge(s, now), now), now), now) : hit(s, kinds[rnd(kinds.length)], now, rnd(3))
       if (s.events !== was) for (const e of s.events) { seen.add(e.event); assert.ok(dmdWidth(e.big, 2) <= 128, `${id}: ${e.big}`); assert.ok(dmdWidth(e.line) <= 128, `${id}: ${e.line}`) }
       const d = displayLines(s, now); assert.ok(dmdWidth(d.top) <= 128 && dmdWidth(d.bottom) <= 128, `${id}: ${d.top} / ${d.bottom}`)
     }

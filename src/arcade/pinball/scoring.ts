@@ -356,7 +356,7 @@ export function drain(prev: PinballState, now: number): PinballState {
 }
 
 /** One ball of a multiball drained while others are still in play: no bonus, the session goes on. In the first seconds it comes back. */
-export function drainExtra(prev: PinballState, now = Infinity): PinballState {
+export function drainExtra(prev: PinballState, now: number): PinballState {
   if (prev.extraBalls <= 0) return prev
   if (prev.phase === 'playing' && now < prev.multiSaveUntil) return { ...prev, message: 'Bola salvada: vuelve al multiball.', events: [{ event: 'saved', big: 'SALVADA', line: 'SIGUEN LAS TRES', text: 'Bola salvada: vuelve al multiball.' }] }
   const extraBalls = prev.extraBalls - 1
