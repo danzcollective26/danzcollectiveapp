@@ -212,14 +212,17 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     list.forEach(([x, y, z, sx, sy, sz, turn = 0], i) => { m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(sx, sy, sz)); o.setMatrixAt(i, m) })
     o.castShadow = !glowing; room.add(o); return o
   }
+  let neon: THREE.Mesh | null = null
+  /** The sign stands above the board: on a short screen it would end up under the score. */
+  const neonFits = () => { if (!neon) return; const top = new THREE.Vector3(0, neon.position.y + .8, neon.position.z).project(camera); neon.visible = (1 - top.y) / 2 * H > insets.top }
   const sign = (text: string, color: string, wide: number, at: [number, number, number]) => {
     const t = own(paint(512, 128, c => { c.font = "400 92px 'Jack Anton',Impact,sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = color; c.shadowBlur = 26; c.lineWidth = 5; c.strokeStyle = color; c.strokeText(text, 256, 68, 480); c.fillStyle = '#fff'; c.fillText(text, 256, 68, 480) }))
-    const o = mesh(geo.plane, own(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })), wide, wide / 4, 1, ...at, room, false); o.rotation.x = -.35; o.renderOrder = 6; return o
+    const o = mesh(geo.plane, own(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })), wide, wide / 4, 1, ...at, room, false); o.rotation.x = -.35; o.renderOrder = 6; neon = o; return o
   }
   /** Every room is somewhere else: what stands on the cases and what there is around the board. */
   function place(g: View) {
     const where = ROOMS[g.room].place, back = -h / 2 - 1.2, y = g.board ? .46 : WALL_HEIGHT[where], walls = g.board ? [] : g.walls, wide = Array.from({ length: w + 1 }, (_, i) => i - w / 2)
-    ;(scene.background as THREE.Color).setHex(NIGHT[where])
+    neon = null; (scene.background as THREE.Color).setHex(NIGHT[where])
     const spots = walls.map((p, i) => ({ x: X(p.x), z: Z(p.y), a: hash(i + 1), b: hash(i + 77), i }))
     if (where === 'prueba') { many(geo.rod, 0x9b94b5, spots.filter(s => s.a > .5).map(s => [s.x, y + .42, s.z, .035, .84, .035])); many(geo.ball, 0x2b2440, spots.filter(s => s.a > .5).map(s => [s.x, y + .88, s.z, .13, .16, .13])) }
     else if (where === 'barra') {
@@ -459,7 +462,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       if (box[1] - box[0] > freeW || box[3] - box[2] > freeH) low = distance; else high = distance
     }
     const cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, wantX = (insets.left - insets.right) / W, wantY = (insets.bottom - insets.top) / H
-    camera.setViewOffset(W, H, (cx - wantX) * W / 2, -(cy - wantY) * H / 2, W, H); rest.copy(camera.position)
+    camera.setViewOffset(W, H, (cx - wantX) * W / 2, -(cy - wantY) * H / 2, W, H); rest.copy(camera.position); camera.updateMatrixWorld(); neonFits()
   }
 
   function setTech(v: ReturnType<typeof technician>, t: Tech, now: number, dt: number, g: Fuga) {
