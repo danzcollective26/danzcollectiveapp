@@ -4,6 +4,8 @@ import { test } from 'node:test'
 import { createClash, stepClash, NO_INPUT, type Fighter } from '../src/arcade/clash/engine.ts'
 import { createCpu, cpuInput } from '../src/arcade/clash/ai.ts'
 import { FIGHTER_IDS } from '../src/arcade/clash/fighters.ts'
+import { DROP, RIGS, STYLE, Steps, hurtOf, react, rigFor, rigName } from '../src/arcade/clash/rig3d.ts'
+import { FIGHTERS } from '../src/arcade/clash/fighters.ts'
 import { POSES, TILE, bend, fighterMotion, motionArt } from '../src/arcade/clash/motion.ts'
 
 const fighter = (patch: Partial<Fighter>): Fighter => ({ ...createClash({ p1: 'chicharro', p2: 'roncero' }).fighters[0], ...patch })
@@ -42,4 +44,34 @@ test('the bend stays finite and close to the drawing through a whole match', () 
       for (const [u, v] of [[0, 0], [150, 200], [-80, 10], [0, 248]]) { const [x, y] = bend(u, v, m); assert.ok(Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) < 420 && y > -130 && y < 420, `${f.state} ${f.move} ${x} ${y}`) }
     }
   }
+})
+
+test('the foot on the floor stays where it is while walking, whatever the speed', () => {
+  for (const id of FIGHTER_IDS) for (const speed of [FIGHTERS[id].walk, -FIGHTERS[id].backWalk]) {
+    const steps = new Steps(), { ax, bx } = STYLE[id].guard; let x = 0, before: number[] | null = null, was = [0, 0], dragged = 0, wide = 0, lifted = [0, 0]
+    for (let i = 0; i < 300; i++) {
+      x += speed; const { at, up } = steps.move([x + ax, x + bx], speed, 1)
+      if (before) for (const n of [0, 1]) if (up[n] < 0.01 && was[n] < 0.01) dragged += Math.abs(at[n] - before[n]); else lifted[n]++
+      before = [...at]; was = up; wide = Math.max(wide, Math.abs(at[0] - at[1]))
+    }
+    assert.ok(dragged < Math.abs(x) * 0.02, `${id} ${speed} drags ${dragged.toFixed(0)} of ${x.toFixed(0)}`)
+    assert.ok(lifted[0] > 60 && lifted[1] > 60, `${id} uses both feet`); assert.ok(wide < ax - bx + 70, `${id} ${speed} opens ${wide.toFixed(0)}`)
+  }
+})
+
+test('every kind of blow is taken in its own way, and a throw ends flat on the back', () => {
+  const foe = (move: Fighter['move'], def: Fighter['def'] = 'chicharro') => fighter({ def, state: 'attack', move, frame: 12, contact: 'hit', contactAge: 20 }), hit = (more: Partial<Fighter> = {}) => fighter({ state: 'hitstun', stun: 12, frame: 3, combo: 1, ...more })
+  const poses = [foe('jab'), foe('low'), foe('heavy', 'leonidas'), foe('heavy', 'cosanostra'), foe('special', 'leonidas')].map(f => JSON.stringify(rigFor(hit(), fighterMotion(hit(), 0), f)))
+  assert.equal(new Set(poses).size, 5); assert.equal(hurtOf(hit(), null), 'shock')
+  const falling = hit({ y: 4, vy: -11 }), end = react(falling, fighterMotion(falling, 0), foe('throw')).rot
+  assert.equal(Math.round(((end % 360) + 360) % 360), 272)
+  const lie = (down: number) => { const f = fighter({ state: 'knockdown', frame: down }); return rigName(f, fighterMotion(f, 0), { hurt: 'head', down }) }
+  assert.deepEqual([lie(2), lie(12), lie(20)], ['crash', 'slump', 'lie'])
+})
+
+test('each fighter opens and closes a DROP in their own way', () => {
+  const at = (def: Fighter['def'], frame: number) => { const f = fighter({ def, state: 'attack', move: 'super', frame }); return rigFor(f, fighterMotion(f, 0)) }
+  const all = FIGHTER_IDS.flatMap(id => { const { startup, active } = FIGHTERS[id].moves.super; return [at(id, 1), at(id, startup + active)] })
+  assert.equal(new Set(all.map(r => JSON.stringify(r))).size, 24)
+  for (const id of FIGHTER_IDS) { assert.equal(at(id, 1), DROP[id].enter); assert.notEqual(DROP[id].finish, RIGS.cross) }
 })

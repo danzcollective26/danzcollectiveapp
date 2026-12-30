@@ -146,6 +146,42 @@ Abrir `/test` → DANZ CLASH. Personajes provisionales (siluetas con iniciales).
 - [ ] La base techno acompaña y no cansa; SONIDO la apaga.
 - [ ] Dos personas en el mismo móvil: flechas y joystick por separado.
 
+Bloque 1 (28/12, vista previa del PR):
+
+- [ ] El sonido se oye fuerte y claro por el altavoz del móvil, sin petar con volumen alto.
+- [ ] La vibración acompaña (Android) y se apaga en AJUSTES.
+- [ ] Deslizar el pulgar entre GOLPE y ESPECIAL no deja golpes sin salir.
+- [ ] AJUSTES en la pausa: cambiar tamaño, lado y transparencia se nota al volver, con cuenta atrás de 3.
+- [ ] Girar el móvil al empezar no abre la pausa.
+- [ ] Con `&medir=1` al final de la dirección, los FPS se quedan cerca de 60 en LA NOCHE.
+- [ ] ONLINE entre dos móviles con la misma versión: la pelea va igual en los dos.
+
+Bloque 2 (28/12, vista previa del PR):
+
+- [ ] Primera vez (ventana de incógnito): la clase se entiende sin explicaciones y dura cerca de un minuto.
+- [ ] El ARCADE sube de dificultad sin saltos; tras dos derrotas aparece QUE AFLOJE UN POCO.
+- [ ] Tras bloquear un golpe fuerte da tiempo a responder.
+- [ ] En el suelo, un toque atrás rueda y un toque abajo espera, sin que salga por accidente.
+- [ ] GOLPES en la pausa se lee entero en horizontal y en vertical.
+
+Bloque 3 (28/12, vista previa del PR):
+
+- [ ] Se distingue a los 12 por la silueta y la forma de pegar, y se parecen a su persona.
+- [ ] La regla de cada luchador se entiende en el menú y se nota peleando.
+- [ ] La presentación se salta con un toque y las frases de las seis parejas rivales se leen.
+- [ ] El segundo salto de LUISMÍSIL y la carrera de ALPIXEL salen con el dedo.
+- [ ] OPERACIÓN BAFLE se ve igual que antes.
+
+Bloque 4 (28/12, vista previa del PR):
+
+- [ ] COMPARTIR tras ganar abre el menú del teléfono con la imagen y el enlace, y llega bien a WhatsApp e Instagram.
+- [ ] El enlace recibido en otro móvil enseña el K.O. y TE TOCA CONTRA… empieza la pelea.
+- [ ] PANTALLA GRANDE en un ordenador o una tele con dos mandos: entrar, elegir, pelear y que el ganador se quede.
+- [ ] La pantalla no se apaga en una hora de PANTALLA GRANDE y el equipo no se calienta.
+- [ ] Los doce luchadores nuevos se parecen a cada persona y van fluidos, también con capa, melena y hacha (`&medir=1` enseña los FPS).
+- [ ] El público y los tres escenarios se ven bien y no distraen de la pelea.
+- [ ] La pelea empieza sin esperas largas con datos móviles (cada luchador pesa unos 0,5 MB).
+
 ## Build de integración 07–10/12 — DANZ PINBALL (mesa 1) y TEKNO K.O.
 
 **Enlace:** https://danzcollectiveapp-git-integration-64ce07-danzcollectiveapp-5608.vercel.app/test

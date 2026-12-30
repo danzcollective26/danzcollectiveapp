@@ -5,7 +5,7 @@
  * requestAnimationFrame.
  */
 import Phaser from 'phaser'
-import { BEAT_FRAMES, STAGE, defOf, type ClashState, type Fighter, type PlayerId } from './engine'
+import { BEAT_FRAMES, STAGE, defOf, risen, type ClashState, type Fighter, type PlayerId } from './engine'
 import { fighterArt } from './fighters'
 import { drawShot, moveFx, superFx } from './fx'
 import { POSES, TILE, bend, fighterMotion, motionArt, type Motion } from './motion'
@@ -34,7 +34,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
     if (retro) ratio = RETRO_LINES / (parent.clientHeight || 540)
     return [Math.max(1, Math.round((parent.clientWidth || 960) * ratio)), Math.max(1, Math.round((parent.clientHeight || 540) * ratio))] as const
   }
-  const stageName = hooks.stage === 'estudio' ? 'estudio' : 'pista'
+  const stageName = hooks.stage ?? 'pista'
 
   class ClashScene extends Phaser.Scene {
     layers: { image: Phaser.GameObjects.Image; layer: Layer }[] = []
@@ -143,10 +143,10 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
 
     update() {
       if (disposed) return
-      const took = show.advance()
+      const took = show.advance(this.game.loop.now)
       // Going under the screen's own pixels blurs the picture, so only a really slow device gets there.
-      if (!retro && ratio > 0.6 && show.struggling(took, ratio > 1 ? 25 : 40)) { ratio = ratio > 1.4 ? 1.4 : ratio > 1 ? 1 : 0.6; fit() }
-      this.draw(hooks.read(), hooks.paused() ? 0 : Math.min(3, took / STEP))
+      if (!retro && ratio > 0.6 && show.struggling(took, ratio > 1 ? 18.5 : 40)) { ratio = ratio > 1.4 ? 1.4 : ratio > 1 ? 1 : 0.6; fit() }
+      this.draw(show.picture(hooks.read()), hooks.paused() ? 0 : Math.min(3, took / STEP))
     }
 
     draw(state: ClashState, k: number) {
@@ -183,6 +183,15 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
         }
         return
       }
+      if (stageName === 'puerta') {
+        // Rain, slanted, brighter near the lamps.
+        for (let i = 0; i < 90; i++) {
+          const fall = reduced ? 0 : t * (640 + i % 5 * 90), x = lx((i * 173.3) % 1700 - 150, 0.8), y = (((i * 97.7 + fall) % 620) - 20) * zoom
+          g.lineStyle(Math.max(1, 1.6 * zoom), 0xbcd4ff, i % 3 ? 0.16 : 0.32).lineBetween(x, y, x - 7 * zoom, y + 30 * zoom)
+        }
+        g.fillStyle(0xff4f8f, 0.04 + pulse * 0.05).fillCircle(lx(700, 0.65), ground - 500 * zoom, 260 * zoom)
+        return
+      }
       // Equaliser running along the LED wall.
       for (let i = 0; i < 26; i++) {
         const level = reduced ? 0.4 : 0.25 + 0.75 * Math.abs(Math.sin(t * (2.1 + (i % 5) * 0.6) + i * 1.3)) * (0.45 + pulse * 0.55), h = 74 * level
@@ -203,7 +212,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
     drawFighter(state: ClashState, index: PlayerId, depth: number, sx: (x: number) => number, sy: (y: number) => number, zoom: number, k: number, reduced: boolean) {
       const f = state.fighters[index], puppet = this.puppets[index], g = this.under, x = sx(f.x), y = sy(f.y)
       const motion = fighterMotion(f, state.frame, reduced)
-      const lying = f.y <= 0 && (f.state === 'ko' || (f.state === 'knockdown' && f.frame < 34))
+      const lying = f.y <= 0 && (f.state === 'ko' || (f.state === 'knockdown' && risen(f) < 34))
       const wide = (lying ? 250 : 170) - Math.min(90, f.y / 3)
       const shadowX = x - (lying ? f.facing * 60 * zoom : 0)
       g.fillStyle(0x05030a, 0.3).fillEllipse(shadowX, sy(0) + 3 * zoom, wide * zoom, 26 * zoom)
@@ -216,7 +225,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
         puppet.body.setPosition(x + rattle, y).setDepth(depth)
         this.shape(motion, f.facing, zoom, puppet.mirror.vertices, -0.42)
         puppet.mirror.setPosition(x + rattle, sy(0) + (f.y * 0.42 + 4) * zoom)
-        this.tint(puppet.body, f, state)
+        this.tint(puppet.body, f, state, show.white[index]); if (show.white[index] > 0) show.white[index] -= k
         const fast = show.fast(f)
         if (state.hitstop === 0) { puppet.trail.push({ vertices: puppet.body.vertices.slice(), x: f.x }); if (puppet.trail.length > 7) puppet.trail.shift() }
         puppet.ghosts.forEach((ghost, i) => {
@@ -232,10 +241,11 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
       if (!reduced) show.swing(this.over, f, x, y, zoom, reduced)
       moveFx(this.over, f, sx, sy, zoom, reduced)
       show.status(this.over, f, state, x, y, zoom)
-      if (state.training) show.trainingBoxes(this.over, f, sx, sy, zoom, retro ? 1 : ratio)
+      if (hooks.boxes) show.trainingBoxes(this.over, f, sx, sy, zoom, retro ? 1 : ratio)
     }
 
-    tint(body: Phaser.GameObjects.Mesh2D, f: Fighter, state: ClashState) {
+    tint(body: Phaser.GameObjects.Mesh2D, f: Fighter, state: ClashState, white: number) {
+      if (white > 0) { paintOver(body, Phaser.TintModes.FILL, 0xfff6e8); return }
       if (f.state === 'hitstun' && state.hitstop > 0) paintOver(body, Phaser.TintModes.ADD, 0x28110a)
       else if (f.state === 'attack' && f.move === 'super') paintOver(body, Phaser.TintModes.ADD, 0x2a1c08)
       else paintOver(body, Phaser.TintModes.MULTIPLY, 0xffffff)

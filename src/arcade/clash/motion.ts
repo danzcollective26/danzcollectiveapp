@@ -4,7 +4,7 @@
  * so breathing, steps, wind-ups, recoils and falls are continuous instead of six stills.
  * Pure functions of the engine state: nothing here feeds back into the fight.
  */
-import { BEAT_FRAMES, moveOf, type Fighter } from './engine.ts'
+import { BEAT_FRAMES, moveOf, risen, type Fighter } from './engine.ts'
 import { moveLength } from './fighters.ts'
 
 export const POSES = ['guard', 'crouch', 'jab', 'cross', 'upper', 'sweep'] as const
@@ -50,7 +50,7 @@ export function strikePoses(f: Fighter): Pose[] {
   if (!move) return ['guard']
   if (f.move === 'super') return ['jab', 'cross', 'upper', 'sweep', 'cross']
   if (f.move === 'low' || f.move === 'air' || move.level === 'low' || move.level === 'high') return ['sweep']
-  if (f.move === 'antiair') return ['upper']
+  if (f.move === 'antiair' || f.encore) return ['upper']
   if (f.move === 'jab') return [f.streak % 2 ? 'cross' : 'jab']
   if ((move.hits ?? 1) > 1) return ['jab', 'cross']
   if (f.move === 'special' && move.projectile) return ['jab']
@@ -67,12 +67,13 @@ export function fighterMotion(f: Fighter, beat: number, reduced = false): Motion
       m.stretch = 1 - bounce * 0.022; m.lean = 1 + bounce * 2.4; m.head = -bounce * 2; m.stance = 1 + bounce * 0.03
       break
     case 'walk': {
-      // Boxer's shuffle: feet close and open again, never crossing.
-      const t = reduced ? 0 : (f.frame % 18) / 18, ahead = f.vx * f.facing >= 0
+      // Boxer's shuffle: feet close and open again, never crossing. The foot that travels is the one
+      // in the air; the other holds the floor, and slower fighters take longer steps in time.
+      const beat = Math.max(14, Math.min(24, 91 / Math.max(1, Math.abs(f.vx)))), t = reduced ? 0 : (f.frame % beat) / beat, ahead = f.vx * f.facing >= 0
       const close = Math.sin(t * Math.PI)
       m.stance = 1.06 - close * 0.5
-      if (t < 0.5) { if (ahead) m.front = Math.sin(t * 2 * Math.PI) * 13; else m.back = Math.sin(t * 2 * Math.PI) * 13 }
-      else if (ahead) m.back = Math.sin((t - 0.5) * 2 * Math.PI) * 11; else m.front = Math.sin((t - 0.5) * 2 * Math.PI) * 11
+      const lift = Math.abs(Math.sin(t * 2 * Math.PI)) * 13
+      if (t < 0.5 === ahead) m.back = lift; else m.front = lift
       m.dy = close * 5; m.lean = ahead ? 6 : -5; m.head = ahead ? -3 : 3
       break
     }
@@ -88,6 +89,7 @@ export function fighterMotion(f: Fighter, beat: number, reduced = false): Motion
       else if (f.vy > -9) { m.pose = 'crouch'; m.stance = 0.86; m.dy = 34; m.rot = f.vx * f.facing * 1.6 }
       else { m.stance = 0.6; m.front = 18; m.lean = 8; m.stretch = 1.04 }
       break
+    case 'land': m.pose = 'crouch'; m.stretch = 0.9; m.stance = 1.08; m.lean = 6; break
     case 'blockstun': {
       const push = clamp(f.stun / 12)
       if (f.crouchBlock) m.pose = 'crouch'
@@ -114,7 +116,12 @@ export function fighterMotion(f: Fighter, beat: number, reduced = false): Motion
       break
     }
     case 'knockdown': case 'ko': {
-      const rise = f.state === 'knockdown' ? (f.frame - 33) / 9 : 0
+      if (f.state === 'knockdown' && f.wake === 'roll' && f.frame > 30) {
+        // Backwards over the shoulder, tucked in so nothing goes through the floor.
+        const t = clamp((f.frame - 30) / 16)
+        m.pose = 'crouch'; m.rot = reduced ? 0 : -88 - 272 * smooth(t); m.stretch = 0.92 - 0.38 * Math.sin(t * Math.PI); m.dy = 100 * Math.sin(t * Math.PI); m.lean = 14; break
+      }
+      const rise = f.state === 'knockdown' ? (risen(f) - 33) / 9 : 0
       if (rise > 0) { m.pose = 'crouch'; m.rot = -46 * (1 - out(rise)); m.lean = 10; m.stretch = 0.92 + 0.08 * out(rise); break }
       if (f.state === 'ko' && f.y > 0) { m.rot = -clamp(22 + (9 - f.vy) * 4, 10, 86); m.lean = -18; m.head = -22; m.stance = 0.5; m.front = 26; m.dy = 26; break }
       const hop = reduced || f.frame > 12 ? 0 : Math.sin(f.frame / 12 * Math.PI) * 16
