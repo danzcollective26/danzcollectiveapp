@@ -156,6 +156,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
           else if (e.combo > 2) { const text = CHEERS[(e.combo - 3 + g.merges) % CHEERS.length]; setBanner(now => now?.note ? now : { id: ++ids.current, text }) }
         }
       } else if (e.type === 'ready') { a?.ready(); setStatus('Meneo listo.'); if (get(TAUGHT) !== '1') { save(TAUGHT, '1'); shout('¡MENEO LISTO!', 'Toca el botón y sacude la maleta') } }
+      else if (e.type === 'tight') { a?.twist(); setStatus('La maleta se estrecha.'); if (e.first) shout('¡SE ESTRECHA!', 'A partir de aquí, cada vez cabe menos') }
       else if (e.type === 'shake') { a?.shake(); setStatus('Meneo.') } else if (e.type === 'blow') { a?.blow(e.n); pulse('confirm') }
       else if (e.type === 'toss') { a?.toss(); const p = v.project(e.x, e.y); pop(p.x, p.y, '¡FUERA!', 26) }
       else if (e.type === 'out' || e.type === 'break') { const p = v.project(e.x, e.y), out = e.type === 'out'; if (out) a?.out(); else a?.crack(); pulse(out ? 'tap' : 'confirm'); pop(p.x, p.y, out ? '¡FUERA!' : '¡CRAC!', 34); setStatus(out ? 'Trasto fuera.' : 'Se ha roto una pieza frágil.') }

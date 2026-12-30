@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aim, CASE, createGame, daySeed, drop, landing, mult, NO_RECORDS, parseRecords, PIECES, queueAt, radius, record, shake, SHAKE_NEED, step, takeEvents, TOP, type Game, type Level } from '../src/arcade/maleta/engine.ts'
+import { aim, CASE, createGame, daySeed, drop, landing, mult, NO_RECORDS, parseRecords, PIECES, queueAt, radius, record, shake, SHAKE_NEED, step, STEP, takeEvents, TIGHT_FROM, tightAt, TOP, type Game, type Level } from '../src/arcade/maleta/engine.ts'
 
 const run = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 120 && g.phase === 'playing'; i++) step(g) }
 const put = (g: Game, level: Level, x: number, y = PIECES[level].r) => { g.pieces.push({ id: g.ids++, kind: 'plain', level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 1, over: 0, squash: 0, from: PIECES[level].r }); return g.pieces.at(-1)! }
@@ -91,4 +91,12 @@ test('records keep the day apart and survive broken storage', () => {
   let r = record(NO_RECORDS, { score: 300, best: 4 }, null); assert.equal(r.best, 300); assert.equal(r.daily, null)
   r = record(r, { score: 900, best: 5 }, 20261227); assert.equal(r.best, 300); assert.deepEqual(r.daily, { day: 20261227, best: 900 })
   r = record(r, { score: 100, best: 1 }, 20261228); assert.deepEqual(r.daily, { day: 20261228, best: 100 }); assert.equal(r.level, 5)
+})
+test('a chain is what one piece sets off: hurrying with the next one does not make it longer', () => {
+  const g = createGame(5); Object.assign(g, { combo: 2, comboAt: 0, time: .1 }); drop(g); assert.equal(g.combo, 0); assert.ok(g.time - g.comboAt > 1.4)
+})
+test('LIBRE tightens at the end, the gigs and the obstacles do not', () => {
+  assert.equal(tightAt(TIGHT_FROM - 1), 0); assert.ok(tightAt(TIGHT_FROM) > 0 && tightAt(TIGHT_FROM + 40) > tightAt(TIGHT_FROM)); assert.ok(tightAt(9999) < 2.5)
+  const g = createGame(5); g.drops = TIGHT_FROM - 1; drop(g); assert.ok(takeEvents(g).some(e => e.type === 'tight' && e.first)); for (let t = 0; t < 3; t += STEP) step(g); assert.equal(g.pad, tightAt(TIGHT_FROM))
+  const gig = createGame(1, { seed: 1, pieces: 200 }); gig.drops = TIGHT_FROM + 40; for (let t = 0; t < 1; t += STEP) step(gig); assert.equal(gig.pad, 0)
 })

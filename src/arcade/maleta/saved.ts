@@ -1,4 +1,4 @@
-import type { Game, Piece } from './engine.ts'
+import { tightAt, type Game, type Piece } from './engine.ts'
 
 /**
  * The games in progress, one per mode and in LA GIRA and LA BOLA one per gig or level, so nothing is lost when the phone rings, the page is reloaded or you go out for a moment. Only what moves is
@@ -39,6 +39,7 @@ export function unpack(slot: Slot | undefined, fresh: Game): Game | null {
   if (![s.current, s.next].every(n => Number.isInteger(n) && Number(n) >= 0 && Number(n) <= 6) || s.kinds !== undefined && !(Array.isArray(s.kinds) && s.kinds.every(k => ['plain', 'junk', 'glass'].includes(k as string)))) return null
   const g = Object.assign(fresh, Object.fromEntries(PLAIN.map(k => [k, s[k]])), { made: [...s.made], pieces: s.pieces.map(p => ({ ...p })) }) as Game, kinds = s.kinds as Game['currentKind'][]
   if (Array.isArray(kinds) && kinds.length === 2) [g.currentKind, g.nextKind] = kinds
+  if (!g.rules && !g.shots && !g.course.length) g.pad = tightAt(g.drops)
   if (g.shots) { g.shots.inside = [...s.inside as number[]]; g.shots.size = Number(s.size); g.shots.row = Number(s.row) || 0; g.shots.golds = Number(s.golds) || 0 } else if (g.course.length) g.twist = g.course[Number(s.course)] ?? g.course[0]
   return g
 }

@@ -68,7 +68,7 @@ export type Event =
   | { type: 'merge'; level: Level; x: number; y: number; points: number; combo: number; first: boolean }
   | { type: 'double'; x: number; y: number; points: number; combo: number }
   | { type: 'out'; x: number; y: number } | { type: 'break'; level: Level; x: number; y: number }
-  | { type: 'shake' } | { type: 'blow'; n: number } | { type: 'toss'; level: Level; x: number; y: number } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' } | { type: 'twist'; index: number } | { type: 'in'; x: number; y: number; tone: number; plus?: boolean } | { type: 'split'; x: number; y: number; tone: number } | { type: 'join'; x: number; y: number; tone: number } | { type: 'lost'; x: number; y: number }
+  | { type: 'shake' } | { type: 'blow'; n: number } | { type: 'toss'; level: Level; x: number; y: number } | { type: 'ready' } | { type: 'tight'; first: boolean } | { type: 'over' } | { type: 'won' } | { type: 'short' } | { type: 'twist'; index: number } | { type: 'in'; x: number; y: number; tone: number; plus?: boolean } | { type: 'split'; x: number; y: number; tone: number } | { type: 'join'; x: number; y: number; tone: number } | { type: 'lost'; x: number; y: number }
 /** What a level of LA BOLA asks for instead of one ball of a colour: several at once in the box, some in a row without a miss, or some in the golden box. */
 export type Ask = { type: 'set'; tones: readonly number[] } | { type: 'row'; n: number } | { type: 'gold'; n: number }
 export type Game = {
@@ -133,7 +133,9 @@ export function drop(g: Game): boolean {
   // A hair of spin, different every time but always the same for the same case.
   p.w = ((g.drops * 7) % 5 - 2) * 0.35
   g.events.push({ type: 'drop', level: g.current, x: g.handX })
-  g.drops++; g.idle = 0; g.current = g.next; g.currentKind = g.nextKind; const next = turn(g, g.drops + 1); g.next = next.level; g.nextKind = next.kind; g.cooldown = COOLDOWN; aim(g, g.handX)
+  // A chain is what one piece sets off: hurrying does not make it longer.
+  g.combo = 0; g.comboAt = -9
+  g.drops++; g.idle = 0; if (tightens(g) && tightAt(g.drops) > tightAt(g.drops - 1)) g.events.push({ type: 'tight', first: g.drops === TIGHT_FROM }); g.current = g.next; g.currentKind = g.nextKind; const next = turn(g, g.drops + 1); g.next = next.level; g.nextKind = next.kind; g.cooldown = COOLDOWN; aim(g, g.handX)
   return true
 }
 /** MENEO: three blows that mix the pile, and each one throws out the small piece that is highest. Needs SHAKE_NEED fusions. */
@@ -142,6 +144,11 @@ export function shake(g: Game): boolean {
   g.shake = 0; g.shaking = SHAKE_TIME; g.idle = 0; g.events.push({ type: 'shake' })
   return true
 }
+/** Without counted pieces the case ends up tightening: from this piece on, foam comes in from both sides, a little every so many pieces. */
+export const TIGHT_FROM = 100, TIGHT_EVERY = 20
+const TIGHT_STEP = .22, TIGHT_MOST = 2.2
+export const tightAt = (drops: number) => drops < TIGHT_FROM ? 0 : Math.min(TIGHT_MOST, (Math.floor((drops - TIGHT_FROM) / TIGHT_EVERY) + 1) * TIGHT_STEP)
+const tightens = (g: Pick<Game, 'rules' | 'course' | 'shots'>) => !g.rules && !g.shots && !g.course.length
 export const mult = (combo: number) => Math.min(3, Math.max(1, combo))
 /** The highest piece below `level` leaves the case. */
 function tossSmall(g: Game, level: number) {
@@ -209,6 +216,7 @@ export function step(g: Game) {
   if (g.phase !== 'playing' && g.phase !== 'won') return
   const dt = STEP
   g.time += dt; g.cooldown = Math.max(0, g.cooldown - dt)
+  if (tightens(g)) g.pad = Math.min(tightAt(g.drops), g.pad + dt * .16)
   const was = g.shaking; g.shaking = Math.max(0, g.shaking - dt)
   SHAKE_BLOWS.forEach((at, n) => { if (was > at && g.shaking <= at) blow(g, n) })
   const turnNow = g.course.length ? g.course[Math.floor(g.drops / g.change) % g.course.length] : null
