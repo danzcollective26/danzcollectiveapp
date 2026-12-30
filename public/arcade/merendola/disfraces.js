@@ -41,18 +41,12 @@ const PODER = {
   function EYE0() { return [.22, 1.05, .46, .145]; }
   for (const i in N) { CARA2[i] = [N[i][1], N[i][2]]; OPC.base.push(N[i][0]); }
 }
-const NUEVOS = [
-  P('nuggetzilla', 'Nuggetzilla', 'pura', { base: 15, muni: 0, voz: 0, baile: 0 }, '¡GRRR… con salsa!', '¡Ciudad rebozada!', '¡Me mojan en kétchup!'),
-  P('reinapolo', 'Reina Polo', 'gambin', { base: 16, muni: 7, voz: 2, baile: 1 }, 'El calor me da igual.', 'Suéltalo… en el plato.', '¡Me derrito!'),
-  P('tostator', 'Tostator', 'kiko', { base: 17, muni: 1, voz: 0, baile: 2 }, 'He vuelto. Con pan.', 'Hasta la vista, molde.', 'Volveré… a saltar.'),
+TODOS.push(
   P('aguazombi', 'Aguazombi', 'blanca', { base: 18, muni: 3, voz: 0, baile: 2 }, 'Cereeebros… y limón.', 'Te he hecho guacamole.', '¡Se me ha ido el hueso!'),
   P('gomialien', 'Gomialien', 'kiko', { base: 19, muni: 9, voz: 3, baile: 3 }, 'Venimos en plan merienda.', '¡Abducido!', '¡Mi casa… sin cobertura!'),
-  P('palillo', 'Cap. Palillo', 'gambin', { base: 20, muni: 2, voz: 0, baile: 3 }, '¡Al abordaje del mantel!', '¡Al fondo del vaso!', '¡Hombre a la sopa!'),
-  P('churlock', 'Churlock', 'pura', { base: 21, muni: 8, voz: 1, baile: 1 }, 'Elemental, querido café.', 'Caso cerrado y azucarado.', '¡No vi esa pista!'),
-  P('cactusbill', 'Cactus Bill', 'pura', { base: 22, muni: 14, voz: 0, baile: 0 }, 'Este mantel es pequeño.', 'Ha sido un pinchazo.', '¡Me han regado!'),
-  P('croasan', 'Croasán I', 'blanca', { base: 23, muni: 15, voz: 1, baile: 0 }, '¡Conquistaré el desayuno!', '¡Gloria y mantequilla!', '¡Mi Waterloo!'),
   P('tenedor', 'Sir Tenedor', 'blanca', { base: 24, muni: 6, voz: 1, baile: 2 }, '¡En guardia, servilleta!', '¡Pinchado con honor!', '¡Me han doblado!')
-];
-Object.entries({ pura: 'dulce', kiko: 'corre', blanca: 'aguanta', gambin: 'carga', brocolon: 'furia', patuco: 'recarga', servilleta: 'corre', robotijo: 'cura', cubito: 'frena', purpurina: 'compas', momirollo: 'frena', astrogato: 'vista', nigiri: 'cerca', marques: 'aguanta', nuggetzilla: 'embiste', reinapolo: 'frena', tostator: 'recarga', aguazombi: 'cura', gomialien: 'vista', palillo: 'cerca', churlock: 'vista', cactusbill: 'recarga', croasan: 'furia', tenedor: 'embiste' }).forEach(([k, v]) => { [...CASA, ...TODOS, MARQUES, ...NUEVOS].find(p => p.id === k).poder = v; });
+);
+for (const p of TODOS) p.cara = 'caras/' + p.id + '.webp';
+Object.entries({ gambin: 'carga', brocolon: 'furia', cubito: 'frena', momirollo: 'frena', nigiri: 'cerca', aguazombi: 'cura', gomialien: 'vista', tenedor: 'embiste' }).forEach(([k, v]) => { TODOS.find(p => p.id === k).poder = v; });
 // Versión dorada: el premio por acabar el episodio de quien no es del colectivo
 const ORO = p => ({ ...p, vestido: true, oro: true });
