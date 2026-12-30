@@ -70,12 +70,12 @@ const TORRE = {   // asiento del piloto, altura y avance del cañón
   magdalena: { n: 'Magdalena', hp: 5, tt: 4.6, m: [.95, .4, 1.05] }, cubo: { n: 'Cubo de playa', hp: 12, tt: 3.8, m: [.6, .4, 1.05] }, dado: { n: 'Dado', hp: 8, tt: 4.4, m: [.85, .42, 1] }, pinata: { n: 'Piñata', hp: -8, tt: 7, m: [.8, .42, 1.1] }
 };
 const GUN = {   // w: lo que frena; rng: distancia a la que la usa la máquina
-  pura: { n: 'Sartén', dmg: 26, re: 1.5, sh: 50, w: .05, rng: 15, len: GUN0.pura[0], f: GUN0.pura[1] }, kiko: { n: 'Pajita', dmg: 15, re: .85, sh: 54, w: 0, rng: 10, len: GUN0.kiko[0], f: GUN0.kiko[1] },
+  pura: { n: 'Sartén', dmg: 26, re: 1.5, sh: 50, w: .05, rng: 15, len: GUN0.pura[0], f: GUN0.pura[1] }, kiko: { n: 'Pajita', dmg: 14, re: .85, sh: 54, w: 0, rng: 10, len: GUN0.kiko[0], f: GUN0.kiko[1] },
   blanca: { n: 'Botella de leche', dmg: 32, re: 1.9, sh: 44, w: .08, rng: 14, len: GUN0.blanca[0], f: GUN0.blanca[1] }, gambin: { n: 'Pimentero', dmg: 44, re: 2.3, sh: 72, w: .1, rng: 26, len: GUN0.gambin[0], f: GUN0.gambin[1] },
   agua: { n: 'Pistola de agua', dmg: 11, re: .62, sh: 44, w: 0, rng: 9, len: 1.9, f: b => b.add(cyl(.2, 1.3), '#3cc45b', 0, 0, .65, PI / 2).add(cyl(.12, .4), '#ff8a1f', 0, 0, 1.5, PI / 2).add(cyl(.17, .14), '#ff8a1f', 0, 0, 1.75, PI / 2).add(sph(.34), '#8fd9f2', 0, .42, .5, 0, 0, 0, .9, 1, 1.3) },
-  batidora: { n: 'Batidora', dmg: 8, re: .45, sh: 50, w: .02, rng: 9, len: 2.2, f: b => { b.add(cyl(.26, .8), '#f7f5ee', 0, 0, .4, PI / 2).add(cyl(.28, .14), '#f0433a', 0, 0, .7, PI / 2); for (const s of [-1, 1]) { b.add(cyl(.04, .6, .04, 6), '#c9d2dc', s * .15, 0, 1.05, PI / 2); for (const r of [0, PI / 2]) b.add(tor(.2, .03, PI * 2, 14), '#c9d2dc', s * .17, 0, 1.75, r, PI / 2, 0, 2, 1, 1); } } },
+  batidora: { n: 'Batidora', dmg: 7, re: .45, sh: 50, w: .02, rng: 9, len: 2.2, f: b => { b.add(cyl(.26, .8), '#f7f5ee', 0, 0, .4, PI / 2).add(cyl(.28, .14), '#f0433a', 0, 0, .7, PI / 2); for (const s of [-1, 1]) { b.add(cyl(.04, .6, .04, 6), '#c9d2dc', s * .15, 0, 1.05, PI / 2); for (const r of [0, PI / 2]) b.add(tor(.2, .03, PI * 2, 14), '#c9d2dc', s * .17, 0, 1.75, r, PI / 2, 0, 2, 1, 1); } } },
   lapiz: { n: 'Lápiz', dmg: 34, re: 1.9, sh: 66, w: .06, rng: 20, len: 2.8, f: b => b.add(cyl(.22, 2, .22, 6), '#ffc233', 0, 0, 1.1, PI / 2).add(cyl(.22, .5, .05, 6), '#f3d9b0', 0, 0, 2.35, PI / 2).add(cyl(.09, .2, .02, 6), INK, 0, 0, 2.62, PI / 2).add(cyl(.24, .2), '#c9d2dc', 0, 0, .15, PI / 2) },
-  rodillo: { n: 'Rodillo de amasar', dmg: 54, re: 3, sh: 46, w: .12, rng: 14, len: 2.6, f: b => b.add(cyl(.42, 1.7), '#d9a566', 0, 0, 1.15, PI / 2).add(cyl(.16, .5), '#8a5a32', 0, 0, 2.25, PI / 2).add(sph(.2, 10, 8), '#8a5a32', 0, 0, 2.5) },
+  rodillo: { n: 'Rodillo de amasar', dmg: 54, re: 2.6, sh: 46, w: .12, rng: 14, len: 2.6, f: b => b.add(cyl(.42, 1.7), '#d9a566', 0, 0, 1.15, PI / 2).add(cyl(.16, .5), '#8a5a32', 0, 0, 2.25, PI / 2).add(sph(.2, 10, 8), '#8a5a32', 0, 0, 2.5) },
   trompeta: { n: 'Trompeta', dmg: 21, re: 1.2, sh: 48, w: .03, rng: 13, len: 2.2, f: b => { b.add(cyl(.13, 1.6), '#ffd34d', 0, 0, .8, PI / 2).add(cyl(.5, .6, .14), '#ffd34d', 0, 0, 1.85, -PI / 2, 0, 0).add(tor(.3, .08), '#e0a82a', 0, -.1, .8, 0, PI / 2, 0, 1.4, 1, 1); for (let i = 0; i < 3; i++) b.add(cyl(.07, .3, .07, 8), '#f7f5ee', 0, .22, .55 + i * .22); } }
 };
 const RUEDA = {
@@ -152,11 +152,13 @@ function tankModel(L, team, pilot) {
   if (pilot.cara && !pilot.img) { const [l, f, o, y] = escultura(pilot); for (const q of l) crew.add(solid(q, o1)); if (f) crew.add(solid(f, { mat: mt.M, line: false })); eyes.position.y = y; if (o) eyes.add(solid(o, { flat: true })); }
   else { const [cg, eg, ey] = pilotGeo(pilot); crew.add(solid(cg, o1)); eyes.position.y = ey; if (pilot.img) crew.add(...avatar(pilot.img)); else if (eg) eyes.add(solid(eg, { flat: true })); }
   // Guantes: solo salen para bailar
-  const manos = [-1, 1].map(s => { const q = solid(geo('guante', b => { b.add(sph(.24, 12, 9), '#ffffff').add(cyl(.17, .14), '#ff789f', 0, -.24, 0); for (let i = -1; i < 2; i++) b.add(sph(.1, 8, 6), '#ffffff', i * .14, .2, 0); }), o1); q.position.set(s * .95, .5, .2); q.visible = false; crew.add(q); return q; });
+  // (los esculpidos ya traen las suyas)
+  const manos = (pilot.cara && !pilot.img ? [] : [-1, 1]).map(s => { const q = solid(geo('guante', b => { b.add(sph(.24, 12, 9), '#ffffff').add(cyl(.17, .14), '#ff789f', 0, -.24, 0); for (let i = -1; i < 2; i++) b.add(sph(.1, 8, 6), '#ffffff', i * .14, .2, 0); }), o1); q.position.set(s * .95, .5, .2); q.visible = false; crew.add(q); return q; });
   crew.add(eyes); tur.add(crew); body.add(tur); g.add(body);
   // Aro del color del equipo en el suelo: se sabe quién es quién de un vistazo
   const ring = new T3.Mesh(AROG, new T3.MeshBasicMaterial({ color: TEAM[team], transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); ring.rotation.x = -PI / 2; ring.position.y = .1; g.add(ring);
+  const pie = new T3.Mesh(PIEG, new T3.MeshBasicMaterial({ color: INK, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); pie.rotation.x = -PI / 2; pie.position.y = .08; pie.visible = false; g.add(pie);
   const lineas = []; body.traverse(o => { if (o.material && o.material.side === T3.BackSide) lineas.push(o); });
-  return { g, body, tur, gun, crew, eyes, manos, lineas, mt, seat, top: H.top, muzzle: G.len + gz, gunY: H.top + gy };
+  return { g, pie, body, tur, gun, crew, eyes, manos, lineas, mt, seat, top: H.top, muzzle: G.len + gz, gunY: H.top + gy };
 }
-const AROG = new T3.RingGeometry(2.75, 3.05, 36);
+const PIEG = new T3.CircleGeometry(2.4, 24), AROG = new T3.RingGeometry(2.75, 3.05, 36);
