@@ -28,7 +28,7 @@ export function HudTop({ mode, hud, icons, level, gig, index, bar, rival, onPaus
 export function HudFoot({ mode, hud, icons, level, gig, index, onShake }: Common & { index: number; onShake: () => void }) {
   if (mode === 'bola') {
     const codes = new Set(level.queue.map(effectOf)), joins = !level.ask || level.ask.type === 'set'
-    if (index < 3 || !joins && codes.size < 2) return null
+    if (index < 1 || !joins && codes.size < 2) return null
     return <footer className="maleta-foot is-balls"><ol aria-label="Cómo se unen">{joins && <li className="is-pair" data-on><small>DOS<br/>IGUALES</small></li>}{joins && TONES.slice(0, Math.min(WILD, level.goal + (level.ask ? 2 : 1))).map((t, i) => <li key={t.name} data-on data-best={(level.ask?.type === 'set' ? level.ask.tones.includes(i) : i === level.goal) || undefined}>{icons[BALLS] && <img src={icons[BALLS + i]} alt={i ? `Dos bolas de la anterior hacen una ${t.name.toLowerCase()}` : t.name} width="40" height="40"/>}</li>)}{joins && level.queue.includes(WILD) && <li className="is-wild" data-on>{icons[BALLS] && <img src={icons[BALLS + WILD]} alt="" width="40" height="40"/>}<small>CON<br/>TODAS</small></li>}{[HEAVY, TWIN].filter(c => codes.has(c)).map(c => <li key={c} className="is-wild" data-on>{icons[EFFECTS] && <img src={icons[EFFECTS + (c === HEAVY ? 0 : 1)]} alt="" width="40" height="40"/>}<small>{c === HEAVY ? <>PESA<br/>MUCHO</> : <>SE PARTE<br/>EN DOS</>}</small></li>)}</ol></footer>
   }
   const fill = hud?.shake ?? 0, need = hud?.need ?? 14, ready = fill >= need
