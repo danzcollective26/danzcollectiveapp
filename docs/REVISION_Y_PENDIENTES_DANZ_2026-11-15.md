@@ -2260,4 +2260,13 @@ El propietario pidió que un comité revisara el juego (media 6,2 de 9 expertos 
 El propietario pidió volver a presentárselo a los expertos y saber qué falta para acercarse al 10. Nueve expertos simulados, media de 6,2 a 7,2; techo 8,3 solo con programación y 9,1 con móviles, personas, música y material de DANZ. Informe: https://claude.ai/artifact/V2j8CiPQWnVec3gB6oufM2
 
 - **Arreglado en la rama:** música y alarma mudas tras una pausa; memoria que crecía al cambiar de sitio; un bolo o nivel a medias se borraba al mirar otro (ahora cada uno guarda el suyo, los ocho últimos); salir de LIBRE o LA DE HOY ya ofrece la marca a la clasificación; LA DE HOY se puede acabar al día siguiente; dos pestañas no se pisan las estrellas; alarma con SOLO EFECTOS; efectos en el tono de cada sitio; guardados dañados; carteles y medidor en pantallas pequeñas; MENEO oculto donde no se puede cargar.
-- **Pendiente de que el propietario elija:** encargos variados en LA BOLA, cierre de la maleta, calendario y encargo semanal, reto con puntos para el amigo, dificultad, música con subida y bajada, cada bolo en su sitio.
+- **Decisión del propietario (30/12, tarjeta): «Todo lo que puedo hacer yo».** Los siete puntos, en el mismo PR 215. Hechos y probados en la rama, SIN publicar:
+  - LA BOLA: veinte niveles con encargo distinto (varias a la vez, seguidas o en la dorada), diez tableros rehechos, trampolines con forma de estrella y mapa con la silueta de cada nivel.
+  - La maleta se cierra de verdad al ganar, y hay un final completo («TODO DENTRO») con quince bolos y sesenta niveles.
+  - Volver: calendario de LA DE HOY sin rachas (`days.ts`), veinte bolos de la semana desde el lunes 28/12/2026 que se quedan abiertos (`weeks.ts`), nueve pegatinas (`feats.ts`), «te faltan N estrellas» y puente a LA DE HOY.
+  - Reto: enlace corto `/maleta?r=…` con modo, marca y las mismas piezas (`dare.ts`), imagen propia en la vista previa (`public/maleta/`), foto con la hora y la dirección.
+  - Dificultad: el combo es la reacción en cadena de una pieza, LIBRE se estrecha desde la 100 y seis bolos reajustados con jugadores simulados (`scripts/maleta/`).
+  - Música: segunda melodía, corte y bajada con Yeppo y al ganar, más volumen, golpes y vibración variados, aviso del interruptor del iPhone.
+  - Siete sitios nuevos en LA GIRA, frase propia al perder, Yeppo mira, salta y se duerme, ayuda con dibujos, maletas en Ajustes. El móvil descansa en pausa y al acabar.
+- **Sin probar:** móvil real, iPhone, sonido oído por una persona, fluidez y vista previa en WhatsApp. Al acabarse los veinte bolos (mayo de 2027) hay que escribir más.
+- **Siguiente:** que el propietario lo pruebe y dé su sí para publicar.
