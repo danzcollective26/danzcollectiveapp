@@ -16,7 +16,7 @@ export const toneOf = (code: number) => code % 10, effectOf = (code: number) => 
 /** `plus`: a second box, small and still, where a ball counts as the next colour. */
 export type ShotLevel = { box: { x: number; w: number; move?: { x: number; every: number } }; plus?: { x: number; w: number }; bars: readonly Bar[]; tilt?: Twist['tilt']; goal: number; queue: readonly number[] }
 export const BOX_H = 1.05, POST = .14
-const GRAVITY = -21, FASTEST = 15, BOUNCE = .46, COOLDOWN = .7, LONGEST = 12
+const GRAVITY = -21, FASTEST = 15, BOUNCE = .46, COOLDOWN = .7, LONGEST = 9.8
 
 export function createShots(level: ShotLevel): Game {
   const g = createGame(1, null, [{ bars: level.bars, tilt: level.tilt }])
@@ -54,7 +54,7 @@ export function stepShots(g: Game) {
   const bars: (Placed & { kick?: number })[] = [...barsOf(g).map((b, i) => ({ ...b, kick: g.twist?.bars?.[i].kick })), post(at - half), post(at + half), ...s.plus ? [-1, 1].map(k => ({ ...post(s.plus!.x + k * s.plus!.w / 2), vx: 0 })) : []]
   for (let i = 0; i < g.pieces.length; i++) for (let j = i + 1; j < g.pieces.length; j++) {
     const a = g.pieces[i], b = g.pieces[j], tone = joined(a.tone!, b.tone!); if (tone < 0 || a.pair !== undefined && a.pair === b.pair || Math.hypot(a.x - b.x, a.y - b.y) > a.size! + b.size!) continue
-    a.tone = tone; a.size = a.from = TONES[tone].size; a.x = (a.x + b.x) / 2; a.y = (a.y + b.y) / 2; a.vx = (a.vx + b.vx) / 2; a.vy = (a.vy + b.vy) / 2; a.age = 1; a.squash = 1; a.effect = 0; a.pair = undefined
+    a.tone = tone; a.size = TONES[tone].size; a.x = (a.x + b.x) / 2; a.y = (a.y + b.y) / 2; a.vx = (a.vx + b.vx) / 2; a.vy = (a.vy + b.vy) / 2; a.age = 1; a.squash = 1; a.effect = 0; a.pair = undefined
     g.pieces.splice(j--, 1); g.events.push({ type: 'join', x: a.x, y: a.y, tone })
   }
   for (const p of [...g.pieces]) {
@@ -72,13 +72,14 @@ export function stepShots(g: Game) {
       const push = b.kick && p.age < 6 ? b.kick * (heavy ? .45 : 1) - into : -into * (1 + (into < -1.5 ? heavy ? .12 : BOUNCE : 0)); p.vx += nx * push; p.vy += ny * push
       if (p.effect === TWIN && p.age > 1.05) {
         // The halves leave to both sides, each with half of what the blow left.
-        p.effect = 0; p.pair = p.id; const other = { ...p, id: g.ids++ }; p.vx = p.vx * .5 - 2.6; other.vx = other.vx * .5 + 2.6; p.vy = other.vy = Math.max(p.vy, 2.4); g.pieces.push(other); g.events.push({ type: 'split', x: p.x, y: p.y, tone: p.tone! })
+        p.effect = 0; p.pair = p.id; p.x = Math.max(BALL, Math.min(CASE.w - BALL, p.x)); const other = { ...p, id: g.ids++ }; p.vx = p.vx * .5 - 2.6; other.vx = other.vx * .5 + 2.6; p.vy = other.vy = Math.max(p.vy, 2.4); g.pieces.push(other); g.events.push({ type: 'split', x: p.x, y: p.y, tone: p.tone! })
       }
       if (into < -3) { p.squash = Math.min(1, -into / 14); g.events.push({ type: 'hit', level: b.kick ? 0 : 2, x: qx, y: qy, speed: b.kick ? 20 : -into }) }
     }
     for (const [wall, side] of [[BALL, 1], [CASE.w - BALL, -1]]) if ((p.x - wall) * side < 0) { p.x = wall; if (p.vx * side < 0) p.vx *= -BOUNCE }
-    // Balanced or wedged somewhere: after a moment it hops towards the middle. `w` counts that moment; balls do not use it for anything else.
-    p.w = Math.hypot(p.vx, p.vy) < .8 ? p.w + STEP : 0; if (p.w > .4) { p.w = 0; p.vx = (p.x < CASE.w / 2 ? 3 : -3) * (heavy ? 1.6 : 1) * (p.age > 5 ? 1.7 : 1); p.vy = p.age > 5 ? 8 : 5 }
+    // Balanced or wedged somewhere: if it is where it was a moment ago, it hops towards the middle, and harder if it is still at it after a while.
+    // `w` counts that moment and `from` and `over` keep the place: balls do not use them for anything else.
+    p.w += STEP; if (p.w > .5) { if (Math.hypot(p.x - p.from, p.y - p.over) < .02 && Math.hypot(p.vx, p.vy) < .8) { const hard = (heavy ? 1.6 : 1) * (p.age > 5 ? 1.7 : 1); p.vx = p.x < CASE.w / 2 ? 3 * hard : -3 * hard; p.vy = p.age > 5 ? 8 : 5 } p.w = 0; p.from = p.x; p.over = p.y }
     const main = Math.abs(p.x - at) < half && p.y < BOX_H * .6, small = !main && Boolean(s.plus) && Math.abs(p.x - s.plus!.x) < s.plus!.w / 2 && p.y < BOX_H * .6, inside = main || small, worth = small ? raised(p.tone!) : p.tone!
     if (!inside && p.y > BALL && p.age < LONGEST) continue
     g.pieces.splice(g.pieces.indexOf(p), 1)
