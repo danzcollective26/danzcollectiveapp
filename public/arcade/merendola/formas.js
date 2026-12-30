@@ -10,7 +10,8 @@
   const luz = (c, o) => new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: T3.DoubleSide }), una = (t, n) => { if (t.trampa === n) return false; t.trampa = n; return true; };
 
   // ---------- El picnic: el plato es una isla y un arroyo parte el mantel ----------
-  const agua = (x, z) => { const r = H(x, z), X = Math.abs(x), Z = Math.abs(z); if (r < 24) return X < 4.6 ? 0 : suave(r, 13.6, 15) * (1 - suave(r, 18.6, 20.4)) || (r > 18 && Z < 4 ? 1 : 0); return Math.abs(X - 34) < 4.4 ? 0 : 1 - suave(Math.abs(z + Math.sin((X - 20) * .16) * 5 * Math.sign(x)), 2.8, 4.4); };
+  // El foso y el arroyo son una sola curva: el arroyo nace ya dentro del foso
+  const agua = (x, z) => { const r = H(x, z), X = Math.abs(x); if (X < 4.6 && r < 24 || Math.abs(X - 34) < 4.4) return 0; const foso = suave(r, 13.6, 15) * (1 - suave(r, 18.6, 20.4)), cauce = r < 16.5 || X < 12 ? 0 : 1 - suave(Math.abs(z + Math.sin((X - 20) * .16) * 5 * Math.sign(x)), 2.8, 4.4); return Math.max(foso, cauce); };
   Object.assign(ESCENA.picnic, {
     bumps: [[-22, 32, 1.4, 7], [38, 32, 1.2, 7]], alto: (x, z) => -1.1 * agua(x, z), agua, flor: [0, 33],
     map: [['carton', -21, 23, .3, 0], ['melon', 24, 20, -.6], ['bocata', 12, 26, .12], ['can', -32, 13, 0, 0], ['cheese', -38, 31, -.5], ['jar', 37, 22, .4], ['orange', -10, 28, 0], ['can', 27, 33, 0, 1], ['mug', 40, 36, 2.4, 0]],
@@ -25,8 +26,8 @@
   // ---------- La cocina: tres pasillos entre muebles altos y dos fogones ----------
   const mueble = (b, x, z, a, d) => caja(b, x, z, 7.6, d, 6.6, a, l => { l.add(rbox(7, 5.6, d - .6, .2), '#e9e2d2', 0, 2.9, 0).add(rbox(7.8, .8, d + .2, .2), '#4b5a60', 0, 6.1, 0); const n = Math.round(d / 5.4), k = d / n; for (const s of [-1, 1]) for (let i = 0; i < n; i++) l.add(rbox(.3, 4.4, k - .7, .1), i % 2 ? '#3f9a8c' : '#d95d4e', s * 3.55, 2.9, (i + .5) * k - d / 2).add(rbox(.3, .3, 1.5, .1), '#f7f5ee', s * 3.8, 4.4, (i + .5) * k - d / 2); l.add(cyl(1.6, 2.4), '#c9584d', 0, 7.6, -d / 4).add(cyl(1.7, .4), '#efe9dc', 0, 8.9, -d / 4).add(lathe([[0, 0], [2, 0], [2.4, 1], [2.2, 1], [0, .4]]), OSC, 0, 6.5, d / 4); });
   Object.assign(ESCENA.cocina, {
-    flor: [0, 29], map: [['salero', -31, 19, 0, 0], ['rodillo', -33, 33, .5], ['bote', 24, 37, 0, 1], ['jar', 39, 22, 0], ['tabla', 31, 28, 1.2], ['orange', 5, 21, 0], ['can', -39, 9, 0, 0]],
-    verde: [[-24, 25], [38, 38], [-5, 26]],
+    flor: [0, 29], map: [['salero', -31, 19, 0, 0], ['rodillo', -33, 33, .5], ['bote', 24, 37, 0, 1], ['jar', 42, 17, 0], ['tabla', 31, 28, 1.2], ['orange', 5, 21, 0], ['can', -39, 9, 0, 0]],
+    verde: [[-24, 25], [38, 38], [-9, 33]],
     obra(b) { doble((s, g) => { mueble(b, 16 * s, 21 * s, g, 21); mueble(b, -16 * s, 21 * s, g, 21); }); }
   });
   TRAMPA.cocina = { n: 'Fogones: cuando se ponen rojos, queman.', monta(W) {
@@ -58,8 +59,8 @@
   // ---------- El estudio: cuatro cabinas con puertas. Se sale en diagonal ----------
   const panel = (b, x, z, a, w) => caja(b, x, z, w, 2, 6.4, a, l => { l.add(rbox(w, 6.4, 1.6, .2), '#4b4456', 0, 3.2, 0); const n = Math.max(1, Math.round(w / 3.2)); for (let i = 0; i < n; i++) for (let f = 0; f < 2; f++) for (const s of [-1, 1]) l.add(rbox(w / n - .4, 2.5, .5, .2), (i + f) % 2 ? '#d9773f' : '#efc15a', (i + .5) * w / n - w / 2, 1.8 + f * 2.8, s * .95); });
   Object.assign(ESCENA.estudio, {
-    salida: i => [-29 + (i - 1) * 6 * (i > 2 ? -1.4 : 1), -36 + (i > 2 ? -5 : 0), .68], flor: [-20, -25],
-    map: [['altavoz', 21, 21, .8, 0], ['teclado', -24, 20, 2.2], ['tambor', 12, 36, 0, 0], ['vinilos', -40, 14, 0], ['cascos', 38, 14, -.4], ['mug', -13, 23, 1, 0], ['platos', -18, 41, .1], ['micro', 41, 25, 1.4], ['tambor', -36, 31, 0, 1]],
+    salida: i => [-29 + (i - 1) * 6 * (i > 2 ? -1.4 : 1), -36 + (i > 2 ? -5 : 0), .68], flor: [-6, -31],
+    map: [['altavoz', 21, 21, .8, 0], ['teclado', -29, 24, 2.2], ['tambor', 12, 36, 0, 0], ['vinilos', -40, 14, 0], ['cascos', 38, 14, -.4], ['mug', -13, 23, 1, 0], ['platos', -18, 41, .1], ['micro', 41, 25, 1.4], ['tambor', -36, 31, 0, 1]],
     verde: [[-8, 38], [30, 9], [-27, 33], [14, 25]],
     obra(b) { doble((s, g) => { panel(b, 20.5 * s, 0, g, 9); panel(b, 40.5 * s, 0, g, 13); panel(b, 0, 22 * s, PI / 2 + g, 10); }); }
   });
@@ -77,7 +78,7 @@
 
   // ---------- La furgoneta: larga y estrecha, con la carga apilada a los lados ----------
   Object.assign(ESCENA.furgoneta, {
-    flor: [0, 36], map: [['maleta', -15, 18, 1.57, 0], ['maleta', 9, 23, 0, 1], ['cono', -4, 30, 0], ['ruedas', 21, 14, 0], ['cono', 20, 33, .3], ['can', -22, 31, 0, 0], ['altavoz', -23, 3, 1.57, 0]],
+    flor: [0, 29], map: [['maleta', -15, 18, 1.57, 0], ['maleta', 9, 23, 0, 1], ['cono', -10, 27, 0], ['ruedas', 21, 14, 0], ['cono', 20, 33, .3], ['can', -22, 31, 0, 0], ['altavoz', -24, 14, 1.57, 0]],
     verde: [[-9, 35], [17, 26], [-21, 11]], fresas: [[-15, 27], [15, -27], [24, 6], [-24, -6]],
     obra(b) {
       doble((s, g) => { cB(42 * s, 0, 28, 140, 0, 12); for (let i = 0; i < 13; i++) { const z = -45 + i * 7.5, h = 4.6 + (i * 5 % 4) * 1.5, c = ['#c98f55', '#5d8aa8', '#b85c4a', '#8a9a5b'][(i * 3) % 4]; placed(b, 33.4 * s, z * s, g, l => { l.add(rbox(10.6, h, 7.1, .2), c, 0, h / 2, 0).add(rbox(10.8, .5, 1, .1), '#f4efe2', 0, h * .55, 0).add(rbox(9, 3.4, 6, .2), ['#7a4b2c', '#4a4553', '#d9a13a'][i % 3], 1, h + 1.7, 0); if (i % 2) l.add(rbox(.3, 1.8, 2.4, .1), '#f4efe2', -5.3, h * .4, 0); }); } });
