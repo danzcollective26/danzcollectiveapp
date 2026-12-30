@@ -131,6 +131,53 @@ test('a rematch does not wait for somebody who has left, and the friend is remem
   expect(Object.keys(seen)[0]).toMatch(/^#[a-z0-9]{12}$/); expect(Object.values(seen)[0]).toEqual([1, 0])
 })
 
+/** Two phones already playing the battle, two against two, with the machine in the empty seats. */
+async function battle(page: Page, rival: Page, context: BrowserContext) {
+  await new Turns(1).serve(context); await relay(context)
+  for (const p of [page, rival]) await p.setViewportSize({ width: 390, height: 844 })
+  await stubShare(page); await open(page); await game(page).locator('#pamigo').click()
+  await game(page).getByRole('button', { name: 'Invitar a varios' }).click()
+  await rival.bringToFront(); await rival.goto(await sentLink(page)); await expect(game(rival).locator('#sbox')).toContainText('Batalla, dos contra dos', { timeout: 60_000 })
+  await page.bringToFront(); await expect(game(page).locator('#rdgo')).toBeVisible({ timeout: 20_000 }); await game(page).locator('#rdgo').click()
+  for (const p of [page, rival]) { await p.bringToFront(); await expect(game(p).locator('#hud')).toBeVisible({ timeout: 30_000 }) }
+}
+const score = (page: Page) => inside(page).evaluate('merendola.s.score.map(Math.floor)') as Promise<number[]>
+
+test('friends share the battle: same score on both phones, and it goes on when whoever opened the room leaves', async ({ page, context }) => {
+  test.setTimeout(180_000); const rival = await context.newPage(); await battle(page, rival, context)
+  // Each phone sees itself in blue, so the score is mirrored. One phone keeps it: the other follows.
+  await page.bringToFront(); await inside(page).evaluate('merendola.s.score[0] = 40; merendola.s.score[1] = 20')
+  await rival.bringToFront(); await expect.poll(async () => (await score(rival))[1], { timeout: 20_000 }).toBeGreaterThanOrEqual(40)
+  expect((await score(rival))[0]).toBeLessThan(40)
+  await inside(page).evaluate('merendola.RED.abandona(); merendola.RED.deja()')
+  await expect.poll(() => inside(rival).evaluate('merendola.RED.manda()'), { timeout: 30_000 }).toBe(true)
+  await expect(game(rival).locator('#hud')).toBeVisible(); await expect(game(rival).locator('#end')).toBeHidden()
+  expect((await score(rival))[1]).toBeGreaterThanOrEqual(40)
+  expect(await inside(rival).evaluate('merendola.RED.sala.host && merendola.s.tanks.filter(t => !t.o.red).length')).toBe(4)
+  await inside(rival).evaluate('merendola.RED.canta(true)'); await expect(game(rival).locator('#et')).toHaveText('¡Has ganado!')
+})
+
+test('reloading in the middle of a battle gives the tank back, with the score the others kept', async ({ page, context }) => {
+  test.setTimeout(180_000); const rival = await context.newPage(); await battle(page, rival, context)
+  await page.bringToFront(); await inside(page).evaluate('merendola.s.score[0] = 30')
+  await rival.bringToFront(); await expect.poll(async () => (await score(rival))[1], { timeout: 20_000 }).toBeGreaterThanOrEqual(30)
+  // The one that reloads is the one keeping the score: the other phone takes over meanwhile.
+  await page.reload(); await rival.bringToFront(); await expect.poll(() => inside(rival).evaluate('merendola.RED.manda()'), { timeout: 30_000 }).toBe(true)
+  await page.bringToFront(); await expect(game(page).locator('#hud')).toBeVisible({ timeout: 60_000 })
+  await expect.poll(async () => (await score(page))[0], { timeout: 30_000 }).toBeGreaterThanOrEqual(30)
+  expect(await inside(page).evaluate('merendola.RED.manda()')).toBe(false)
+})
+
+test('whoever arrives with the match started waits inside the room and plays the next one', async ({ page, context }) => {
+  test.setTimeout(180_000); const rival = await context.newPage(); await battle(page, rival, context)
+  const late = await context.newPage(); await late.setViewportSize({ width: 390, height: 844 }); await late.goto(await sentLink(page))
+  await expect(game(late).locator('#sbox')).toContainText('entras en la siguiente', { timeout: 60_000 })
+  await page.bringToFront(); await inside(page).evaluate('merendola.RED.canta(true)'); await expect(game(page).locator('#end')).toBeVisible()
+  await inside(page).evaluate('merendola.RED.quiere()'); await rival.bringToFront(); await expect(game(rival).locator('#end')).toBeVisible({ timeout: 30_000 })
+  await inside(rival).evaluate('merendola.RED.quiere()')
+  await late.bringToFront(); await expect(game(late).locator('#hud')).toBeVisible({ timeout: 60_000 })
+})
+
 /** The game page on its own, with its clock stopped so that the test moves it. */
 async function alone(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/arcade/merendola/index.html')

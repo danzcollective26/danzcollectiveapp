@@ -113,7 +113,7 @@ Mi casa… teléfono|Mapachín tiene nuestra antena. La vende por piezas.|duelo|
 El santo pastel|Está en su castillo. Hay que traerlo tres veces.|roba|j|2|cesar,juana|3
 Pinchado con honor|Brocolón es lo más parecido a un dragón que hay en la mesa. Al menos es verde.|duelo|p|3|brocolon|3`]
 };
-const BASEK = { batalla: [80, 180], oleadas: [3, 300], avanza: [100, 210], huida: [100, 150], escolta: [100, 190], carrera: [10, 130], roba: [2, 180], defiende: [50, 60], dianas: [10, 60], sigilo: [5, 160], patata: [4, 180], pintar: [1e9, 80], futbol: [3, 180], duelo: [3, 170], red: [3, 180], redeq: [8, 200], redfut: [3, 180], redsal: [1e9, 80], derribos: [6, 170], bailes: [3, 170], magdalenas: [14, 90], compas: [6, 110], puntos: [60, 150], aguanta: [45, 45], jefe: [1, 190] };
+const BASEK = { batalla: [80, 180], oleadas: [3, 300], avanza: [100, 210], huida: [100, 150], escolta: [100, 190], carrera: [10, 130], roba: [2, 180], defiende: [50, 60], dianas: [10, 60], sigilo: [5, 160], patata: [4, 180], pintar: [1e9, 80], futbol: [3, 180], duelo: [3, 170], red: [3, 180], redbat: [80, 180], redeq: [8, 200], redfut: [3, 180], redsal: [1e9, 80], derribos: [6, 170], bailes: [3, 170], magdalenas: [14, 90], compas: [6, 110], puntos: [60, 150], aguanta: [45, 45], jefe: [1, 190] };
 // Monta una misión completa a partir de lo mínimo
 function reto(k, o = {}) {
   const [q, s] = BASEK[k], R = RETOS[k], m = { k, q, s, lv: 'normal', foes: [], pals: R.pals ?? (k === 'aguanta' ? 1 : 2), vidas: R.vidas, sitio: 'picnic', tipo: 'libre', n: '', ...o };
