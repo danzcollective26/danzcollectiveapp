@@ -10,7 +10,7 @@ function publicGameNavigation(url) {
   if (new Set(params.keys()).size !== [...params].length) return false
   if (params.get('seccion') !== 'arcade') return false
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
-  return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta'].includes(params.get('juego')))
+  return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta', 'operacion-bafle'].includes(params.get('juego')))
 }
 
 async function staticResponse(path) {
