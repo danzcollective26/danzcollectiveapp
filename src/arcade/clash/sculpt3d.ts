@@ -153,7 +153,7 @@ export class SculptPose {
     this.set('waist', half.slerpQuaternions(hips, chest, 0.5), belly, [(low[0] + up[0]) / 2, (low[1] + up[1]) / 2, (low[2] + up[2]) / 2])
     const neck = this.carried(chest, j.chest, chestAt, j.neck); this.set('head', head, j.neck, neck); this.set('neck', half.slerpQuaternions(chest, head, 0.5), j.neck, neck)
 
-    const open = name === 'grab' || name === 'cast' || name === 'fly' || name === 'lie' || name === 'limp' || name === 'held' || name === 'lift' || name === 'hurl' || name === 'elbow' || name === 'knee'
+    const open = name === 'grab' || name === 'cast' || name === 'fly' || name === 'lie' || name === 'limp' || name === 'held' || name === 'lift' || name === 'hurl' || name === 'elbow' || name === 'knee' || name === 'hurtHead' || name === 'hurtGut' || name === 'hurtSpin' || name === 'hurtShock' || name === 'flyUp' || name === 'flyFold' || name === 'crash' || name === 'slump'
     this.open = open
     const punch = f.state === 'attack' && !open
     for (const side of ['L', 'R'] as const) {

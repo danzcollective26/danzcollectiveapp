@@ -66,7 +66,7 @@ const MODEL: Record<Kind, (s: Sculpt) => Sculpt> = {
   flake: s => s.box('#ffffff', 12, 16, 2, 0, 0, 0, 0),
 }
 const MAX = 32
-// The giant fist is as wide as both fighters: it lands behind them, never over a face.
+// The giant fist and the gold record are as wide as both fighters: they land behind them, never over a face.
 interface Pool { body: THREE.InstancedMesh; ink: THREE.InstancedMesh; used: number }
 
 export class Objects {
@@ -87,7 +87,7 @@ export class Objects {
     const geometry = MODEL[kind](new Sculpt()).build()
     geometry.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(1), 1))
     const [ink, body] = [this.ink, this.toon].map((material, i) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, MAX); mesh.frustumCulled = false; const rear = kind === 'fist'; mesh.renderOrder = (rear ? 9 : 15) + i * 0.1; slice(mesh, rear ? 0.3 : 0, rear ? 0.4 : 0.1); this.scene.add(mesh); return mesh
+      const mesh = new THREE.InstancedMesh(geometry, material, MAX); mesh.frustumCulled = false; const rear = kind === 'fist' || kind === 'gold'; mesh.renderOrder = (rear ? 9 : 15) + i * 0.1; slice(mesh, rear ? 0.3 : 0, rear ? 0.4 : 0.1); this.scene.add(mesh); return mesh
     })
     body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3); body.castShadow = this.shadow
     ink.instanceMatrix = body.instanceMatrix

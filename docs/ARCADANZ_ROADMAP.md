@@ -557,3 +557,11 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - **Público** sintetizado: murmura, crece, calla en el K.O. y estalla. Se para al salir de la app.
 - **A COMPÁS:** el golpe a ritmo suena más fuerte y con una nota que sube con cada acierto seguido.
 - Medido, no escuchado: faltan el altavoz de un teléfono y los temas del colectivo. En el PR 203, **sin publicar**.
+
+## TEKNO K.O. · Hacia el 10, bloque 3 (30/12/2026)
+
+- **Reacciones** (`rig3d.ts`, `hurtOf`): cabeza, tripa, pierna, giro, descarga, lanzado, doblado y volteado, según el golpe que llega.
+- **Agarres:** se levanta al rival con las manos y sale dando una vuelta entera. **Caídas** por partes: espalda, piernas y brazos, con dos rebotes.
+- **Pies** (`Steps`): el pie apoyado no se mueve del sitio; se da un paso cuando el cuerpo se aleja.
+- **DROP:** entrada y remate propios de cada uno de los doce; el disco de oro ya no tapa a nadie.
+- Solo cambia lo que se ve: las reglas del combate son las mismas. En el PR 203, **sin publicar** y sin probar en un teléfono.

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { BONES, SIZE, castOf, type Bone, type Cast, type FighterId } from './cast3d'
 import type { Fighter } from './engine'
 import type { Motion } from './motion'
-import { FACE, STYLE, type Rig, blend, copyRig, faceOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
+import { FACE, STYLE, type Memory, type Rig, Steps, blend, caught, copyRig, faceOf, hurtOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
 import { SculptPose, faceCell, sculptMaterial, sculptOf, shareOf, type Sculpt } from './sculpt3d'
 import { RIM } from './show'
 
@@ -57,6 +57,11 @@ export class Figure {
   private tail = [0, 0, 0]
   private lastX = 0
   private trail: Float32Array[] = []
+  private memory: Memory = { hurt: 'light', down: 0 }
+  private combo = 0
+  private steps = new Steps()
+  /** Held by the rival: how far the hands have taken the body from its place. */
+  private held = { x: 0, y: 0 }
   private root = new THREE.Matrix4()
   private add = { value: new THREE.Color(0) }
   constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean, /** Without a graphics card: the body made of pieces, ten times lighter. */ lite = false) {
@@ -108,11 +113,25 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
 
   /** `k` is how many 60 Hz frames have passed; 0 while the fight is frozen. `gap` is the distance to the rival. */
   pose(f: Fighter, raw: Motion, x: number, y: number, k: number, order: number, fast: boolean, reduced: boolean, time: number, gap = Infinity) {
-    const m = react(f, raw, this.foe), target = rigFor(f, m, this.foe), dead = f.state === 'ko' || f.state === 'knockdown'
+    const hurting = f.state === 'hitstun' || f.state === 'ko', { memory, foe, held } = this
+    if (hurting && f.combo !== this.combo) memory.hurt = hurtOf(f, foe)
+    this.combo = f.combo
+    const dead = f.state === 'ko' || f.state === 'knockdown'; memory.down = dead && f.y <= 0 ? memory.down + k : 0
+    const m = react(f, raw, foe, memory), target = rigFor(f, m, foe, memory)
+    // Whoever is grabbed hangs from the hands, at arm's length, and goes back to their own flight when let go.
+    if (foe && f.state === 'hitstun' && caught(foe)) { const t = 1 - 0.74 ** k; held.x += ((foe.x + foe.facing * 112 - f.x) - held.x) * t; held.y += (Math.max(0, 40 - f.y) - held.y) * t }
+    else { const t = 0.86 ** k; held.x *= t; held.y *= t }
+    x += held.x; y += held.y
     blend(this.base, target, k ? 1 - (1 - speed(f)) ** k : 0)
     const r = settle(this.base, m, f), { scale, broad } = this.size
     // Fists and feet stop on the rival's body instead of going through it.
     if (f.state === 'attack' && gap < 400) { const skin = gap / scale - 24; r.px = Math.min(r.px, Math.max(52, skin)); r.qx = Math.min(r.qx, Math.max(52, skin)); if (r.ax > 100) r.ax = Math.max(66, Math.min(r.ax, skin + 12)) }
+    const rooted = f.y <= 0 && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch' || f.state === 'blockstun')
+    if (rooted && !reduced) {
+      const own = f.state === 'walk' ? this.base : r, from = x + m.dx * 1.2 * f.facing, to = f.facing * scale
+      const { at, up } = this.steps.move([from + own.ax * to, from + own.bx * to], f.state === 'walk' ? f.vx : 0, k), high = 15 * STYLE[f.def].lift
+      r.ax = (at[0] - from) / to; r.bx = (at[1] - from) / to; r.ay = this.base.ay + up[0] * high - m.dy * 1.2 / scale; r.by = this.base.by + up[1] * high - m.dy * 1.2 / scale
+    } else this.steps.release()
     // Whole body: falls turn around the hips and end lying on the floor.
     const turn = -m.rot * RAD, lie = Math.abs(Math.sin(turn)), pivot = r.hy * (1 - lie * 0.8)
     // Knocked off their feet next to the rival: the legs go back too, not through them.
@@ -124,7 +143,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     if (this.body) {
       const cell = faceCell(f, !reduced && time % 190 < 6); this.cell.value.set(cell % 4, 1 - Math.floor(cell / 4))
       this.body.bare = this.bare
-      this.body.write(r, f, rigName(f, m), k, { ahead: k ? (x - this.lastX) / k * f.facing : 0, up: f.vy, time, still: reduced, lying: dead && m.rot < -60 }); if (k) this.lastX = x
+      this.body.write(r, f, rigName(f, m, memory), k, { ahead: k ? (x - this.lastX) / k * f.facing : 0, up: f.vy, time, still: reduced, lying: dead && m.rot < -60 }); if (k) this.lastX = x
       const hands = this.body.open ? this.sculpt!.open : this.sculpt!.shut; this.meshes[0].geometry.setDrawRange(hands[0], hands[1])
       this.finish(k, order, fast); return
     }

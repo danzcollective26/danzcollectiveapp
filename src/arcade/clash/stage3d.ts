@@ -9,6 +9,7 @@ import { BEAT_FRAMES, STAGE, defOf, risen, type ClashState, type Fighter, type P
 import { moveFx, superFx } from './fx'
 import { Figure, softwareGl, toonSteps } from './figure3d'
 import { fighterMotion } from './motion'
+import { dropTime } from './rig3d'
 import { Objects } from './objects3d'
 import { CanvasPen } from './pen'
 import { LABELS, LABEL_LIFE, STEP, Show, hex, labelPop, labelY, type ClashStage, type ClashStageHooks, type LabelName } from './show'
@@ -78,7 +79,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     if (show.land[i] > 0) { motion.stretch *= 1 - 0.1 * show.land[i] / 9; show.land[i] -= k }
     // The body holds still during a freeze frame, whatever the screen's refresh rate.
     figure.foe = other; figure.bare = state.projectiles.some(p => p.owner === i)
-    figure.pose(f, motion, x, f.y, state.hitstop > 0 && f.state === 'attack' ? 0 : k, front ? 14 : 10, show.fast(f), reduced, state.frame, Math.abs(f.y - other.y) < 190 ? Math.abs(f.x - other.x) : Infinity)
+    figure.pose(f, motion, x, f.y, state.hitstop > 0 && f.state === 'attack' && !(f.move === 'throw' || f.move === 'super' && (f.frame < 2 || dropTime(f) === 'finish')) ? 0 : k, front ? 14 : 10, show.fast(f), reduced, state.frame, Math.abs(f.y - other.y) < 190 ? Math.abs(f.x - other.x) : Infinity)
     // A DROP bathes the rival in the attacker's colour; a clean hit warms the body for the freeze frame.
     const bathed = other.state === 'attack' && other.move === 'super'
     const white = show.white[i] > 0; if (white) show.white[i] -= k
