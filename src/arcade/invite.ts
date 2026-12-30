@@ -3,7 +3,7 @@
  * It goes out through the phone's own share sheet, or to the clipboard where there is none.
  * On Android the installed app opens it by itself, because the whole site is inside its scope.
  */
-export type InviteGame = 'tekno-ko' | 'seis' | 'merendola' | 'letra-pequena' | 'rey-del-cano' | 'hotel'
+export type InviteGame = 'tekno-ko' | 'seis' | 'merendola' | 'letra-pequena' | 'rey-del-cano' | 'hotel' | 'futbolin-backstage'
 export type InviteResult = 'shared' | 'copied' | 'cancelled' | 'failed'
 
 const TEXT: Record<InviteGame, string> = {
@@ -12,6 +12,7 @@ const TEXT: Record<InviteGame, string> = {
   merendola: 'Te reto en Merendola Blindada. Toca el enlace y entras directo a mi sala.',
   'letra-pequena': '¿Una de Letra pequeña? Toca el enlace y entras directo a mi sala.',
   'rey-del-cano': 'Te espero en el vestuario de Rey del Caño para jugar nuestro directo.',
+  'futbolin-backstage': '¿Un futbolín? Toca el enlace y entras directo a mi mesa.',
   hotel: 'Estoy en HOTEL DANZ. Toca el enlace y apareces en mi sala.',
 }
 

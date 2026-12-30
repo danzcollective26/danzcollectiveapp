@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Futbolín Backstage</title>
+<meta name="claude:search" content="Futbolín en 3D del colectivo DANZ para el móvil o el ordenador. Gira por ocho salas con mesas muy distintas, parejas dos contra dos online con código o enlace, uno contra uno, torneos, clasificación mensual, Modo Marrón con sucesos aleatorios, doce desafíos, camisetas, colores y mesa personalizables. También: foosball, table football, futbolito, metegol.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101011">
+<link rel="stylesheet" href="letra.css">
+<style>
+:root{color-scheme:dark;--cream:#f3f0e8;--t0:#d9ff6b;--x0:#101011;--t1:#1f5fbf;--x1:#fff;--brass:#d9ff6b;--bar:#101011;--rosa:#ff789f;--vio:#ba9efa;--agua:#8dd8c8}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bar);color:var(--cream);font:600 17px/1.35 "Barlow Semi Condensed",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+#mesa{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#velo{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(8,7,12,.62)),linear-gradient(rgba(8,7,12,.62),transparent 96px)}
+button,input,select{font:inherit;color:inherit;border-radius:8px;border:0;min-height:48px;padding:0 14px}
+button{cursor:pointer;background:rgba(243,240,232,.14)}button:active{transform:translateY(1px)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.main{background:linear-gradient(#e9ffa3,#d9ff6b 45%,#b9e03c);color:#101011;font-weight:700;font-size:20px;min-height:58px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.28),0 6px 16px rgba(0,0,0,.45)}
+.alt{background:linear-gradient(#ff9ab8,#ff789f);color:#101011;font-weight:700;font-size:20px;min-height:58px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+input,select{background:var(--cream);color:#101011;width:100%;font-size:17px}input{-webkit-user-select:text;user-select:text}
+#marcador{position:fixed;top:0;left:0;right:0;height:72px;display:grid;grid-template-columns:1fr auto auto 1fr;align-items:center;gap:6px;padding:0 12px;pointer-events:none;text-shadow:0 1px 4px #000}
+#marcador .lado>span{display:block;line-height:1.15;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dcha{text-align:right}.caras{display:flex;gap:7px}.dcha .caras{justify-content:flex-end}
+.cara{--h:0;width:46px;height:46px;border-radius:50%;padding:4px;background:conic-gradient(var(--c) calc(var(--h)*360deg),rgba(0,0,0,.6) 0);display:block}.cara img{width:100%;height:100%;border-radius:50%;display:block}.cara.soy{outline:2px solid var(--cream)}.cara.lleno{animation:late2 .5s infinite alternate}@keyframes late2{to{box-shadow:0 0 16px 3px var(--c)}}
+#marcador b{border:2px solid #38383c;box-shadow:0 4px 10px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.28),inset 0 -14px 18px rgba(0,0,0,.35);background-image:linear-gradient(transparent 49%,rgba(0,0,0,.38) 49% 51%,transparent 51%)!important;text-shadow:none}
+#marcador b,.duo b{font:400 32px/1 "Bowlby One",Impact,sans-serif;min-width:54px;text-align:center;padding:8px 6px;border-radius:8px}
+#s0,#d0{background-color:var(--t0);color:var(--x0)}#s1,#d1{background-color:var(--t1);color:var(--x1)}
+#info{position:fixed;top:70px;left:0;right:0;text-align:center;pointer-events:none;font-size:15px;text-shadow:0 1px 4px #000;display:flex;justify-content:center;gap:12px}#reloj{color:var(--brass);font-weight:700}
+.duo{display:none}[data-modo=duo] .duo{position:fixed;left:4px;top:50%;transform:translateY(-50%);display:grid;gap:4px;pointer-events:none}.duo b{min-width:36px;font-size:22px;padding:7px 0}#d1{transform:rotate(180deg)}
+#esquina{position:fixed;right:8px;top:78px;display:grid;gap:6px;justify-items:end}#esquina button{min-height:44px;font-size:14px;padding:0 12px;border-radius:22px;background:rgba(16,16,20,.72);box-shadow:0 0 0 1px rgba(217,255,107,.45)}#ms{font-size:14px;opacity:.7}
+[data-modo=menu] :is(#marcador,#esquina,#info),[data-modo=duo] :is(#marcador,#info,#mudo){display:none}[data-modo=duo] #esquina{top:50%;transform:translateY(-50%);right:2px}
+/* Mandos */
+.mando{position:fixed;left:0;right:0;bottom:0;height:140px;display:grid;grid-template-columns:1fr 124px;align-items:center;gap:14px;padding:6px 14px max(12px,env(safe-area-inset-bottom));touch-action:none}
+[data-modo=duo] .mando{height:112px;grid-template-columns:1fr 96px;padding:4px 12px 8px}.giro{bottom:auto;top:0;transform:rotate(180deg)}
+.guia{position:relative;height:84px;border-radius:42px;background:linear-gradient(rgba(0,0,0,.62),rgba(40,20,12,.5));box-shadow:inset 0 3px 10px rgba(0,0,0,.7),0 0 0 1px rgba(243,240,232,.16);display:grid;place-items:center;touch-action:none;cursor:grab}
+.guia::before{content:"";position:absolute;left:22px;right:22px;height:9px;border-radius:5px;background:linear-gradient(#fff,#aeb4b9 45%,#5e6468)}
+.mango{position:relative;width:104px;height:66px;border-radius:26px/33px;background:linear-gradient(transparent 8%,rgba(255,255,255,.5) 17%,rgba(255,255,255,.06) 30%,transparent 48%,rgba(0,0,0,.6)),repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.28) 9px 11px),var(--t0);box-shadow:0 6px 14px rgba(0,0,0,.6),inset 0 -5px 10px rgba(0,0,0,.4);display:grid;place-items:center;pointer-events:none}
+.mango.salta{transition:transform .13s ease-out}@media(max-width:389px){.mango{width:84px}}.mango::after{content:"";width:58px;height:16px;background:linear-gradient(90deg,transparent 0 0),conic-gradient(from 45deg at 0 50%,#f3f0e8 90deg,transparent 0) left/12px 16px no-repeat,conic-gradient(from 225deg at 100% 50%,#f3f0e8 90deg,transparent 0) right/12px 16px no-repeat;opacity:.9}
+.chuta{--p:0;width:118px;height:118px;border-radius:50%;padding:0;font:400 24px/1 "Bowlby One",Impact,sans-serif;color:#101011;touch-action:none;background:radial-gradient(58% 34% at 50% 17%,rgba(255,255,255,.8),rgba(255,255,255,.1) 70%,transparent),radial-gradient(circle at 50% 36%,#ff9ab8,#ff789f 52%,#a83260);box-shadow:0 10px 20px rgba(0,0,0,.65),inset 0 -8px 14px rgba(60,0,30,.45),0 0 0 3px #101011,0 0 0 6px #f3f0e8,0 0 0 8px #101011;position:relative}
+.chuta::before{content:"";position:absolute;inset:-8px;border-radius:50%;background:conic-gradient(#d9ff6b calc(var(--p)*360deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(closest-side,transparent calc(100% - 9px),#000 calc(100% - 8px))}.chuta.dale{transform:scale(.95)}
+[data-modo=duo] .chuta{width:92px;height:92px;font-size:18px}[data-modo=duo] .guia{height:70px}
+.giro .mango{background-color:var(--t1)}
+.mando[data-paso="0"] .guia,.mando[data-paso="1"] .chuta{animation:late 1s infinite alternate}@keyframes late{to{box-shadow:0 0 0 5px #d9ff6b,0 0 26px #d9ff6b}}
+#ayuda{position:fixed;left:50%;bottom:152px;transform:translateX(-50%);width:min(380px,92vw);background:var(--cream);color:#101011;padding:12px 16px;border-radius:10px;pointer-events:none;text-align:center;font-size:18px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#gol{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;pointer-events:none;font:400 clamp(72px,23vw,190px)/1 "Bowlby One",Impact,sans-serif;animation:pop .35s cubic-bezier(.2,1.7,.4,1)}
+#gol i{font-style:normal;color:#fff;transform:rotate(-7deg);text-shadow:0 6px 0 rgba(0,0,0,.45),0 0 60px rgba(0,0,0,.6)}#gol[data-t="0"] i{color:var(--t0)}#gol[data-t="1"] i{color:var(--t1)}#gol i{-webkit-text-stroke:3px #101011;paint-order:stroke fill}#golx{font-size:34px;color:var(--brass)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+#aviso,#toast{position:fixed;left:50%;transform:translateX(-50%);background:var(--cream);color:#101011;padding:11px 18px;border-radius:8px;text-align:center;width:max-content;max-width:90vw;z-index:5}#aviso{top:45%}#toast{top:96px}
+.ord{position:absolute;right:10px;top:-46px;min-height:48px;width:140px;border-radius:24px;font:400 17px/1 "Bowlby One",Impact,sans-serif;color:#101011;background:var(--c);box-shadow:0 0 0 3px #101011,0 0 24px var(--c);display:grid;place-content:center;gap:2px;touch-action:none;animation:late2 .5s infinite alternate}
+[data-modo=duo] .ord{top:-40px;right:4px}
+#grito{position:fixed;left:0;right:0;top:36%;display:grid;justify-items:center;pointer-events:none;padding:12px;background:linear-gradient(90deg,transparent,rgba(8,7,12,.82) 25% 75%,transparent);animation:entra .28s cubic-bezier(.2,1.4,.4,1)}#grito b{font:400 clamp(34px,10vw,72px)/1.05 "Bowlby One",Impact,sans-serif;color:var(--c);text-align:center}@keyframes entra{from{transform:translateX(-60%);opacity:0}}
+#pique{position:fixed;top:78px;left:12px;max-width:66vw;background:var(--cream);color:#101011;padding:9px 14px;border-radius:12px;pointer-events:none;z-index:3}#pique[data-t="1"]{left:auto;right:92px}#pique b{color:#c2305f}
+#cine{position:fixed;inset:0;pointer-events:none;opacity:0;border:solid #000;border-width:9vh 0 0;display:grid;align-content:end;justify-items:center;transition:opacity .2s;padding-bottom:26px;text-shadow:0 1px 6px #000}#cine span{font:400 26px/1.1 "Bowlby One",Impact,sans-serif}.repe #cine{opacity:1}[data-modo=guest] #cine small{display:none}.repe :is(#marcador,#info,#esquina,.mando,.duo){visibility:hidden}
+#vs{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:12px;pointer-events:none;background:linear-gradient(rgba(13,12,18,.25),rgba(13,12,18,.6)),var(--foto,none) center/cover;text-shadow:0 2px 8px #000;z-index:4;text-align:center}#vs>b{font:400 30px/1 "Bowlby One",Impact,sans-serif;color:var(--brass)}#vsT{font:400 clamp(26px,8vw,44px)/1.1 "Bowlby One",Impact,sans-serif}#vs0,#vs1{display:flex;gap:18px}#vs div div{display:grid;justify-items:center;line-height:1.2;animation:pop .4s}#vs img{width:min(34vw,150px);border-radius:14px;box-shadow:0 0 0 3px #38383c,0 10px 24px rgba(0,0,0,.6);margin-bottom:6px}
+.quien{display:grid;gap:5px}.quien p{font-size:15px;min-height:40px}.tira{display:flex;gap:6px;overflow-x:auto;padding:3px}.tira button{flex:none;width:58px;height:58px;padding:3px;border-radius:12px}.tira img{width:100%;height:100%;border-radius:9px;display:block}.tira [aria-pressed=true]{background:var(--brass)}
+#barW{display:flex;gap:10px}#barW div{flex:1;display:flex;gap:9px;align-items:center;line-height:1.15}#barW img{width:62px;border-radius:10px}#barW small{display:block;font-size:14px}
+#ficha{display:grid;gap:8px}#fichaL{display:flex;gap:10px;justify-content:center}#fichaL button{display:grid;justify-items:center;padding:8px;flex:0 1 150px;line-height:1.2}#fichaL img{width:92px;border-radius:10px}
+.marca{display:grid;justify-items:center;text-align:center;line-height:.86;filter:drop-shadow(0 5px 0 rgba(0,0,0,.55))}.marca h1{display:grid;margin:0;font-size:clamp(38px,12.4vw,58px);text-shadow:none;line-height:.92}.marca h1 span{color:#f3f0e8}.marca h1 b{font-weight:400;color:var(--brass);font-size:.82em;transform:rotate(-2deg)}
+#marron{position:fixed;left:12px;top:112px;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:24px;background:rgba(13,12,18,.86);box-shadow:0 0 0 2px #ff8a3c;pointer-events:none;z-index:2;max-width:62vw;line-height:1.1}#marronS{--g:calc(var(--k,1)*360deg);width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#17161c 58%,transparent 60%),conic-gradient(#ff8a3c var(--g),#3a2a22 0);font-style:normal}#marron small{display:none}
+#cae{position:fixed;left:0;right:0;top:30%;z-index:4;pointer-events:none;display:grid;justify-items:center;gap:4px;text-align:center;padding:16px 14px;background:repeating-linear-gradient(-45deg,#ff8a3c 0 22px,#101011 22px 44px) 0 0/100% 10px no-repeat,repeating-linear-gradient(-45deg,#ff8a3c 0 22px,#101011 22px 44px) 0 100%/100% 10px no-repeat,rgba(13,12,18,.9);animation:entra .28s cubic-bezier(.2,1.4,.4,1)}#cae small{color:#ff8a3c;font-size:17px}#cae b{font:400 clamp(28px,9vw,56px)/1 "Bowlby One",Impact,sans-serif}#cae span{font-size:18px}
+#retoM{list-style:none;padding:0;display:grid;gap:6px;font-size:18px}#retoM i{font-style:normal;color:var(--brass);font-size:22px}
+#equipo{background:linear-gradient(transparent 14%,rgba(13,12,18,.94) 34%)}#equipo>div{margin:auto auto 0;padding-top:24vh}.eqtop{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:end}.eqtop img{height:178px;border-radius:14px;display:block;box-shadow:0 0 0 2px #38383c}.eqtop div{display:grid;gap:8px}.eqtop h2{font-size:27px}
+.pal{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.pal button{min-height:44px;padding:0;border-radius:11px;background:var(--c);border:2px solid #45444c;font-size:14px}.pal [aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px var(--brass)}#eqTinte{grid-template-columns:repeat(7,1fr)}#eqTinte [aria-pressed=true]{color:#fff}
+#eqDib{display:flex;gap:6px;overflow-x:auto;padding:3px}#eqDib button{flex:none;width:64px;height:64px;padding:3px;border-radius:12px}#eqDib img{width:100%;border-radius:9px;display:block}#eqDib [aria-pressed=true]{background:var(--brass)}
+.eqr,.eqm{display:grid;gap:9px}#equipo[data-t=ropa] .eqm,#equipo[data-t=mesa] :is(.eqr,.eqtop){display:none}#equipo[data-t=mesa]{background:none}#equipo[data-t=mesa]>div{background:#0d0c12;box-shadow:0 0 0 99px #0d0c12;clip-path:inset(-10px -99px -99px);padding-top:0}
+/* Torneo y clasificación */
+h3{margin:6px 0 0;font:400 20px/1.1 "Bowlby One",Impact,sans-serif;color:var(--brass)}.nota{color:#ff9db8}
+#torL,#ligaL{display:grid;gap:8px}.fila{display:grid;grid-template-columns:1fr auto;gap:1px 10px;text-align:left;padding:11px 14px}.fila strong{font-size:20px;overflow:hidden;text-overflow:ellipsis}.fila i{font-style:normal;color:var(--brass)}.fila small{grid-column:1/-1;font-size:15px;opacity:.85}
+.panel.ancho>div{width:min(860px,100%)}#torP{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px}.par{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px;border-radius:12px;background:rgba(243,240,232,.07)}.par>small{grid-column:1/-1;font-size:15px;color:var(--brass)}
+.par button{display:flex;align-items:center;gap:8px;padding:6px 8px;text-align:left;min-height:58px}.par button:disabled{opacity:1}.par img{width:44px;border-radius:8px}.par span{display:grid;line-height:1.15}.par span small{font-size:13px;opacity:.75}.par b{overflow:hidden;text-overflow:ellipsis}
+#torC{font:400 34px/1.1 "Bowlby One",Impact,sans-serif;letter-spacing:.06em;-webkit-user-select:text;user-select:text}
+#torB{display:flex;gap:22px;overflow-x:auto;padding:2px 2px 8px;position:relative}.ronda{flex:1 0 236px;display:grid;grid-template-rows:auto auto 1fr}.ronda>small{font-size:14px;opacity:.75;margin-bottom:6px}.ronda h3{margin:0}.cruces{display:grid;gap:10px;align-items:center}
+.cruce{border-radius:10px;background:rgba(24,22,32,.92);box-shadow:0 0 0 1px rgba(217,255,107,.4);overflow:hidden;position:relative}.cruce>div{display:flex;align-items:center;min-height:42px;padding:3px 10px 3px 6px;border-left:6px solid var(--t0)}.cruce>div+div{border-left-color:var(--t1);border-top:1px solid rgba(243,240,232,.12)}.cruce img{width:34px;height:34px;border-radius:50%;margin-right:-9px}.cruce span{flex:1;margin-left:16px;line-height:1.1;font-size:16px}.cruce b{font:400 20px/1 "Bowlby One",Impact,sans-serif}.cruce .cae{opacity:.45}.cruce .gana b,.cruce .yo{color:#d9ff6b}.cruce.tuyo{box-shadow:0 0 0 3px var(--brass)}
+#torW{display:grid;justify-items:center;padding:14px;border-radius:14px;background:radial-gradient(circle at 50% 30%,rgba(217,255,107,.5),rgba(217,255,107,.08) 70%);text-align:center}#torWF{display:flex}#torWF img{width:92px;border-radius:50%;box-shadow:0 0 0 4px var(--brass);margin:0 -6px 8px}#torW strong{font:400 26px/1.1 "Bowlby One",Impact,sans-serif}
+.puesto{display:grid;grid-template-columns:34px 48px 1fr auto;gap:10px;align-items:center;padding:7px 12px 7px 6px;border-radius:10px;background:rgba(243,240,232,.09);border-left:7px solid var(--d)}.puesto i{font:400 20px/1 "Bowlby One",Impact,sans-serif;text-align:right}.puesto img{width:48px;border-radius:9px}.puesto span{display:grid;line-height:1.2}.puesto small{font-size:14px;opacity:.85}.puesto>b{font:400 26px/1 "Bowlby One",Impact,sans-serif}.puesto.yo{background:rgba(217,255,107,.3)}
+#finP{color:var(--brass);font-size:19px}#sitios button:disabled{opacity:1}#sitios .falta{opacity:.5!important}
+/* Pantallas */
+.panel{position:fixed;inset:0;overflow:auto;display:grid;padding:18px;background:rgba(13,12,18,.8)}.panel>div{width:min(430px,100%);margin:auto;display:grid;gap:11px}
+#menu{background:#101011;overflow-x:hidden}#menu>div{margin:auto auto 0;position:relative;isolation:isolate}#menu svg{display:none}#menu>div:before{content:'';position:absolute;z-index:-1;width:112vw;aspect-ratio:2/3;left:50%;transform:translateX(-50%);bottom:calc(100% - 43vw);background:linear-gradient(#101011,transparent 7%,transparent 72%,#101011 86%),url(img/portada.webp) 50%/100% 100%}
+h1,h2{font:400 clamp(40px,12.6vw,60px)/.95 "Bowlby One",Impact,sans-serif;margin:0 0 4px;text-shadow:0 4px 0 rgba(0,0,0,.45)}h2{font-size:34px;line-height:1.05}
+p,ul{margin:0}ul{padding-left:20px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>label,.row>span{flex:0 0 auto;width:66px}
+.seg{display:flex;gap:4px}.seg button{flex:1;padding:0 6px}[aria-pressed=true]{background:var(--cream);color:#101011}
+#cod{text-transform:uppercase;letter-spacing:.1em}#cod::placeholder{text-transform:none;letter-spacing:0}#unir button{flex:0 0 auto}
+#codigo{font:400 44px/1.1 "Bowlby One",Impact,sans-serif;letter-spacing:.06em;-webkit-user-select:text;user-select:text}
+#compartir,#anfitrion{display:grid;gap:9px}#fin{text-align:center}#finE{font-size:46px;line-height:1;color:var(--brass)}#finE:empty{display:none}
+#bares,#retosL{display:grid;gap:8px}.bar{display:grid;grid-template-columns:1fr auto;text-align:left;gap:1px 10px;padding:11px 14px;background:linear-gradient(90deg,var(--k) 8px,var(--c) 8px);padding-left:22px}.bar strong{font-size:20px}.bar i{font-style:normal;color:#d9ff6b}.bar small{grid-column:1/-1;font-size:15px;opacity:.94}
+#sitios{display:grid;grid-template-columns:1fr 1fr;gap:8px}#sitios button{position:relative;display:grid;min-height:62px;text-align:left;align-content:center;border-left:8px solid var(--t0)}#sitios button:nth-child(n+3){border-color:var(--t1)}#sitios img{position:absolute;right:7px;top:7px;width:48px;border-radius:8px}#sitios small{font-size:14px;opacity:.75}
+#carga p{margin-top:14px}#carga{position:fixed;inset:0;display:grid;place-items:center;background:var(--bar);z-index:9}
+@media(orientation:landscape){
+ #marcador{height:44px;left:50%;right:auto;transform:translateX(-50%);width:min(560px,66vw)}#marcador b{font-size:21px;min-width:42px;padding:6px 4px}.lado{display:flex;gap:8px;align-items:center;flex-direction:row-reverse}.dcha{flex-direction:row}.cara{width:36px;height:36px;padding:3px}#vs{grid-auto-flow:column;align-items:center;justify-content:center}#vs0{order:-1}#vs1{order:1}#vsT{position:fixed;top:14px;left:0;right:0}#vs img{width:min(17vw,120px)}.ord{position:fixed;right:10px;top:auto;bottom:calc(max(18px,22vh) + 116px)}#pique{top:52px}
+ #info{top:auto;bottom:4px}#esquina{top:6px;right:6px;display:flex;flex-direction:row-reverse}
+ .mando{position:static;display:contents}.guia{position:fixed;left:18px;top:52px;bottom:18px;width:88px;height:auto!important;border-radius:44px}.guia::before{left:auto;right:auto;top:22px;bottom:22px;width:9px;height:auto;background:linear-gradient(90deg,#fff,#aeb4b9 45%,#5e6468)}
+ .mango{width:68px;height:96px;border-radius:33px/26px}.mango::after{transform:rotate(90deg)}.chuta{position:fixed;right:18px;bottom:max(18px,22vh);width:104px;height:104px}
+ #ayuda{bottom:12px;width:min(560px,56vw);font-size:16px}#toast{top:52px}
+ #menu{background:linear-gradient(90deg,#101011 38%,rgba(16,16,17,.6) 58%,transparent 76%),url(img/portada.webp) 100% 38%/62% auto no-repeat #101011}#equipo{background:linear-gradient(90deg,rgba(13,12,18,.95) 45%,transparent)}#equipo>div{margin:0;padding:0}#equipo[data-t=mesa]{background:linear-gradient(90deg,#0d0c12 44%,transparent 54%)}#equipo[data-t=mesa]>div{width:42vw;background:none;box-shadow:none}body:has(#equipo[data-t=mesa]:not([hidden])) #mesa{transform:translateX(23vw)}#marron{top:62px;left:auto;right:10px;max-width:180px}#menu>div{margin:auto auto auto max(0px,4vw)}#menu>div:before{display:none}
+ [data-modo=duo] :is(.guia,.chuta){display:none}[data-modo=duo]::after{content:"Pon el móvil en vertical para jugar dos";position:fixed;inset:0;display:grid;place-items:center;background:var(--bar);font-size:22px;z-index:5}[data-modo=duo] #esquina{z-index:6;top:10px;transform:none}
+}
+@media(orientation:landscape) and (max-height:460px){.panel>div{gap:7px;width:min(560px,100%)}h1{font-size:32px}button,input,select{min-height:42px}.main{min-height:46px}#bares,#retosL{grid-template-columns:1fr 1fr}#menu>div{gap:6px}#menu h1{font-size:30px}#marron{padding:3px 10px 3px 3px;font-size:13px}#marronT{font-size:min(44px,9vh)}}
+@media(max-height:700px) and (orientation:portrait){h1{font-size:36px}.panel{padding:12px}.panel>div{gap:8px}.eqtop h2{font-size:22px}.eqtop img{height:140px}}
+@media(prefers-reduced-motion:reduce){.ord,.cara,#grito,#gol,.guia,.chuta{animation:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body data-modo="menu">
+<canvas id="mesa" aria-label="Mesa de futbolín"></canvas><div id="velo"></div>
+<div id="marcador"><div class="lado"><div class="caras" id="c0"></div><span id="n0">Rojo</span></div><b id="s0">0</b><b id="s1">0</b><div class="lado dcha"><div class="caras" id="c1"></div><span id="n1">Azul</span></div></div>
+<div id="info"><span id="reloj"></span><span id="puesto"></span></div>
+<div class="duo"><b id="d1">0</b><b id="d0">0</b></div>
+<div class="mando giro" id="mando1" hidden><div class="guia"><div class="mango"></div></div><button class="chuta" aria-label="Chutar, jugador azul">CHUTA</button><button class="ord" hidden aria-label="Tiro especial"><span></span></button></div>
+<div class="mando" id="mando0" hidden><div class="guia"><div class="mango"></div></div><button class="chuta" aria-label="Chutar">CHUTA</button><button class="ord" hidden aria-label="Tiro especial"><span></span></button></div>
+<div id="esquina"><button id="salirJ">Salir</button><button id="mudo">Sonido</button><span id="ms"></span></div>
+<div id="ayuda" role="status" hidden></div>
+<div id="gol" hidden><i>¡GOL!</i><span id="golx"></span></div>
+<div id="grito" hidden><small id="gritoN"></small><b id="gritoO"></b></div><div id="pique" hidden><b id="piqueN"></b> <span id="piqueT"></span></div><div id="marron" hidden><i id="marronS"></i><b id="marronN"></b><small id="marronT"></small></div><div id="cae" hidden><small>¡Marrón!</small><b id="caeN"></b><span id="caeT"></span></div><div id="cine"><span>Repetición</span><small>Toca para seguir</small></div>
+<div id="vs" hidden><p id="vsT"></p><div id="vs1"></div><b>contra</b><div id="vs0"></div></div>
+<div id="aviso" hidden>Esperando al otro jugador…</div><div id="toast" role="status" hidden></div>
+<section class="panel" id="menu"><div>
+ <div class="marca"><svg viewBox="0 0 100 100" width="58" height="58" aria-hidden="true" fill="none" stroke="#f3f0e8" stroke-width="4.5"><circle cx="50" cy="20" r="17.8"/><circle cx="76" cy="35" r="17.8"/><circle cx="76" cy="65" r="17.8"/><circle cx="50" cy="80" r="17.8"/><circle cx="24" cy="65" r="17.8"/><circle cx="24" cy="35" r="17.8"/><circle cx="50" cy="50" r="19.2" fill="#f3f0e8" stroke="none"/></svg><h1><span>Futbolín</span><b>Backstage</b></h1></div>
+ <button class="main" id="carrera">La gira</button>
+ <button class="alt" id="onlineB">Jugar online</button>
+ <div class="row"><button id="marronB">Modo Marrón</button><button id="retosB">Desafíos</button></div>
+ <div class="row"><button id="rapida">Partida rápida</button><button id="duo">Dos en este móvil</button></div>
+ <button id="equipoB">Tu equipo: camiseta, colores y mesa</button><button id="fuera" hidden>Salir del futbolín</button>
+</div></section>
+<section class="panel" id="onlineP" hidden><div><h2>Jugar online</h2><p>De dos a cuatro personas. Si falta gente, juega la máquina.</p>
+ <div class="row"><label for="nombre">Nombre</label><input id="nombre" maxlength="14" placeholder="Cómo te llamas" autocomplete="off"></div>
+ <button class="main" id="crear">Abrir una mesa</button>
+ <form class="row" id="unir"><input id="cod" aria-label="Código de la mesa" placeholder="Código de mesa" maxlength="140" autocomplete="off" autocapitalize="characters"><button>Entrar</button></form>
+ <div class="row"><button id="torneoB">Torneos</button><button id="ligaB">Clasificación</button></div><button class="salir">Volver</button></div></section>
+<section class="panel" id="retos" hidden><div><h2>Desafíos</h2><p>Doce pruebas cortas. Llevas <span id="totalR"></span>.</p><div id="retosL"></div><button class="salir">Volver</button></div></section>
+<section class="panel" id="reto" hidden><div><h2 id="retoT"></h2><p id="retoS"></p><ul id="retoM"></ul><button class="main" id="jugarD">Empezar</button><button id="aRetos">Otros desafíos</button></div></section>
+<section class="panel" id="equipo" hidden><div><div class="eqtop"><img id="eqYo" alt="Tu jugador de frente"><img id="eqEsp" alt="Tu jugador de espaldas"><div><h2>Tu equipo</h2><label for="eqN">Nombre</label><input id="eqN" maxlength="14" placeholder="Equipo" autocomplete="off"></div></div>
+ <div class="seg" id="eqTab"><button value="ropa" aria-pressed="true">Camiseta</button><button value="mesa" aria-pressed="false">Mesa propia</button></div>
+ <div class="eqr"><div id="eqDib"></div><span>Color</span><div class="pal" id="eqA"></div><span>Segundo color y flor</span><div class="pal" id="eqB"></div><span>Pantalón</span><div class="pal" id="eqC"></div></div>
+ <div class="eqm"><div class="row"><label for="eqCuerpo">Mueble</label><select id="eqCuerpo"></select></div><div class="row"><label for="eqSuelo">Suelo</label><select id="eqSuelo"></select></div><span>Tinte del suelo</span><div class="pal" id="eqTinte"></div><button id="eqMesa">Jugar siempre en mi mesa</button></div><button class="main salir">Listo</button></div></section>
+<section class="panel" id="ronda" hidden><div><h2>La gira</h2><p>Gana en cada sala y fichas a alguien de la casa. Llevas <span id="total"></span>.</p><div id="bares"></div><button class="salir">Volver</button></div></section>
+<section class="panel" id="bar" hidden><div><h2 id="barT"></h2><p id="barS"></p><div id="barW"></div><ul id="barR"></ul>
+ <div class="row"><span>Puesto</span><div class="seg" id="puestos"><button value="0">Defensa</button><button value="1">Ataque</button></div></div><div class="quien"><span>Tú</span><div class="tira" data-k="yo"></div><p></p></div><div class="quien"><span>Tu pareja</span><div class="tira" data-k="pareja"></div><p></p></div>
+ <button class="main" id="jugarB">Jugar</button><button id="aRonda">Otras salas</button></div></section>
+<section class="panel" id="rapidaP" hidden><div><h2>Partida rápida</h2>
+ <div class="row"><span>Formato</span><div class="seg" id="formato"><button value="pares">Parejas</button><button value="solo">Uno contra uno</button></div></div>
+ <div class="row"><span>Rival</span><div class="seg" id="nivel"><button value="novato">Novato</button><button value="bar">De sala</button><button value="maestro">Maestro</button></div></div>
+ <div class="quien"><span>Tú</span><div class="tira" data-k="yo"></div><p></p></div><div class="quien"><span>Tu pareja</span><div class="tira" data-k="pareja"></div><p></p></div>
+ <div class="row"><label for="mesaR">Mesa</label><select id="mesaR"></select></div>
+ <div class="row"><label for="reglasR">Reglas</label><select id="reglasR"><option value="0">Normales</option><option value="1">Las de esa sala</option><option value="3">Modo Marrón</option><option value="2">Sin tiros especiales</option></select></div>
+ <button class="main" id="jugarR">Jugar</button><button class="salir">Volver</button></div></section>
+<section class="panel" id="torneos" hidden><div><h2>Torneos</h2><p>Por parejas y a eliminatoria única. Cada ronda se juega en una sala distinta.</p><p id="soloT" class="nota" hidden>Sin conexión con la página: juegas contra la gente de la gira y se guarda solo en este móvil.</p>
+ <div id="torL"></div><h3>Crear uno</h3>
+ <div class="row"><label for="torN">Torneo</label><input id="torN" maxlength="24" placeholder="Copa Backstage" autocomplete="off"></div><div class="row"><label for="apodo1">Nombre</label><input id="apodo1" class="apodo" maxlength="14" placeholder="Cómo te llamas" autocomplete="off"></div>
+ <div class="row"><span>Parejas</span><div class="seg" id="torZ"><button value="4" aria-pressed="true">4</button><button value="8" aria-pressed="false">8</button></div></div>
+ <div class="row"><label for="torR">Reglas</label><select id="torR"><option value="1">Las de cada sala</option><option value="0">Normales, a 5 goles</option></select></div>
+ <button class="main" id="torCrea">Crear torneo</button><button class="salir">Volver</button></div></section>
+<section class="panel ancho" id="torneo" hidden><div><h2 id="torT">Torneo</h2><p id="torS"></p>
+ <div id="torW" hidden><div id="torWF"></div><small>Pareja campeona</small><strong id="torWN"></strong></div>
+ <button class="main" id="torJ" hidden>Jugar</button><div id="torB" hidden></div>
+ <div id="torNo" hidden><div class="row"><label for="apodo2">Nombre</label><input id="apodo2" class="apodo" maxlength="14" placeholder="Cómo te llamas" autocomplete="off"></div></div>
+ <div id="torK" hidden><div class="row"><div id="torC"></div><button id="torCopia">Copiar enlace</button></div></div>
+ <button class="main" id="torG" hidden>Sortear y empezar</button>
+ <div id="torP" hidden></div>
+ <button id="torA" hidden>Borrarme del torneo</button><button id="torX" hidden></button><button id="torV">Otros torneos</button><button class="salir">Menú</button></div></section>
+<section class="panel" id="liga" hidden><div><h2>Clasificación</h2><p>Temporada de <span id="ligaM"></span>. Puntúan los partidos online contra personas: ganar da 3, perder da 1 y ganar un torneo da 10 más.</p><p id="soloL" class="nota" hidden>Sin conexión con la página: aquí no se puede puntuar.</p><div id="ligaL"></div><button class="salir">Volver</button></div></section>
+<section class="panel" id="espera" hidden><div>
+ <h2 id="esperaT">Mesa online</h2><p id="esperaS"></p><div class="row" id="esperaN"><label for="nombre2">Nombre</label><input id="nombre2" maxlength="14" placeholder="Cómo te llamas" autocomplete="off"></div>
+ <div id="sitios"><button value="1"><img alt="" hidden><small></small><span></span></button><button value="0"><img alt="" hidden><small></small><span></span></button><button value="3"><img alt="" hidden><small></small><span></span></button><button value="2"><img alt="" hidden><small></small><span></span></button></div>
+ <div class="quien" id="esperaY"><span>Tú</span><div class="tira" data-k="yo"></div><p></p></div>
+ <div id="anfitrion"><div class="seg" id="modoL"><button value="pares" aria-pressed="true">Parejas</button><button value="solo" aria-pressed="false">Uno contra uno</button></div><div class="row"><label for="mesaL">Mesa</label><select id="mesaL"></select></div><div class="row"><label for="reglasL">Reglas</label><select id="reglasL"><option value="0">Normales</option><option value="1">Las de esa sala</option><option value="3">Modo Marrón</option><option value="2">Sin tiros especiales</option></select></div></div>
+ <div id="compartir"><div class="row"><div id="codigo"></div><button id="copiar">Copiar enlace</button></div><input id="enlace" readonly aria-label="Enlace de la mesa"><button id="enviar" hidden>Enviar enlace</button></div>
+ <button class="main" id="empezar">Empezar</button><button class="salir">Volver</button>
+</div></section>
+<section class="panel" id="pausa" hidden><div><h2>Pausa</h2><p id="pausaS"></p><button class="main" id="volver">Seguir jugando</button><button class="salir">Dejar la partida</button></div></section>
+<section class="panel" id="fin" hidden><div><h2 id="finT"></h2><div id="finE"></div><p id="finS"></p><p id="finP" hidden></p><div id="ficha" hidden><p>¿A quién te llevas en tu equipo?</p><div id="fichaL"></div></div><button class="main" id="sigue" hidden>Siguiente</button><button id="otra">Revancha</button><button id="finB">La gira</button><button class="salir">Menú</button></div></section>
+<div id="carga"><div class="marca"><svg viewBox="0 0 100 100" width="58" height="58" aria-hidden="true" fill="none" stroke="#f3f0e8" stroke-width="4.5"><circle cx="50" cy="20" r="17.8"/><circle cx="76" cy="35" r="17.8"/><circle cx="76" cy="65" r="17.8"/><circle cx="50" cy="80" r="17.8"/><circle cx="24" cy="65" r="17.8"/><circle cx="24" cy="35" r="17.8"/><circle cx="50" cy="50" r="19.2" fill="#f3f0e8" stroke="none"/></svg><p>Montando la mesa…</p></div></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

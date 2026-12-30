@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useOptionalAuth } from '../auth/AuthProvider'
 import { dropInvite, inviteLink, keptInvite } from './invite'
 
-const NAME = { 'tekno-ko': 'TEKNO K.O.', seis: 'SEIS', merendola: 'Merendola Blindada', 'letra-pequena': 'Letra pequeña', 'rey-del-cano': 'Rey del Caño', hotel: 'HOTEL DANZ' }
+const NAME = { 'tekno-ko': 'TEKNO K.O.', seis: 'SEIS', merendola: 'Merendola Blindada', 'letra-pequena': 'Letra pequeña', 'rey-del-cano': 'Rey del Caño', 'futbolin-backstage': 'Futbolín Backstage', hotel: 'HOTEL DANZ' }
 
 /** In the account page, once signed in: the way back to the game a friend invited you to. */
 export default function InviteWaiting() {
