@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { dmdText, dmdWidth } from './dmdFont'
-import { displayLines, type Call, type PinballState } from './scoring'
+import { PRIORITY, displayLines, type Call, type PinballState } from './scoring'
 
 /**
  * Dot-matrix display (128 × 32 dots) drawn in a canvas, like the DMD of a real machine: ball and state on top, the
@@ -22,8 +22,8 @@ export default function Dmd({ state, clock, calls }: { state: RefObject<PinballS
       if (now - last < 66) return
       last = now
       const queue = calls.current
-      // With more waiting, each one gets a little less time; the least important wait no longer than two others.
-      if (queue.length > 3) queue.splice(3)
+      // With more waiting, each one gets a little less time; only the three that matter most wait, in their order.
+      while (queue.length > 3) { let low = 0; queue.forEach((c, i) => { if (PRIORITY.indexOf(c.event) >= PRIORITY.indexOf(queue[low].event)) low = i }); queue.splice(low, 1) }
       if (call && now - at > (queue.length ? CALL_MS * 0.8 : CALL_MS)) call = null
       if (!call && queue.length) { call = queue.shift()!; at = now }
       grid.fill(0)

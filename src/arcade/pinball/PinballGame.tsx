@@ -11,7 +11,7 @@ import { createPinballAudio, type PinballAudio } from './audio'
 import { MISSIONS_TO_OPEN, guideSeen, markProgress, missionsTowards, parseChallenge, readProgress, readSettings, saveProgress, saveSettings, setGuideSeen, tableOpen, type PinballSettings } from './settings'
 import Dmd from './Dmd'
 import { BOARDS_SHARED, EndSheet, NightLine, SettingsPanel, Sheet } from './PinballSheets'
-import { daysLeft, markWeekly, readWeekly, saveWeekly, weeklyGoal, weeklyProgress } from './weekly'
+import { addsUp, daysLeft, markWeekly, readWeekly, saveWeekly, weeklyGoal, weeklyProgress } from './weekly'
 import './pinball.css'
 
 const params = () => typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
@@ -81,15 +81,21 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const [charge, setCharge] = useState(0)
   const [tip, setTip] = useState(''), taught = useRef(new Set<string>()), presses = useRef(0)
   const [spoken, setSpoken] = useState('')
-  const [loading, setLoading] = useState(false), [lost, setLost] = useState(false)
+  /** The table is not on screen yet, or could not be loaded: nothing can be launched. */
+  const [loading, setLoadingState] = useState(false), loadingRef = useRef(false), [failed, setFailed] = useState(false)
+  const setLoading = (on: boolean) => { loadingRef.current = on; setLoadingState(on) }
+  const [lost, setLost] = useState(false)
   const host = useRef<HTMLDivElement>(null)
   const table = useRef<Table | null>(null), builtWith = useRef('')
   const controls = useRef<TableControls & { taps: { left: number; right: number } }>({ left: false, right: false, plunger: 0, tilted: false, taps: { left: 0, right: 0 } })
-  const chargeStart = useRef<number | null>(null), releaseFingers = useRef(() => {})
+  const chargeStart = useRef<number | null>(null), releaseFingers = useRef(() => {}), syncFingers = useRef(() => {})
+  const counting = useRef(false), heldKeys = useRef(new Set<'left' | 'right'>()), launchedAt = useRef(-1e9), guideAgain = useRef(false)
   const running = isLive(game), choosing = !tableId && !running
 
   // ---- What is kept: record, challenge of the week and progress. Written on every ball and whenever the app is left.
   const [weekly, setWeekly] = useState(readWeekly), week = useRef(weekly)
+  /** What the week already had when this session started: its shots are added on top. */
+  const weekBase = useRef(0)
   const keep = (done = false) => {
     const s = state.current, id = defRef.current.id
     if (s.phase === 'ready') return
@@ -101,7 +107,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   }
   /** The challenge of the week follows the session as it goes, so closing the app halfway keeps what was done. */
   const trackWeek = (s: PinballState, always = false) => {
-    const id = defRef.current.id, goal = weeklyGoal(id, week.current.week), amount = weeklyProgress(goal, s), mark = week.current.tables[id]
+    const id = defRef.current.id, goal = weeklyGoal(id, week.current.week), done = weeklyProgress(goal, s), amount = done && addsUp(goal) ? weekBase.current + done : done, mark = week.current.tables[id]
     // Score changes on every hit: it is written down when it counts, not on each bumper.
     if (!amount || mark?.done || amount <= (mark?.best ?? 0) || (goal.key === 'score' && amount < goal.target && !always)) return
     const next = markWeekly(week.current, id, amount); week.current = next; setWeekly(next); saveWeekly(next)
@@ -112,22 +118,25 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next)
     if (next.events !== prev.events && next.events.length) {
       calls.current.push(...next.events)
-      const lead = next.events[0]; audio.current?.event(lead.event); const b = BUZZ[lead.event]; if (b) buzz(b)
+      const lead = next.events[0]; audio.current?.event(lead.event)
+      // The bonus sounds first and the end of the session right after it.
+      if (lead.event !== 'over' && next.phase === 'over') window.setTimeout(() => { if (state.current.phase === 'over') audio.current?.event('over') }, 600)
+      const b = BUZZ[lead.event]; if (b) buzz(b)
       const say = next.events.filter(e => SPOKEN.includes(e.event)); if (say.length) setSpoken(say.map(e => e.text).join('. '))
       if (next.guided) for (const e of next.events) { const lesson = LESSONS[e.event]; if (lesson && !taught.current.has(e.event)) { taught.current.add(e.event); setTip(lesson); break } }
     }
     trackWeek(next)
     if (next.ball !== prev.ball || next.phase === 'over') keep(next.phase === 'over')
-    if (next.phase === 'over') { release(); if (next.guided) setGuideSeen(true) }
+    if (next.phase === 'over') { release(); if (next.guided && !guideAgain.current) setGuideSeen(true) }
   }
   /** Everything a finger or a key was holding is let go. */
-  const release = () => { releaseFingers.current(); chargeStart.current = null; setCharge(0) }
+  const release = () => { releaseFingers.current(); heldKeys.current.clear(); chargeStart.current = null; setCharge(0) }
 
   // ---- The cabinet: built once per table and kept for the next session.
   const [flat, setFlat] = useState(false), [rebuild, setRebuild] = useState(0)
   useEffect(() => {
     if (!running || !host.current || table.current) return
-    let cancelled = false; setLoading(true)
+    let cancelled = false; setLoading(true); setFailed(false)
     const soft = prefs.current.effects === 'soft', saver = prefs.current.saver
     void Promise.all([import('./table'), import('./fonts').then(f => f.loadTableFonts(def.id))]).then(([{ createPinballTable }]) => {
       if (cancelled || !host.current) return
@@ -164,7 +173,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         onContextBack: () => setLost(false),
       })
       table.current.pause(pausedRef.current || !isLive(state.current))
-    }).catch(() => { if (!cancelled) setLoading(false) })
+    }).catch(() => { if (cancelled) return; table.current?.destroy(); table.current = null; setLoading(false); setFailed(true); setPaused(true) })
     return () => { cancelled = true }
   }, [running, def, flat, rebuild])
   // The code and the lettering of the table come down while the lobby is on screen, so JUGAR is quick.
@@ -182,17 +191,20 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   useEffect(() => { if (game.phase !== 'over') { setEnded(false); return } const t = window.setTimeout(() => setEnded(true), 2200); return () => window.clearTimeout(t) }, [game.phase])
 
   // ---- Pause and back
-  const pauseNow = useCallback(() => { setCountdown(0); setPaused(true); release() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Leaving with a ball in play asks first. */
+  const [leaving, setLeaving] = useState(false)
+  const pauseNow = useCallback(() => { counting.current = false; setLeaving(false); setCountdown(0); setPaused(true); release() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const resume = () => {
     // Started inside the tap, or an iPhone keeps it silent.
     sound().start()
-    if (state.current.phase === 'playing') setCountdown(3); else { setPaused(false) }
+    setLeaving(false)
+    if (state.current.phase === 'playing') { counting.current = true; setCountdown(3) } else { setPaused(false) }
   }
   useEffect(() => {
     if (!countdown) return
-    const t = window.setTimeout(() => { if (countdown > 1) setCountdown(countdown - 1); else { setCountdown(0); setPaused(false) } }, STEP_MS)
+    const t = window.setTimeout(() => { if (countdown > 1) setCountdown(countdown - 1); else { counting.current = false; setCountdown(0); setPaused(false); syncFingers.current(); heldKeys.current.forEach(k => press(k, true)) } }, STEP_MS)
     return () => window.clearTimeout(t)
-  }, [countdown])
+  }, [countdown]) // eslint-disable-line react-hooks/exhaustive-deps
   const [sideways, setSideways] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.(SIDEWAYS).matches))
   useEffect(() => { const m = window.matchMedia?.(SIDEWAYS); if (!m) return; const f = () => setSideways(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   useEffect(() => { if (sideways && isLive(state.current)) pauseNow() }, [sideways, pauseNow])
@@ -206,9 +218,10 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     if (state.current.phase === 'playing') { audio.current?.flipper(down); if (down) { buzz(8); presses.current++; commit(laneChange(state.current, side === 'left' ? -1 : 1)) } }
     c[side] = down; setPressed(p => ({ ...p, [side]: down }))
   }
-  const startCharge = () => { if (state.current.phase === 'launch' && !state.current.shootAgain && !pausedRef.current && chargeStart.current === null) { chargeStart.current = performance.now(); setCharge(0.01) } }
+  const startCharge = () => { if (state.current.phase === 'launch' && !state.current.shootAgain && !pausedRef.current && !loadingRef.current && table.current && chargeStart.current === null) { chargeStart.current = performance.now(); setCharge(0.01) } }
   const shoot = (power: number) => {
-    commit(launch(state.current, clock.current)); audio.current?.launch(power)
+    if (!table.current || loadingRef.current) return
+    launchedAt.current = performance.now(); commit(launch(state.current, clock.current)); audio.current?.launch(power)
     // At least a breath of charge, or the table takes it as no launch at all.
     controls.current.plunger = Math.max(0.02, power); setTimeout(() => { controls.current.plunger = 0 }, 80)
   }
@@ -240,20 +253,23 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   }, [game.phase, game.shootAgain, paused]) // eslint-disable-line react-hooks/exhaustive-deps
   const doNudge = (dx: number) => { if (pausedRef.current || state.current.phase !== 'playing') return; const next = nudge(state.current, clock.current); audio.current?.nudge(); buzz(20); commit(next); if (next.phase === 'playing') table.current?.nudge(dx) }
 
+  /** Letting go of LANZAR near its edge also clicks the button that takes its place: that click is not a push. */
+  const clickNudge = (dx: number) => { if (performance.now() - launchedAt.current > 400) doNudge(dx) }
+
   useEffect(() => {
     const keys: Record<string, 'left' | 'right'> = { z: 'left', arrowleft: 'left', m: 'right', arrowright: 'right' }
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
       if (!isLive(state.current)) return
       if (k === 'escape') { if (!e.repeat && !pausedRef.current) pauseNow(); return }
-      // In pause the keys belong to the menu.
-      if (pausedRef.current) return
+      // In pause the keys belong to the menu; during the 3, 2, 1 a held flipper is remembered.
+      if (pausedRef.current) { if (counting.current && keys[k]) { e.preventDefault(); heldKeys.current.add(keys[k]) } return }
       if (keys[k]) { e.preventDefault(); if (!e.repeat) press(keys[k], true) }
       if (k === ' ' || k === 'arrowdown') { e.preventDefault(); if (!e.repeat) startCharge() }
       if (e.repeat) return
       if (k === 'x') doNudge(-3); if (k === 'c') doNudge(0); if (k === 'b') doNudge(3)
     }
-    const up = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (keys[k]) press(keys[k], false); if (k === ' ' || k === 'arrowdown') releaseCharge() }
+    const up = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (keys[k]) { heldKeys.current.delete(keys[k]); press(keys[k], false) } if (k === ' ' || k === 'arrowdown') releaseCharge() }
     const leave = () => { keep(); if (isLive(state.current)) pauseNow(); audio.current?.stop() }
     const hide = () => { if (document.hidden) leave() }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
@@ -269,7 +285,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     const el = section.current; if (!el) return
     const fingers = new Map<number, 'left' | 'right'>()
     const sync = () => { const v = [...fingers.values()]; press('left', v.includes('left')); press('right', v.includes('right')) }
-    const ready = () => isLive(state.current) && !pausedRef.current
+    const ready = () => isLive(state.current) && (!pausedRef.current || counting.current)
     const sideOf = (target: EventTarget | null, x: number): 'left' | 'right' | null => {
       const t = target as HTMLElement | null, marked = t?.closest?.('[data-flip]') as HTMLElement | null
       if (marked) return marked.dataset.flip as 'left' | 'right'
@@ -304,7 +320,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     }
     const pup = (e: PointerEvent) => { if (fingers.delete(-1 - e.pointerId)) sync() }
     const clear = () => { fingers.clear(); sync() }
-    releaseFingers.current = clear
+    releaseFingers.current = clear; syncFingers.current = sync
     el.addEventListener('touchstart', start, { passive: false }); window.addEventListener('touchend', end, { passive: false }); window.addEventListener('touchcancel', end, { passive: false })
     el.addEventListener('pointerdown', pdown); window.addEventListener('pointerup', pup); window.addEventListener('pointercancel', pup); window.addEventListener('blur', clear)
     return () => {
@@ -315,9 +331,9 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
 
   // ---- Sessions
   const begin = (t: TableDef) => {
-    release(); calls.current.length = 0; clock.current = 0; presses.current = 0; taught.current.clear(); setTip(''); setCountdown(0)
+    release(); calls.current.length = 0; clock.current = 0; presses.current = 0; taught.current.clear(); setTip(''); setCountdown(0); counting.current = false; setLeaving(false); setFailed(false); guideAgain.current = false; launchedAt.current = -1e9
     // The week may have changed since the app was opened.
-    week.current = readWeekly(); setWeekly(week.current)
+    week.current = readWeekly(); setWeekly(week.current); weekBase.current = week.current.tables[t.id]?.best ?? 0
     before.current = bestsRef.current[t.id] ?? 0; openBefore.current = shownTables().filter(x => tableOpen(progressRef.current, x.id, id => bestsRef.current[id] ?? 0)).map(x => x.id)
     if (table.current && (defRef.current.id !== t.id || builtWith.current !== `${prefs.current.effects === 'soft'}/${prefs.current.saver}`)) { table.current.destroy(); table.current = null; setRebuild(n => n + 1) }
     defRef.current = t; setTableId(t.id)
@@ -329,11 +345,12 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const playTable = (t: TableDef) => { if (!unlocked(t)) return; try { localStorage.setItem(LAST_KEY, t.id) } catch { /* Private mode. */ } begin(t) }
   const toTables = () => {
     keep(); table.current?.destroy(); table.current = null; release(); audio.current?.stop()
-    setPaused(false); setCountdown(0); setChallenge(null); setLobbyId(id => unlocked(defRef.current) ? defRef.current.id : id); setTableId(null)
+    setPaused(false); setCountdown(0); counting.current = false; setLeaving(false); setFailed(false); setLoading(false); setChallenge(null); setLobbyId(id => unlocked(defRef.current) ? defRef.current.id : id); setTableId(null)
     const next = fresh(defRef.current); state.current = next; setGame(next)
     const url = new URL(window.location.href); url.searchParams.delete('mesa'); url.searchParams.delete('reto'); window.history.replaceState(window.history.state, '', url)
   }
-  const step = () => { if (running && !paused) pauseNow(); else toTables() }
+  const askToLeave = () => { if (running && !failed && !leaving && state.current.score > 0) setLeaving(true); else toTables() }
+  const step = () => { if (running && !failed && (!paused || countdown > 0)) pauseNow(); else askToLeave() }
   useBackStep(tableId !== null, step)
 
   // ---- First game: three short lines, each until it is done.
@@ -370,7 +387,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       <small>RETO DE LA SEMANA · {left === 1 ? 'ACABA HOY' : `QUEDAN ${left} DÍAS`}</small>
       <b>{goal.label}</b>
       <i aria-hidden="true"><s style={{ width: `${best / goal.target * 100}%` }}/></i>
-      <span>{mark?.done ? '✓ Conseguido' : `Tu mejor sesión: ${fmt(best)} de ${fmt(goal.target)}`}{weekly.total > 0 ? ` · ${weekly.total} ${weekly.total === 1 ? 'reto ganado' : 'retos ganados'} en total` : ''}</span>
+      <span>{mark?.done ? '✓ Conseguido' : `${addsUp(goal) ? 'Entre todas tus partidas' : 'Tu mejor partida'}: ${fmt(best)} de ${fmt(goal.target)}`}{weekly.total > 0 ? ` · ${weekly.total} ${weekly.total === 1 ? 'reto ganado' : 'retos ganados'} en total` : ''}</span>
     </div>
   }
   const weekChip = (id: TableId) => { const g = weeklyGoal(id, weekly.week), m = weekly.tables[id], left = daysLeft(Date.now()); return m?.done ? '✓ Reto de la semana conseguido' : `Reto de la semana: ${g.label}${m?.best ? ` · ${fmt(Math.min(m.best, g.target))} de ${fmt(g.target)}` : ''} · ${left === 1 ? 'acaba hoy' : `${left} días`}` }
@@ -395,7 +412,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         <div className="pinball-zone is-left" data-flip="left" data-pressed={pressed.left || undefined} aria-hidden="true"/>
         <div className="pinball-zone is-right" data-flip="right" data-pressed={pressed.right || undefined} aria-hidden="true"/>
       </>}
-      {running && loading && <p className="pinball-loading" role="status">Encendiendo la mesa…</p>}
+      {running && loading && !failed && <p className="pinball-loading" role="status">Encendiendo la mesa…</p>}
       {running && lost && <p className="pinball-loading" role="status">Recuperando la mesa…</p>}
       {tip && running && !paused && <p className="pinball-tip">{tip}</p>}
       {countdown > 0 && <p key={countdown} className="pinball-count" role="status">{countdown}</p>}
@@ -404,13 +421,13 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     {running && <div className="pinball-actions">
       <button type="button" className="pinball-flip" data-flip="left" data-pressed={pressed.left || undefined} aria-label="Flipper izquierdo">◀<small>FLIPPER</small></button>
       {game.phase === 'launch'
-        ? <button type="button" className="pinball-plunger" data-charging={charge > 0 || undefined} disabled={game.shootAgain} onPointerDown={startCharge} onPointerUp={releaseCharge} onPointerCancel={releaseCharge}
+        ? <button type="button" className="pinball-plunger" data-charging={charge > 0 || undefined} disabled={game.shootAgain || loading || failed} onPointerDown={startCharge} onPointerUp={releaseCharge} onPointerCancel={releaseCharge}
             onKeyDown={e => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); startCharge() } }} onKeyUp={e => { if (e.key === 'Enter') releaseCharge() }}
             onClick={e => { if (e.detail === 0 && chargeStart.current === null && state.current.phase === 'launch' && !state.current.shootAgain && !pausedRef.current) shoot(0.85) }} style={{ ['--charge' as string]: charge }}><span>LANZAR</span><small>{game.shootAgain ? 'sale sola' : 'mantén y suelta'}</small></button>
         : <div className="pinball-nudge" role="group" aria-label="Empujar la mesa">
-            <button type="button" data-nudge="-2.5" onClick={() => doNudge(-2.5)} aria-label="Empujar a la izquierda">◀</button>
+            <button type="button" data-nudge="-2.5" onClick={() => clickNudge(-2.5)} aria-label="Empujar a la izquierda">◀</button>
             <span>EMPUJE<small>{pushes ? `${pushes} antes del TILT` : 'PARA: hay TILT'}</small></span>
-            <button type="button" data-nudge="2.5" onClick={() => doNudge(2.5)} aria-label="Empujar a la derecha">▶</button>
+            <button type="button" data-nudge="2.5" onClick={() => clickNudge(2.5)} aria-label="Empujar a la derecha">▶</button>
           </div>}
       <button type="button" className="pinball-flip" data-flip="right" data-pressed={pressed.right || undefined} aria-label="Flipper derecho">▶<small>FLIPPER</small></button>
     </div>}
@@ -427,8 +444,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         })}
         summary={`${choice.size} · dificultad ${['suave', 'media', 'alta'][choice.tier]} · récord ${fmt(bests[choice.id] ?? 0)}`}
         event={<p className="pinball-week-chip">{weekChip(choice.id)}</p>}
-        settings={<>{weekCard(choice)}<SettingsPanel value={settings} onChange={changeSettings} onGuide={() => { setGuideSeen(false); playTable(choice) }}/></>}
-        help={<><p>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa. Mantén LANZAR y suelta.</p><p>Las flechas de la mesa dicen a qué tirar: <b>naranja</b> suma para el modo, <b>azul</b> guarda la bola y <b>blanca</b> es JACKPOT.</p><p>MULTIBALL son tres bolas a la vez. TILT es pasarse empujando la mesa: pierdes esa bola.</p><p>Consigue PLATA en una mesa, o tres de sus misiones en las partidas que quieras, para abrir la siguiente. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</p><p>Cada mesa tiene un <b>reto de la semana</b>, el mismo para todo el mundo. Cambia los lunes y cuenta tu mejor sesión.</p><p>La clasificación no da DANZPOINTS.</p></>}
+        settings={<>{weekCard(choice)}<SettingsPanel value={settings} onChange={changeSettings} onGuide={() => setGuideSeen(false)}/></>}
+        help={<><p>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa. Mantén LANZAR y suelta.</p><p>Las flechas de la mesa dicen a qué tirar: <b>naranja</b> suma para el modo, <b>azul</b> guarda la bola y <b>blanca</b> es JACKPOT.</p><p>MULTIBALL son tres bolas a la vez. TILT es pasarse empujando la mesa: pierdes esa bola.</p><p>Consigue PLATA en una mesa, o tres de sus misiones en las partidas que quieras, para abrir la siguiente. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</p><p>Cada mesa tiene un <b>reto de la semana</b>, el mismo para todo el mundo. Cambia los lunes y se suma partida a partida; si pide puntos, cuenta tu mejor partida.</p><p>La clasificación no da DANZPOINTS.</p></>}
         onBack={onBack} ranking={{ boards: BOARDS_SHARED, start: isBoard(`pinball-${choice.id}`) ? `pinball-${choice.id}` as BoardId : undefined }} action={{ label: 'JUGAR AHORA', hint: `${choice.name} · 3 bolas`, onClick: () => playTable(choice), disabled: !unlocked(choice) }} />
     })()}
     {sideways && tableId && <div className="pinball-turn" role="alert"><b>Gira el móvil</b><span>El pinball se juega en vertical.</span></div>}
@@ -441,15 +458,23 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       <button type="button" className="pinball-play" onClick={() => begin(def)}>{challenge ? 'ACEPTAR EL RETO' : 'JUGAR'}</button>
       <button type="button" className="pinball-back" onClick={toTables}>VER LAS MESAS</button>
     </Sheet>}
-    {tableId && running && paused && !countdown && !sideways && <Sheet label="Pausa">
+    {tableId && running && failed && !sideways && <Sheet label="La mesa no se ha cargado">
+      <span className="pinball-kicker">{def.name}</span>
+      <h1>NO SE HA PODIDO CARGAR LA MESA.</h1>
+      <p>Comprueba la conexión y prueba otra vez. Tu partida sigue aquí.</p>
+      <button type="button" className="pinball-play" onClick={() => { setFailed(false); setPaused(false); setRebuild(n => n + 1) }}>REINTENTAR</button>
+      <button type="button" className="pinball-back" onClick={toTables}>SALIR AL MENÚ</button>
+    </Sheet>}
+    {tableId && running && paused && !failed && !countdown && !sideways && <Sheet label="Pausa">
       <span className="pinball-kicker">{def.name} · {fmt(game.score)} · BOLA {game.ball}/{game.balls}</span>
       <h1>EN PAUSA.</h1>
       <button type="button" className="pinball-play" disabled={lost} onClick={resume}>SEGUIR LA SESIÓN</button>
       {def.missions.length > 0 && <ul className="pinball-missions" aria-label="Misiones">{def.missions.map((m, i) => <li key={m.label} data-done={game.missionsDone[i] || undefined}>{m.label}</li>)}</ul>}
       {weekCard(def)}
       <NightLine night={night}/>
-      <details className="pinball-more"><summary>Ajustes</summary><SettingsPanel value={settings} onChange={changeSettings} onGuide={() => { setGuideSeen(false); begin(def) }}/></details>
-      <button type="button" className="pinball-back" onClick={toTables}>SALIR AL MENÚ</button>
+      <details className="pinball-more"><summary>Ajustes</summary><SettingsPanel value={settings} onChange={changeSettings} onGuide={() => { setGuideSeen(false); guideAgain.current = true }}/></details>
+      <button type="button" className="pinball-back" onClick={askToLeave}>{leaving ? 'SÍ, TERMINAR LA PARTIDA Y SALIR' : 'SALIR AL MENÚ'}</button>
+      {leaving && <small role="status">Se guarda tu puntuación, pero la partida acaba aquí.</small>}
     </Sheet>}
     {tableId && game.phase === 'over' && ended && <EndSheet onAgain={() => begin(def)} onOpen={t => playTable(t)} onExit={toTables} info={{
       def, score: game.score, before: before.current, challenge: challenge?.table === def.id ? challenge.score : null,
@@ -457,7 +482,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       opened: nextTable && !openBefore.current.includes(nextTable.id) && tableOpen(progress, nextTable.id, id => bests[id] ?? 0) ? nextTable : null,
       next: nextTable && !tableOpen(progress, nextTable.id, id => bests[id] ?? 0) ? { def: nextTable, missions: missionsTowards(progress, nextTable.id) } : null,
       feat: game.wizardDone ? 'llegó al modo final' : game.counts.bosses ? `${def.text.boss} derrotad${/^LA /.test(def.text.boss ?? '') ? 'a' : 'o'}` : game.counts.multiballs ? `${game.counts.multiballs} MULTIBALL` : game.counts.ragesDone ? def.text.mode : `nivel ${game.level}`,
-      ranked: !openAll() && !lent && isBoard(`pinball-${def.id}`), week: weekCard(def), night: <NightLine night={night}/>,
+      lent, ranked: !openAll() && !lent && isBoard(`pinball-${def.id}`), week: weekCard(def), night: <NightLine night={night}/>,
     }}/>}
   </section>
 }

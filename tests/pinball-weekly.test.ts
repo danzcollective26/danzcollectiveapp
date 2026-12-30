@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cleanWeekly, daysLeft, markWeekly, weekOf, weeklyGoal, weeklyProgress } from '../src/arcade/pinball/weekly.ts'
+import { addsUp, cleanWeekly, daysLeft, markWeekly, weekOf, weeklyGoal, weeklyProgress } from '../src/arcade/pinball/weekly.ts'
 import { TABLES } from '../src/arcade/pinball/tables.ts'
 import { createPinball } from '../src/arcade/pinball/scoring.ts'
 
@@ -15,6 +15,7 @@ test('every table has a goal each week, never the same two weeks running, and ha
   for (const def of TABLES.filter(t => !t.draft)) for (let week = 2970; week < 2990; week++) {
     const goal = weeklyGoal(def.id, week), mission = def.missions.find(m => m.key === goal.key)
     assert.ok(goal.target > 0 && goal.label.length > 8); assert.notEqual(goal.label, weeklyGoal(def.id, week + 1).label)
+    assert.equal(addsUp(goal), goal.key !== 'score')
     if (mission) assert.ok(goal.target >= mission.target, `${def.id}: ${goal.label}`)
     assert.equal(weeklyProgress(goal, createPinball()), 0)
   }

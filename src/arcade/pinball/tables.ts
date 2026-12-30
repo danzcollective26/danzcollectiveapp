@@ -103,12 +103,12 @@ export function dropSpots(L: TableLayout): Spot[] {
 export const rampsOf = (L: TableLayout): Ramp[] => [L.ramp, L.ramp2].filter((r): r is Ramp => Boolean(r))
 
 /** Arrows printed in front of each aimed shot. They light with what the shot is worth (see shotLights in scoring.ts). */
-export type ShotSpot = { shot: 'loop' | 'ramp' | 'saucer'; x: number; y: number; a: number }
+export type ShotSpot = { shot: 'loop' | 'ramp' | 'ramp2' | 'saucer'; x: number; y: number; a: number }
 export function shotSpots(L: TableLayout): ShotSpot[] {
   const { left, right } = sideLanes(L), out: ShotSpot[] = []
   if (left) out.push({ shot: 'loop', x: left.cx, y: left.bottom + 16, a: 0 })
   if (right) out.push({ shot: 'ramp', x: right.cx - 2, y: right.bottom + 20, a: 0 })
-  for (const r of rampsOf(L)) out.push({ shot: 'ramp', x: r.path[0][0], y: r.path[0][1] + 24, a: 0 })
+  rampsOf(L).forEach((r, i) => out.push({ shot: i ? 'ramp2' : 'ramp', x: r.path[0][0], y: r.path[0][1] + 24, a: 0 }))
   if (L.saucer) { const s = L.saucer, side = s.x < 100 ? 1 : s.x > 200 ? -1 : 0; out.push({ shot: 'saucer', x: s.x + side * 13, y: s.y + 27, a: -side * 26 }) }
   return out
 }
@@ -178,8 +178,8 @@ export const TABLES: TableDef[] = [
       // V-I-P rollovers under the DJ booth.
       topLanes: { xs: [118, 164, 210], y: 134 },
       // The DJ booth scoop on the right and a small flipper on the left button under the bar.
-      saucer: { x: 226, y: 386, kick: { x: -5, y: -12 } },
-      miniFlipper: { x: 46, y: 426, side: 1, len: 34 },
+      saucer: { x: 222, y: 370, kick: { x: -3, y: -4 } },
+      miniFlipper: { x: 52, y: 426, side: 1, len: 30 },
       gravity: 1.5, plunger: [20.5, 4.5],
     },
     bpm: 126,
@@ -189,7 +189,7 @@ export const TABLES: TableDef[] = [
       { key: 'saucers', target: 2, label: 'Entra 2 veces en la cabina del DJ' },
       { key: 'rages', target: 1, label: 'Llega a la HORA PUNTA' },
     ],
-    ranks: [150_000, 400_000, 2_500_000],
+    ranks: [150_000, 400_000, 4_500_000],
     unlock: null,
     palette: { base: 0x0e0a14, floor: 0x1a1022, accent: 0xff3d8b, accent2: 0x9b5cff, accent3: 0xffc94a, rail: 0x3b2f48, css: '#ff3d8b' },
   },
@@ -215,7 +215,7 @@ export const TABLES: TableDef[] = [
       lanes: { left: { x: 62, top: -44, bottom: 76 }, right: null },
       // S-O-L rollovers, offset from the letters so a ball out of a lane drops between them.
       topLanes: { xs: [152, 200, 248], y: -82 },
-      saucer: { x: 40, y: 380, kick: { x: 4.5, y: -12 } },
+      saucer: { x: 40, y: 380, kick: { x: 2, y: -4 } },
       miniFlipper: { x: 252, y: 432, side: -1, len: 42 },
       // The liana: a raised ramp from the middle-left, over the top and down to the right flipper.
       ramp: {
@@ -233,7 +233,7 @@ export const TABLES: TableDef[] = [
       { key: 'ragesDone', target: 1, label: 'Completa la FIEBRE DE LA SELVA' },
       { key: 'bosses', target: 1, label: 'Vence a EL CAIMÁN (3 golpes)' },
     ],
-    ranks: [300_000, 800_000, 3_000_000],
+    ranks: [300_000, 800_000, 3_500_000],
     unlock: { table: 'antro', rank: 1 },
     palette: { base: 0x0b0a0e, floor: 0x141218, accent: 0xff3fae, accent2: 0xff7a1a, accent3: 0xb6ff2e, rail: 0x34323a, css: '#b6ff2e' },
   },
@@ -280,7 +280,7 @@ export const TABLES: TableDef[] = [
       { key: 'multiballs', target: 1, label: 'Desata un MULTIBALL' },
       { key: 'bosses', target: 1, label: 'Apaga LA BOLA DE FUEGO (5 golpes)' },
     ],
-    ranks: [200_000, 700_000, 2_500_000],
+    ranks: [200_000, 700_000, 3_000_000],
     unlock: { table: 'amazonia', rank: 1 },
     palette: { base: 0x0d0706, floor: 0x1a0e09, accent: 0xff6a1a, accent2: 0x22d8d0, accent3: 0xffd27a, rail: 0x3d2a20, css: '#ff6a1a' },
   },
@@ -322,8 +322,8 @@ export function isUnlocked(table: TableDef, bestOf: (id: TableId) => number, ope
 
 /** Return guides under the side lanes: a ball falling along the outer wall is steered into the inlane instead of the outlane. */
 export const RETURN_GUIDES: [number, number, number, number][] = [[10, 436, 42, 460], [316, 436, 284, 460]]
-/** Rails that carry the ball from the inlanes to the flippers, level with the top of the resting bats. */
-export const INLANE_GUIDES: [number, number, number, number][] = [[40, 516, 92, 553], [286, 516, 234, 553]]
+/** Rails that carry the ball from the inlanes to the flippers. They reach the pivot: with a gap there, a ball let go from a raised bat sat in it. */
+export const INLANE_GUIDES: [number, number, number, number][] = [[40, 516, 101, 559.4], [286, 516, 225, 559.4]]
 /** Short deflectors above the side lanes: a ball that rolls down the wall is pushed off it, so an open lane catches bad
  * shots and not every ball that comes round the arch. */
 export const LANE_STUBS: [number, number, number, number][] = [[8, 418, 20, 430], [318, 418, 306, 430]]

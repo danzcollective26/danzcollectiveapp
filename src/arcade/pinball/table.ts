@@ -51,14 +51,24 @@ export type TableHooks = {
   use3d?: boolean
 }
 
-const CREAM = 0xf3f0e8, SUB_MS = 1000 / 240, MAX_SPEED = 26
+const CREAM = 0xf3f0e8, SUB_MS = 1000 / 240, MAX_SPEED = 28, BALL_R = 9
+/** Bounce of each material against the steel ball. Matter keeps the livelier of the two bodies, so the ball itself is dead. */
+const BOUNCE: Record<string, number> = { wall: 0.45, 'inlane-wall': 0.45, return: 0.4, post: 0.6, drop: 0.3, jko: 0.35, sling: 0.35, boss: 0.5, mover: 0.5, pop: 0.3 }
+/** A flipper speeds up like a coil pulling a bat: radians per sub-step gained each sub-step, and the top speed of a full-length bat. */
+const BAT = { pull: 0.02, top: 0.13, drop: 0.07, r: 6, bounce: 0.45, strike: 0.1 }
+/** Speed (pixels per 1/60 s) a ball needs at the mouth of a raised ramp to get over the top. */
+const RAMP_NEED = 10
 
-type Flipper = { body: MatterJS.BodyType; pivot: { x: number; y: number }; rest: number; up: number; side: 1 | -1; len: number; button: 'left' | 'right'; angle: number }
+type Flipper = { body: MatterJS.BodyType; pivot: { x: number; y: number }; rest: number; up: number; side: 1 | -1; len: number; button: 'left' | 'right'; angle: number; /** Radians turned in the last sub-step, and the speed it is building up. */ turn: number; pull: number }
 
 export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
   let disposed = false
   const def = hooks.def, L = def.layout, P = def.palette
-  const RAMPS = rampsOf(L).map(r => ({ ...r, ...rampGeometry(r), top: r.height })), DROPS = dropSpots(L), LETTERS = L.letters.at
+  const RAMPS = rampsOf(L).map(r => {
+    // Where the ramp is over the top, and how hard its slope holds the ball back (so RAMP_NEED just makes it).
+    const g = rampGeometry(r); let over = 0; for (let d = 0; d <= g.total; d += 2) if (g.at(d).y < g.at(over).y) over = d
+    return { ...r, ...g, top: r.height, over, slope: (RAMP_NEED * 0.06) ** 2 / (g.at(0).y - g.at(over).y) }
+  }), DROPS = dropSpots(L), LETTERS = L.letters.at
   /** The table reaches up to y = -E; launches and the speed cap grow with the height the ball has to climb. */
   const E = L.extra ?? 0, H = TABLE.h + E, CLIMB = Math.sqrt((600 + E) / 600), TOP_SPEED = MAX_SPEED * Math.min(1.3, CLIMB)
   const PLUNGER = L.plunger ?? [22, 3]
@@ -92,7 +102,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     laneRestAt = 0
     slingRun = 0
     slingAt = -1e9
-    still = new Map<MatterJS.BodyType, { x: number; y: number; since: number; told: boolean }>()
+    still = new Map<MatterJS.BodyType, { x: number; y: number; since: number; told: boolean; cradled: boolean }>()
     phase = 0
     beat = 0
     constructor() { super('TableScene') }
@@ -151,7 +161,9 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       // Flippers: static bodies placed exactly on their pivot at every sub-step (see driveFlippers).
       const flipper = (px: number, py: number, side: 1 | -1, len: number, button: 'left' | 'right') => {
         const body = m.add.rectangle(px + side * len / 2, py, len, 12, { isStatic: true, label: 'flipper', friction: 0, restitution: 0.1, chamfer: { radius: 6 } })
-        this.flippers.push({ body, pivot: { x: px, y: py }, rest: side * 0.5, up: -side * 0.42, side, len, button, angle: side * 0.5 })
+        this.flippers.push({ body, pivot: { x: px, y: py }, rest: side * 0.5, up: -side * 0.42, side, len, button, angle: side * 0.5, turn: 0, pull: 0 })
+        // The ball meets the bat in strike(), as a circle against a rounded bar; Matter only keeps its place.
+        body.collisionFilter.mask = 0
         // Twice, so the second placement leaves the body without speed.
         this.placeFlipper(this.flippers[this.flippers.length - 1]); this.placeFlipper(this.flippers[this.flippers.length - 1])
       }
@@ -160,11 +172,13 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       for (const f of L.upperFlippers ?? []) flipper(f.x, f.y, f.side, f.len, f.button)
       if (L.miniFlipper) flipper(L.miniFlipper.x, L.miniFlipper.y, L.miniFlipper.side, L.miniFlipper.len, L.miniFlipper.side === 1 ? 'left' : 'right')
       this.ball = this.newBall(337, 608)
+      // Matter sets the bounce of every body it makes static to zero, so each one gets its own afterwards.
+      for (const body of (m.world.localWorld as unknown as { bodies: MatterJS.BodyType[] }).bodies) if (body.isStatic && !body.isSensor) body.restitution = BOUNCE[body.label.replace(/-\d+$/, '')] ?? 0
       this.setLevel(hooks.view().level)
-      m.world.on('collisionstart', (event: { pairs: { bodyA: MatterJS.BodyType; bodyB: MatterJS.BodyType }[] }) => {
+      m.world.on('collisionstart', (event: { pairs: { bodyA: MatterJS.BodyType; bodyB: MatterJS.BodyType; restitution: number }[] }) => {
         for (const pair of event.pairs) {
           const a = pair.bodyA.label === 'ball', b = pair.bodyB.label === 'ball'
-          if (a && b) { const u = this.vel(pair.bodyA), w = this.vel(pair.bodyB); hooks.onContact?.('ball', Math.hypot(u.x - w.x, u.y - w.y), pair.bodyA.position.x) }
+          if (a && b) { pair.restitution = 0.9; const u = this.vel(pair.bodyA), w = this.vel(pair.bodyB); hooks.onContact?.('ball', Math.hypot(u.x - w.x, u.y - w.y), pair.bodyA.position.x) }
           else if (a && !b) this.touch(pair.bodyB, pair.bodyA)
           else if (b && !a) this.touch(pair.bodyA, pair.bodyB)
         }
@@ -186,7 +200,11 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         } catch { /* Effects are optional. */ }
       }
     }
-    newBall(x: number, y: number) { return this.matter.add.circle(x, y, 9, { label: 'ball', restitution: 0.32, friction: 0.002, frictionAir: 0.0006, density: 0.004 }) }
+    /** Matter's own circle is a ten-sided coin that turns: the same shot came off up to 26° apart. Forty sides that never turn act as a ball. */
+    newBall(x: number, y: number) {
+      const b = this.matter.add.polygon(x, y, 40, BALL_R, { label: 'ball', restitution: 0, friction: 0.002, frictionAir: 0.0006, density: 0.004 })
+      this.matter.body.setInertia(b, Infinity); return b
+    }
     get allBalls() { return [this.ball, ...this.extras] }
     vel(b = this.ball) { return this.matter.body.getVelocity(b) }
     touch(body: MatterJS.BodyType, b: MatterJS.BodyType) {
@@ -216,15 +234,15 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       else if ((name === 'loop' || name === 'ramp') && v.y < -2 && once(name, 700)) { hooks.onHit(name, 0); this.flash.set(name, now + 400) }
       else if (name === 'toplane' && v.y > 0 && once(body.label, 500)) { hooks.onHit('toplane', index); this.flash.set(body.label, now + 300) }
       else if (name === 'spinner' && Math.abs(v.y) > 2 && once('spinner', 90)) { hooks.onHit('spinner', 0); this.flash.set('spinner', now + 150) }
-      else if (name === 'inlane' && once(body.label + body.position.x, 600)) { hooks.onHit('inlane', 0); const side = body.position.x < 180 ? 0 : 1; if (this.guides[side]?.isSensor) this.kick[side] = true }
+      else if (name === 'inlane' && once(body.label + body.position.x, 600)) { hooks.onHit('inlane', 0); const side = body.position.x < 180 ? 0 : 1; if (this.guides[side]?.isSensor && now - this.kickAt[side] > 6000) this.kick[side] = true }
       else if (name === 'outlane' && this.kick[index] && v.y > 0) {
-        this.kick[index] = false; this.flash.set(`kick-${index}`, now + 700)
+        this.kick[index] = false; this.kickAt[index] = now; this.flash.set(`kick-${index}`, now + 700)
         this.matter.body.setVelocity(b, { x: index === 0 ? 1.2 : -1.2, y: -17 * Math.sqrt(L.gravity / 1.5) }); hooks.onHit('kickback', index)
         if (!hooks.reduced) this.cameras.main.shake(140, 0.005)
       }
       else if (name === 'skyramp' && v.y < -2.5 && !this.riders.some(r => r.ball === b)) {
-        // The faster it goes in, the faster it climbs.
-        this.riders.push({ ball: b, d: 0, ramp: index, speed: Math.min(0.75, 0.4 + 0.015 * Math.hypot(v.x, v.y)) }); hooks.onHit('skyramp', index); b.collisionFilter.mask = 0; this.flash.set('skyramp', now + 400); this.flash.set(`skyramp-${index}`, now + 400)
+        // It climbs with the speed it brings; a weak shot rolls back out of the mouth. It counts once it is over the top.
+        this.riders.push({ ball: b, d: 0, ramp: index, speed: Math.min(1, 0.06 * Math.hypot(v.x, v.y)), made: false }); b.collisionFilter.mask = 0
       }
       else if (name === 'mover' && !body.isSensor && once('mover', 250)) {
         const dx = b.position.x - body.position.x, dy = b.position.y - body.position.y, dd = Math.hypot(dx, dy) || 1
@@ -256,10 +274,12 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     }
     levelAt = -1e9
     /** Balls riding the raised ramp: they do not collide while up there. */
-    riders: { ball: MatterJS.BodyType; d: number; ramp: number; speed: number }[] = []
+    riders: { ball: MatterJS.BodyType; d: number; ramp: number; speed: number; made: boolean }[] = []
     heightOf(b: MatterJS.BodyType) { const r = this.riders.find(x => x.ball === b); return r ? RAMPS[r.ramp].height(r.d) : 0 }
     /** Kickbacks in the open side lanes: lit on each level-up and by the inlane on that side, one kick each. */
     kick = [false, false]
+    /** A kick that comes straight back does not light itself again: that loop could go on for ever. */
+    kickAt = [-1e9, -1e9]
     /** Slings only kick from their rubber face (the hypotenuse); from behind they are plain walls. */
     onSlingFace(index: number, b: MatterJS.BodyType) {
       const { x, y } = b.position
@@ -273,14 +293,39 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       M.setAngle(body, f.angle, true)
     }
     /**
-     * Each flipper swings a fixed angle per sub-step around its pivot, whatever the frame rate, so the same press at the
+     * Each flipper follows the same swing per sub-step around its pivot, whatever the frame rate, so the same press at the
      * same moment always gives the same shot. A tap shorter than a frame keeps it up for 25 ms.
      */
     driveFlippers(c: TableControls, at: number) {
       for (const side of ['left', 'right'] as const) { const n = c.taps?.[side] ?? 0; if (n !== this.seenTaps[side]) { this.seenTaps[side] = n; this.holdUp[side] = at + 25 } }
       for (const f of this.flippers) {
-        const pressed = !c.tilted && (c[f.button] || at < this.holdUp[f.button]), target = pressed ? f.up : f.rest, speed = pressed ? 0.14 : 0.07
-        f.angle += Math.max(-speed, Math.min(speed, target - f.angle)); this.placeFlipper(f)
+        const pressed = !c.tilted && (c[f.button] || at < this.holdUp[f.button]), target = pressed ? f.up : f.rest, was = f.angle
+        // A short bat turns faster, so its tip still has a real shot in it.
+        f.pull = pressed ? Math.min(BAT.top * Math.min(1.3, 56 / f.len), f.pull + BAT.pull) : 0
+        const speed = pressed ? f.pull : BAT.drop
+        f.angle += Math.max(-speed, Math.min(speed, target - f.angle)); f.turn = f.angle - was; if (!f.turn) f.pull = 0
+        this.placeFlipper(f)
+      }
+    }
+    /**
+     * Ball against bat: a circle and a rounded bar that is turning. While the bat swings it carries the ball, so where the
+     * ball sits on it decides the angle: near the pivot it goes almost straight up, near the tip it crosses the table.
+     */
+    strike(b: MatterJS.BodyType) {
+      if (!b.collisionFilter.mask) return
+      const M = this.matter.body as unknown as { setPosition(b: MatterJS.BodyType, p: { x: number; y: number }): void }
+      for (const f of this.flippers) {
+        const ux = Math.cos(f.angle) * f.side, uy = Math.sin(f.angle) * f.side, dx = b.position.x - f.pivot.x, dy = b.position.y - f.pivot.y
+        if (Math.abs(dx) > f.len + 20 || Math.abs(dy) > f.len + 20) continue
+        const t = Math.max(0, Math.min(f.len - BAT.r, dx * ux + dy * uy)), px = ux * t, py = uy * t, ox = dx - px, oy = dy - py, d = Math.hypot(ox, oy), reach = BALL_R + BAT.r
+        if (d >= reach || d < 0.01) continue
+        const nx = ox / d, ny = oy / d, v = this.vel(b), w = f.turn * 4
+        M.setPosition(b, { x: f.pivot.x + px + nx * reach, y: f.pivot.y + py + ny * reach })
+        const into = -((v.x + w * py) * nx + (v.y - w * px) * ny)
+        if (into <= 0) continue
+        const e = into < 1.2 ? 0 : f.turn && f.turn * f.side < 0 ? BAT.strike : BAT.bounce
+        this.matter.body.setVelocity(b, { x: v.x + (1 + e) * into * nx, y: v.y + (1 + e) * into * ny })
+        if (into > 1.2) hooks.onContact?.('flipper', Math.min(26, into), b.position.x)
       }
     }
     /** A target that is down lets the ball through. It comes back 600 ms after its bank is done, once no ball is near. */
@@ -316,10 +361,17 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
           else { this.matter.body.setVelocity(hb, L.saucer.kick); this.held = null; hooks.onSaucerKick?.() }
         }
         this.matter.world.step(SUB_MS)
+        for (const ball of this.allBalls) if (this.held?.ball !== ball) this.strike(ball)
         for (const r of [...this.riders]) {
-          const R = RAMPS[r.ramp]
+          const R = RAMPS[r.ramp], here = R.at(r.d).y
+          r.speed = Math.max(-0.7, Math.min(1, r.speed + (R.at(r.d + 2).y - here) / 2 * R.slope / 2 * SUB_MS))
           r.d += r.speed * SUB_MS
-          if (r.d >= R.total || !this.allBalls.includes(r.ball)) {
+          if (!r.made && r.d >= R.over) { r.made = true; if (this.allBalls.includes(r.ball)) { hooks.onHit('skyramp', r.ramp); this.flash.set('skyramp', now + 400); this.flash.set(`skyramp-${r.ramp}`, now + 400) } }
+          if (r.d <= 0) {
+            // Not enough speed: back out of the mouth.
+            this.riders = this.riders.filter(x => x !== r); r.ball.collisionFilter.mask = 0xffffffff
+            this.matter.body.setPosition(r.ball, R.at(0)); this.matter.body.setVelocity(r.ball, { x: 0, y: Math.max(2, -r.speed / 0.06) })
+          } else if (r.d >= R.total || !this.allBalls.includes(r.ball)) {
             this.riders = this.riders.filter(x => x !== r); r.ball.collisionFilter.mask = 0xffffffff
             if (this.allBalls.includes(r.ball)) { const e = R.path[R.path.length - 1]; this.matter.body.setPosition(r.ball, { x: e[0], y: e[1] }); this.matter.body.setVelocity(r.ball, R.exit); this.flash.set('skyramp-out', this.clock + 500) }
           } else { this.matter.body.setPosition(r.ball, R.at(r.d)); this.matter.body.setVelocity(r.ball, { x: 0, y: 0 }) }
@@ -346,8 +398,8 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         if (this.extras.length) { this.matter.world.remove(b); this.ball = this.extras.shift()!; hooks.onExtraDrain() }
         else { this.held = null; hooks.onDrain(); this.placeInLane() }
       }
-      // 2D view of a tall table: the camera follows the ball, never past the flippers.
-      if (E && !three) { const want = Math.max(-E, Math.min(0, b.position.y - 330)); this.camY += (want - this.camY) * 0.12; this.cameras.main.centerOn(TABLE.w / 2, TABLE.h / 2 + this.camY) }
+      // 2D view of a tall table: the camera follows the lowest ball, never past the flippers.
+      if (E && !three) { const low = Math.max(...this.allBalls.filter(q => q.position.x < 322 || q === this.ball).map(q => q.position.y)), want = Math.max(-E, Math.min(0, low - 330)); this.camY += (want - this.camY) * 0.12; this.cameras.main.centerOn(TABLE.w / 2, TABLE.h / 2 + this.camY) }
       this.roll()
       this.drawDynamic()
     }
@@ -358,8 +410,10 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     unstick(c: TableControls, now: number) {
       for (const ball of this.allBalls) {
         const { x, y } = ball.position, was = this.still.get(ball)
-        if ((x > 322 && y > 560) || this.held?.ball === ball || this.riders.some(r => r.ball === ball) || !was || Math.hypot(x - was.x, y - was.y) > 1.5) { this.still.set(ball, { x, y, since: now, told: false }); continue }
-        const cradled = this.flippers.some(f => !c.tilted && c[f.button] && Math.hypot(x - f.pivot.x, y - f.pivot.y) < 70), quiet = now - was.since
+        const cradled = this.flippers.some(f => !c.tilted && c[f.button] && Math.hypot(x - f.pivot.x, y - f.pivot.y) < 70)
+        // Letting go of a held ball starts the count again: otherwise the table pushed it just as the player was going to aim.
+        if ((x > 322 && y > 560) || this.held?.ball === ball || this.riders.some(r => r.ball === ball) || !was || was.cradled !== cradled || Math.hypot(x - was.x, y - was.y) > 1.5) { this.still.set(ball, { x, y, since: now, told: false, cradled }); continue }
+        const quiet = now - was.since
         if (cradled && quiet > 12_000 && !was.told) { was.told = true; hooks.onHeldLong?.() }
         if (quiet > (cradled ? 15_000 : 3000)) { this.matter.body.setVelocity(ball, { x: x < 180 ? 2.5 : -2.5, y: -4 }); this.still.delete(ball) }
       }
@@ -372,7 +426,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     roll() {
       if (!hooks.onRoll) return
       let floor = 0, ramp = 0, x = this.ball.position.x
-      for (const b of this.allBalls) { const r = this.riders.find(q => q.ball === b), v = this.vel(b), s = Math.hypot(v.x, v.y); if (r) ramp = Math.max(ramp, r.speed); else if (s > floor && this.held?.ball !== b) { floor = s; x = b.position.x } }
+      for (const b of this.allBalls) { const r = this.riders.find(q => q.ball === b), v = this.vel(b), s = Math.hypot(v.x, v.y); if (r) ramp = Math.max(ramp, Math.min(0.75, Math.abs(r.speed))); else if (s > floor && this.held?.ball !== b) { floor = s; x = b.position.x } }
       hooks.onRoll(floor, ramp, x)
     }
     /** A new session on the same cabinet: every ball, target, toy and light back to its place. */
@@ -380,7 +434,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       for (const e of this.extras) this.matter.world.remove(e)
       this.extras = []; this.held = null; this.riders = []; this.ball.collisionFilter.mask = 0xffffffff
       this.down.fill(false); this.cooldown.clear(); this.flash.clear(); this.still.clear(); this.gone.clear(); this.laneRestAt = 0; this.levelAt = -1e9; this.moverT = this.bossT = 0
-      this.setLevel(hooks.view().level); this.levelAt = -1e9; this.placeInLane()
+      this.kickAt = [-1e9, -1e9]; this.setLevel(hooks.view().level); this.levelAt = -1e9; this.placeInLane()
     }
     camY = 0
     /** Balls that have already left the shooter lane. */
@@ -502,7 +556,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
   const game = new Phaser.Game({
     type: three ? Phaser.CANVAS : Phaser.AUTO, parent: phaserParent, width: TABLE.w * ZOOM, height: (three ? H : TABLE.h) * ZOOM, backgroundColor: '#000000', banner: false, audio: { noAudio: true },
     input: { keyboard: false, mouse: false, touch: false },
-    physics: { default: 'matter', matter: { gravity: { x: 0, y: def.layout.gravity }, positionIterations: 10, velocityIterations: 8, enableSleeping: false, autoUpdate: false } },
+    physics: { default: 'matter', matter: { gravity: { x: 0, y: def.layout.gravity }, positionIterations: 10, velocityIterations: 8, enableSleeping: false, autoUpdate: false, restingThresh: 1 } },
     scale: three ? { mode: Phaser.Scale.NONE } : { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, scene: TableScene,
     render: { antialias: true },
   })

@@ -98,7 +98,7 @@ test('offline reloads can open the static app; online navigations still enforce 
 })
 test('exact public arcade links reopen the shell offline without caching query URLs', async () => {
   const w = worker(); await w.lifetime('install'); w.state.offline = true
-  for (const path of ['/?seccion=arcade', '/?seccion=arcade&juego=groove-ninja', '/?juego=groove-ninja&seccion=arcade', '/test', '/test/', '/test?seccion=arcade&juego=arena', '/?seccion=arcade&juego=arena', '/test?seccion=arcade&juego=pilla-pilla', '/?seccion=arcade&juego=pilla-pilla', '/test?seccion=arcade&juego=collecta', '/?seccion=arcade&juego=collecta']) {
+  for (const path of ['/?seccion=arcade', '/?seccion=arcade&juego=groove-ninja', '/?juego=groove-ninja&seccion=arcade', '/test', '/test/', '/test?seccion=arcade&juego=arena', '/?seccion=arcade&juego=arena', '/test?seccion=arcade&juego=pilla-pilla', '/?seccion=arcade&juego=pilla-pilla', '/test?seccion=arcade&juego=collecta', '/?seccion=arcade&juego=collecta', '/?seccion=arcade&juego=pinball&mesa=shango', '/?seccion=arcade&juego=pinball&mesa=antro&reto=412000']) {
     assert.match(await (await w.request(path, 'navigate')!).text(), /danz-shell/)
   }
   assert.deepEqual([...w.buckets.get(prefix + 'current')!.keys()].sort(), [...paths].sort())
@@ -107,7 +107,7 @@ test('exact public arcade links reopen the shell offline without caching query U
 })
 test('game links with credentials, unknown/duplicate parameters or a non-navigation request still bypass', () => {
   const w = worker()
-  for (const path of ['/?seccion=arcade&code=secret', '/?seccion=arcade&juego=groove-ninja&token_hash=secret', '/?seccion=arcade&pase=secret', '/?seccion=arcade&seccion=arcade', '/?seccion=arcade&juego=groove-ninja&juego=groove-ninja', '/?seccion=cuenta', '/?seccion=arcade&juego=unknown', '/assets/app-123.js?seccion=arcade']) assert.equal(w.request(path, 'navigate'), null, path)
+  for (const path of ['/?seccion=arcade&code=secret', '/?seccion=arcade&juego=groove-ninja&token_hash=secret', '/?seccion=arcade&pase=secret', '/?seccion=arcade&seccion=arcade', '/?seccion=arcade&juego=groove-ninja&juego=groove-ninja', '/?seccion=cuenta', '/?seccion=arcade&juego=unknown', '/?seccion=arcade&juego=pinball&mesa=otra', '/?seccion=arcade&juego=pinball&mesa=antro&reto=secret', '/?seccion=arcade&juego=pinball&reto=412000', '/?seccion=arcade&juego=snake&mesa=antro', '/assets/app-123.js?seccion=arcade']) assert.equal(w.request(path, 'navigate'), null, path)
   assert.equal(w.request('/?seccion=arcade&juego=groove-ninja', 'cors'), null)
 })
 

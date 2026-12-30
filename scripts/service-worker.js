@@ -10,6 +10,8 @@ function publicGameNavigation(url) {
   if (new Set(params.keys()).size !== [...params].length) return false
   if (params.get('seccion') !== 'arcade') return false
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
+  // Pinball links carry the table and, when a friend dares you, the score to beat.
+  if (params.get('juego') === 'pinball' && ['antro', 'amazonia', 'shango'].includes(params.get('mesa'))) { params.delete('mesa'); if (/^[1-9]\d{0,8}$/.test(params.get('reto') ?? '')) params.delete('reto') }
   return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta'].includes(params.get('juego')))
 }
 
