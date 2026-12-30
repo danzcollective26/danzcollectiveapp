@@ -1,34 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aim, CASE, createGame, drop, HAND_Y, kindAt, left, PIECES, radius, shake, step, takeEvents, win, type Game, type Kind, type Level, type Rules } from '../src/arcade/maleta/engine.ts'
-import { complete, done, GIGS, nextGig, parseTour, say, starsFor } from '../src/arcade/maleta/tour.ts'
+import { aim, CASE, createGame, drop, HAND_Y, kindAt, left, PIECES, queueAt, radius, shake, step, takeEvents, win, type Game, type Kind, type Level, type Rules } from '../src/arcade/maleta/engine.ts'
+import { complete, done, GIGS, nextGig, parseTour, say, starsFor, tell, type Gig, type Goal } from '../src/arcade/maleta/tour.ts'
+import { ALL_GIGS } from '../src/arcade/maleta/weeks.ts'
+import { play } from '../scripts/maleta/ajuste.ts'
 import { parseSkin, SKINS } from '../src/arcade/maleta/skins.ts'
 
 const run = (g: Game, seconds: number) => { for (let i = 0; i < seconds * 120 && g.phase === 'playing'; i++) step(g) }
 const put = (g: Game, level: Level, x: number, y = PIECES[level].r, kind: Kind = 'plain') => { g.pieces.push({ id: g.ids++, kind, level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 1, over: 0, squash: 0, from: PIECES[level].r }); return g.pieces.at(-1)! }
 const rules = (o: Partial<Rules> = {}): Rules => ({ seed: 1, pieces: 10, ...o })
-/** A decent player: joins equals when the way is clear, otherwise drops where the pile is lowest. */
-function play(index: number, seed: number) {
-  const gig = GIGS[index], g = createGame(gig.seed, gig); let s = seed * 7919 + index + 1
-  const random = () => (s = s * 16807 % 2147483647) / 2147483647
-  while (g.phase === 'playing') {
-    if (complete(gig, g)) { win(g); break }
-    if (g.cooldown <= 0 && left(g) > 0) {
-      const r = PIECES[g.current].r, same = g.currentKind === 'junk' ? undefined : g.pieces.filter(p => p.level === g.current && p.kind !== 'junk').sort((a, b) => b.y - a.y)[0]
-      let x = 5, low = Infinity
-      if (same && !g.pieces.some(q => q !== same && q.y > same.y && Math.abs(q.x - same.x) < PIECES[q.level].r + r * .6)) x = same.x + (random() - .5) * .5
-      else for (let k = 0; k < 11; k++) {
-        const at = g.pad + r + (CASE.w - 2 * (g.pad + r)) * k / 10; let y = r
-        for (const p of g.pieces) { const rr = r + PIECES[p.level].r, d = Math.abs(p.x - at); if (d < rr) y = Math.max(y, p.y + Math.sqrt(rr * rr - d * d)) }
-        y += random() * 1.6; if (y < low) { low = y; x = at }
-      }
-      aim(g, x); drop(g)
-    }
-    if (left(g) === 0 || g.danger > .3) shake(g)
-    for (let n = 0; n < 110; n++) step(g)
-    for (const p of g.pieces) assert.ok(p.x >= g.pad + radius(p) - .01 && p.x <= CASE.w - g.pad - radius(p) + .01)
-  }
-  return g
+/** A decent player with an unsteady hand, the same one the gigs were tuned with. */
+const game = (gig: Gig, seed: number, i: number) => { const g = play(gig, seed, i, gig.pieces); for (const p of g.pieces) assert.ok(p.x >= g.pad + radius(p) - .01 && p.x <= CASE.w - g.pad - radius(p) + .01); return complete(gig, g) ? starsFor(gig, left(g)) : 0 }
+/** The fewest pieces that can add up to what a gig asks for: two of a size make one of the next, so nothing cleverer exists. */
+function fewest(gig: Gig) {
+  const worth = (o: Goal) => o.type === 'make' || o.type === 'both' ? o.n * 2 ** o.level : o.type === 'double' ? 2 * 2 ** 6 : 0, ask = gig.goals.reduce((n, o) => n + worth(o), 0)
+  let got = (gig.start ?? []).reduce((n, o) => n + (o.kind === 'junk' ? 0 : 2 ** o.level), 0), n = 0; while (got < ask) { if (kindAt(gig, n) !== 'junk') got += 2 ** queueAt(gig.seed, n); n++ } return n
 }
 
 test('LA GIRA has fifteen gigs, every fifth one is big, and three stars ask for more than two', () => {
@@ -37,12 +23,31 @@ test('LA GIRA has fifteen gigs, every fifth one is big, and three stars ask for 
   assert.deepEqual([starsFor(GIGS[0], 12), starsFor(GIGS[0], GIGS[0].stars[1]), starsFor(GIGS[0], 0)], [3, 2, 1])
 })
 
-test('every gig can be passed, and its three stars can be reached', () => {
-  GIGS.forEach((gig, i) => {
-    let passed = 0, best = 0
-    for (let seed = 1; seed <= 80 && !(passed >= 2 && best === 3); seed++) { const g = play(i, seed); if (g.phase === 'won') { passed++; best = Math.max(best, starsFor(gig, left(g))) } }
+test('every gig can be passed, and its three stars can be reached, also in the ones of the week', () => {
+  ALL_GIGS.forEach((gig, i) => {
+    let passed = 0, best = 0; const own = i < GIGS.length ? i : i - GIGS.length
+    for (let seed = 1; seed <= 60 && !(passed >= 2 && best === 3); seed++) { const n = game(gig, seed, own); if (n) { passed++; best = Math.max(best, n) } }
     assert.ok(passed >= 2, `${gig.name} was passed ${passed} times`); assert.equal(best, 3, `${gig.name} three stars`)
   })
+})
+test('the leftovers of three stars fit in the pieces each gig gives', () => {
+  for (const gig of ALL_GIGS) assert.ok(gig.pieces - fewest(gig) >= gig.stars[0], `${gig.name}: ${gig.pieces} pieces, ${fewest(gig)} at least and ${gig.stars[0]} to spare`)
+})
+test('the tour climbs: the last five gigs close less often than the first five', () => {
+  const closes = (list: readonly number[]) => { let n = 0; for (const i of list) for (let seed = 1; seed <= 12; seed++) if (game(GIGS[i], seed, i)) n++; return n / list.length / 12 }
+  const first = closes([0, 1, 2, 3, 4]), last = closes([10, 11, 12, 13, 14]); assert.ok(first > last + .05 && last > .5, `${first} and ${last}`)
+})
+test('several at once must stay apart, few pieces means few, and the fragile one must reach the end', () => {
+  const both: Goal = { type: 'both', level: 3, n: 2 }, g = createGame(1, rules()); put(g, 3, 1.4); put(g, 3, 8.6); assert.equal(done(both, g), 2); put(g, 3, 3.9); run(g, .4); assert.equal(done(both, g), 1); assert.equal(g.made[4], 1)
+  const clear: Goal = { type: 'clear', n: 1 }; assert.equal(done(clear, g), 0); assert.equal(tell(clear, g), '2→1'); g.pieces.pop(); assert.equal(done(clear, g), 1)
+  const keep: Goal = { type: 'keep', level: 4 }, start = [{ kind: 'glass', level: 4, x: 5, keep: true }] as const, h = createGame(1, rules({ start })); assert.equal(done(keep, h), 1)
+  put(h, 3, 5, HAND_Y).age = 0; run(h, 1.5); assert.equal(h.phase, 'short'); assert.equal(done(keep, h), 0); assert.ok(!complete({ goals: [keep] }, h))
+  const k = createGame(1, rules({ start })); put(k, 4, 5, HAND_Y).age = 0; run(k, 1.5); assert.equal(k.phase, 'playing'); assert.equal(done(keep, k), 1, 'joined with its equal it is safe')
+})
+test('a low roof loses sooner, a cheap MENEO loads sooner and what happens halfway comes at its piece', () => {
+  const low = createGame(1, rules({ top: 6 })); put(low, 4, 5); put(low, 4, 5, 5.2); put(low, 3, 5, 8); run(low, .5); assert.ok(low.danger > 0)
+  const quick = createGame(1, rules({ need: 1 })); put(quick, 1, 4); put(quick, 1, 5.4); run(quick, .3); assert.ok(takeEvents(quick).some(e => e.type === 'ready')); assert.ok(shake(quick))
+  const twist = { belt: { speed: 5, every: 8 } }, g = createGame(1, rules({ turns: [{ at: 1, name: 'A', text: 'B', twist }] })); step(g); assert.equal(g.twist, null); run(g, .5); drop(g); step(g); assert.equal(g.twist, twist); assert.ok(takeEvents(g).some(e => e.type === 'twist' && e.index === 0))
 })
 
 test('the pieces of a gig are always the same and they run out', () => {

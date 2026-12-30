@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Target } from './engine'
+import { isPart, type Target } from './engine'
 import { CREAM, INK, type Kit } from './kit3d'
 import { ENEMIES, type BossId, type EnemyKind } from './rooms'
 
@@ -64,6 +64,11 @@ export function createActor(kit: Kit, kind: EnemyKind, seed: number): Actor {
     tick.push((_, __, beat) => cone.scale.setScalar(1 + beat * .1))
   } else if (kind === 'plato') {
     solid(geo.disc, 0xfff3d6, [r, r, .3], [0, 0, 0], body, .12); const top = mesh(geo.plane, grooves, [r * 1.7, r * 1.7, 1], [0, 0, .18], body); spins.push(top); mesh(geo.disc, toon(0xff3d33), [r * .42, r * .42, .14], [0, 0, .2], body); mesh(geo.disc, toon(INK), [r * .2, r * .2, .16], [0, 0, .24], body); mesh(geo.ball, toon(0xffffff), [.13, .13, .06], [-.13, .15, .34], body)
+  } else if (kind === 'gancho') {
+    // The hook of a hanger, with a sleeve behind it.
+    solid(geo.box, 0x7a4a2a, [2, 2.2, 1.4], [0, .5, -.3], body, .13, CREAM); const hook = solid(geo.torus, 0xd8d4ee, [1.05, 1.05, 2.4], [0, -.7, .5], body, .1); hook.rotation.z = .6; mesh(geo.ball, toon(0xffd21f), [.34, .34, .34], [0, .5, .5], body); tick.push((_, now) => { hook.rotation.z = Math.sin(now * 3) * .5 })
+  } else if (kind === 'lente') {
+    solid(geo.box, INK, [r * 1.85, r * 1.3, .5], [0, 0, 0], body, .16, CREAM); for (const x of [-.55, .1]) mesh(geo.box, toon(0x38e0ff, 0x38e0ff, .6), [.26, r * .95, .08], [x, 0, .3], body).rotation.z = -.5
   } else {
     solid(geo.disc, 0xffd21f, [r * 1.16, r, .35], [0, 0, 0], body, .13); const jaw = new THREE.Group(); body.add(jaw); mesh(geo.disc, toon(0x5a0a1e), [r, r * .84, .4], [0, 0, 0], jaw); const core = mesh(geo.ball, toon(0xff5a2a, 0xff2a00, .9), [r * .5, r * .42, .4], [0, 0, .2], jaw)
     for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) { const o = solid(geo.cone, 0xffffff, [.24, .5, .16], [i * .5, s * r * (.62 - Math.abs(i) * .07), .3], jaw, .04); o.rotation.z = s > 0 ? Math.PI : 0 }
@@ -77,7 +82,7 @@ export function createActor(kit: Kit, kind: EnemyKind, seed: number): Actor {
   const bar = new THREE.Group(); bar.position.set(0, r + .55, .4); group.add(bar); const wide = Math.max(1.5, r * 1.5)
   const flat = (c: number) => new THREE.MeshBasicMaterial({ color: c, depthTest: false, fog: false, transparent: true })
   mesh(geo.plane, keep(flat(INK)), [wide + .16, .36, 1], [0, 0, 0], bar).renderOrder = 8; const life = mesh(geo.plane, keep(flat(0xff3d33)), [wide, .2, 1], [0, 0, 0], bar); life.renderOrder = 9
-  const boss = kind === 'puno' || kind === 'plato' || kind === 'nucleo', safe = kind === 'dorado' || kind === 'vida' || kind === 'acople'
+  const boss = isPart(kind), safe = kind === 'dorado' || kind === 'vida' || kind === 'acople'
   return {
     kind, group,
     update(t, now, beat) {
@@ -113,12 +118,22 @@ export type BossView = { group: THREE.Group; update: (now: number, beat: number,
 /** The body behind the parts. The parts themselves are actors, so they can be aimed at one by one. */
 export function createBoss(kit: Kit, id: BossId): BossView {
   const { solid, mesh, geo, toon, light, tex } = kit, group = new THREE.Group()
-  const lamps: THREE.Object3D[] = [], bars: THREE.Mesh[] = []
+  const lamps: THREE.Object3D[] = [], bars: THREE.Mesh[] = []; let spin: THREE.Object3D | null = null
   if (id === 'gramola') {
     solid(geo.box, 0xc4362f, [7.4, 6.2, 2], [0, -1.3, -1.6], group, .2, CREAM); const dome = solid(geo.disc, 0xc4362f, [3.7, 3.7, 2], [0, 1.7, -1.6], group, .2, CREAM); dome.scale.y = .92
     for (const [radius, color] of [[3.35, '#ffd21f'], [2.95, '#38e0d0'], [2.55, '#ff5fa8']] as const) { const arc = mesh(geo.torus, toon(color, color, .55), [radius, radius, 1], [0, 1.7, -.55], group); arc.scale.y = radius * .92; lamps.push(arc) }
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) lamps.push(mesh(geo.box, toon(['#ffd21f', '#38e0d0', '#ff5fa8'][i], ['#ffd21f', '#38e0d0', '#ff5fa8'][i], .55), [.26, 5, .3], [s * (3.35 - i * .4), -1.4, -.5], group))
     mesh(geo.box, toon(0x2a0810), [5.2, 5, .4], [0, 0, -.72], group); for (let i = 0; i < 7; i++) bars.push(mesh(geo.box, toon(0xffd21f), [.4, .5, .2], [-1.5 + i * .5, -3.4, -.4], group))
+  } else if (id === 'percha') {
+    // A coat nobody came back for: hat, collar and two eyes in the dark.
+    solid(geo.box, 0x8a5a34, [6.2, 6.4, 1.8], [0, -1.2, -1.6], group, .2, CREAM); for (const s of [-1, 1]) { const lapel = solid(geo.box, 0xb5824c, [1.5, 4, .4], [s * 1.5, .3, -.6], group, .08); lapel.rotation.z = -s * .3; mesh(geo.ball, toon(0xffd21f), [.26, .26, .14], [s * .7, -3, -.6], group); solid(geo.box, 0x8a5a34, [2, 1.7, 1.8], [s * 3.1, 1.2, -1.5], group, .16, CREAM) }
+    solid(geo.ball, INK, [1.9, 1.8, 1.2], [0, 3.2, -1.3], group, .14, 0xb5824c); for (const s of [-1, 1]) lamps.push(mesh(geo.ball, toon(0xffe45c, 0xffd21f, 1), [.42, .5, .2], [s * .75, 3.2, 0], group))
+    solid(geo.box, 0x5a1430, [5.2, .35, 2.4], [0, 4.7, -1.2], group, .12, CREAM); solid(geo.box, 0x5a1430, [3, 1.8, 1.9], [0, 5.6, -1.3], group, .12, CREAM); mesh(geo.box, toon(0x38e0d0), [3.1, .4, 2], [0, 5, -1.25], group); solid(geo.box, CREAM, [1.3, .8, .1], [2.2, -.4, -.5], group, .06)
+  } else if (id === 'sol') {
+    // The sunrise, in person, and in a bad mood.
+    const rays = new THREE.Group(); rays.position.z = -1.8; group.add(rays); for (let i = 0; i < 14; i++) { const a = i * .4488, o = solid(geo.cone, i % 2 ? 0xff8a2b : 0xffd21f, [.95, 2.2, .4], [Math.cos(a) * 5.4, Math.sin(a) * 5.4, 0], rays, .1, CREAM); o.rotation.z = a - Math.PI / 2 }
+    solid(geo.disc, 0xffd21f, [4.5, 4.5, 1], [0, 0, -1.5], group, .2, CREAM); mesh(geo.disc, toon(0xffe98a), [3.7, 3.7, 1.05], [-.3, .3, -1.48], group); for (const s of [-1, 1]) { mesh(geo.ball, toon(0xff8a5a), [.8, .5, .15], [s * 2.9, -.9, -.9], group); const brow = solid(geo.box, 0xb5482f, [2.4, .5, .4], [s * 1.8, 2.75, -.6], group, .06); brow.rotation.z = s * .28; for (const [k, color] of [[.75, 0xffffff], [.35, INK]] as const) mesh(geo.ball, toon(color), [k, k * 1.1, .2], [s * 1.8, 1.1, k > .5 ? -.95 : -.75], group) }
+    spin = rays
   } else {
     // DJ BUCLE: a booth that grew a head. Mixer jaw, sun visor, headphones and two speaker fists.
     solid(geo.box, 0x4a2a9e, [6.8, 7, 2.4], [0, .5, -1.9], group, .22, CREAM); solid(geo.box, 0x2c1766, [6.2, 2.4, .5], [0, 2.1, -.75], group, .1); solid(geo.box, 0x2c1766, [4.6, 2.9, .5], [0, -.75, -.75], group, .1)
@@ -130,8 +145,9 @@ export function createBoss(kit: Kit, id: BossId): BossView {
   // Until it is their turn, the eyes stay behind the shades and the mouth stays shut.
   const shades = new THREE.Group(), teeth = new THREE.Group(); group.add(shades, teeth)
   if (id === 'bucle') { for (const s of [-1, 1]) { const lens = solid(geo.box, INK, [2.7, 1.5, .4], [s * 1.6, 2.2, -.2], shades, .12, CREAM); lens.rotation.z = -s * .06; for (const x of [-.5, .1]) mesh(geo.box, toon(0x38e0ff, 0x38e0ff, .6), [.2, 1.1, .06], [x, 0, .2], lens).rotation.z = -.5 } mesh(geo.box, toon(CREAM), [.7, .25, .3], [0, 2.4, -.2], shades) }
-  const mouth = id === 'bucle' ? -.7 : -.8; solid(geo.box, INK, [3.1, 1.25, .3], [0, mouth, -.4], teeth, .1, 0xffd21f); for (const y of [-.27, .27]) for (let i = 0; i < 6; i++) mesh(geo.box, toon(0xffffff), [.43, .46, .2], [-1.15 + i * .46, mouth + y, -.2], teeth)
-  const arms = [-1, 1].map(s => { const links = Array.from({ length: 5 }, () => solid(geo.ball, 0x6f5fb0, [.42, .42, .42], [0, 0, 0], group, .08)); links.forEach(l => { l.visible = id === 'bucle' }); return { s, links } })
+  const mouth = id === 'bucle' ? -.7 : id === 'sol' ? -1.5 : -.8; solid(geo.box, INK, [3.1, 1.25, .3], [0, mouth, -.4], teeth, .1, 0xffd21f); for (const y of [-.27, .27]) for (let i = 0; i < 6; i++) mesh(geo.box, toon(0xffffff), [.43, .46, .2], [-1.15 + i * .46, mouth + y, -.2], teeth)
+  const reach = id === 'bucle' || id === 'percha'
+  const arms = [-1, 1].map(s => { const links = Array.from({ length: 5 }, () => solid(geo.ball, id === 'percha' ? 0x8a5a34 : 0x6f5fb0, [.42, .42, .42], [0, 0, 0], group, .08)); links.forEach(l => { l.visible = reach }); return { s, links } })
   const smoke = mesh(geo.plane, light(0xff5a2a, 0, tex.soft), [14, 14, 1], [0, 0, -3], group)
   return {
     group,
@@ -139,8 +155,9 @@ export function createBoss(kit: Kit, id: BossId): BossView {
       const fall = m.dead, rise = 1 - (1 - Math.min(1, m.enter)) ** 3
       group.position.y += (rise - 1) * 13 - fall * fall * 9; group.rotation.z = fall ? Math.sin(now * 34) * .05 + fall * .25 : Math.sin(now * 1.3) * .03 + (m.hurt > 0 ? Math.sin(now * 60) * .03 : 0); group.scale.setScalar(1 + beat * .018)
       bars.forEach((o, i) => { o.scale.y = .25 + Math.abs(Math.sin(now * 5 + i * .9)) * .9 * (fall ? .2 : 1) }); lamps.forEach((o, i) => { o.visible = !fall || Math.sin(now * 40 + i) > 0 })
+      if (spin) spin.rotation.z = now * .4
       shades.visible = m.stage < 1; teeth.visible = m.stage < (id === 'bucle' ? 2 : 1)
-      for (const a of arms) { const fist = m.parts.get(a.s < 0 ? 'left' : 'right'); a.links.forEach((l, i) => { l.visible = id === 'bucle' && Boolean(fist); if (!fist) return; const k = (i + .5) / 5; l.position.set(a.s * 3.2 + (fist.x - a.s * 3.2) * k, -.9 + (fist.y + .9) * k - Math.sin(k * Math.PI) * .5, -1.6 + (fist.z + 1) * k) }) }
+      for (const a of arms) { const fist = m.parts.get(a.s < 0 ? 'left' : 'right'); a.links.forEach((l, i) => { l.visible = reach && Boolean(fist); if (!fist) return; const k = (i + .5) / 5; l.position.set(a.s * 3.2 + (fist.x - a.s * 3.2) * k, -.9 + (fist.y + .9) * k - Math.sin(k * Math.PI) * .5, -1.6 + (fist.z + 1) * k) }) }
       (smoke.material as THREE.MeshBasicMaterial).opacity = fall ? .8 : 0
     },
   }

@@ -12,7 +12,7 @@ export type DefenseBranch = 'a' | 'b'
 export type DefenseLevel = 1 | 2 | 3 | 4
 export type Defense = { spent?: number; pad: number; type: DefenseType; level: DefenseLevel; cooldown: number; shotAt: number; target: number | null; branch?: DefenseBranch; targets?: number[]; dealt?: number; aim?: DefenseAim; /** Extra caja a ticket booth has made tonight. */ earned?: number }
 /** cheap: part of a closing stampede, worth 1 of caja. jitter: small sideways offset so a queue doesn't stack into one blob. */
-export type Enemy = { id: number; type: EnemyType; lane?: number; distance: number; hp: number; maxHp: number; slowUntil: number; stunUntil: number; cheap?: boolean }
+export type Enemy = { id: number; type: EnemyType; lane?: number; distance: number; hp: number; maxHp: number; slowUntil: number; stunUntil: number; cheap?: boolean; /** The wave it walked in with. */ wave?: number }
 /** Lobby modes: how busy the night is. Normal keeps the original tuning. */
 export type DropDifficulty = 'tranquila' | 'normal' | 'lleno'
 export const DIFFICULTIES: Record<DropDifficulty, { name: string; badge: string; note: string; lives: number; money: number; hp: number; buildMs: number; bonus: number; speed: number }> = {
@@ -33,6 +33,10 @@ export type DropState = {
   mikeWave?: number
   /** AFTER HOURS: the night was saved and goes on without an end. */
   after?: boolean
+  /** Written when the night ends: the last wave fully dealt with. */
+  cleared?: number
+  /** AFTER HOURS ended because the player chose to stop. */
+  retired?: boolean
 }
 export type QueuedEnemy = { type: EnemyType; at: number; cheap?: boolean }
 
@@ -77,6 +81,8 @@ export const ENEMIES: Record<EnemyType, EnemyInfo> = {
 }
 export const WAVES = 10, START_LIVES = 15, START_MONEY = 110, BUILD_MS = 7000, MIKE_FULL = 15, MIKE_MS = 2500
 export const MAX_LEVEL = 4
+/** The clock of the rules, in ms. Always the same step, so a night does not depend on how many frames the phone draws. */
+export const STEP = 25
 export const pathLength = (path: readonly Point[]) => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0)
 export const PATH_LENGTH = pathLength(PATH)
 
@@ -185,7 +191,7 @@ export const BRANCHES: Record<DefenseType, Record<DefenseBranch, { name: string;
 }
 /** Level 4, the headliner: one per branch, expensive, and it changes a rule instead of only a number. */
 export const HEADLINERS: Record<DefenseType, Record<DefenseBranch, { name: string; note: string }>> = {
-  altavoz: { a: { name: 'TRIPLE GRAVE', note: 'Triple cono: dispara a tres a la vez' }, b: { name: 'LÁSER DE ESTADIO', note: 'El walkie del Segurata no lo apaga' } },
+  altavoz: { a: { name: 'TRIPLE GRAVE', note: 'Triple cono: dispara a tres a la vez' }, b: { name: 'TORRE DE ESTADIO', note: 'El walkie del Segurata no lo apaga' } },
   luz: { a: { name: 'BATERÍA TOTAL', note: 'Atraviesa las lentejuelas de Tentación' }, b: { name: 'GONG DEL JUICIO', note: 'Aturde el doble y pega más fuerte' } },
   barrera: { a: { name: 'VALLA ELÉCTRICA', note: 'Calambre a lo bestia a todo el que pasa' }, b: { name: 'MURO TOTAL', note: 'Frena hasta al patinetero' } },
   laser: { a: { name: 'MATRIZ LÁSER', note: 'Tres rayos a la vez' }, b: { name: 'RAYO DE FESTIVAL', note: 'El rayo cruza la sala de pared a pared' } },
@@ -296,6 +302,18 @@ export function startAfter(s: DropState): DropState {
   if (s.phase !== 'won') return s
   return { ...s, phase: 'build', after: true, events: [], buildEndsAt: s.elapsed + DIFFICULTIES[s.difficulty].buildMs * 2, message: 'AFTER HOURS. Sin última oleada: aguanta lo que puedas.' }
 }
+/** Waves with nobody left inside or at the door. Calling the next one early does not count until the crowd is dealt with. */
+export function clearedWaves(s: DropState): number {
+  if (s.cleared !== undefined) return s.cleared
+  if (s.phase === 'won' || s.phase === 'build' || (s.phase === 'paused' && s.resumePhase === 'build')) return s.wave
+  return s.enemies.reduce((least, e) => Math.min(least, e.wave ?? s.wave), s.wave) - 1
+}
+/** Stop an AFTER HOURS night on your own terms: what you survived counts the same as if you had been overrun. */
+export function leaveAfter(s: DropState): DropState {
+  if (!s.after || s.phase === 'won' || s.phase === 'lost' || s.phase === 'ready') return s
+  const cleared = clearedWaves(s)
+  return { ...s, phase: 'lost', cleared, retired: true, queue: [], events: [], message: `TE PLANTAS CON ${cleared} OLEADAS SUPERADAS.` }
+}
 function beginWave(s: DropState): DropState {
   const wave = s.wave + 1
   return { ...s, phase: 'wave', wave, queue: waveQueue(wave), waveStartedAt: s.elapsed, message: wave === WAVES ? `ÚLTIMA OLEADA: ¡VIENE EL SEGURATA!` : wave > WAVES ? `AFTER HOURS · OLEADA ${wave}` : `OLEADA ${wave} DE ${WAVES}`, events: [...(s.events ?? []), { kind: 'wave', wave }] }
@@ -342,7 +360,7 @@ function settle(s: DropState): DropState {
     money += reward + extra; kills++; mike = Math.min(mikeNeed(s.mikeLevel), mike + (e.type === 'hippies' ? .5 : 1))
     events.push({ kind: 'kill', x: at.x, y: at.y, amount: reward + extra, type: e.type })
     // A multipasao splits into two hippies where it falls.
-    if (e.type === 'multipasao') for (const offset of [-10, 10]) survivors.push({ id: nextId++, type: 'hippies', cheap: e.cheap, lane: e.lane, distance: Math.max(0, e.distance + offset), hp: hpFor('hippies', s.wave, s.difficulty), maxHp: hpFor('hippies', s.wave, s.difficulty), slowUntil: 0, stunUntil: e.stunUntil })
+    if (e.type === 'multipasao') for (const offset of [-10, 10]) survivors.push({ id: nextId++, type: 'hippies', cheap: e.cheap, lane: e.lane, wave: e.wave, distance: Math.max(0, e.distance + offset), hp: hpFor('hippies', s.wave, s.difficulty), maxHp: hpFor('hippies', s.wave, s.difficulty), slowUntil: 0, stunUntil: e.stunUntil })
   }
   const defenses = paid.size ? s.defenses.map(d => paid.has(d.pad) ? { ...d, earned: (d.earned ?? 0) + paid.get(d.pad)!, shotAt: s.elapsed } : d) : s.defenses
   return { ...s, defenses, enemies: survivors, money, kills, mike, nextId, events }
@@ -362,7 +380,7 @@ export function stepDrop(previous: DropState, ms: number): DropState {
     if (due.some(q => q.type === 'segurata')) s = { ...s, events: [...(s.events ?? []), { kind: 'boss' }], message: '¡EL SEGURATA! Apaga las defensas que tiene cerca.' }
     let nextId = s.nextId
     const lanes = mapOf(s).lanes.length
-    s = { ...s, queue: s.queue.filter(q => !due.includes(q)), enemies: [...s.enemies, ...due.map(q => ({ id: nextId, lane: nextId++ % lanes, type: q.type, distance: 0, hp: hpFor(q.type, s.wave, s.difficulty), maxHp: hpFor(q.type, s.wave, s.difficulty), slowUntil: 0, stunUntil: 0, ...(q.cheap ? { cheap: true } : {}) }))] }
+    s = { ...s, queue: s.queue.filter(q => !due.includes(q)), enemies: [...s.enemies, ...due.map(q => ({ id: nextId, lane: nextId++ % lanes, wave: s.wave, type: q.type, distance: 0, hp: hpFor(q.type, s.wave, s.difficulty), maxHp: hpFor(q.type, s.wave, s.difficulty), slowUntil: 0, stunUntil: 0, ...(q.cheap ? { cheap: true } : {}) }))] }
     s.nextId = nextId
   }
   // Move enemies (barriers slow, Mike stuns).
@@ -429,7 +447,7 @@ export function stepDrop(previous: DropState, ms: number): DropState {
     d.shotAt = s.elapsed
   }
   s = settle({ ...s, defenses, enemies })
-  if (s.lives <= 0) return { ...s, lives: 0, phase: 'lost', queue: [], events: [...(s.events ?? []), { kind: 'lost' }], message: s.after ? `EL AFTER ACABA EN LA OLEADA ${s.wave}.` : 'AFORO DESBORDADO. La culpa, de Mike.' }
+  if (s.lives <= 0) return { ...s, lives: 0, phase: 'lost', cleared: clearedWaves(previous), queue: [], events: [...(s.events ?? []), { kind: 'lost' }], message: s.after ? `EL AFTER ACABA EN LA OLEADA ${s.wave}.` : 'AFORO DESBORDADO. La culpa, de Mike.' }
   if (!s.queue.length && !s.enemies.length) {
     if (s.wave >= WAVES && !s.after) return { ...s, phase: 'won', events: [...(s.events ?? []), { kind: 'won' }], message: '¡NOCHE SALVADA! Mike invita a la última.' }
     const d = DIFFICULTIES[s.difficulty ?? 'normal'], bonus = clearBonus(s) + gateBonus(s)

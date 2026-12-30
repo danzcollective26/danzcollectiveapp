@@ -160,7 +160,7 @@ test('lobby modes: normal keeps the original tuning, the quiet night is softer a
 })
 
 test('balance: spamming one tower is not enough on the full house, a varied defense wins every night, a lazy one loses', async () => {
-  const { MAPS, mikeNeed, upgradeDefense, pathLength } = await import('../src/arcade/drop/engine.ts')
+  const { MAPS, STEP, mikeNeed, upgradeDefense, pathLength } = await import('../src/arcade/drop/engine.ts')
   type T = 'altavoz' | 'luz' | 'barrera'
   const mixed: T[] = ['altavoz', 'luz', 'barrera', 'altavoz', 'luz', 'altavoz', 'altavoz', 'luz', 'barrera', 'altavoz', 'luz', 'altavoz']
   const night = (mode: 'tranquila' | 'normal' | 'lleno', pick: (i: number) => T, max: number, level: number, mike = true) => {
@@ -169,11 +169,11 @@ test('balance: spamming one tower is not enough on the full house, a varied defe
     const seen = (p: { x: number; y: number }) => map.lanes.reduce((n, lane) => { let c = 0; for (let d = 0; d < pathLength(lane); d += 10) { const q = pointAt(d, lane); if (Math.hypot(q.x - p.x, q.y - p.y) < 110) c++ } return n + c }, 0)
     const order = map.pads.map((p, i) => [seen(p), i]).sort((a, b) => b[0] - a[0]).map(x => x[1])
     let s = startDrop(createDrop(mode), mode)
-    for (let t = 0; t < 40 * 60000 && (s.phase === 'build' || s.phase === 'wave'); t += 50) {
+    for (let t = 0; t < 40 * 60000 && (s.phase === 'build' || s.phase === 'wave'); t += STEP) {
       if (s.defenses.length < max) s = buildDefense(s, order.find(p => !s.defenses.some(d => d.pad === p))!, pick(s.defenses.length))
       for (const d of s.defenses) if (d.level < level) s = upgradeDefense(s, d.pad, d.type === 'barrera' ? 'b' : 'a')
       if (mike && s.mike >= mikeNeed(s.mikeLevel) && s.enemies.length > 5) s = useMike(s)
-      s = stepDrop(s, 50)
+      s = stepDrop(s, STEP)
     }
     return s
   }
@@ -335,4 +335,21 @@ test('the ticket booth pays for knock-downs in its zone, never for the stampede,
   assert.ok(hurt(true) < hurt(false) && hurt(false) < 50)
   assert.ok(defenseStats({ type: 'taquilla', level: 3, branch: 'b' }).mark > 0); assert.ok(defenseStats({ type: 'taquilla', level: 4, branch: 'a' }).gate > 0)
   assert.ok(!unlocked('laser', 1) && unlocked('laser', UNLOCKS.laser!) && unlocked('altavoz', 0))
+})
+
+test('AFTER HOURS counts the waves dealt with, not the ones called, and stopping keeps the mark', async () => {
+  const { clearedWaves, leaveAfter, startAfter } = await import('../src/arcade/drop/engine.ts')
+  const won: DropState = { ...startDrop(createDrop()), phase: 'won', wave: WAVES, lives: 1 }
+  const guy = (id: number, wave: number, distance = 5) => ({ id, type: 'hippies' as const, wave, distance, hp: 9, maxHp: 9, slowUntil: 0, stunUntil: 0 })
+  let s = callWave(startAfter(won)); assert.equal(clearedWaves(s), WAVES, 'wave 11 is still inside')
+  // Two more called on top of a wave that is still walking.
+  s = callWave(callWave({ ...s, queue: [], enemies: [guy(1, 11)] })); assert.equal(s.wave, 12, 'the next one waits until everybody is in')
+  s = callWave({ ...s, queue: [], enemies: [guy(1, 11), guy(2, 12)] }); assert.equal(s.wave, 13); assert.equal(clearedWaves(s), 10)
+  assert.equal(clearedWaves({ ...s, enemies: [guy(2, 12)] }), 11)
+  const lost = stepDrop({ ...s, enemies: [guy(1, 11, PATH_LENGTH - .1), guy(2, 12)] }, 50)
+  assert.equal(lost.phase, 'lost'); assert.equal(clearedWaves(lost), 10, 'the one who sinks the night belongs to a wave that was not cleared')
+  const stop = leaveAfter(pauseDrop({ ...s, enemies: [guy(3, 13)] }))
+  assert.equal(stop.phase, 'lost'); assert.ok(stop.retired); assert.equal(clearedWaves(stop), 12)
+  const night = startDrop(createDrop()); assert.equal(leaveAfter(night), night, 'only the after can be left with a mark')
+  assert.equal(startDrop(stop).cleared, undefined, 'the next night starts clean')
 })

@@ -67,9 +67,11 @@ export const plate = () => paint(1024, 200, g => {
 })
 
 /** The tape that marks how high you can pack, and the same tape when it is about to go wrong. */
-export const tape = () => paint(1536, 64, g => { g.fillStyle = ACID; g.fillRect(0, 0, 1536, 64); g.fillStyle = INK; g.textBaseline = 'middle'; g.font = `34px ${FONT}`; g.textAlign = 'center'; for (const x of [384, 1152]) g.fillText('HASTA AQUÍ CIERRA', x, 34) })
+export const tape = () => paint(1536, 96, g => { g.fillStyle = ACID; g.fillRect(0, 0, 1536, 96); g.fillStyle = INK; for (const s of [0, 1]) for (let i = 0; i < 7; i++) { const x = s ? 1536 - i * 56 : i * 56; g.beginPath(); for (const [dx, y] of [[0, 96], [26, 96], [66, 0], [40, 0]]) g.lineTo(x + (s ? -dx : dx), y); g.fill() } g.textBaseline = 'middle'; g.font = `76px ${FONT}`; g.textAlign = 'center'; g.fillText('HASTA AQUÍ CIERRA', 768, 52) })
+/** The chain a low roof hangs from, one link per tile. */
+export const links = () => paint(64, 96, g => { g.lineWidth = 20; g.strokeStyle = INK; const link = () => { g.beginPath(); g.roundRect(16, 4, 32, 60, 16); g.stroke(); g.beginPath(); g.moveTo(32, 62); g.lineTo(32, 96); g.stroke() }; link(); g.lineWidth = 10; g.strokeStyle = PAPER; link() })
 export const stripes = () => paint(128, 64, g => { g.fillStyle = PAPER; g.fillRect(0, 0, 128, 64); g.fillStyle = INK; for (const x of [-64, 0, 64, 128]) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 32, 64); g.lineTo(x + 96, 0); g.lineTo(x + 64, 0); g.fill() } })
-export const dashes = () => paint(16, 64, g => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(2, 6, 12, 36, 6); g.fill() })
+export const dashes = () => paint(16, 64, g => { g.fillStyle = INK; g.beginPath(); g.roundRect(0, 3, 16, 42, 8); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(3, 6, 10, 36, 5); g.fill() })
 export const flowerSticker = (back: string) => paint(128, 128, g => { flower(g, 64, 64, 122, INK, INK, 12); flower(g, 64, 64, 112, INK, back, 6) })
 /** The poster burst of a fusion: white here, tinted by the stage; the ink edge stays ink. */
 export const pow = () => paint(512, 512, g => {

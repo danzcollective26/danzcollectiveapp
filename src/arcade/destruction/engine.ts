@@ -1,4 +1,4 @@
-import { BOSSES, ENEMIES, ROOMS, WEAPONS, WEAPON_IDS, type BossId, type EnemyKind, type WeaponId } from './rooms.ts'
+import { BOSSES, ENEMIES, ROOMS, TWISTS, WEAPONS, WEAPON_IDS, type BossId, type EnemyKind, type EventId, type PropKind, type Route, type TwistId, type WeaponId } from './rooms.ts'
 
 /**
  * DESTRUCCIÓN · LA NOCHE: rules in first person, independent of React and of the 3D stage.
@@ -15,7 +15,7 @@ export type View = {
   /** Half width of the room in metres. */
   half: number
 }
-export const PORTRAIT: View = { x: .44, low: -.5, high: .6, half: 10.5 }
+export const PORTRAIT: View = { x: .44, low: -.6, high: .6, half: 10.5 }
 export type Target = {
   id: number; kind: EnemyKind; hp: number; maxHp: number; radius: number; d: number; x: number; y: number
   /** From where to where it flies, as shares of the play area. */
@@ -24,10 +24,12 @@ export type Target = {
   painted: number; stunned: number; flash: number
   /** Twins: the partner, and the time left to come back if it is still alive. */
   twin: number; down: number
+  /** Another way in: which one, from what distance and from which side. */
+  route?: Route; from: number; side: number
   shoot: number; hover: number; ox: number; oy: number; charge: number; hurt: number
 }
-export type PropKind = 'foco' | 'altavoz' | 'pantalla' | 'neon'
-export type Prop = { id: number; kind: PropKind; fx: number; y: number; d: number; radius: number; hp: number }
+export type { PropKind }
+export type Prop = { id: number; kind: PropKind; fx: number; y: number; d: number; radius: number; hp: number; look?: string }
 export type Zone = { id: number; x: number; y: number; left: number; tick: number }
 export type Boss = { id: BossId; stage: number; phase: 'enter' | 'fight' | 'dead'; t: number; sway: number; next: number; parts: number; hp: number; maxHp: number }
 export type Fx =
@@ -39,14 +41,17 @@ export type Fx =
   | { type: 'hurt'; target: Target } | { type: 'life'; target: Target } | { type: 'revive'; target: Target } | { type: 'needle'; target: Target }
   | { type: 'warn'; target: Target } | { type: 'counter'; target: Target; points: number }
   | { type: 'boss' } | { type: 'stage' } | { type: 'bossdead'; points: number }
+  | { type: 'trap'; prop: Prop } | { type: 'event'; id: EventId }
   | { type: 'full' } | { type: 'drop' } | { type: 'clear'; medal: number; bonus: number; prize: WeaponId | null } | { type: 'over' } | { type: 'win' }
 export type Night = {
   seed: number; phase: 'intro' | 'play' | 'clear' | 'over' | 'win'; phaseT: number
-  room: number; startRoom: number; wave: number; waveT: number; queue: { at: number; kind: EnemyKind; twin?: boolean }[]
+  room: number; startRoom: number; wave: number; waveT: number; queue: { at: number; kind: EnemyKind; twin?: boolean; route?: Route }[]
   targets: Target[]; props: Prop[]; zones: Zone[]; boss: Boss | null
   lives: number; safe: number; score: number; roomScore: number; combo: number; drop: number; dropT: number; jam: number
   weapon: WeaponId; owned: WeaponId[]; ready: Record<WeaponId, number>; swap: number; time: number; ids: number; fx: Fx[]
   medals: number[]; roomHurt: number
+  /** What is going on in the room now, and what tonight has different in each one. */
+  event: { id: EventId; left: number } | null; eventDone: boolean; twists: (TwistId | null)[]
   stats: { broken: number; bestCombo: number; shots: number; hits: number; props: number; weak: number; byWeapon: Partial<Record<WeaponId, number>> }
 }
 
@@ -55,7 +60,7 @@ const between = (g: Night, a: number, b: number) => a + random(g) * (b - a)
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 export const multiplier = (g: Pick<Night, 'combo' | 'dropT'>) => Math.min(5, 1 + Math.floor(g.combo / 8)) * (g.dropT > 0 ? 2 : 1)
 export const ownedAt = (room: number): WeaponId[] => ['blaster', ...ROOMS.slice(0, room).flatMap(r => r.prize ? [r.prize] : [])]
-const isPart = (k: EnemyKind) => k === 'puno' || k === 'plato' || k === 'nucleo'
+export const isPart = (k: EnemyKind) => k === 'puno' || k === 'plato' || k === 'nucleo' || k === 'gancho' || k === 'lente'
 /** These never cost a life and never hold back the wave. */
 const harmless = (k: EnemyKind) => k === 'dorado' || k === 'acople' || k === 'vida'
 
@@ -65,49 +70,51 @@ export function createNight(seed: number, startRoom = 0): Night {
     seed: Math.max(1, seed % 2147483646), phase: 'intro', phaseT: 0, room, startRoom: room, wave: 0, waveT: 0, queue: [], targets: [], props: [], zones: [], boss: null,
     lives: MAX_LIVES, safe: 0, score: 0, roomScore: 0, combo: 0, drop: 0, dropT: 0, jam: 0,
     weapon: owned.at(-1)!, owned, ready: Object.fromEntries(WEAPON_IDS.map(w => [w, 0])) as Record<WeaponId, number>, swap: 0, time: 0, ids: 1, fx: [],
-    medals: ROOMS.map(() => 0), roomHurt: 0, stats: { broken: 0, bestCombo: 0, shots: 0, hits: 0, props: 0, weak: 0, byWeapon: {} },
+    medals: ROOMS.map(() => 0), roomHurt: 0, event: null, eventDone: false, twists: ROOMS.map(() => null), stats: { broken: 0, bestCombo: 0, shots: 0, hits: 0, props: 0, weak: 0, byWeapon: {} },
   }
+  // Three rooms of the night, never the first, get something different.
+  const kinds = Object.keys(TWISTS) as TwistId[], free = ROOMS.map((_, i) => i).slice(1)
+  for (let i = 0; i < 3; i++) g.twists[free.splice(Math.floor(random(g) * free.length), 1)[0]] = kinds.splice(Math.floor(random(g) * kinds.length), 1)[0]
   enterRoom(g); return g
 }
 
 function enterRoom(g: Night) {
   g.phase = 'intro'; g.phaseT = 0; g.wave = 0; g.targets = []; g.zones = []; g.boss = null; g.roomScore = 0; g.roomHurt = 0; g.jam = 0
-  const prop = (kind: PropKind, fx: number, y: number, d: number, radius: number, hp: number) => { g.props.push({ id: g.ids++, kind, fx, y, d, radius, hp }) }
-  g.props = []
-  for (const fx of [-.72, -.36, 0, .36, .72]) prop('foco', fx, 9.6, 23, .8, 1)
-  for (const side of [-1, 1]) { prop('altavoz', side * .76, 1.6, 23, 1.5, 3); prop('altavoz', side * .76, 4.6, 23, 1.5, 3) }
-  prop('pantalla', 0, 5.6, 24.5, 3.2, 6)
-  for (const side of [-1, 1]) prop('neon', side * .72, 7.9, 23.5, 1.1, 2)
+  g.event = null; g.eventDone = false
+  g.props = ROOMS[g.room].set.map(([kind, fx, y, d, radius, hp, look]) => ({ id: g.ids++, kind, fx, y, d, radius, hp, look }))
   g.fx.push({ type: 'room' }); loadWave(g)
 }
 function loadWave(g: Night) {
   g.waveT = 0; g.queue = []
   const wave = ROOMS[g.room].waves[g.wave], hurry = 1 - g.room * .055; if (!wave) return
-  for (const [at, kind, count, gap = 0] of wave) for (let i = 0; i < count; i++) g.queue.push({ at: at * hurry + (kind === 'gemelo' ? Math.floor(i / 2) * 2 : i) * gap, kind, twin: kind === 'gemelo' && i % 2 === 1 })
+  for (const [at, kind, count, gap = 0, route] of wave) for (let i = 0; i < count; i++) g.queue.push({ at: at * hurry + (kind === 'gemelo' ? Math.floor(i / 2) * 2 : i) * gap, kind, twin: kind === 'gemelo' && i % 2 === 1, route })
+  if (g.twists[g.room] === 'oro') g.queue.push({ at: 1500, kind: 'dorado' }, { at: 4200, kind: 'dorado' })
   // Once per room, a spare life floats by if you are hurting.
   if (g.wave === ROOMS[g.room].waves.length - 1 && g.lives <= 2) g.queue.push({ at: 2500, kind: 'vida' })
   g.queue.sort((a, b) => a.at - b.at)
 }
 
 function spawn(g: Night, kind: EnemyKind, from?: { u: number; v: number; d: number }) {
-  const spec = ENEMIES[kind], sideways = kind === 'dorado' || kind === 'vida', side = random(g) < .5 ? -1 : 1
+  const spec = ENEMIES[kind], giant = kind === 'vinilo' && g.twists[g.room] === 'gigantes', sideways = kind === 'dorado' || kind === 'vida', side = random(g) < .5 ? -1 : 1
   const t: Target = {
-    id: g.ids++, kind, hp: spec.hp, maxHp: spec.hp, radius: spec.radius, d: from?.d ?? (sideways ? 13 : FAR), x: 0, y: 0,
+    id: g.ids++, kind, hp: spec.hp + (giant ? 1 : 0), maxHp: spec.hp + (giant ? 1 : 0), radius: spec.radius * (giant ? 1.4 : 1), from: FAR, side, d: from?.d ?? (sideways ? 13 : FAR), x: 0, y: 0,
     u0: from?.u ?? (sideways ? side * 1.25 : between(g, -.75, .75)), v0: from?.v ?? between(g, .42, .85),
     u1: sideways ? -side * 1.25 : between(g, -.72, .72), v1: between(g, .28, .8), age: 0, phase: between(g, 0, 6.28),
     painted: 0, stunned: 0, flash: 0, twin: 0, down: 0, shoot: between(g, 1500, 2400), hover: 0, ox: 0, oy: 0, charge: 0, hurt: 0,
   }
   g.targets.push(t); return t
 }
-function spawnQueued(g: Night, q: { kind: EnemyKind; twin?: boolean }) {
+const STARTS: Record<Route, number> = { lado: 20, techo: 18, suelo: 23, publico: 16.5 }
+function spawnQueued(g: Night, q: { kind: EnemyKind; twin?: boolean; route?: Route }) {
   const before = g.targets.at(-1), t = spawn(g, q.kind)
+  if (q.route) { t.route = q.route; t.d = t.from = STARTS[q.route] }
   // A swarm arrives as one cloud: everyone after the first copies its route, a little apart.
-  if (q.kind === 'single' && before?.kind === 'single' && before.age < 260) { t.u0 = before.u0 + between(g, -.1, .1); t.v0 = clamp(before.v0 + between(g, -.07, .07), .3, .95); t.u1 = clamp(before.u1 + between(g, -.2, .2), -.85, .85); t.v1 = clamp(before.v1 + between(g, -.14, .14), .2, .9) }
+  if (q.kind === 'single' && before?.kind === 'single' && before.age < 260) { t.u0 = before.u0 + between(g, -.1, .1); t.v0 = clamp(before.v0 + between(g, -.07, .07), .3, .95); t.u1 = clamp(before.u1 + between(g, -.2, .2), -.85, .85); t.v1 = clamp(before.v1 + between(g, -.14, .14), .2, .9); t.side = before.side }
   if (q.twin && before?.kind === 'gemelo') { t.twin = before.id; before.twin = t.id; const m = before.u0 > 0 ? -.34 : .34; t.u0 = before.u0 + m; t.v0 = before.v0; t.u1 = clamp(before.u1 + (before.u1 > 0 ? -.5 : .5), -.8, .8); t.v1 = before.v1 }
 }
 
 /** Where a target is seen. Routes open up towards the player and never go through the floor or the roof. */
-export function place(g: Pick<Night, 'boss'>, t: Target, view: View) {
+export function place(g: Pick<Night, 'boss' | 'room'>, t: Target, view: View) {
   if (isPart(t.kind)) {
     const sway = g.boss?.sway ?? 0
     t.x = sway * Math.max(0, view.x - 6 / BOSS_D) + t.ox / t.d; t.y = (t.oy + 1.6) / t.d; return
@@ -117,23 +124,34 @@ export function place(g: Pick<Night, 'boss'>, t: Target, view: View) {
   if (t.kind === 'fantasma') u += Math.sin(t.age / 330 + t.phase) * .34 * (1 - share * .5)
   else if (t.kind === 'dorado' || t.kind === 'vida') v += Math.sin(t.age / 420 + t.phase) * .1
   else if (t.kind !== 'aguja') { u += Math.sin(t.age / 900 + t.phase) * .08; v += Math.cos(t.age / 700 + t.phase) * .035 }
-  const wide = Math.max(.05, view.x - t.radius / Math.max(t.d, 5) * .8), edge = t.kind === 'dorado' || t.kind === 'vida' ? view.x * 1.5 : wide
-  t.x = clamp(u * view.x, -edge, edge)
+  if (t.route) {
+    const s = clamp(1 - t.d / t.from, 0, 1), soft = (q: number) => { const c = clamp(q, 0, 1); return c * c * (3 - 2 * c) }
+    if (t.route === 'lado') { u = t.side + (t.u1 - t.side) * soft(s * 1.5); v = .5 + (t.v1 - .5) * s + (t.v0 - .6) * .5 }
+    else if (t.route === 'techo') { u = t.u1 + Math.sin(t.age / 420 + t.phase) * .06; v = 1.05 + (t.v1 - 1.05) * soft(t.age / 900) }
+    else if (t.route === 'suelo') { u = t.side * Math.cos(s * 6) * .42 * (1 - s * .4); v = .02 }
+    else { u = t.u1; v = .14 + (t.v1 - .14) * soft(t.age / 600) }
+    if (t.kind === 'fantasma') u += Math.sin(t.age / 330 + t.phase) * .16
+  }
+  // On a wide screen nobody strays to the very edges, and walls are walls.
+  const span = Math.min(view.x, .44 + (view.x - .44) * .45), inside = Math.max(.05, (ROOMS[g.room].wide * view.half - .6 - t.radius) / Math.max(t.d, 1))
+  const wide = Math.min(inside, Math.max(.05, view.x - t.radius / Math.max(t.d, 5) * .8)), edge = t.kind === 'dorado' || t.kind === 'vida' ? view.x * 1.5 : wide
+  t.x = clamp(u * (edge === wide ? span : view.x), -edge, edge)
   t.y = clamp(view.low + (view.high - view.low) * v, Math.max(view.low, (-EYE + t.radius) / t.d), Math.min(view.high, (ROOF - EYE - t.radius) / t.d))
 }
 export const propAt = (p: Prop, view: View) => ({ x: p.fx * view.half / p.d, y: (p.y - EYE) / p.d })
 
 /** A cassette stops to fire for this long and then comes for you; a boss stops paying after this long. Neither can be milked for a record. */
 export const HOVER_MS = 15_000, BOSS_PAY_MS = 120_000
-function gain(g: Night, base: number) { const points = g.boss && g.boss.phase === 'fight' && g.boss.t > BOSS_PAY_MS ? 0 : Math.round(base * multiplier(g)); g.score += points; g.roomScore += points; return points }
+function gain(g: Night, base: number) { const points = g.boss && g.boss.phase === 'fight' && g.boss.t > BOSS_PAY_MS ? 0 : Math.round(base * multiplier(g) * (g.twists[g.room] === 'prisa' ? 1.25 : 1)); g.score += points; g.roomScore += points; return points }
 function fill(g: Night, amount: number) { if (g.dropT > 0) return; const before = g.drop; g.drop = Math.min(DROP_FULL, g.drop + amount); if (before < DROP_FULL && g.drop >= DROP_FULL) g.fx.push({ type: 'full' }) }
 
 function destroy(g: Night, t: Target, weapon: WeaponId | null, weak: boolean) {
   if (t.kind === 'vida') { g.lives = Math.min(MAX_LIVES, g.lives + 1); g.fx.push({ type: 'life', target: t }); return 0 }
-  g.combo++; g.stats.broken++; g.stats.bestCombo = Math.max(g.stats.bestCombo, g.combo)
+  g.combo += g.twists[g.room] === 'racha' ? 2 : 1; g.stats.broken++; g.stats.bestCombo = Math.max(g.stats.bestCombo, g.combo)
   if (weapon) g.stats.byWeapon[weapon] = (g.stats.byWeapon[weapon] ?? 0) + 1
   if (weak) g.stats.weak++
-  const points = gain(g, ENEMIES[t.kind].points * (weak && t.kind !== 'vinilo' ? 1.5 : 1)); fill(g, t.kind === 'dorado' ? 25 : t.kind === 'single' || t.kind === 'aguja' ? 1.5 : 3)
+  // The further away you stop it, the better it pays.
+  const far = isPart(t.kind) ? 1 : 1 + clamp((t.d - 9) / 16, 0, 1), points = gain(g, ENEMIES[t.kind].points * far * (weak && t.kind !== 'vinilo' ? 1.5 : 1)); fill(g, t.kind === 'dorado' ? 25 : t.kind === 'single' || t.kind === 'aguja' ? 1.5 : 3)
   g.fx.push({ type: 'break', target: { ...t }, points, weak, weapon })
   if (t.kind === 'maxi') for (const side of [-1, 1]) {
     const s = 1 - t.d / FAR, u = t.u0 + (t.u1 - t.u0) * s, v = t.v0 + (t.v1 - t.v0) * s, child = spawn(g, 'vinilo')
@@ -147,6 +165,8 @@ function strike(g: Night, t: Target, damage: number, weapon: WeaponId | null) {
   if (t.down > 0 || t.hp <= 0) return 0
   const weak = weapon !== null && ENEMIES[t.kind].weak === weapon
   let amount = damage * (weak ? 2 : 1) * (t.painted > 0 && weapon !== 'paint' ? 1.5 : 1)
+  // Paint covers a lot: it only bites hard on ghosts.
+  if (weapon === 'paint' && !weak) amount *= .5
   if (t.kind === 'blindado' && weapon !== 'laser' && weapon !== 'yeppo' && weapon !== null) amount *= .5
   t.hp -= amount; t.flash = 110
   if (isPart(t.kind)) {
@@ -199,13 +219,30 @@ export function fire(g: Night, x: number, y: number, view: View) {
     if (id === 'paint') t.painted = 3200
     if (id === 'cannon' && !isPart(t.kind)) t.d = Math.min(FAR, t.d + 5)
     if (id === 'yeppo') t.stunned = 700
-    const got = strike(g, t, w.damage + (id === 'scatter' && t.d < 10 ? 1 : 0), id); if (got) { points += got; broken++ }
+    const got = strike(g, t, w.damage + (id === 'scatter' && t.d < 13 ? 1 : 0), id); if (got) { points += got; broken++ }
   }
   if (hits.length) g.stats.hits++
   if (broken > 1) { const extra = gain(g, 50 * broken * (broken - 1)); g.fx.push({ type: 'multi', count: broken, points: points + extra, x, y, d: first.d }) }
-  if (prop) { prop.hp = Math.max(0, prop.hp - w.damage); const got = prop.hp ? 0 : gain(g, 150); if (got) { g.stats.props++; fill(g, 4) } g.fx.push({ type: 'prop', prop: { ...prop }, points: got }) }
+  if (prop) {
+    prop.hp = Math.max(0, prop.hp - w.damage); if (!prop.hp && prop.kind === 'trampa') spring(g, prop)
+    const got = prop.hp ? 0 : gain(g, 150); if (got) { g.stats.props++; fill(g, 4) } g.fx.push({ type: 'prop', prop: { ...prop }, points: got }) }
   else if (!hits.length && !jam && id !== 'flower') { g.combo = Math.max(0, g.combo - 3); g.fx.push({ type: 'miss' }) }
   return true
+}
+
+/** What hangs over the room comes down on everyone. Once per room, so it is worth waiting for a crowd. */
+function spring(g: Night, prop: Prop) {
+  g.fx.push({ type: 'trap', prop: { ...prop } }); let broken = 0, points = 0
+  for (const t of [...g.targets]) if (t.kind === 'acople') t.hp = 0; else if (!harmless(t.kind)) { const got = strike(g, t, 6, null); if (got) { broken++; points += got } }
+  if (broken > 1) { const extra = gain(g, 50 * broken * (broken - 1)); g.fx.push({ type: 'multi', count: broken, points: points + extra, x: 0, y: .1, d: 12 }) }
+}
+const EVENT_MS = 8000
+function happen(g: Night) {
+  const e = ROOMS[g.room].event
+  if (g.event && (g.event.left -= TICK) <= 0) g.event = null
+  if (g.eventDone || g.boss || g.wave !== e.wave || g.waveT < e.at) return
+  g.eventDone = true; g.event = { id: e.id, left: EVENT_MS }; g.fx.push({ type: 'event', id: e.id })
+  if (e.id === 'bucle') for (const t of g.targets) if (!harmless(t.kind) && t.down <= 0) t.d = Math.min(t.from, t.d + 9)
 }
 
 /** THE DROP: everything on screen takes a hit, and for five seconds you reload faster and score double. */
@@ -224,6 +261,8 @@ function hurt(g: Night, t: Target) {
 
 function raiseBoss(g: Night, id: BossId) {
   const total = BOSSES[id].stages.flat().reduce((n, p) => n + p.hp, 0)
+  // The trap goes up a little so as not to cover the boss's face.
+  for (const p of g.props) if (p.kind === 'trampa') p.y += id === 'sol' ? 2.2 : .5
   g.boss = { id, stage: 0, phase: 'enter', t: 0, sway: 0, next: 3200, parts: 0, hp: total, maxHp: total }; g.fx.push({ type: 'boss' })
 }
 function raiseStage(g: Night) {
@@ -259,7 +298,7 @@ function clearRoom(g: Night) {
   const medal = ROOMS[g.room].medals.filter(m => g.roomScore >= m).length; g.medals[g.room] = medal
   const prize = ROOMS[g.room].prize ?? null, fresh = prize && !g.owned.includes(prize) ? prize : null
   if (fresh) g.owned.push(fresh)
-  g.phase = g.room === ROOMS.length - 1 ? 'win' : 'clear'; g.phaseT = 0; g.targets = []; g.zones = []; g.boss = null; g.dropT = 0; g.jam = 0
+  g.phase = g.room === ROOMS.length - 1 ? 'win' : 'clear'; g.phaseT = 0; g.targets = []; g.zones = []; g.boss = null; g.dropT = 0; g.jam = 0; g.event = null
   g.fx.push({ type: 'clear', medal, bonus, prize: fresh }); if (g.phase === 'win') g.fx.push({ type: 'win' })
 }
 
@@ -273,9 +312,10 @@ export function advance(g: Night, view: View) {
 
   g.waveT += TICK
   while (g.queue.length && g.queue[0].at <= g.waveT) spawnQueued(g, g.queue.shift()!)
+  happen(g)
   if (g.boss) moveBoss(g)
   if (g.phase !== 'play') return
-  const pace = 1.04 + g.room * .05
+  const pace = (1.04 + g.room * .042) * (g.twists[g.room] === 'prisa' ? 1.15 : 1) * (g.event?.id === 'inundacion' ? .75 : g.event?.id === 'lluvia' || g.event?.id === 'apagon' ? .88 : 1)
   for (const t of [...g.targets]) {
     t.age += TICK; t.flash = Math.max(0, t.flash - TICK); t.painted = Math.max(0, t.painted - TICK); t.stunned = Math.max(0, t.stunned - TICK)
     if (t.down > 0) { t.down -= TICK; if (t.down <= 0) { t.down = 0; t.hp = 2; g.fx.push({ type: 'revive', target: { ...t } }) } place(g, t, view); continue }

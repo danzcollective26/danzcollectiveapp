@@ -1816,6 +1816,7 @@ Revisión hecha por Claude con la mirada de cada oficio; no hay opiniones de per
 
 - **Código:** modelos en `src/arcade/drop/models3d.ts`, escena en `stage3d.ts`, capa táctil en `Board3D.tsx`. Las reglas siguen en `engine.ts`; noches, estrellas y récords no cambian.
 - **Iconos y portada del menú:** `public/arcade/drop/3d/`, generados con `scripts/drop-art/icons3d.mjs` desde los mismos modelos.
+- **Equipo completo, bloque 1 (30/12, sin publicar):** 108 oficios simulados dejan DROP DEFENSE en 6,4 y el propietario elige «Todo, bloque a bloque», viendo cada bloque antes de publicarlo. Arreglados los 18 fallos: silencio propio (`danz-drop-muted-v1`; el antiguo se retira y deja de callar a SEIS y OPERACIÓN BAFLE), AFTER HOURS cuenta oleadas superadas y no llamadas, plantarse guarda la marca, reglas a paso fijo de 25 ms, noche guardada en `localStorage` también tras ganar, pausa al perder el 3D, ficha que no tapa su defensa, vender en dos toques, letra mínima de 13 px en el marcador en vertical, Segurata por delante del grupo, teclado y textos. Las marcas de AFTER anteriores a este cambio contaban de otra manera. **Sin probar en móvil físico.** Bloque 2, también sin publicar: `src/arcade/drop/audio.ts`, tres temas propios sintetizados a 124 BPM que crecen con la oleada, un sonido por defensa a ritmo, Mike y Segurata con los suyos, y volúmenes de música y efectos (`danz-drop-music-v1`, `danz-drop-effects-v1`); medido, **sin escuchar**. Siguen: que haya que pensar, que se lea, motivos para volver, jugar con otros.
 - **Equilibrio simulado:** dos torres pierden EL CLUB y LA NAVE aunque se mejoren todo lo posible; el AFTER acaba entre las oleadas 11 y 22 según noche y defensa.
 - **Sin WebGL** se abre solo el tablero retro.
 - **Hugging Face:** no se consultó; no se generó ninguna imagen con modelos.
@@ -1835,6 +1836,20 @@ Petición del propietario: rehacer los juegos que admitan una revolución real, 
 - **Dificultad:** ajustada con jugadores simulados, no con personas. Puede necesitar retoques.
 - **Sin probar:** móvil real, fluidez, sonido y vibración. El navegador de pruebas no tiene tarjeta gráfica.
 - **Fuentes externas:** no se consultaron Hugging Face ni Context7.
+
+## DESTRUCCIÓN: fallos y ocho salas de verdad, 30/12/2026
+
+Decisión del propietario (30/12, tarjeta): «Fallos y salas nuevas (1 y 2)» del examen con el equipo completo, viéndolo antes de publicar.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DX-04 | Doce fallos: récord perdido al salir desde la pausa, título partido, trozos y carteles que tapaban, sala 3, apaisado, botones de armas, medalla de la sala 1, pintura y escopeta, doble menú de RETRO, contraste del jefe y pantalla de 320 px | Hecho y probado en la rama, SIN publicar. Falta el sí del propietario. |
+| DX-05 | Ocho salas distintas, cada una con su trampa (una vez por sala) y su momento; cámara que camina de una a otra; enemigos por los lados, el techo, el suelo y entre el público; EL ABRIGO OLVIDADO y EL AMANECER; tres sorpresas por noche; público con cara | Hecho y probado en la rama, SIN publicar. Falta el sí del propietario. |
+
+- **Código:** `sets3d.ts` construye cada sitio y lo que se rompe; `rooms.ts` tiene trampas, momentos, sorpresas y caminos. Romper lejos paga hasta el doble.
+- **Dificultad:** simulada (40 noches por nivel). El jugador normal acaba 19 de 40 en vertical y 16 de 40 en apaisado (antes 21 y 3). El torpe pasa la sala 3 el 67 y el 70 % de las veces (antes, 3 de 40 en vertical).
+- **Récord:** los puntos han subido, así que los récords y la clasificación anteriores son más fáciles de batir.
+- **Sin probar:** móvil real, fluidez, sonido y vibración.
 
 ## DANZPORTER v12: el sello de club fuera de la pista, 25/12
 
@@ -2389,3 +2404,32 @@ El propietario pidió volver a presentárselo a los expertos y saber qué falta 
   - Siete sitios nuevos en LA GIRA, frase propia al perder, Yeppo mira, salta y se duerme, ayuda con dibujos, maletas en Ajustes. El móvil descansa en pausa y al acabar.
 - **Sin probar:** móvil real, iPhone, sonido oído por una persona, fluidez y vista previa en WhatsApp. Al acabarse los veinte bolos (mayo de 2027) hay que escribir más.
 - **Siguiente:** que el propietario lo pruebe y dé su sí para publicar.
+
+## LA MALETA, fallos y que pique más (30/12/2026)
+
+Petición del propietario: que un equipo completo de especialistas mire «absolutamente todo» y diga qué falta para acercarla al 10. Informe de 117 puestos (simulados) con 403 propuestas; se empieza por la recomendación «Fallos y que pique más», **como versión de prueba y sin publicar**.
+
+| Id | Qué | Estado | Siguiente |
+| --- | --- | --- | --- |
+| LM11 | Primer bloque del equipo completo | En código, en la rama | Que el propietario la pruebe y dé su sí para publicar |
+
+- **Que pique:** LA GIRA tiene encargos nuevos (dos a la vez, dejar pocas piezas, que llegue entera la frágil), techo bajo, marejada y sucesos a media partida (LA NAVE, EL AFTER, LAS SEIS). LA DE HOY cambia de carácter cada día de la semana desde el 31/12/2026. Segunda vuelta más dura en CON OBSTÁCULOS. Ocho tableros nuevos en LA BOLA y dos bolas iguales desde el nivel 2. Tras seis derrotas se puede dejar un bolo o un nivel para luego.
+- **Fallos:** soltar rápido ya no alarga cadenas; la guía se curva con la maleta inclinada y con barras móviles; la línea se lee; luces y rayos no salen de la maleta; partidas a medias de LIBRE, LA DE HOY y retos no se borran; dos marcas de estrellas empatadas se desempatan con las piezas sobrantes; portada y enlace corto sin conexión; tope de volumen y golpes más fuertes; sin motor de sonido con SIN SONIDO; foto con nombre y manera de guardarla donde no se puede enviar.
+- **Difícil según simuladores** (`scripts/maleta/ajuste.ts` y `bola.ts`), no con personas: del 100 % de cierres en los primeros bolos al 62-65 % en los más duros.
+- **Elegido por Claude, sin aprobar:** nombres y frases nuevos, qué toca cada día y los números de dificultad.
+- **Apartado:** cambios en el servidor de la clasificación (tope, fecha de mañana, alias DANZ), objetivos en LIBRE después de Yeppo, jefes en LA BOLA y dibujos propios para pinar, tren y piscina.
+- **Sin probar:** móvil real, iPhone, sonido oído por una persona y fluidez.
+
+## Letra pequeña: fallos y que mentir compense (30/12/2026)
+
+Encargo del propietario (30/12, tarjeta «¿Qué mejoramos primero?»: «Fallos y que mentir compense»). Estado: en rama `claude/project-thread-nhq8fc`, **sin publicar**; falta que lo pruebe y lo apruebe.
+
+- **Reglas:** desconfianza de los rivales más baja al empezar, pero las mentiras se saben y pesan. Dudar de una verdad cuesta el precio y 2 (antes el doble). Una mentira que cuela da 1 de premio. Las deudas se saldan con las tiendas justas y devuelven el cambio. Los rivales farolean menos y van más a por quien va primero. `REGLAS` sube a 4.
+- **Simulación** (700 partidas por estilo, 12 rondas): decir siempre la verdad gana el 41 %; mentir eligiendo cuándo, el 57 %. Los personajes más mentirosos siguen ganando menos (12 a 18 %) que los sinceros.
+- **Online:** cada decisión jugada por la máquina queda apuntada. Tras un corte, todos los móviles eligen la misma versión y se ponen al día. Quien llega tarde espera a la siguiente partida. Avisos de conexión y cuenta atrás.
+- **Pantalla:** la cámara encuadra el gesto entre el bocadillo y los botones; tumbado, los botones van en una columna a la derecha. Corona y total en el marcador.
+- **Guardado:** se sigue en la misma decisión; pregunta antes de borrar una partida a medias. **Sin conexión:** los 45 archivos del juego se guardan al abrirlo la primera vez, no al instalar la app.
+- **Memoria:** todo lo que se quita del pueblo se libera. **Sonido:** más agudos para el altavoz del móvil.
+- **Pruebas nuevas:** `letraNetwork.test.ts` (cortes de 25 a 120 s con 2 y 4 móviles), reglas y deudas en `letraRules.test.ts`, guardado sin conexión en `pwa.test.ts`.
+- **Sin probar:** móviles físicos y una partida online con dos móviles reales.
+- **Revertir:** revertir el PR. Las partidas guardadas y los premios se conservan (mismas claves `letra4.*`).

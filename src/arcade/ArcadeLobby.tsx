@@ -88,7 +88,7 @@ export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69',
     <header className="arcade-menu-header lobby-header">
       {page === 'modes' ? <button type="button" className="arcade-menu-back" aria-label="Volver a la portada" onClick={toCover}><i aria-hidden="true">←</i>Volver</button>
         : <button type="button" className="arcade-menu-back" aria-label={backLabel} onClick={onBack}><i aria-hidden="true">←</i>{backText}</button>}
-      <div><h1 className={artTitle && page === 'cover' ? 'lobby-title-sr' : undefined}>{title}</h1></div>
+      <div data-long={title.split(' ').some(word => word.length > 10) || undefined}><h1 className={artTitle && page === 'cover' ? 'lobby-title-sr' : undefined}>{title}</h1></div>
       {ranking && <RankingButton boards={ranking.boards} start={ranking.start}/>}
       <button type="button" className="lobby-icon" aria-label="Ajustes" aria-haspopup="dialog" onClick={() => open('setup')}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
     </header>
