@@ -9,7 +9,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { GrooveMusic, grooveSong } from '../grooveMusic'
 import GrooveSettings from '../GrooveSettings'
 import type { GroovePreferences } from '../groovePreferences'
-import { createNightAudio, type NightAudio } from './audio'
+import { createNightAudio, loudness, type NightAudio } from './audio'
 import { advance, beginStroke, choose, createNight, dropping, DROP_MS, endStroke, fieldSize, keySlash, medalOf, MEDALS, multiplier, place, readNight, recordNight, resize, saveNight, strokeTo, TEMAS, TICK, trigger, UPGRADES, type Fx, type Kind, type Night, type NightRecord, type UpgradeId } from './engine'
 import { createStage, type Blade, type Stage } from './stage3d'
 import './night.css'
@@ -69,20 +69,20 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
     const s = audio.current; stage.current?.effect(fx, g)
     if (fx.type === 'cut') {
       const great = fx.judge === 'perfecto', gold = fx.kind === 'oro'
-      s?.cut(fx.combo, { great, gold, heavy: fx.kind === 'maxi' || fx.kind === 'maleta' }); buzz(great || gold ? 22 : 9)
+      s?.cut(fx.combo, { great, gold, heavy: fx.kind === 'maxi' || fx.kind === 'maleta' }, fx.x); buzz(great || gold ? 22 : 9)
       if (fx.kind === 'mini' && !great) return
       const label = great ? '¡PERFECTO!' : fx.judge === 'beat' ? '¡AL BEAT!' : fx.judge === 'limpio' ? '¡LIMPIO!' : gold ? '¡ORO!' : fx.kind === 'maxi' && fx.whole ? '¡OTRA!' : dropping(g) || fx.combo % 3 ? undefined : SOUNDS[fx.id % SOUNDS.length]
       pop(fx.x, fx.y, label ?? `+${number(fx.points)}`, great ? 'gold' : gold ? 'gold' : label ? 'red' : 'cream', label ? `+${number(fx.points)}` : undefined)
     }
     else if (fx.type === 'multi') { s?.multi(fx.count); buzz([20, 20, 35]); say(MULTI[Math.min(6, fx.count)], `${fx.count} DE UN TAJO · +${number(fx.points)}`, 'gold', 900) }
-    else if (fx.type === 'miss') { s?.miss(); buzz([25, 30, 25]); pop(fx.x, .16, 'SE VA GENTE', 'ink'); blink('miss', 260) }
-    else if (fx.type === 'acople') { s?.acople(fx.shield); buzz(fx.shield ? 30 : [90, 40, 90]); if (fx.shield) pop(fx.x, fx.y, 'CASCOS', 'cream', 'SIN DAÑO'); else { blink('acople', 480); say('¡PIIIIII!', 'HAS CORTADO UN ACOPLE', 'red', 1000) } }
+    else if (fx.type === 'miss') { s?.miss(fx.x); buzz([25, 30, 25]); pop(fx.x, .16, 'SE VA GENTE', 'ink'); blink('miss', 260) }
+    else if (fx.type === 'acople') { s?.acople(fx.shield, fx.x); buzz(fx.shield ? 30 : [90, 40, 90]); if (fx.shield) pop(fx.x, fx.y, 'CASCOS', 'cream', 'SIN DAÑO'); else { blink('acople', 480); say('¡PIIIIII!', 'HAS CORTADO UN ACOPLE', 'red', 1000) } }
     else if (fx.type === 'clank') { s?.clank(); buzz(12); pop(fx.x, fx.y, '¡CLANC!', 'cream', g.boss?.open ? 'SIGUE LA LÍNEA' : 'MIRA LA FLECHA') }
     else if (fx.type === 'swish') s?.swing()
     else if (fx.type === 'ready') { s?.ready(); buzz([20, 30, 20]) }
     else if (fx.type === 'drop') { s?.drop(); buzz([60, 30, 120]); blink('drop', 500); say('¡DROP!', 'CÓRTALO TODO', 'gold', 1100, true) }
     else if (fx.type === 'cubata') { s?.drink(); say('CUBATA', 'TODO VA MÁS LENTO', 'ink', 900) }
-    else if (fx.type === 'level') say(`×${fx.times}`, fx.times === 5 ? 'AL MÁXIMO' : 'LA MÚSICA CRECE', 'gold', 750)
+    else if (fx.type === 'level') { s?.level(fx.times); say(`×${fx.times}`, fx.times === 5 ? 'AL MÁXIMO' : 'LA MÚSICA CRECE', 'gold', 750) }
     else if (fx.type === 'meet') { const text = MEET[fx.kind]; if (text && !seen.current.has(fx.kind)) say(text[0], text[1], fx.kind === 'acople' ? 'red' : 'ink', 1900); seen.current.add(fx.kind) }
     else if (fx.type === 'tema') { s?.tema(); say(TEMAS[fx.tema].name, TEMAS[fx.tema].line, 'red', 1900, true) }
     else if (fx.type === 'boss') { s?.boss(); buzz([80, 60, 80]); say(TEMAS[g.tema].boss!, 'CÓRTALO SIGUIENDO LA LÍNEA', 'red', 2100) }
@@ -99,7 +99,12 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
    * fly on its beat; if the song cannot play, the house music takes over and the game never stops.
    */
   const songFrom = useRef(0), tune = useRef<{ state: 'off' | 'loading' | 'on' | 'retry'; since: number; tries: number }>({ state: 'off', since: 0, tries: 0 })
-  const house = () => audio.current?.play(game.current.time, true)
+  /** The two sliders; a DANZ song also pushes with the multiplier, as the house music does. */
+  const level = () => { audio.current?.volume(preferences.music, preferences.sounds); track.current?.level(loudness(preferences.music) * (.64 + hud.times * .05)) }
+  const levelRef = useRef(level); levelRef.current = level
+  const tried = useRef(preferences.sounds)
+  useEffect(() => { levelRef.current(); if (tried.current !== preferences.sounds) { tried.current = preferences.sounds; audio.current?.pick() } }, [preferences.music, preferences.sounds, hud.times])
+  const house = () => audio.current?.play(game.current.time, true, game.current.beatMs)
   /** Said on the spot, once: a silent change of music looks like a mistake. */
   const told = useRef(false)
   const noSong = () => { setNotice('El tema no ha sonado: sigues con la música de la casa.'); if (!told.current) { told.current = true; say('SIN TEMA DANZ', 'SUENA LA MÚSICA DE LA CASA', 'ink', 2400) } }
@@ -113,7 +118,7 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
       if (media.current?.ended) { songFrom.current = game.current.time; if (!live.current.paused) soundRef.current(); return }
       tune.current.state = 'retry'; tune.current.tries++; noSong(); if (!live.current.paused) house()
     })
-    audio.current?.play(g.time, false); t.state = 'loading'; t.since = performance.now()
+    levelRef.current(); audio.current?.play(g.time, false, g.beatMs); t.state = 'loading'; t.since = performance.now()
     void track.current.start({ ...song, src }, g.time - songFrom.current, live.current.muted).then(ok => { if (ok) { t.state = 'on'; t.tries = 0; setNotice('') } })
   }
   const soundRef = useRef(soundOn); soundRef.current = soundOn
@@ -134,7 +139,7 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
       if (!['over', 'win'].includes(game.current.phase)) setPaused(true); setAttempt(attempt + 1)
     } })
     if (!view) { setFailed(true); return }
-    stage.current = view; audio.current ??= createNightAudio(); if (!live.current.paused) soundRef.current()
+    stage.current = view; audio.current ??= createNightAudio(); levelRef.current(); if (!live.current.paused) soundRef.current()
     let still = 0
     const fit = () => { if (!root.current) return; const f = size(), g = game.current; if ((f.w > f.h) !== (g.w > g.h) && g.phase !== 'over' && g.phase !== 'win' && g.time > 0) setPaused(true); resize(g, f.w, f.h); still = 0; view.resize(root.current.clientWidth, root.current.clientHeight, f) }
     fit(); const observer = new ResizeObserver(fit); observer.observe(root.current)
@@ -144,7 +149,7 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
       const loading = tune.current.state === 'loading' && t - tune.current.since < 4000, go = !live.current.paused && !live.current.count && !document.hidden && !loading; still = go ? 0 : still + dt; if (still > 2) return
       if (go) { const song = track.current?.clock(); time += dt; acc += dt * 1000 + (song == null ? 0 : Math.max(-3, Math.min(6, song - (g.time - songFrom.current)))); while (acc >= TICK) { advance(g); acc -= TICK; if (g.fx.length) for (const fx of g.fx.splice(0)) reactRef.current(fx, g) } audio.current?.sync(g.time) }
       const b = blade.current; b.trail = b.trail.filter(p => t - p.at < (reduced.current ? 60 : 130))
-      audio.current?.state({ layers: multiplier(g), tema: g.tema, drop: dropping(g), muffled: !go || g.phase === 'shop' || g.phase === 'over' || g.time < g.jam })
+      audio.current?.state({ layers: multiplier(g), tema: g.tema, drop: dropping(g), muffled: !go || g.phase === 'shop' || g.phase === 'over' || g.time < g.jam, flow: g.phase === 'play' ? g.flow : 0, boss: g.boss ? g.tema > 3 ? 2 : 1 : 0 })
       view.render(g, time, go ? dt : 0, b)
       const next = hudOf(g), key = JSON.stringify(next); if (key !== shown) { shown = key; setHud(next) }
       if (g.tema === 0 && g.phase === 'play' && !seen.current.has('vinilo') && taught.current < 2) {

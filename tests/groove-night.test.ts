@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { BOSS_TUNES, FORCE, loudness, tension } from '../src/arcade/groovenight/audio.ts'
 import { advance, beginStroke, choose, createNight, dropping, endStroke, fieldSize, keySlash, medalOf, multiplier, place, recordNight, resize, strokeTo, TEMAS, TICK, trigger, UPGRADES, type Fx, type Night } from '../src/arcade/groovenight/engine.ts'
 
 const phone = fieldSize(390, 844), wide = fieldSize(844, 390)
@@ -105,4 +106,11 @@ test('mashing the arrows does not win nights; a wrong key costs the combo and a 
   }
   assert.ok(wins <= 4, `${wins} de 20`)
   const g = createNight(5, wide.w, wide.h); run(g, g => g.phase === 'play' && g.discs.length > 0); g.combo = 12; keySlash(g, 0); assert.equal(g.combo, 0); assert.ok(g.fx.some(f => f.type === 'swish'))
+})
+
+test('the house plays harder with every multiplier, the climb starts at 60 % of the DROP and each boss has its own tune', () => {
+  for (let i = 1; i < FORCE.length; i++) assert.ok(FORCE[i] > FORCE[i - 1])
+  assert.equal(tension(60, false), 0); assert.equal(tension(80, false), .5); assert.equal(tension(100, false), 1); assert.equal(tension(100, true), 0)
+  assert.equal(loudness(0), 0); assert.equal(loudness(100), 1); assert.ok(loudness(50) > .2 && loudness(50) < .5)
+  assert.equal(BOSS_TUNES.length, 2); assert.notDeepEqual(BOSS_TUNES[0].lead, BOSS_TUNES[1].lead); for (const tune of BOSS_TUNES) { assert.equal(tune.bass.length, 16); assert.equal(tune.lead.length, 16); assert.equal(tune.chords.length, 4) }
 })
