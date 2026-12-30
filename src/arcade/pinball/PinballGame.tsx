@@ -7,6 +7,7 @@ import type { Night } from '../../events/nights'
 import { bossLeft, createPinball, cycleSkill, drain, drainExtra, hit, laneChange, launch, nudge, nudgesNow, readPinballBest, readyBall, savePinballBest, shotLights, type Call, type GameEvent, type HitKind, type PinballState } from './scoring'
 import type { TableControls } from './table'
 import { RANK_NAMES, TABLES, rankFor, tableById, type TableDef, type TableId } from './tables'
+import { cheerOf, type CheerKind } from './cues'
 import { createPinballAudio, type PinballAudio } from './audio'
 import { MISSIONS_TO_OPEN, guideSeen, markProgress, missionsTowards, parseChallenge, readProgress, readSettings, saveProgress, saveSettings, setGuideSeen, tableOpen, type PinballSettings } from './settings'
 import Dmd from './Dmd'
@@ -64,6 +65,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   /** Game time: it advances with the table, so a pause stops every countdown of the rules. */
   const clock = useRef(0)
   const calls = useRef<Call[]>([])
+  /** The last big moment, for the wave of light on the table. */
+  const cheer = useRef<{ kind: CheerKind; at: number } | null>(null)
   const [settings, setSettings] = useState(readSettings), prefs = useRef(settings)
   const audio = useRef<PinballAudio | null>(null)
   const sound = () => (audio.current ??= createPinballAudio(prefs.current.sound))
@@ -111,16 +114,15 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
     // Score changes on every hit: it is written down when it counts, not on each bumper.
     if (!amount || mark?.done || amount <= (mark?.best ?? 0) || (goal.key === 'score' && amount < goal.target && !always)) return
     const next = markWeekly(week.current, id, amount); week.current = next; setWeekly(next); saveWeekly(next)
-    if (next.tables[id]?.done) { calls.current.push({ event: 'mission', big: 'RETO', line: 'DE LA SEMANA: HECHO', text: 'Reto de la semana conseguido' }); audio.current?.event('super'); buzz([60, 40, 60, 40, 160]) }
+    if (next.tables[id]?.done) { calls.current.push({ event: 'mission', big: 'RETO', line: 'DE LA SEMANA: HECHO', text: 'Reto de la semana conseguido' }); audio.current?.events(['super']); cheer.current = { kind: 'super', at: clock.current }; buzz([60, 40, 60, 40, 160]) }
   }
   const commit = (next: PinballState) => {
     const prev = state.current; if (next === prev) return
     state.current = next; controls.current.tilted = next.phase === 'tilt'; setGame(next)
     if (next.events !== prev.events && next.events.length) {
       calls.current.push(...next.events)
-      const lead = next.events[0]; audio.current?.event(lead.event)
-      // The bonus sounds first and the end of the session right after it.
-      if (lead.event !== 'over' && next.phase === 'over') window.setTimeout(() => { if (state.current.phase === 'over') audio.current?.event('over') }, 600)
+      const lead = next.events[0], big = cheerOf(next.events); audio.current?.events(next.events.map(e => e.event))
+      if (big) cheer.current = { kind: big, at: clock.current }
       const b = BUZZ[lead.event]; if (b) buzz(b)
       const say = next.events.filter(e => SPOKEN.includes(e.event)); if (say.length) setSpoken(say.map(e => e.text).join('. '))
       if (next.guided) for (const e of next.events) { const lesson = LESSONS[e.event]; if (lesson && !taught.current.has(e.event)) { taught.current.add(e.event); setTip(lesson); break } }
@@ -163,7 +165,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
           const s = state.current, now = clock.current, aiming = s.phase === 'launch' && !s.shootAgain, blink = Math.floor(now / 250) % 2 === 0, teach = s.guided && s.phase === 'playing' && !taught.current.has('letters')
           return {
             letters: aiming || teach ? s.jko.map((on, i) => on || ((teach || i === s.skill) && blink)) : s.jko, topLanes: aiming ? s.topLanes.map((on, i) => on || (i === s.skill && blink)) : s.topLanes, drops: s.drops,
-            mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level, boss: bossLeft(s, now), bossMax: s.bossMax, shots: shotLights(s, now),
+            mode: Boolean((s.rage && s.rage.until > now) || (s.wizard && s.wizard.until > now)), superLit: s.superLit, miniLit: s.miniLit, multiplier: s.multiplier, extraBalls: s.phase === 'playing' ? s.extraBalls : 0, level: s.level, boss: bossLeft(s, now), bossMax: s.bossMax, shots: shotLights(s, now), cheer: cheer.current,
           }
         },
         onExtraDrain: () => { audio.current?.drain(); commit(drainExtra(state.current, clock.current)) },

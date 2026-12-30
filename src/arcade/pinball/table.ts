@@ -3,6 +3,7 @@ import type { Material } from './audio'
 import type { HitKind } from './scoring'
 import { INLANE_GUIDES, LANE_STUBS, MOVER, RETURN_GUIDES, dropSpots, inFront, rampGeometry, rampsOf, sideLanes, topLaneGuides, type TableDef } from './tables'
 import { levelInfo } from './scoring'
+import { CHEERS, WAVE_GAP, WAVE_SPEED, type CheerKind } from './cues'
 import { drawLights, drawPop, shotOn, type TableView } from './art'
 import { paintPlayfield } from './paint'
 import { createTable3D } from './table3d'
@@ -276,6 +277,18 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       if (up) { this.levelAt = this.clock }
     }
     levelAt = -1e9
+    /** The celebration running: what, since when on this clock, and where the ball was. */
+    cheer: { kind: CheerKind; at: number; x: number; y: number } | null = null
+    cheerSeen: unknown = null
+    cheering() {
+      const c = hooks.view().cheer ?? null
+      if (c !== this.cheerSeen) {
+        this.cheerSeen = c
+        const at = c?.kind === 'boss' && this.boss ? this.boss.position : this.ball.position
+        this.cheer = c ? { kind: c.kind, at: this.clock, x: Math.min(300, at.x), y: at.y } : null
+      }
+      return this.cheer && this.clock - this.cheer.at < CHEERS[this.cheer.kind].ms ? this.cheer : null
+    }
     /** Balls riding the raised ramp: they do not collide while up there. */
     riders: { ball: MatterJS.BodyType; d: number; ramp: number; speed: number; made: boolean }[] = []
     heightOf(b: MatterJS.BodyType) { const r = this.riders.find(x => x.ball === b); return r ? RAMPS[r.ramp].height(r.d) : 0 }
@@ -444,7 +457,7 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
     reset() {
       for (const e of this.extras) this.matter.world.remove(e)
       this.extras = []; this.held = null; this.riders = []; this.ball.collisionFilter.mask = 0xffffffff
-      this.down.fill(false); this.cooldown.clear(); this.flash.clear(); this.still.clear(); this.pushed = null; this.gone.clear(); this.laneRestAt = 0; this.levelAt = -1e9; this.moverT = this.bossT = 0
+      this.down.fill(false); this.cooldown.clear(); this.flash.clear(); this.still.clear(); this.pushed = null; this.gone.clear(); this.laneRestAt = 0; this.levelAt = -1e9; this.cheer = null; this.cheerSeen = hooks.view().cheer ?? null; this.moverT = this.bossT = 0
       this.kickAt = [-1e9, -1e9]; this.setLevel(hooks.view().level); this.levelAt = -1e9; this.placeInLane()
     }
     camY = 0
@@ -510,6 +523,8 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
         this.laneMarks(g, lit)
         return
       }
+      const cheer = this.cheering()
+      if (cheer && !hooks.reduced) for (let i = 0; i < CHEERS[cheer.kind].waves; i++) { const r = (now - cheer.at - i * WAVE_GAP) * WAVE_SPEED; if (r > 0 && r < 560) g.lineStyle(9, CHEERS[cheer.kind].color, 0.5 * (1 - r / 560)).strokeCircle(cheer.x, cheer.y, r) }
       // Return guides (only while closed) and the moving target.
       RETURN_GUIDES.forEach(([a, b2, c2, d2], i) => { if (!this.guides[i]?.isSensor) { g.lineStyle(7, 0x09090b, 0.9).lineBetween(a + 1, b2 + 1.5, c2 + 1, d2 + 1.5); g.lineStyle(5, 0x8d8f9c).lineBetween(a, b2, c2, d2); g.lineStyle(1.5, 0xf2f3f8, 0.9).lineBetween(a - 0.8, b2 - 0.8, c2 - 0.8, d2 - 0.8) } })
       if (this.boss && L.boss && !three && (hooks.view().boss ?? 0) > 0) {
@@ -593,12 +608,12 @@ export function createPinballTable(parent: HTMLElement, hooks: TableHooks) {
       build()
       game.events.on(Phaser.Core.Events.POST_RENDER, () => {
         const sc = scene(); if (!t3d || !sc || !sc.ball) return
-        const now = sc.clock, view = hooks.view()
+        const now = sc.clock, view = hooks.view(), cheer = sc.cheering()
         t3d.frame({
           balls: sc.allBalls.map(b => ({ ...sc.drawn(b), h: sc.heightOf(b) })),
           flippers: sc.flippers.map(f => ({ px: f.pivot.x, py: f.pivot.y, cx: f.body.position.x, cy: f.body.position.y, len: f.len })),
           dropsDown: sc.down, letters: view.letters, flash: k => (sc.flash.get(k) ?? 0) > now, mode: view.mode, beat: sc.beat, multiplier: view.multiplier, shots: view.shots, blink: hooks.reduced || shotOn(now),
-          guidesUp: sc.guides.map(g => !g.isSensor), mover: sc.mover.isSensor ? null : { x: sc.mover.position.x, y: sc.mover.position.y }, boss: sc.boss && view.boss ? { x: sc.boss.position.x, y: sc.boss.position.y, left: view.boss } : null, levelAge: (now - sc.levelAt) / 1000, multiball: view.extraBalls > 0,
+          guidesUp: sc.guides.map(g => !g.isSensor), mover: sc.mover.isSensor ? null : { x: sc.mover.position.x, y: sc.mover.position.y }, boss: sc.boss && view.boss ? { x: sc.boss.position.x, y: sc.boss.position.y, left: view.boss } : null, levelAge: (now - sc.levelAt) / 1000, cheer: cheer ? { kind: cheer.kind, age: now - cheer.at, x: cheer.x, y: cheer.y } : null, multiball: view.extraBalls > 0,
         })
       })
     })

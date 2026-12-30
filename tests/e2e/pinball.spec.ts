@@ -113,9 +113,9 @@ test('in the real game a multiball gives lost balls back for ten seconds, and on
     s.game.loop.sleep(); h.onDrain = () => {}
     for (let lock = 0; lock < 2; lock++) { for (const i of [0, 1, 2]) h.onHit('jko', i); h.onHit('saucer', 0) }
     const lose = () => { s.update(0, 16.7); s.matter.body.setPosition(s.extras[0], { x: 163, y: 700 }); s.update(0, 16.7); return h.view().extraBalls }
-    const early = lose(); h.onTick(10_000); return { early, late: lose() }
+    const cheer = h.view().cheer?.kind, running = s.cheering()?.kind, early = lose(); h.onTick(10_000); return { cheer, running, early, late: lose() }
   })
-  expect(balls).toEqual({ early: 2, late: 1 })
+  expect(balls).toEqual({ cheer: 'multiball', running: 'multiball', early: 2, late: 1 })
   await page.locator('[data-nudge="2.5"]').evaluate(b => {
     const touch = new Touch({ identifier: 5, target: b, clientX: 1, clientY: 1 })
     b.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: false, touches: [touch], changedTouches: [touch] })); (b as HTMLElement).click()
