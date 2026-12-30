@@ -94,3 +94,14 @@ export const smallSign = () => paint(256, 160, g => {
   g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `74px ${FONT}`; g.fillText('SUBE', 128, 84)
   for (const x of [26, 230]) { g.beginPath(); g.moveTo(x - 22, 106); g.lineTo(x + 22, 106); g.lineTo(x, 50); g.fill() }
 })
+
+/** The outside of the lid, seen only when the case shuts: the band's stencil and what the road has stuck on it. */
+export const lidOutside = () => paint(1024, 1024, g => {
+  g.fillStyle = '#211b27'; g.fillRect(0, 0, 1024, 1024); g.fillStyle = '#2c2433'; for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) { g.beginPath(); g.arc(x * 26 + y % 2 * 13, y * 26, 4.5, 0, 7); g.fill() }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
+  const write = (text: string, x: number, y: number, size: number, a: number, ink: string, line: number, most = 900) => { g.save(); g.translate(x, y); g.rotate(a); let n = size; do g.font = `${n}px ${FONT}`; while (g.measureText(text).width > most && (n -= 6) > 20); g.strokeStyle = PINK; g.lineWidth = line; g.strokeText(text, 7, 10); g.strokeStyle = INK; g.strokeText(text, 0, 0); g.fillStyle = ink; g.fillText(text, 0, 0); g.restore() }
+  const label = (text: string, x: number, y: number, w: number, a: number, paper: string, ink: string) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = INK; g.fillRect(-w / 2 - 6, -46, w + 12, 92); g.fillStyle = paper; g.fillRect(-w / 2, -40, w, 80); g.fillStyle = ink; let n = 60; do g.font = `${n}px ${FONT}`; while (g.measureText(text).width > w - 30 && (n -= 3) > 16); g.fillText(text, 0, 3); g.restore() }
+  g.save(); g.translate(512, 380); g.rotate(-.12); flower(g, 0, 0, 600, INK, ACID, 5, INK); g.restore()
+  write('LA MALETA', 512, 420, 230, -.05, PAPER, 40)
+  label('DANZ COLLECTIVE', 512, 610, 460, -.03, PAPER, INK); label('FRÁGIL (YO)', 235, 770, 300, .09, ACID, INK); label('NO ES EQUIPAJE', 760, 780, 380, -.07, PINK, PAPER); label('SI SUENA, NO ABRIR', 500, 905, 520, .02, PAPER, INK)
+})

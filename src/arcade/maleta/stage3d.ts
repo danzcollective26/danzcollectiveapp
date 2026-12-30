@@ -7,7 +7,7 @@ import { BOX_H, boxAt, effectOf, HEAVY, POST as POLE, toneOf, TONES } from './sh
 import { SKINS, type Skin } from './skins.ts'
 import { blades, placeArt, spots, type Place } from './places.ts'
 import { drawSticker, STICKERS } from './stickers.ts'
-import { boards, boxSign, chevrons, dashes, flowerSticker, lidInside, metal, plate, pow, rays, smallSign, stripes, tape, wall } from './scenery.ts'
+import { boards, boxSign, chevrons, dashes, flowerSticker, lidInside, lidOutside, metal, plate, pow, rays, smallSign, stripes, tape, wall } from './scenery.ts'
 
 /**
  * LA MALETA in 3D: a flight case in front of a wall of torn posters. It only draws engine.ts; the rules never look here.
@@ -117,6 +117,8 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
     bar(0, LW, 5.5, .5, 0, 2.75, -.34); for (const s of [-1, 1]) { bar(1, .5, 5.6, .7, s * (LW / 2 - .2), 2.8, -.24); bar(1, 1.3, 1.1, .74, s * (LW / 2 - .5), 5.15, -.22) } bar(1, LW, .4, .7, 0, 5.5, -.24)
     for (const [mat, list] of parts) { lid.add(new THREE.Mesh(keep(mergeGeometries(list)), mat)); list.forEach(g => g.dispose()) } }
   let lining = lidInside(...SKINS[0].lid), lined = SKINS[0]; const liningMat = printed(lining, { transparent: false }); mesh(plane, liningMat, [0, 2.7, -.07], [W + .9, 5.3, 1], lid)
+  // Shut, the lid hangs in front of the case and covers it whole: it slides forward and grows on the way, when it is too fast to see.
+  const SHUT = Math.PI, LONG = (H + .55) / 5.7, cover = mesh(plane, printed(lidOutside(), { transparent: false }), [0, 2.72, -.605], [W + .9, 4.75, 1], lid); cover.rotation.x = Math.PI
   // The tape says how high you can pack; the striped one takes over when it is about to go wrong.
   const limit = mesh(plane, printed(tape(), { transparent: false }), [0, H - .02, -D + .03], [W, .42, 1], flight)
   // What turns in each place: the fan, the lights of the floor, the rays of the sun.
@@ -321,12 +323,12 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       let angle = OPEN - crouch * .1 + Math.abs(spring) * .3; if (g.danger > .66 && !ended && !reduced) angle += .1 + Math.sin(time * 46) * .018
       if (ended) { const t = overAt; angle = reduced ? 1.1 : t < .12 ? OPEN : t < .5 ? OPEN + (1.25 - OPEN) * ((t - .12) / .38) ** 3 : 1.1 + .15 * Math.exp(-(t - .5) * 5) * Math.cos((t - .5) * 17); if (t >= .5 && kickAt === 0) { kickAt = 1; jolt = 1; burst(0, H + .4, 3.5, 26, PINK, 8) } }
       // The good ending: it swings right over, and shuts with one blow.
-      else if (won) { angle = reduced ? 1.5 : wonAt < .3 ? OPEN - .12 * Math.sin(wonAt / .3 * Math.PI / 2) : wonAt < .62 ? OPEN - .12 + (1.5 - OPEN + .12) * ((wonAt - .3) / .32) ** 3 : 1.5 - .07 * Math.exp(-(wonAt - .62) * 9) * Math.abs(Math.cos((wonAt - .62) * 20)); if (wonAt >= .62 && kickAt === 0) { kickAt = 1; jolt = 1; party = 2.5; burst(-2.5, H + .5, 2.5, 50, ACID, 11); burst(2.5, H + .5, 2.5, 50, PINK, 11) }
+      else if (won) { angle = reduced ? SHUT : wonAt < .24 ? OPEN - .14 * Math.sin(wonAt / .24 * Math.PI / 2) : wonAt < .62 ? OPEN - .14 + (SHUT - OPEN + .14) * ((wonAt - .24) / .38) ** 2.2 : SHUT - .06 * Math.exp(-(wonAt - .62) * 9) * Math.abs(Math.cos((wonAt - .62) * 20)); if (wonAt >= .62 && kickAt === 0) { kickAt = 1; jolt = 1; party = 2.5; burst(-2.5, H + .5, 2.5, 50, ACID, 11); burst(2.5, H + .5, 2.5, 50, PINK, 11) }
         // Clac, clac: one latch after the other.
         for (const [i, at] of [.82, .94].entries()) if (wonAt >= at && clack === i) { clack++; jolt = .6; burst(i ? 3.5 : -3.5, -.98, .4, 16, ACID, 6) } }
       else { kickAt = 0; clack = 0 }
       handles.forEach((o, i) => { const s = i ? 1 : -1, open = s * .62, k = won ? ease(clamp((wonAt - (i ? .88 : .76)) / .1)) : 0; o.rotation.z = open + (s * Math.PI / 2 - open) * k })
-      lid.rotation.x = angle
+      const fall = clamp((angle - .5) / (SHUT - .9)), front = fall * fall * (3 - 2 * fall); lid.rotation.x = angle; lid.scale.set(1 + .012 * front, 1 + (LONG - 1) * front, 1); lid.position.z = -D - .3 + (D * 2 + .7) * front; cover.visible = angle > 1.3
       wallMat.color.copy(wallTint).multiplyScalar(.8 + beat * .1 + (party > 0 && !reduced ? .22 : 0)); turning += dt; wheel.rotation.z = reduced ? 0 : turning * (here?.turn?.speed ?? 0) * (1 + (party > 0 ? 3 : 0)); if (here?.turn && here.turn.kind !== 'blades') wheelMat.opacity = here.turn.opacity * (reduced ? 1 : .75 + beat * .5); backFoam.uniforms.glow.value.setRGB(.05, .02, .06).multiplyScalar(beat * .7 + (party > 0 ? .8 : 0))
       const shine = sunburst.material as THREE.MeshBasicMaterial; shine.opacity += ((party > 0 ? .55 : 0) - shine.opacity) * Math.min(1, dt * 5); sunburst.visible = shine.opacity > .01; sunburst.rotation.z = reduced ? 0 : time * .35
       sunburst.position.x = burstX; sunburst.position.y = burstY; const queen = g.pieces.find(p => p.id === winker); winkAt += dt; spotAt += dt; if (queen && party > 0) { burstX = queen.x - W / 2; burstY = queen.y }
