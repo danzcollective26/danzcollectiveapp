@@ -60,7 +60,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
   const dim = new THREE.Mesh(plane, keep(new THREE.MeshBasicMaterial({ color: 0x07040c, transparent: true, depthWrite: false, depthTest: false, fog: false }))); dim.scale.set(6000, 4000, 1); dim.renderOrder = 6; scene.add(dim)
 
   const steps = keep(toonSteps())
-  const figures = hooks.read().fighters.map((f, i) => new Figure(scene, f.def, i as PlayerId, { left: mood.left, right: mood.right, steps }, hex(defOf(f).color), shadows, software))
+  const figures = hooks.read().fighters.map((f, i) => new Figure(scene, f.def, i as PlayerId, { left: mood.left, right: mood.right, steps }, hex(defOf(f).color), shadows, software, hooks.wear?.[i]))
   const objects = new Objects(scene, steps, shadows, reduced)
   let disposed = false, running = 0, frame = 0, sway = 0, rise = 0
 

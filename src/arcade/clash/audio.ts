@@ -222,6 +222,7 @@ export function createClashAudio(): ClashAudio {
           case 'swing': { const heavy = e.slot !== 'jab', v = vary(); if (e.slot !== 'throw') burst(heavy ? 0.12 : 0.06, heavy ? 0.34 : 0.22, (heavy ? 700 : 1200) * v, 0, 'sfx', 'bandpass', (heavy ? 1900 : 2600) * v); break }
           case 'cut': duck(0.4, 0.14); tone(880, 1760, 0.22, 0.3, 'triangle'); tone(2640, 2600, 0.16, 0.1, 'square'); burst(0.05, 0.8, 5200); break
           case 'break': duck(0.25, 0.3); burst(0.4, 1.3, 2600); tone(420, 90, 0.45, 0.35, 'sawtooth'); break
+          case 'encore': { const { root, chord } = VENUES[mood.place]; for (const [i, n] of chord.entries()) tone(up(root * 8, n), up(root * 8, n + 12), 0.4, 0.22, 'sawtooth', i * 0.03); cheer(0.8, 0.5, restOf(mood)); break }
           case 'buy': tone(1320, 1320, 0.07, 0.2, 'square'); tone(1760, 1760, 0.22, 0.2, 'square', 0.07); break
           case 'back': burst(0.05, 0.5, 2200); tone(300, 220, 0.07, 0.2, 'triangle'); break
           case 'tech': tone(520, 780, 0.1, 0.22, 'square'); burst(0.05, 0.6, 1800); break

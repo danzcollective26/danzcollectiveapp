@@ -2,6 +2,7 @@
  * TEKNO K.O. — everything a stage needs besides painting it: the fixed 60 Hz step, the camera, the
  * impacts, sparks and words. The 3D stage and the retro one share it, so both feel the same.
  */
+import type { Wear } from './club'
 import { BEAT_FRAMES, BODY, STAGE, defOf, moveOf, type ClashEvent, type ClashState, type Fighter, type PlayerId, ROUNDS_TO_WIN } from './engine'
 import { crescent, star } from './fx'
 import { strikePoses } from './motion'
@@ -19,6 +20,8 @@ export interface ClashStageHooks {
   boxes: boolean
   /** Backdrop: the club floor, the DANZ studio or the club door. */
   stage?: ClashStageName
+  /** Colours and poses earned on the club card, by side. */
+  wear?: [Wear | null, Wear | null]
   /** The 3D context died: the page can switch to the other stage. */
   lost?(): void
 }
@@ -35,14 +38,14 @@ export const hex = (color: string) => Number.parseInt(color.slice(1), 16)
 
 interface Burst { x: number; y: number; age: number; life: number; size: number; color: number; kind: 'hit' | 'block' | 'cut' | 'ring'; dir: number; turn: number }
 interface Shard { x: number; y: number; vx: number; vy: number; age: number; life: number; color: number; size: number }
-export type LabelName = 'beat' | 'armor' | 'cut' | 'counter' | 'break' | 'tech' | 'stale' | 'buy'
+export type LabelName = 'beat' | 'armor' | 'cut' | 'counter' | 'break' | 'tech' | 'stale' | 'buy' | 'encore'
 export interface Label { name: LabelName; age: number; x: number; y: number; player: PlayerId }
 /** Only one word per fighter at a time: the most important one stays. */
-const WEIGHT: Record<LabelName, number> = { break: 6, cut: 5, counter: 4, armor: 3, tech: 3, buy: 3, beat: 2, stale: 1 }
+const WEIGHT: Record<LabelName, number> = { encore: 7, break: 6, cut: 5, counter: 4, armor: 3, tech: 3, buy: 3, beat: 2, stale: 1 }
 export const LABEL_LIFE = 48
 export const LABELS: Record<LabelName, [string, string, number]> = {
   beat: ['AL BEAT!', '#ffd23f', 30], armor: ['AGUANTA', '#ff9a5f', 24], cut: ['¡CORTE!', '#7dffda', 38], counter: ['¡A LA CONTRA!', '#ff6f4f', 30],
-  break: ['¡GUARDIA ROTA!', '#ffffff', 36], tech: ['SE SUELTA', '#d9ff6b', 26], stale: ['MUY VISTO', '#a99fba', 22], buy: ['¡COMPRADO!', '#ffd23f', 30],
+  break: ['¡GUARDIA ROTA!', '#ffffff', 36], tech: ['SE SUELTA', '#d9ff6b', 26], stale: ['MUY VISTO', '#a99fba', 22], buy: ['¡COMPRADO!', '#ffd23f', 30], encore: ['¡A COMPÁS!', '#ffd23f', 44],
 }
 export const labelPop = (l: Label) => l.age < 6 ? 1.5 - l.age / 12 : 1
 export const labelY = (l: Label) => Math.min(352, l.y) + l.age * 0.7
@@ -207,7 +210,8 @@ export class Show {
           // Landing on the beat shows as a golden spark; the word waits for three in a row.
           this.beats[e.player] = e.onBeat ? this.beats[e.player] + 1 : 0
           if (e.onBeat) this.burst('ring', e.x, at, 90, 0xffd23f, dir)
-          if (e.counter) this.say('counter', e.player, e.x, e.y + 100)
+          if (e.encore) { this.burst('ring', e.x, at, 260, 0xffd23f, dir); this.burst('ring', e.x, at, 170, 0xffffff, dir); zoomIn(0.08); this.say('encore', e.player, e.x, e.y + 110) }
+          else if (e.counter) this.say('counter', e.player, e.x, e.y + 100)
           else if (e.onBeat && this.beats[e.player] % 3 === 0) this.say('beat', e.player, e.x, e.y + 100)
           else if (e.stale && state.training) this.say('stale', e.player, e.x, e.y + 100)
           break

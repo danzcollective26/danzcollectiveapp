@@ -3,9 +3,10 @@ import * as THREE from 'three'
 import { BONES, SIZE, castOf, type Bone, type Cast, type FighterId } from './cast3d'
 import type { Fighter } from './engine'
 import type { Motion } from './motion'
-import { FACE, STYLE, type Memory, type Rig, Steps, blend, caught, copyRig, faceOf, hurtOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
+import { DYES, type Wear } from './club'
+import { FACE, STYLE, WIN2, type Memory, type Rig, Steps, blend, caught, copyRig, faceOf, hurtOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
 import { SculptPose, faceCell, sculptMaterial, sculptOf, shareOf, type Sculpt } from './sculpt3d'
-import { RIM } from './show'
+import { RIM, hex } from './show'
 
 type V = [number, number, number]
 /** Heads are drawn a little big so the face reads on a phone, but not a mask. */
@@ -64,23 +65,30 @@ export class Figure {
   private held = { x: 0, y: 0 }
   private root = new THREE.Matrix4()
   private add = { value: new THREE.Color(0) }
-  constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean, /** Without a graphics card: the body made of pieces, ten times lighter. */ lite = false) {
+  constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean, /** Without a graphics card: the body made of pieces, ten times lighter. */ lite = false, /** Colour and pose earned on the club card. */ wear: Wear | null = null) {
     const sculpt = this.sculpt = lite ? null : sculptOf(id), cast = this.cast = sculpt ? null : castOf(id), geometry = sculpt ? shareOf(sculpt) : cast!.geometry; this.base = copyRig(STYLE[id].guard)
     this.size = sculpt ? { scale: sculpt.scale, broad: 1 } : cast!; this.bones = sculpt?.bones.length ?? BONES.length; this.skeleton = freeSkeleton(this.bones)
     if (sculpt) this.body = new SculptPose(sculpt, (bone, matrix) => { scaled.multiplyMatrices(this.root, matrix).toArray(this.skeleton.boneMatrices!, bone * 16) })
     const keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
+    if (wear?.pose) this.memory.win = WIN2[id]
+    const tint = wear && DYES[wear.dye].color, rgb = tint ? hex(tint) : 0, dye = { value: new THREE.Vector4((rgb >> 16) / 255, (rgb >> 8 & 255) / 255, (rgb & 255) / 255, tint ? 0.86 : 0) }
     keep(geometry); keep(this.skeleton); if (sculpt) keep(sculpt.face)
     const left = { value: new THREE.Color(light.left) }, right = { value: new THREE.Color(light.right) }
     const plain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false })
     plain.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uLeft: left, uRight: right, uAdd: this.add })
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft; uniform vec3 uRight; uniform vec3 uAdd;')
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHead;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHead = step(1.5, skinIndex.x) * step(skinIndex.x, 6.5);')
+      Object.assign(s.uniforms, { uLeft: left, uRight: right, uAdd: this.add, uDye: dye })
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft; uniform vec3 uRight; uniform vec3 uAdd; uniform vec4 uDye; varying float vHead;')
+        // This body does not say what is cloth: the head, and what has the warm colours of skin and wood, are left alone.
+        .replace('#include <color_fragment>', `#include <color_fragment>
+if (uDye.a > 0.) { vec3 own = pow(diffuseColor.rgb, vec3(1. / 2.2)); float warm = step(own.g, own.r) * step(own.b, own.g) * step(.14, own.r - own.b) * step(own.r - own.b, .56) * step(.3, own.r);
+  diffuseColor.rgb = mix(diffuseColor.rgb, pow(uDye.rgb * (.3 + dot(own, vec3(.3, .59, .11)) * 1.1), vec3(2.2)), uDye.a * (1. - warm) * (1. - vHead)); }`)
         .replace('#include <opaque_fragment>', `float edge = smoothstep(.45, .62, 1. - abs(normal.z));
 outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.35, .6, normal.x)) * edge * .36 + uAdd;
 #include <opaque_fragment>`)
     }
     plain.customProgramCacheKey = () => 'tekno-figure'
-    const toon = keep(sculpt ? sculptMaterial(sculpt.face, { uLeft: left, uRight: right, uAdd: this.add, uCell: this.cell }) : plain)
+    const toon = keep(sculpt ? sculptMaterial(sculpt.face, { uLeft: left, uRight: right, uAdd: this.add, uCell: this.cell, uDye: dye }) : plain)
     const ink = keep(inkMaterial(2.1))
     const rim = keep(new THREE.MeshBasicMaterial({ color: RIM[player], side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); swell(rim, 5.2, true)
     for (const material of [rim, ink, toon]) {

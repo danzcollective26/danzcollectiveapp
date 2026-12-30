@@ -565,3 +565,12 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - **Pies** (`Steps`): el pie apoyado no se mueve del sitio; se da un paso cuando el cuerpo se aleja.
 - **DROP:** entrada y remate propios de cada uno de los doce; el disco de oro ya no tapa a nadie.
 - Solo cambia lo que se ve: las reglas del combate son las mismas. En el PR 203, **sin publicar** y sin probar en un teléfono.
+
+## TEKNO K.O. · Hacia el 10, bloque 4 (30/12/2026)
+
+- **Carné del club** (`club.ts`, `ClashClub.tsx`): victorias, derrotas y rivales de cada luchador, guardado en el móvil (`danz-clash-club-v1`).
+- **Cinco pruebas por luchador:** dan dos colores, una frase, una pose y el ORO. Los colores y las poses se ven solo en 3D y en el propio móvil.
+- **REMATE A COMPÁS** (`engine.ts`): tras un golpe fuerte o un barrido que acierta, un solo GOLPE con el siguiente bombo levanta al rival. Machacando no sale. `RULES` pasa a 5: no se cruzan versiones online y las repeticiones viejas caducan.
+- **Primera clase** en la primera pelea de ARCADE, EL DE HOY o CONTRA LA IA; no gasta el intento del día. APRENDE tiene una lección más.
+- **Quién es cada uno** al elegirlo, con el nombre entero.
+- Textos de las fichas y frases nuevas: de Claude, pendientes del visto bueno. En el PR 203, **sin publicar** y sin probar en un teléfono.

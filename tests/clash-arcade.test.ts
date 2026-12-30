@@ -49,7 +49,7 @@ test('a saved climb survives a reload and a broken one starts from zero', () => 
   for (const raw of [null, '{', '[]', '7', '{"climbs":{"leonidas":{"step":99}},"cleared":{"nadie":1,"mesm":-2}}']) assert.deepEqual(parseArcade(raw), { climbs: {}, cleared: {} }, String(raw))
 })
 
-const PRESS: Record<string, Partial<ClashInput>> = { jab: { a: true }, heavy: { x: 1, a: true }, low: { y: 1, a: true }, throw: { x: 1, a: true }, super: { c: true }, special: { b: true } }
+const PRESS: Record<string, Partial<ClashInput>> = { jab: { a: true }, heavy: { x: 1, a: true }, low: { y: 1, a: true }, throw: { x: 1, a: true }, encore: { a: true }, super: { c: true }, special: { b: true } }
 
 for (const [name, list] of [['every lesson, one after another', TRIALS], ['the first fight lesson', FIRST_LESSON]] as [string, Trial[]][]) test(`all 12 fighters can finish ${name}`, () => {
   for (const p1 of FIGHTER_IDS) {
@@ -64,11 +64,13 @@ for (const [name, list] of [['every lesson, one after another', TRIALS], ['the f
         if (hit && rival.frame >= hit.startup - 4 && me.state !== 'blockstun') input = { ...input, x: -me.facing as -1 | 1 }
       } else if (want === 'block') input = { ...input, x: -me.facing as -1 | 1 }
       else {
+        const cornered = me.x < 140 || me.x > 1260
         const range = want === 'throw' ? 125 : want === 'special' ? 150 : want === 'heavy' ? 170 : 130
-        const chain = run.lit > 0 && me.contact === 'hit', free = me.state === 'idle' || me.state === 'walk'
-        if (chain || (free && run.lit === 0 && rival.state === 'idle' && s.frame % 30 === 0 && dist <= range && (want !== 'heavy' || dist > 145))) input = { ...input, ...PRESS[want], x: ((PRESS[want].x ?? 0) * me.facing) as -1 | 0 | 1 }
-        else if (free && want === 'heavy' && run.lit === 0 && dist <= 145) input = { ...input, x: -me.facing as -1 | 1 }
+        const chain = run.lit > 0 && me.contact === 'hit' && (want !== 'encore' || s.frame % 30 === 0), free = me.state === 'idle' || me.state === 'walk'
+        if (chain || (free && run.lit === 0 && rival.state === 'idle' && s.frame % 30 === 0 && dist <= range && (want !== 'heavy' || dist > (cornered ? 130 : 145)))) input = { ...input, ...PRESS[want], x: ((PRESS[want].x ?? 0) * me.facing) as -1 | 0 | 1 }
+        else if (free && want === 'heavy' && run.lit === 0 && dist <= 145 && !cornered) input = { ...input, x: -me.facing as -1 | 1 }
         else if (free && dist > range) input = { ...input, x: me.facing }
+        else if (free && cornered && want === 'heavy' && run.lit === 0 && dist <= 130) input = { ...input, x: me.facing, y: -1 }
         // A button counts when it goes down, so let it up between tries.
         if (me.prev.a) input.a = false
         if (me.prev.b) input.b = false

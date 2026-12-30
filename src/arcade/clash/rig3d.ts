@@ -72,6 +72,9 @@ export const RIGS = {
   winArms: rig([0, 144], [-6, 8, 10, -8], [38, 0, -14], [-40, 0, 16], [70, 292, -10], [-74, 292, 14]),
   winFold: rig([0, 146], [-3, 14, 20, -4], [34, 0, -14], [-36, 0, 16], [-16, 186, 42], [22, 178, 50]),
   winPoint: rig([0, 142], [2, 16, 26, -2], [44, 0, -18], [-44, 0, 20], [112, 214, 74], [-46, 136, 26]),
+  /** The other way of winning: both arms flexed, or a stage bow. */
+  winFlex: rig([0, 138], [-8, 6, 14, -10], [58, 0, -16], [-58, 0, 18], [64, 282, -34], [-64, 282, 38]),
+  winBow: rig([-10, 130], [44, 34, 30, 20], [40, 0, -16], [-44, 0, 20], [34, 146, 40], [-100, 210, 60]),
 } satisfies Record<string, Rig>
 export type RigName = keyof typeof RIGS
 const KEYS = Object.keys(RIGS.guard) as (keyof Rig)[]
@@ -168,7 +171,7 @@ export function hurtOf(f: Fighter, foe: Fighter | null): Hurt {
   if (move.level === 'throw') return 'thrown'
   // A DROP beats the rival about, each hit a different way, and the last one folds them in two.
   if (foe.move === 'super') return f.y > 0 ? 'blast' : (['head', 'gut', 'spin'] as const)[f.combo % 3]
-  if (move.launch) return 'launch'
+  if (move.launch || foe.encore) return 'launch'
   if (foe.move === 'jab') return f.y > 0 ? 'head' : 'light'
   if (move.level === 'low') return 'leg'
   if (foe.move === 'air' || (move.hits ?? 1) > 1) return f.combo % 2 ? 'head' : 'gut'
@@ -176,7 +179,7 @@ export function hurtOf(f: Fighter, foe: Fighter | null): Hurt {
   return move.level === 'high' ? 'spin' : foe.move === 'special' ? 'spin' : 'gut'
 }
 /** What a body remembers: the blow it is suffering, and frames since it reached the floor. */
-export interface Memory { hurt: Hurt; down: number }
+export interface Memory { hurt: Hurt; down: number; /** Another way of celebrating, earned on the club card. */ win?: RigName }
 const recall = (f: Fighter, foe: Fighter | null): Memory => ({ hurt: hurtOf(f, foe), down: f.frame })
 /** What each blow adds to its pose: trunk, neck and step back. */
 const JOLT: Record<Hurt, [lean: number, head: number, dx: number]> = { light: [-9, -20, -5], head: [-17, -16, -13], gut: [12, 10, -15], leg: [10, 6, -4], spin: [5, 4, -10], shock: [-5, -8, -6], launch: [-10, -16, -4], thrown: [0, -12, 0], blast: [8, 8, -8] }
@@ -211,6 +214,10 @@ export function react(f: Fighter, m: Motion, foe: Fighter | null, { hurt, down }
 }
 
 /** How each of the 12 celebrates. */
+export const WIN2: Record<Fighter['def'], RigName> = {
+  juanfranela: 'winBow', chicharro: 'winFold', jokannon: 'winFlex', luismisil: 'winBow', mesm: 'winBow', roncero: 'winPoint',
+  cosanostra: 'winBow', leonidas: 'winFlex', bauldozer: 'winFlex', tomyhawk: 'winFlex', monolito: 'winFlex', alpixel: 'winBow',
+}
 export const WIN: Record<Fighter['def'], RigName> = {
   juanfranela: 'winPoint', chicharro: 'winFist', jokannon: 'winFist', luismisil: 'winArms', mesm: 'winPoint', roncero: 'winFold',
   cosanostra: 'winFold', leonidas: 'winArms', bauldozer: 'winArms', tomyhawk: 'winFist', monolito: 'winFold', alpixel: 'winPoint',
@@ -218,7 +225,7 @@ export const WIN: Record<Fighter['def'], RigName> = {
 
 const HURT: Record<Hurt, [floor: RigName, air: RigName]> = { light: ['hurtBack', 'fly'], head: ['hurtHead', 'fly'], gut: ['hurtGut', 'flyFold'], leg: ['hurtLow', 'fly'], spin: ['hurtSpin', 'fly'], shock: ['hurtShock', 'fly'], launch: ['hurtHead', 'flyUp'], thrown: ['held', 'tuck'], blast: ['hurtGut', 'flyFold'] }
 
-export function rigName(f: Fighter, m: Motion, { hurt, down }: Memory = { hurt: 'light', down: f.frame }): RigName {
+export function rigName(f: Fighter, m: Motion, { hurt, down, win }: Memory = { hurt: 'light', down: f.frame }): RigName {
   const move = moveOf(f)
   switch (f.state) {
     case 'blockstun': return f.crouchBlock ? 'blockLow' : 'block'
@@ -227,7 +234,7 @@ export function rigName(f: Fighter, m: Motion, { hurt, down }: Memory = { hurt: 
     case 'land': return 'crouch'
     case 'knockdown': return f.wake === 'roll' && f.frame > 30 || risen(f) > 33 ? 'crouch' : down < 7 ? 'crash' : down < 17 ? 'slump' : 'lie'
     case 'ko': return f.y > 0 ? HURT[hurt][1] : down < 7 ? 'crash' : down < 17 ? 'slump' : 'lie'
-    case 'win': return f.frame < 8 ? 'crouch' : WIN[f.def]
+    case 'win': return f.frame < 8 ? 'crouch' : win ?? WIN[f.def]
     case 'jump': return f.frame >= 4 && f.vy <= 9 && f.vy > -9 ? 'tuck' : 'rise'
     case 'attack': {
       const time = dropTime(f); if (time) return DROP[f.def].open[time === 'enter' ? 0 : 1] ? 'cast' : 'cross'

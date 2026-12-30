@@ -70,16 +70,17 @@ export function faceCell(f: Fighter, blink: boolean): number {
 }
 
 /** Light of a drawing: two clean steps, darker inside the folds, warm shadows on the skin and a shine on leather and hair. */
-export function sculptMaterial(face: THREE.Texture, shared: { uLeft: { value: THREE.Color }; uRight: { value: THREE.Color }; uAdd: { value: THREE.Color }; uCell: { value: THREE.Vector2 } }) {
+export function sculptMaterial(face: THREE.Texture, shared: { uLeft: { value: THREE.Color }; uRight: { value: THREE.Color }; uAdd: { value: THREE.Color }; uCell: { value: THREE.Vector2 }; uDye: { value: THREE.Vector4 } }) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, fog: false })
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, { uFace: { value: face } })
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 paint; varying vec2 vPaint; varying vec2 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = vec2(paint.x / 255., paint.y); vFace = uv;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft, uRight, uAdd; uniform vec2 uCell; uniform sampler2D uFace; varying vec2 vPaint, vFace;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft, uRight, uAdd; uniform vec4 uDye; uniform vec2 uCell; uniform sampler2D uFace; varying vec2 vPaint, vFace;')
       .replace('#include <opaque_fragment>', `
 vec3 base = pow(vColor.rgb, vec3(1. / 2.2)), n = normalize(normal), sun = directionalLights[0].direction;
 bool cloth = vPaint.y < .5, skin = vPaint.y > .5 && vPaint.y < 1.5, hair = vPaint.y > 1.5 && vPaint.y < 2.5;
 if (vFace.y > 0.) { vec4 drawn = texture2D(uFace, (uCell + clamp(vFace, .01, .99)) * vec2(.25, .5)); base = mix(base, drawn.rgb, drawn.a); }
+if (cloth && uDye.a > 0.) base = mix(base, uDye.rgb * (.3 + dot(base, vec3(.3, .59, .11)) * 1.1), uDye.a);
 float lit = (dot(n, sun) * .5 + .5) * mix(.58, 1.06, vPaint.x), soft = fwidth(lit) * .8 + .004;
 float day = smoothstep(.52 - soft, .52 + soft, lit), deep = 1. - smoothstep(.3 - soft, .3 + soft, lit), high = smoothstep(.86 - soft, .86 + soft, lit);
 vec3 dusk = skin ? vec3(.86, .6, .56) : vec3(.6, .53, .72);

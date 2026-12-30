@@ -6,15 +6,16 @@ import * as THREE from 'three'
 import { createClash } from './engine'
 import { FIGHTERS } from './fighters'
 import { Figure, softwareGl, toonSteps, type FigureLight } from './figure3d'
+import type { Wear } from './club'
 import type { FighterId } from './cast3d'
 import { fighterMotion } from './motion'
 import type { ClashStageName } from './scenery'
 import { hex } from './show'
 import { buildVenue, type Venue } from './venue3d'
 
-export interface PodiumOptions { fighters: FighterId[]; pose: 'guard' | 'win'; place?: ClashStageName; reduced: boolean; /** One picture of this many pixels, off the page, instead of a moving one that fills its parent. */ size?: [number, number] }
+export interface PodiumOptions { fighters: FighterId[]; pose: 'guard' | 'win'; place?: ClashStageName; reduced: boolean; /** One picture of this many pixels, off the page, instead of a moving one that fills its parent. */ size?: [number, number]; wear?: Wear | null }
 /** Null when the browser cannot do WebGL. */
-export function createPodium(parent: HTMLElement, { fighters, pose, place, reduced, size }: PodiumOptions): { destroy(): void; /** Paint and hand over the canvas: read it at once. */ picture(): HTMLCanvasElement } | null {
+export function createPodium(parent: HTMLElement, { fighters, pose, place, reduced, size, wear }: PodiumOptions): { destroy(): void; /** Paint and hand over the canvas: read it at once. */ picture(): HTMLCanvasElement } | null {
   let renderer: THREE.WebGLRenderer
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !place }) } catch { return null }
   const software = softwareGl(renderer), still = software || reduced || Boolean(size), el = renderer.domElement
@@ -26,7 +27,7 @@ export function createPodium(parent: HTMLElement, { fighters, pose, place, reduc
   if (venue) { scene.background = new THREE.Color(venue.mood.back); scene.fog = new THREE.Fog(venue.mood.back, 1460, 2980); scene.add(venue.group) }
   const actors = fighters.map((id, i) => {
     const f = createClash({ p1: id, p2: id, training: true }).fighters[i ? 1 : 0]; f.state = pose === 'win' ? 'win' : 'idle'
-    return { f, x: 0, figure: new Figure(scene, id, i ? 1 : 0, light, hex(FIGHTERS[id].color), false) }
+    return { f, x: 0, figure: new Figure(scene, id, i ? 1 : 0, light, hex(FIGHTERS[id].color), false, false, i ? null : wear) }
   })
   // Confetti for the champion: flat squares falling and turning, wrapped in height.
   const flakes = pose === 'win' ? new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 13), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }), 90) : null, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3()
@@ -48,7 +49,7 @@ export function createPodium(parent: HTMLElement, { fighters, pose, place, reduc
     const [w, h] = size ?? [Math.max(1, parent.clientWidth), Math.max(1, parent.clientHeight)], wide = w / h
     renderer.setPixelRatio(software || size ? 1 : Math.min(1.5, window.devicePixelRatio || 1)); renderer.setSize(w, h, false); camera.aspect = wide
     // Menu: the pair fills the height, one in each half. Ending: the champion leaves room for the text.
-    const tall = size ? 700 : venue ? (wide > 1 ? 470 : 640) : Math.max(330, 420 / wide), far = tall / 2 / Math.tan(camera.fov * Math.PI / 360)
+    const tall = size ? 700 : venue ? (wide > 1 ? 470 : 640) : Math.max(330, (actors.length > 1 ? 420 : 215) / wide), far = tall / 2 / Math.tan(camera.fov * Math.PI / 360)
     camera.userData.far = far; camera.userData.high = size ? 136 : wide > 1 ? 172 : 62; camera.userData.aim = venue && wide > 1 ? tall * wide * 0.2 : 0
     camera.position.set(0, venue ? 190 : tall / 2 - 14, far); camera.lookAt(0, venue ? 172 : tall / 2 - 14, 0)
     actors.forEach((a, i) => { a.x = actors.length > 1 ? (i ? 1 : -1) * Math.min(170, tall * wide / 4) : 0 })

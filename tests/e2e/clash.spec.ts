@@ -4,6 +4,7 @@ import { startMode } from './consoleMenus'
 test.use({ hasTouch: true })
 const setup = async (page: Page) => page.addInitScript(() => {
   localStorage.setItem('danz-yeppo-welcome-v1', 'done')
+  if (!location.search.includes('primera=1')) localStorage.setItem('danz-clash-lesson-v1', 'done')
   Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError'))
 })
 // The fight runs a fixed 60 Hz step inside the render loop (at most 6 steps per frame), so on a
@@ -37,7 +38,7 @@ test('TEKNO K.O. training: walk in with the keyboard, land a hit, pause and leav
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toBeVisible()
   await expect(fight.getByRole('button', { name: 'P2 GOLPE' })).toHaveCount(0)
   // The first lesson passes with a real hit, not with the button.
-  await expect(fight.locator('.clash-trial')).toContainText('1/8')
+  await expect(fight.locator('.clash-trial')).toContainText('1/9')
   await page.keyboard.down('KeyD')
   await expect.poll(async () => { await page.keyboard.press('KeyF'); return hp(page, 1) }, { ...FIGHT_WAIT, intervals: [120] }).toBeLessThan(1)
   await page.keyboard.up('KeyD')
@@ -222,12 +223,13 @@ test('a new daily challenge is announced when midnight passes with the menu open
   await expect(page.getByRole('region', { name: /EL DE HOY/ })).toBeVisible()
 })
 
-test('the first fight ever is a short lesson that can be skipped, and it does not come back', async ({ page }) => {
+for (const [mode, label] of [['ARCADE', 'ARCADE'], ['EL DE HOY', 'EL DE HOY'], ['CONTRA LA IA', 'CONTRA LA IA']]) test(`the first fight ever is a short lesson that can be skipped, and it does not come back: ${mode}`, async ({ page }) => {
   test.setTimeout(60_000)
   await setup(page)
-  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await page.goto('/test?seccion=arcade&juego=tekno-ko&primera=1')
+  if (mode !== 'ARCADE') await startMode(page, mode)
   await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
-  const fight = page.getByRole('region', { name: /TEKNO K\.O\. — ARCADE/ })
+  const fight = page.getByRole('region', { name: `TEKNO K.O. — ${label}` })
   await expect(fight.getByRole('status')).toContainText('1/5 · PEGA')
   await expect(fight.locator('.clash-stage canvas').first()).toBeVisible()
   await fight.getByRole('button', { name: 'YA SÉ JUGAR' }).click()
@@ -241,6 +243,30 @@ test('the first fight ever is a short lesson that can be skipped, and it does no
   await moves.getByRole('button', { name: 'LISTO' }).click()
   await page.getByRole('dialog', { name: 'Pausa' }).getByRole('button', { name: 'SALIR AL MENÚ' }).click()
   await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
-  await expect(fight.locator('.clash-name').nth(1)).toContainText('CPU FÁCIL')
+  await expect(fight.locator('.clash-name').nth(1)).toContainText(mode === 'CONTRA LA IA' ? 'CPU NORMAL' : 'CPU FÁCIL')
   await expect(fight.locator('.clash-trial')).toHaveCount(0)
+})
+
+test('the club card shows who they are, what has been won and what can be worn', async ({ page }) => {
+  await setup(page)
+  await page.addInitScript(() => localStorage.setItem('danz-clash-club-v1', JSON.stringify({ chicharro: { wins: 4, losses: 2, versus: { luismisil: [1, 2] }, done: [true, true, false, false, false], wear: { dye: 1, line: true, pose: false } } })))
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await startMode(page, 'CONTRA LA IA')
+  const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
+  // First your own fighter, with the card; then the rival, only who they are.
+  await menu.getByRole('button', { name: 'ELIGE P1' }).click()
+  await expect(menu.getByRole('heading', { name: 'CHICHA-BASS' })).toBeVisible()
+  await menu.getByRole('button', { name: /CARNÉ DEL CLUB/ }).click()
+  const card = page.getByRole('region', { name: 'Carné del club de CHICHA-BASS' })
+  await expect(card.getByRole('img', { name: '2 de 5 estrellas' })).toBeVisible()
+  await expect(card.locator('.clash-club-trials li[data-done]')).toHaveCount(2)
+  await expect(card.getByRole('button', { name: 'ORO' })).toBeDisabled()
+  await expect(card.getByRole('button', { name: 'NEÓN MORADO' })).toHaveAttribute('aria-pressed', 'true')
+  await card.getByRole('button', { name: 'EL SUYO' }).click()
+  await expect(card.getByRole('button', { name: 'EL SUYO' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(card.locator('.clash-club-versus li')).toHaveCount(1)
+  // Back, also the phone's, returns to the choice of fighter.
+  await page.goBack()
+  await expect(menu.getByRole('button', { name: 'ELIGE P1' })).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-clash-club-v1')!).chicharro.wear.dye)).toBe(0)
 })

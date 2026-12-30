@@ -5,8 +5,8 @@
 import type { ClashState } from './engine.ts'
 import type { MoveSlot } from './fighters.ts'
 
-export interface Trial { name: string; how: string; steps: { label: string; slot: MoveSlot | 'cut' | 'block' }[] }
-const step = (label: string, slot: MoveSlot | 'cut' | 'block') => ({ label, slot })
+export interface Trial { name: string; how: string; steps: { label: string; slot: MoveSlot | 'cut' | 'block' | 'encore' }[] }
+const step = (label: string, slot: MoveSlot | 'cut' | 'block' | 'encore') => ({ label, slot })
 const JAB = step('GOLPE', 'jab'), HEAVY = step('ADELANTE + GOLPE', 'heavy'), LOW = step('ABAJO + GOLPE', 'low')
 
 export const TRIALS: Trial[] = [
@@ -17,6 +17,7 @@ export const TRIALS: Trial[] = [
   { name: 'PRIMER COMBO', how: 'Cuando acierte GOLPE, pulsa adelante + GOLPE.', steps: [JAB, HEAVY] },
   { name: 'LA GUARDIA', how: 'Mantén atrás hasta parar un golpe. Ahora ataca el sparring.', steps: [step('MANTÉN ATRÁS', 'block')] },
   { name: 'EL CORTE', how: 'Pulsa atrás justo antes de que te dé. Ahora ataca el sparring.', steps: [step('ATRÁS A TIEMPO', 'cut')] },
+  { name: 'REMATE A COMPÁS', how: 'Acierta un fuerte y pulsa GOLPE una sola vez, justo con el siguiente bombo.', steps: [HEAVY, step('GOLPE AL BOMBO', 'encore')] },
   { name: 'COMBO AL DROP', how: 'Encadena los tres sin parar; el DROP con la barra llena.', steps: [JAB, HEAVY, step('DROP', 'super')] },
 ]
 
@@ -45,7 +46,7 @@ export function trackTrial(run: TrialRun, state: ClashState, list = TRIALS): Tri
   for (const e of state.events) {
     if (e.type === 'block' && e.player === 1 && trial.steps[0].slot === 'block') return { index: run.index + 1, lit: 0 }
     if (e.player !== 0) continue
-    const slot = e.type === 'cut' ? 'cut' : e.type === 'hit' || e.type === 'throw' ? me.lastSlot : null
+    const slot = e.type === 'cut' ? 'cut' : e.type === 'hit' && e.encore ? 'encore' : e.type === 'hit' || e.type === 'throw' ? me.lastSlot : null
     if (!slot) continue
     if (lit > 0 && rival.combo === 1) lit = 0
     if (slot === trial.steps[lit].slot) lit += 1
