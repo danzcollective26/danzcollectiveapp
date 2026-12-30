@@ -66,6 +66,7 @@ test('OPERACIÓN BAFLE: al caer y al ganar, el panel sale solo, sin tocar nada',
   type Debug = { g: { hero: { hearts: number; safe: number; y: number; x: number }; phase: string; since: number; rescued: number; captives: unknown[] } }
   const rules = (f: 'die' | 'win') => page.evaluate(f => { const { g } = (window as unknown as { __bafle: Debug }).__bafle; if (f === 'die') Object.assign(g.hero, { hearts: 1, safe: 0, x: 61.5, y: -4 }); else { g.phase = 'win'; g.since = 0 } }, f)
   await rules('die'); const down = page.getByRole('dialog', { name: 'Te han mandado a dormir' }); await expect(down).toBeVisible({ timeout: 15_000 })
+  await expect(down).toContainText('Fue el hoyo')
   await down.getByRole('button', { name: /SEGUIR/ }).click(); await expect(down).toHaveCount(0)
   await rules('win'); await expect(page.getByRole('dialog', { name: 'Misión cumplida' })).toBeVisible({ timeout: 15_000 })
 })
@@ -125,4 +126,17 @@ test('OPERACIÓN BAFLE: un móvil que ya bajó la calidad sigue viendo la calle 
   await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
   await expect(page.locator('.bafle canvas')).toBeVisible(); await expect(page.locator('.bafle-loading')).toHaveCount(0, { timeout: 60_000 }); await page.waitForTimeout(1500)
   expect(broken).toEqual([])
+})
+
+test('OPERACIÓN BAFLE: el arma guardada se cambia con un toque y la pausa tiene los ajustes', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible(); await expect(game.locator('.bafle-loading')).toHaveCount(0)
+  test.skip(!await page.evaluate(() => '__bafle' in window), 'sin acceso a las reglas')
+  type Debug = { g: { hero: { weapon: string; ammo: number; spare: unknown; safe: number } } }
+  await page.evaluate(() => Object.assign((window as unknown as { __bafle: Debug }).__bafle.g.hero, { weapon: 'laser', ammo: 40, spare: { weapon: 'humo', ammo: 9 }, safe: 99 }))
+  await game.getByRole('button', { name: 'Cambiar a HUMO' }).dispatchEvent('pointerdown', { pointerId: 3, bubbles: true }); await expect(game.getByRole('button', { name: 'Cambiar a LÁSER' })).toBeVisible()
+  await game.getByRole('button', { name: 'Pausa' }).click(); const pause = page.getByRole('dialog', { name: 'Pausa' })
+  await pause.getByRole('button', { name: 'ZURDOS: NO' }).click(); await expect(game).toHaveClass(/is-lefty/); await pause.getByRole('button', { name: 'MENOS MOVIMIENTO: NO' }).click()
+  await pause.getByRole('button', { name: 'EMPEZAR DE NUEVO' }).click(); await expect(pause).toHaveCount(0); await expect(game).toHaveAttribute('data-score', '0')
 })

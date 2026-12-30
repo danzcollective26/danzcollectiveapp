@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 import { scan } from './bosses'
-import { BOSS_BOX, GUST, SWEEP, VENT, barrier, blowing, dark, drill, wading, gust, jet, live, stuck, windAt, windup, type EnemyKind, type Foe, type Fx, type Game, type HeroId, type WeaponId } from './engine'
+import { guarding, BOSS_BOX, GUST, SWEEP, VENT, barrier, blowing, dark, drill, wading, gust, jet, live, stuck, windAt, windup, type EnemyKind, type Foe, type Fx, type Game, type HeroId, type WeaponId } from './engine'
 import { Person, castReady, crowdInk, releaseCasts, type Who, type PoseIn } from './crowd3d'
 import { buildGarage } from './garage3d'
 import type { LevelId, SweepKind } from './level'
@@ -16,7 +16,7 @@ import { AIR, CLUB, createGlow, puffMaterial } from './paint3d'
 import { createSparks, type Sparks } from '../effekseer'
 
 export type LookId = '3d' | 'pixel'
-export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; /** `beats`: music played, in beats; without it the stage keeps its own time. */ render(g: Game, dt: number, beats?: number): void; effect(fx: Fx): void; /** Builds one of the bodies this mission needs and says how many are left; the last step compiles what has not been drawn yet. */ warm(g: Game): number; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; dispose(): void }
+export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; /** `beats`: music played, in beats; without it the stage keeps its own time. */ render(g: Game, dt: number, beats?: number): void; effect(fx: Fx): void; /** Builds one of the bodies this mission needs and says how many are left; the last step compiles what has not been drawn yet. */ warm(g: Game): number; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; /** Less movement: no shaking, no sweeping, nothing in time. */ calm(on: boolean): void; dispose(): void }
 const SCENERY: Record<LevelId, typeof buildStreet> = { calle: buildStreet, metro: buildMetro, garaje: buildGarage, azotea: buildRoof }
 const SWEEPS: Record<SweepKind, () => THREE.BufferGeometry> = { vagoneta: T.trolleyGeometry, senal: T.signalGeometry, tubo: T.pipeGeometry, coche: T.carGeometry, carrito: T.cartGeometry, sabana: T.sheetGeometry }
 /** Drawn as objects, not as people. */
@@ -144,6 +144,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       W = Math.max(1, w); H = Math.max(1, h); const aspect = W / H
       camera.aspect = aspect; camera.updateProjectionMatrix(); frame(); fit()
     },
+    calm(on) { o.reduced = on },
     setLook(next) { look = next; light(); fit() },
     effect(fx) {
       switch (fx.type) {
@@ -209,7 +210,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
         if (THINGS.has(f.kind)) { thingFoe(f, f.kind as ThingKind); shade(f.x, 0, 0, f.kind === 'megafono' ? 1.5 : .9); continue }
         const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind as Person['who']), grooving = (f.groove ?? 0) > 0, back = dancing ? Math.min(1.2, f.act * 3) : f.kind === 'senora' ? .3 : 0, wind = windup(f.kind)
         const swing = f.state === 'windup' ? .65 * (1 - Math.max(0, f.act) / wind) + .05 : f.state === 'recover' && f.kind !== 'escoba' && f.kind !== 'paraguas' || f.state === 'lunge' ? .85 : 0
-        const act: PoseIn['act'] = grooving ? 'dance' : dancing ? 'cheer' : f.state === 'scared' ? 'panic' : f.kind === 'yogui' ? 'lotus' : f.kind === 'paraguas' ? f.ground ? 'broom' : 'umbrella' : f.kind === 'escoba' ? 'broom' : f.kind === 'obrero' ? 'drill' : f.kind === 'presidente' && f.shield > 0 ? 'shield' : 'walk'
+        const act: PoseIn['act'] = grooving ? 'dance' : dancing ? 'cheer' : f.state === 'scared' ? 'panic' : f.kind === 'yogui' ? 'lotus' : f.kind === 'paraguas' ? f.ground ? 'broom' : 'umbrella' : f.kind === 'escoba' ? 'broom' : f.kind === 'obrero' ? 'drill' : f.kind === 'presidente' && f.shield > 0 || f.state === 'walk' && guarding(g, f) ? 'shield' : 'walk'
         const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, count, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, ouch: dancing ? 0 : Math.max(0, Math.min(1, f.hurt / .12)), spin: dancing && !o.reduced ? -f.face * f.act * 4.5 : 0, size: dancing ? 1 - Math.max(0, f.act - .8) * .8 : 1 }, dt)
         // What is about to fly is seen in the hand first.
         const hand = f.state === 'windup' ? ({ vecino: 'zapatilla', senora: 'maceta', portero: 'llaves', abogada: 'burofax', socorrista: 'flotador' } as Partial<Record<EnemyKind, string>>)[f.kind] : undefined; if (hand) for (const i of shotG[hand]) place(i, m.elements[12], m.elements[13] + .12, m.elements[14], 0, 0, f.kind === 'vecino' ? .6 : 0, 1.15)

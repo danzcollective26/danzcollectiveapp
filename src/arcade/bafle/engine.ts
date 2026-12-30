@@ -24,11 +24,11 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   graves: { name: 'GRAVES', every: .435, speed: 13, damage: 5, life: .38, ammo: 22, pierce: true, spread: 0, size: .85 },
   laser: { name: 'LÁSER', every: .1087, speed: 30, damage: 1.4, life: .55, ammo: 90, pierce: true, spread: 0, size: .16 },
   // Goes and comes back, so it can hit twice.
-  vinilo: { name: 'BUMERÁN', every: .42, speed: 15, damage: 2.4, life: 1.5, ammo: 26, pierce: true, spread: 0, size: .36 },
+  vinilo: { name: 'BUMERÁN', every: .42, speed: 15, damage: 3.2, life: 1.5, ammo: 26, pierce: true, spread: 0, size: .36 },
   // A cloud of paper: everything at arm's length, nothing further away.
   confeti: { name: 'CONFETI', every: .46, speed: 19, damage: 1.3, life: .23, ammo: 20, pierce: false, spread: .34, size: .17, pieces: 7 },
   // Slow and thick: it goes round folders and stays a moment.
-  humo: { name: 'HUMO', every: .075, speed: 10.5, damage: .42, life: .62, ammo: 130, pierce: true, spread: .1, size: .3 },
+  humo: { name: 'HUMO', every: .075, speed: 10.5, damage: .42, life: .9, ammo: 130, pierce: true, spread: .1, size: .3 },
   // Fairground rockets look for somebody on their own.
   cohete: { name: 'COHETES', every: .38, speed: 10, damage: 3.2, life: 1.7, ammo: 18, pierce: false, spread: 0, size: .2 },
 }
@@ -43,22 +43,23 @@ const FOE: Record<EnemyKind, { hp: number; half: number; height: number; points:
   portero: { hp: 3, half: .42, height: 1.7, points: 220 }, robot: { hp: 3, half: .46, height: .5, points: 180 }, abogada: { hp: 2, half: .4, height: 1.7, points: 240 },
   socorrista: { hp: 3, half: .44, height: 1.75, points: 230 }, yogui: { hp: 3, half: .46, height: 1.2, points: 260 }, paraguas: { hp: 2, half: .4, height: 1.65, points: 200 },
 }
+const CRATE_HP = { caja: 3, torno: 5, contenedor: 12 } as const
 /** Seconds of warning before a blow, the distance it is tried from and the walking pace. */
 export const WIND: Partial<Record<EnemyKind, number>> = { escoba: .43, obrero: .7, tardon: .55, paraguas: .43 }
 export const windup = (k: EnemyKind) => WIND[k] ?? .5
 const REACH: Partial<Record<EnemyKind, number>> = { vecino: 6.2, senora: 99, escoba: 2.9, revisor: 6.6, obrero: 5, portero: 5.8, abogada: 8, socorrista: 7.5, paraguas: 3.1 }, PACE: Partial<Record<EnemyKind, number>> = { escoba: 4.3, presidente: 1.5, paraguas: 3.6, abogada: 1.9 }
 
-export interface Input { x: number; up: boolean; down: boolean; jump: boolean; jumpPressed: boolean; fire: boolean; /** A press that may have begun and ended between two steps. */ firePressed?: boolean; ball: boolean }
+export interface Input { x: number; up: boolean; down: boolean; jump: boolean; jumpPressed: boolean; fire: boolean; /** A press that may have begun and ended between two steps. */ firePressed?: boolean; ball: boolean; /** Changes to the weapon kept in reserve. */ swap?: boolean }
 export const NO_INPUT: Input = { x: 0, up: false, down: false, jump: false, jumpPressed: false, fire: false, ball: false }
 export interface Hero {
   x: number; y: number; vx: number; vy: number; face: 1 | -1; ground: boolean; crouch: boolean; /** Radians over the horizon, before the facing. */ aim: number
   hearts: number; safe: number; weapon: WeaponId; ammo: number; balls: number; wait: number; ballWait: number; recoil: number; melee: number; throwing: number; drop: number; inVan: boolean; stride: number; coyote: number; hurt: number
-  /** Presses of jump are remembered a moment. */ buffer: number; /** Noise swallowed by the loudspeaker on the back, 0–4. */ load: number; /** Counts down while the DROP goes off. */ bang: number; /** The trigger was already down: the bat needs a fresh press. */ held: boolean; /** Counts down since a fresh press of fire. */ eager: number; /** On the way up from a mattress: letting go of jump does not cut it. */ sprung: boolean; /** Weapon left for later. */ spare: { weapon: WeaponId; ammo: number } | null; /** Something was batted back in this swing. */ homer: number
+  /** Presses of jump are remembered a moment. */ buffer: number; /** Noise swallowed by the loudspeaker on the back, 0–4. */ load: number; /** Counts down while the DROP goes off. */ bang: number; /** The trigger was already down: the bat needs a fresh press. */ held: boolean; /** Counts down since a fresh press of fire. */ eager: number; /** Since fire was last pressed. */ quiet: number; /** On the way up from a mattress: letting go of jump does not cut it. */ sprung: boolean; /** Weapon left for later. */ spare: { weapon: WeaponId; ammo: number } | null; /** Something was batted back in this swing. */ homer: number
 }
 export interface Van { x: number; y: number; vx: number; vy: number; hp: number; ground: boolean; gone: boolean; face: 1 | -1; aim: number; recoil: number; hurt: number; rejoin: number }
 export interface Foe {
   id: number; kind: EnemyKind; x: number; y: number; vx: number; vy: number; face: 1 | -1; hp: number; ground: boolean
-  /** act counts down a wind-up or a recovery. */ state: 'walk' | 'windup' | 'recover' | 'lunge' | 'scared' | 'dance'; act: number; wait: number; age: number; hurt: number; shield: number; stride: number; ambush: boolean; /** Seconds left of dancing on the spot. */ groove?: number
+  /** act counts down a wind-up or a recovery. */ state: 'walk' | 'windup' | 'recover' | 'lunge' | 'scared' | 'dance'; act: number; wait: number; age: number; hurt: number; shield: number; stride: number; ambush: boolean; /** Seconds left of dancing on the spot. */ groove?: number; /** Seconds left inside the smoke. */ slow?: number
 }
 export type ShotKind = WeaponId | 'bajo' | 'bola' | 'zapatilla' | 'maceta' | 'multa' | 'chist' | 'basura' | 'cubo' | 'billete' | 'temblor' | 'roca' | 'llaves' | 'burofax' | 'flotador' | 'papel' | 'sello' | 'om' | 'bote' | 'bateada'
 export interface Shot { id: number; kind: ShotKind; mine: boolean; x: number; y: number; vx: number; vy: number; g: number; life: number; damage: number; size: number; pierce: boolean; hit: number[]; age: number; /** Pull along x, for what comes back. */ ax?: number; /** Looks of what was batted back. */ was?: ShotKind }
@@ -72,7 +73,7 @@ export interface Boss { x: number; y: number; hp: number; max: number; move: Bos
 export type Tell = 'salta' | 'agacha' | 'arriba'
 export type Fx =
   | { type: 'shot'; weapon: WeaponId | 'bajo'; x: number; y: number; angle: number }
-  | { type: 'spark'; x: number; y: number; block?: boolean } | { type: 'boom'; x: number; y: number; size: number } | { type: 'dance'; x: number; y: number; points: number; kind: EnemyKind }
+  | { type: 'swap'; x: number; y: number } | { type: 'spark'; x: number; y: number; block?: boolean; /** Stopped by whoever covers up, not by a folder. */ guard?: boolean } | { type: 'boom'; x: number; y: number; size: number } | { type: 'dance'; x: number; y: number; points: number; kind: EnemyKind }
   | { type: 'jump' | 'land' | 'melee' | 'ball' | 'empty' | 'hurt' | 'vanhurt' | 'vanin' | 'vanout' | 'vanlost' | 'dead' | 'respawn' | 'bossin' | 'win' | 'go'; x: number; y: number }
   | { type: 'warning'; x: number; y: number; /** What saves you from it, when it is only one thing. */ tell?: Tell }
   | { type: 'rescue'; x: number; y: number; who: Mate; line: string; away: boolean } | { type: 'pickup'; gift: Gift; x: number; y: number }
@@ -87,11 +88,11 @@ export interface Game {
   score: number; danced: number; rescued: number; continues: number; checkpoint: number; spawned: boolean[]; ambush: { index: number; wave: number } | null; ambushed: boolean[]; fx: Fx[]
   /** LA CONGA: how many in a row are dancing, what is left to keep it going, and how warm the street is (0–8). */ conga: number; congaTime: number; heat: number; reinforced: boolean
   sweeps: Sweep[]; sweepWait: number; /** Seconds of an ambush without anybody dancing. */ lull: number; /** Last complaint heard. */ said: string
-  /** Lives when full. */ most: number; secrets: { x: number; y: number; vy: number; shut: boolean; found: boolean }[]; /** What the seals look at. */ tally: { homers: number; drops: number; top: number; /** Somebody got into the van. */ rode: boolean; vanLost: boolean; bossHits: number }
+  /** What hit you last. */ blame: string; /** Lives when full. */ most: number; secrets: { x: number; y: number; vy: number; shut: boolean; found: boolean }[]; /** What the seals look at. */ tally: { homers: number; drops: number; top: number; /** Somebody got into the van. */ rode: boolean; vanLost: boolean; bossHits: number }
 }
 const BATTED: ReadonlySet<ShotKind> = new Set<ShotKind>(['zapatilla', 'maceta', 'billete', 'basura', 'multa', 'llaves', 'burofax', 'flotador', 'papel', 'om', 'bote'])
 
-const newHero = (x: number, hearts: number): Hero => ({ x, y: 0, vx: 0, vy: 0, face: 1, ground: true, crouch: false, aim: 0, hearts, safe: TUNING.safe, weapon: 'plato', ammo: Infinity, balls: TUNING.balls, wait: 0, ballWait: 0, recoil: 0, melee: 0, throwing: 0, drop: 0, inVan: false, stride: 0, coyote: 0, hurt: 0, buffer: 0, load: 0, bang: 0, held: false, homer: 0, eager: 0, sprung: false, spare: null })
+const newHero = (x: number, hearts: number): Hero => ({ x, y: 0, vx: 0, vy: 0, face: 1, ground: true, crouch: false, aim: 0, hearts, safe: TUNING.safe, weapon: 'plato', ammo: Infinity, balls: TUNING.balls, wait: 0, ballWait: 0, recoil: 0, melee: 0, throwing: 0, drop: 0, inVan: false, stride: 0, coyote: 0, hurt: 0, buffer: 0, load: 0, bang: 0, held: false, homer: 0, eager: 0, quiet: 9, sprung: false, spare: null })
 const newVan = (x: number): Van => ({ x, y: 0, vx: 0, vy: 0, hp: TUNING.van.hp, ground: true, gone: false, face: 1, aim: 0, recoil: 0, hurt: 0, rejoin: 0 })
 /** What goes with you from one mission to the next when the whole night is played in a row. */
 export type Carry = Pick<Hero, 'hearts' | 'balls' | 'weapon' | 'ammo' | 'spare'> & { score: number }
@@ -100,9 +101,9 @@ export function createGame(seed = 1, level: Level = STREET, o: { most?: number; 
   let ids = 1; const most = o.most ?? TUNING.hearts, { score = 0, ...kit } = o.carry ?? {}
   return {
     level, phase: 'play', time: 0, since: 0, seed: seed % 2147483646 + 1, ids: 100, hero: { ...newHero(level.checkpoints[0], most), ...kit }, van: { ...newVan(level.van), gone: level.van < 0 }, foes: [], shots: [], pickups: [],
-    captives: level.captives.map(c => ({ ...c, away: Boolean(c.away), free: false, age: 0 })), crates: level.crates.map(c => ({ ...c, id: ids++, hp: c.kind === 'caja' ? 3 : c.kind === 'torno' ? 5 : 12, hurt: 0 })), boss: null,
+    captives: level.captives.map(c => ({ ...c, away: Boolean(c.away), free: false, age: 0 })), crates: level.crates.map(c => ({ ...c, id: ids++, hp: CRATE_HP[c.kind], hurt: 0 })), boss: null,
     view: 16, cam: 8, back: 0, score, danced: 0, rescued: 0, continues: 0, checkpoint: 0, spawned: level.spawns.map(() => false), ambush: null, ambushed: level.ambushes.map(() => false), fx: [], conga: 0, congaTime: 0, heat: 0, reinforced: false, sweeps: [], sweepWait: 1.5, lull: 0, said: '',
-    most, secrets: level.secrets.map(s => ({ x: s.x, y: s.y, vy: 0, shut: Boolean(s.shut), found: false })), tally: { homers: 0, drops: 0, top: 1, rode: false, vanLost: false, bossHits: 0 },
+    most, blame: '', secrets: level.secrets.map(s => ({ x: s.x, y: s.y, vy: 0, shut: Boolean(s.shut), found: false })), tally: { homers: 0, drops: 0, top: 1, rode: false, vanLost: false, bossHits: 0 },
   }
 }
 
@@ -162,9 +163,15 @@ function dance(g: Game, f: Foe) {
   g.fx.push({ type: 'dance', x: f.x, y: f.y + FOE[f.kind].height * .6, points, kind: f.kind })
   if (f.kind === 'dron' || f.kind === 'megafono' || f.kind === 'paloma' || f.kind === 'robot') { if (f.kind !== 'paloma') g.fx.push({ type: 'boom', x: f.x, y: f.y + .6, size: 1.3 }); g.foes.splice(g.foes.indexOf(f), 1) }
 }
+/** Playing «Con calma» keeps the first rules: nobody stops your shots and one wave ends before the next. */
+export const easy = (g: Game) => g.most > TUNING.hearts
+/** The inspector and the lifeguard cover themselves while they come at you: wait for the throw and bat it back, go round, or use something heavy. */
+const GUARDS = new Set<EnemyKind>(['revisor', 'socorrista'])
+export const guarding = (g: Game, f: Foe) => GUARDS.has(f.kind) && !easy(g) && !g.boss && (f.state === 'walk' && Math.abs(f.vx) > .1 || f.state === 'windup')
 function hitFoe(g: Game, f: Foe, damage: number, fromX: number, heavy: boolean, x: number, y: number) {
   // The president's folder stops whatever comes from the front, unless it is heavy.
   if (f.kind === 'presidente' && f.shield > 0 && !heavy && Math.sign(fromX - f.x) === f.face) { f.shield -= damage; f.hurt = .1; g.fx.push({ type: 'spark', x, y, block: true }); if (f.shield <= 0) g.fx.push({ type: 'say', x: f.x, y: f.y + 2, line: '¡El acta!' }); return }
+  if (!heavy && guarding(g, f) && Math.sign(fromX - f.x) === f.face) { f.hurt = .05; g.fx.push({ type: 'spark', x, y, block: true, guard: true }); return }
   f.hp -= damage; f.hurt = .12; g.fx.push({ type: 'spark', x, y }); if (f.hp <= 0) dance(g, f)
 }
 function breakCrate(g: Game, c: Crate, damage: number) {
@@ -189,7 +196,7 @@ function explode(g: Game, x: number, y: number, radius: number, damage: number) 
   for (const c of [...g.crates]) if (Math.hypot(c.x - x, c.y + .5 - y) < radius + .5) breakCrate(g, c, damage * 2)
   if (g.boss && Math.abs(g.boss.x - x) < BOSS_BOX.half + radius && y < bossBody(g, g.boss).y1 + radius && y > bossBody(g, g.boss).y0 - radius) hitBoss(g, damage, x, y)
 }
-export function hurt(g: Game) {
+export function hurt(g: Game, by = g.boss ? 'jefe' : '') {
   const h = g.hero, v = g.van
   if (h.safe > 0 || g.phase !== 'play' || g.boss?.move === 'fuera') return
   if (h.inVan) {
@@ -201,7 +208,7 @@ export function hurt(g: Game) {
   h.load = Math.max(0, h.load - 1); g.conga = 0; g.heat = Math.max(0, g.heat - 3)
   // It pushes you back, but never into a hole.
   if (!g.level.holes.some(([a, b]) => h.x > a - 3 && h.x < b + 3)) h.vx = -h.face * 9
-  h.hearts--; h.safe = TUNING.safe; h.hurt = .35; h.vy = 5; h.ground = false; g.fx.push({ type: 'hurt', x: h.x, y: h.y + 1 })
+  g.blame = by; h.hearts--; h.safe = TUNING.safe; h.hurt = .35; h.vy = 5; h.ground = false; g.fx.push({ type: 'hurt', x: h.x, y: h.y + 1 })
   if (h.hearts <= 0) { g.phase = 'dead'; g.since = 0; g.fx.push({ type: 'dead', x: h.x, y: h.y }) }
 }
 function leaveVan(g: Game) { const h = g.hero, v = g.van; h.inVan = false; h.x = v.x; h.y = v.y + TUNING.van.height; h.vy = 9; h.ground = false; v.vx = 0; v.rejoin = .8; g.fx.push({ type: 'vanout', x: h.x, y: h.y }) }
@@ -218,6 +225,8 @@ export function carryOn(g: Game, whole = false) {
   // Whatever stood past the checkpoint comes back; a boss keeps two thirds of the damage taken.
   g.level.spawns.forEach((s, i) => { if (s.x > x) g.spawned[i] = false }); g.level.ambushes.forEach((a, i) => { if (a.x > x) g.ambushed[i] = false })
   if (g.boss) { const hp = Math.min(g.boss.max, g.boss.hp + (g.boss.max - g.boss.hp) / 3); g.boss = null; g.bossHp = hp }
+  // So do the crates with something inside: nobody faces an ambush twice with empty hands.
+  for (const c of g.level.crates) if (c.gift && c.x > x && !g.crates.some(o => o.x === c.x && o.y === c.y)) g.crates.push({ ...c, id: g.ids++, hp: CRATE_HP[c.kind], hurt: 0 })
   g.conga = 0; g.heat = 0; g.reinforced = false; g.sweeps = []; g.sweepWait = 2
   if (g.level.van < 0 || x >= g.level.vanEnd) g.van.gone = true
   else if (!g.van.gone || x < g.level.van) g.van = x > g.level.van + 1 && !g.van.gone ? { ...g.van, x: x + 1, y: 0, vx: 0, vy: 0 } : newVan(g.level.van)
@@ -253,14 +262,16 @@ function moveHero(g: Game, input: Input) {
   if (h.ground && !was && h.coyote < -.12) g.fx.push({ type: 'land', x: h.x, y: h.y })
   // Rubbish containers are walls you can climb on.
   for (const c of g.crates) if (near(h.x, c.x, .85) && h.y < c.y + 1.1 && h.y > c.y - 1) { if (h.vy <= 0 && h.y > c.y + .75) { h.y = c.y + 1.1; h.vy = 0; h.ground = true } else h.x = c.x + Math.sign(h.x - c.x || -1) * .85 }
-  if (h.y < -3) { h.x = (g.level.holes.find(([a, b]) => h.x > a - 1 && h.x < b + 1)?.[0] ?? h.x) - 1.8; h.y = 0; h.safe = 0; hurt(g); h.vx = 0; h.vy = 0 }
+  if (h.y < -3) { h.x = (g.level.holes.find(([a, b]) => h.x > a - 1 && h.x < b + 1)?.[0] ?? h.x) - 1.8; h.y = 0; h.safe = 0; hurt(g, 'hoyo'); h.vx = 0; h.vy = 0 }
   const v = g.van
   v.rejoin -= STEP
   if (!v.gone && v.rejoin <= 0 && h.vy < 0 && near(h.x, v.x, 1.4) && h.y < v.y + 2.3 && h.y > v.y + .3) { h.inVan = true; g.tally.rode = true; v.face = 1; g.fx.push({ type: 'vanin', x: v.x, y: v.y + 1.5 }); return }
   h.wait -= STEP; h.ballWait -= STEP
   h.homer -= STEP
   // A fresh press waits a moment for what is about to arrive, so swinging a bit early still counts.
-  h.eager = input.firePressed || input.fire && !h.held ? .12 : h.eager - STEP
+  // Hammering the button is shooting: only a press after a breath counts as a swing.
+  h.quiet += STEP; if (input.firePressed || input.fire && !h.held) { if (h.quiet >= .3 || easy(g)) h.eager = .12; h.quiet = 0 } else h.eager -= STEP
+  if (input.swap && h.spare) { const now = { weapon: h.weapon, ammo: h.ammo }; h.weapon = h.spare.weapon; h.ammo = h.spare.ammo; h.spare = now; g.fx.push({ type: 'swap', x: h.x, y: h.y + 1.9 }) }
   if (h.eager > 0 && bat(g)) { h.wait = .26; h.eager = 0 }
   else if ((input.fire || input.firePressed) && h.wait <= 0) fire(g)
   h.held = input.fire
@@ -347,7 +358,7 @@ function moveFoe(g: Game, f: Foe) {
   // A pigeon circles overhead, then swoops through where you stood and climbs back.
   if (f.kind === 'paloma') {
     if (f.state === 'lunge') {
-      const k = 1 - f.act / 1.15; f.x += f.vx * STEP; f.y = 4.4 - Math.sin(Math.min(1, Math.max(0, k)) * Math.PI) * (4.4 - Math.max(.75, f.shield)); if (near(f.x, t.x, .3 + t.half) && f.y < t.y + t.height && f.y + .4 > t.y) hurt(g)
+      const k = 1 - f.act / 1.15; f.x += f.vx * STEP; f.y = 4.4 - Math.sin(Math.min(1, Math.max(0, k)) * Math.PI) * (4.4 - Math.max(.75, f.shield)); if (near(f.x, t.x, .3 + t.half) && f.y < t.y + t.height && f.y + .4 > t.y) hurt(g, f.kind)
       if (f.act <= 0) { f.state = 'walk'; f.wait = 1.4 + random(g); f.shield = 0 }
     } else if (f.state === 'windup') { f.vx *= .85; f.y += (4.75 - f.y) * .12; if (f.act <= 0) { f.state = 'lunge'; f.act = 1.15; f.vx = clamp(dx * 2 / 1.15, -8.5, 8.5); f.shield = t.y + .8 } }
     else { f.face = side; f.vx += clamp(clamp(t.x + (f.id % 2 ? 3 : -3), g.cam - g.view / 2 + 1, g.cam + g.view / 2 - 1) - f.x, -3, 3) * STEP * 4; f.vx *= .97; f.x += f.vx * STEP; f.y += (4.4 + Math.sin(f.age * 3) * .25 - f.y) * .06; if (f.wait <= 0 && far < 5 && near(f.x, g.cam, g.view / 2 - .4)) { f.state = 'windup'; f.act = .42; g.fx.push({ type: 'windup', kind: f.kind, x: f.x, y: f.y + .7 }) } }
@@ -360,7 +371,7 @@ function moveFoe(g: Game, f: Foe) {
       const out = (f.x - g.cam) * f.face > g.view / 2 + .8 || g.ambush && (f.x - (f.face > 0 ? g.level.ambushes[g.ambush.index].to : g.level.ambushes[g.ambush.index].from)) * f.face > .4
       if (out) { f.face = side; f.state = 'windup'; f.act = .55; f.vx = 0; g.fx.push({ type: 'windup', kind: f.kind, x: clamp(f.x, g.cam - g.view / 2 + .6, g.cam + g.view / 2 - .6), y: f.y + 1.9 }) }
       else { f.vx = f.face * 6.6; if (f.ground && (hole(g, f.x + f.face * .7) || g.crates.some(c => near(c.x, f.x + f.face * .9, .8) && f.y < c.y + .9))) { f.vy = 11.5; f.ground = false } }
-      if (near(t.x, f.x, .35 + t.half) && near(f.y, t.y, 1.2)) hurt(g)
+      if (near(t.x, f.x, .35 + t.half) && near(f.y, t.y, 1.2)) hurt(g, f.kind)
     }
     f.x += f.vx * STEP; f.stride += Math.abs(f.vx) * STEP; fall(g, f); return
   }
@@ -380,7 +391,7 @@ function moveFoe(g: Game, f: Foe) {
   }
   // The robot hoover is lower than any level shot: crouch, or meet it with the bat.
   if (f.kind === 'robot') {
-    if (f.state === 'lunge') { f.vx = f.face * 9.4; if (hole(g, f.x + f.face * .6)) f.vx = 0; if (near(t.x, f.x, .4 + t.half) && near(f.y, t.y, .5)) hurt(g); if (f.act <= 0) { f.state = 'recover'; f.act = .8 } }
+    if (f.state === 'lunge') { f.vx = f.face * 9.4; if (hole(g, f.x + f.face * .6)) f.vx = 0; if (near(t.x, f.x, .4 + t.half) && near(f.y, t.y, .5)) hurt(g, f.kind); if (f.act <= 0) { f.state = 'recover'; f.act = .8 } }
     else if (f.state === 'windup') { f.vx = 0; if (f.act <= 0) { f.state = 'lunge'; f.act = .62 } }
     else if (f.state === 'recover') { f.vx = 0; if (f.act <= 0) { f.state = 'walk'; f.wait = .5 } }
     else { f.face = side; f.vx = hole(g, f.x + side * .7) || far < 2 ? 0 : side * 2.6; if (f.wait <= 0 && far < 4.4 && near(f.y, t.y, 1.4) && near(f.x, g.cam, g.view / 2 - .3)) { f.state = 'windup'; f.act = .5; g.fx.push({ type: 'windup', kind: f.kind, x: f.x, y: f.y + .7 }) } }
@@ -391,21 +402,21 @@ function moveFoe(g: Game, f: Foe) {
   // A broom charge goes straight on: step back or jump and its owner is left with their back to you.
   if (f.state === 'lunge') {
     f.vx = f.act > 0 ? f.face * 8.5 : 0; if (hole(g, f.x + f.face * .5)) f.vx = 0
-    if (near(t.x, f.x, .75 + (g.hero.inVan ? 1.2 : 0)) && near(f.y, t.y, 1.2)) hurt(g)
+    if (near(t.x, f.x, .75 + (g.hero.inVan ? 1.2 : 0)) && near(f.y, t.y, 1.2)) hurt(g, f.kind)
     if (f.act <= 0) { f.state = 'recover'; f.act = .75; f.wait = .5 } f.x += f.vx * STEP; f.stride += Math.abs(f.vx) * STEP; fall(g, f); return
   }
   const edge = (x: number) => hole(g, x) || (f.y > .1 && floorAt(g, x, f.y) < f.y - .1)
   if (f.state === 'windup' || f.state === 'recover') {
     f.vx = 0
     if (f.act <= 0 && f.state === 'windup') {
-      f.state = 'recover'; f.act = .4
+      f.state = 'recover'; f.act = GUARDS.has(f.kind) ? 1.05 : .4
       if (f.kind === 'escoba' || f.kind === 'paraguas') { f.state = 'lunge'; f.act = .36 }
       // A bunch of keys on a chain: it goes out at head height and comes back. Duck twice, or bat it once.
       else if (f.kind === 'portero') { f.wait = 2.3; addShot(g, { kind: 'llaves', mine: false, x: f.x + f.face * .5, y: f.y + 1.25, vx: f.face * 9.6, vy: 0, ax: -f.face * 8, size: .26, life: 2.5 }); g.fx.push({ type: 'throw', kind: 'llaves', x: f.x, y: f.y + 1.3 }) }
       // Registered post: a paper plane that turns after you until you shoot it, bat it or swallow it.
       else if (f.kind === 'abogada') { f.wait = 2.2; addShot(g, { kind: 'burofax', mine: false, x: f.x + f.face * .5, y: f.y + 1.5, vx: f.face * 4.6, vy: 1.6, size: .24, life: 3.4 }); g.fx.push({ type: 'throw', kind: 'burofax', x: f.x, y: f.y + 1.5 }) }
       else if (f.kind === 'socorrista') { f.wait = 1.9; addShot(g, { kind: 'flotador', mine: false, x: f.x + f.face * .6, y: f.y + .9, vx: f.face * 6.4, vy: 0, g: 16, size: .34, life: 2.6 }); g.fx.push({ type: 'throw', kind: 'flotador', x: f.x, y: f.y + .9 }) }
-      else if (f.kind === 'presidente') { f.wait = 1.3; f.x += f.face * .25; if ((t.x - f.x) * f.face > -.4 && far < 1.35 + (g.hero.inVan ? 1.2 : 0) && near(f.y, t.y, 1.2)) hurt(g) }
+      else if (f.kind === 'presidente') { f.wait = 1.3; f.x += f.face * .25; if ((t.x - f.x) * f.face > -.4 && far < 1.35 + (g.hero.inVan ? 1.2 : 0) && near(f.y, t.y, 1.2)) hurt(g, f.kind) }
       // The drill shakes the floor both ways: only a jump, or being higher up, saves you.
       else if (f.kind === 'obrero') { f.wait = 1.9; for (const d of [-1, 1]) addShot(g, { kind: 'temblor', mine: false, x: f.x + d * .7, y: f.y + .22, vx: d * 6.2, vy: 0, size: .3, life: 1.5 }); g.fx.push({ type: 'quake', x: f.x, y: f.y }) }
       // Three tickets in a fan: duck, or turn round and let the loudspeaker eat them.
@@ -493,7 +504,7 @@ function moveShots(g: Game) {
       for (const f of [...g.foes]) {
         const F = FOE[f.kind]
         if (f.state === 'dance' || s.hit.includes(f.id) || !near(s.x, f.x, F.half + s.size) || s.y + s.size < f.y || s.y - s.size > f.y + F.height) continue
-        s.hit.push(f.id); used = true; if (!blast) hitFoe(g, f, s.damage, s.x - s.vx * .1, heavy, s.x, s.y); if (!s.pierce) break
+        s.hit.push(f.id); used = true; if (!blast) { hitFoe(g, f, s.damage, s.x - s.vx * .1, heavy, s.x, s.y); if (s.kind === 'humo') f.slow = .5; else if (s.kind === 'confeti' && !FLIES.has(f.kind) && !hole(g, f.x + Math.sign(s.vx) * .5)) f.x += Math.sign(s.vx) * .14 } if (!s.pierce) break
       }
       if (!used || s.pierce) for (const c of [...g.crates]) if (!s.hit.includes(-c.id) && near(s.x, c.x, .6 + s.size) && s.y > c.y - .1 && s.y < c.y + 1.4) { s.hit.push(-c.id); used = true; g.fx.push({ type: 'spark', x: s.x, y: s.y }); breakCrate(g, c, s.damage); break }
       const b = g.boss; if (b && (!used || s.pierce) && !s.hit.includes(-999) && s.x > b.x - BOSS_BOX.half && s.x < b.x + BOSS_BOX.half && s.y - s.size < bossBody(g, b).y1 && s.y + s.size > bossBody(g, b).y0 && b.move !== 'fuera') { s.hit.push(-999); used = true; if (!blast) hitBoss(g, s.damage, s.x, s.y) }
@@ -501,14 +512,14 @@ function moveShots(g: Game) {
       if (s.kind === 'bajo' && s.y <= .15 && !hole(g, s.x)) used = true
       if (s.kind === 'bola' && (used || s.life <= 0)) { explode(g, s.x, s.y, 2.1, s.damage); s.life = 0 } else if (s.kind === 'bajo' && (used || s.life <= 0)) { explode(g, s.x, s.y, 1.15, s.damage); s.life = 0 } else if (s.kind === 'cohete' && (used || s.life <= 0 || s.y <= floor + .1)) { explode(g, s.x, s.y, 1.25, s.damage); s.life = 0 } else if (used && !s.pierce) s.life = 0
     } else {
-      if (near(s.x, t.x, t.half + s.size * .7) && s.y + s.size * .7 > t.y && s.y - s.size * .7 < t.y + t.height) { if (SWALLOWED.has(s.kind) && !g.hero.inVan && g.phase === 'play' && Math.abs(s.vx) > .3 && Math.sign(s.vx) === g.hero.face) absorb(g, s.x, s.y); else hurt(g); s.life = 0; g.fx.push({ type: 'spark', x: s.x, y: s.y }) }
+      if (near(s.x, t.x, t.half + s.size * .7) && s.y + s.size * .7 > t.y && s.y - s.size * .7 < t.y + t.height) { if (SWALLOWED.has(s.kind) && !g.hero.inVan && g.phase === 'play' && Math.abs(s.vx) > .3 && Math.sign(s.vx) === g.hero.face) absorb(g, s.x, s.y); else hurt(g, s.kind); s.life = 0; g.fx.push({ type: 'spark', x: s.x, y: s.y }) }
       else if (s.kind === 'flotador' && s.y <= floor + s.size && floor > -9) { s.y = floor + s.size; s.vy = 0 }
       else if (s.kind === 'temblor') { if (floorAt(g, s.x, s.y) < s.y - .5) s.life = 0 }
       else if (s.y <= floor + .1) { s.life = 0; if (s.kind !== 'multa') g.fx.push({ type: 'spark', x: s.x, y: floor + .15 }) }
     }
   }
-  // Slippers and pots can be shot down.
-  for (const s of g.shots) if (!s.mine && s.life > 0 && s.kind !== 'chist' && s.kind !== 'cubo' && s.kind !== 'temblor' && s.kind !== 'roca' && s.kind !== 'sello') { const m = g.shots.find(o => o.mine && o.life > 0 && o.kind !== 'bola' && Math.hypot(o.x - s.x, o.y - s.y) < o.size + s.size + .08); if (m) { s.life = 0; if (!m.pierce) m.life = 0; g.score += 10; g.fx.push({ type: 'spark', x: s.x, y: s.y }) } }
+  // Slippers and pots can be shot down, but not with records nor tapes: those are batted, dodged or swallowed.
+  for (const s of g.shots) if (!s.mine && s.life > 0 && s.kind !== 'chist' && s.kind !== 'cubo' && s.kind !== 'temblor' && s.kind !== 'roca' && s.kind !== 'sello') { const m = g.shots.find(o => o.mine && o.life > 0 && o.kind !== 'bola' && (easy(g) || s.kind === 'burofax' || o.kind !== 'plato' && o.kind !== 'casete') && Math.hypot(o.x - s.x, o.y - s.y) < o.size + s.size + .08); if (m) { s.life = 0; if (!m.pierce) m.life = 0; g.score += 10; g.fx.push({ type: 'spark', x: s.x, y: s.y }) } }
   g.shots = g.shots.filter(s => s.life > 0 && s.y > -4)
 }
 
@@ -550,7 +561,7 @@ function moveSweeps(g: Game) {
   for (const s of g.sweeps) {
     const S = SWEEP[s.kind]; if (s.wait > 0) { s.wait -= STEP; s.x = g.cam + w + S.half + .3; continue }
     s.x -= S.speed * STEP; const b = heroBox(h)
-    if (near(s.x, h.x, S.half + b.half * .7) && h.y < S.y1 - .1 && h.y + b.height > S.y0) hurt(g)
+    if (near(s.x, h.x, S.half + b.half * .7) && h.y < S.y1 - .1 && h.y + b.height > S.y0) hurt(g, s.kind)
     if (RUNS_OVER.has(s.kind)) { for (const f of [...g.foes]) if (f.state !== 'dance' && near(f.x, s.x, S.half + .2) && f.y < 1.2) hitFoe(g, f, 9, s.x, true, f.x, f.y + .8); for (const c of [...g.crates]) if (near(c.x, s.x, S.half + .4) && c.y < 1) breakCrate(g, c, 99) }
   }
   g.sweeps = g.sweeps.filter(s => s.wait > 0 || s.x > g.cam - w - 3)
@@ -568,22 +579,23 @@ export function step(g: Game, input: Input) {
   const lo = Math.max(g.back, lock?.from ?? 0) + margin, hi = (lock?.to ?? L.length) - margin, body = h.inVan ? g.van : h
   if (body.x < lo) body.x = lo; if (body.x > hi) body.x = hi
   if (h.inVan) h.x = g.van.x
-  const w = g.view / 2, follow = g.boss ? h.x * .45 + (g.boss.x - 1) * .55 : h.x + h.face * g.view * .18, goal = clamp(clamp(follow, h.x - w + 1.2, h.x + w - 1.2), (lock?.from ?? g.back) + w, Math.max((lock?.from ?? g.back) + w, (lock?.to ?? L.length) - w)); g.cam += (goal - g.cam) * .07
+  const w = g.view / 2, follow = g.boss ? h.x * .45 + (g.boss.x - 1) * .55 : h.x + h.face * g.view * .18, slack = g.ambush && !g.boss ? w * .5 : 0, goal = clamp(clamp(follow, h.x - w + 1.2, h.x + w - 1.2), (lock?.from ?? g.back) + w - slack, Math.max((lock?.from ?? g.back) + w, (lock?.to ?? L.length) - w) + slack); g.cam += (goal - g.cam) * .07
   g.back = Math.max(g.back, g.cam - w - 7)
 
   g.foes = g.foes.filter(f => f.state !== 'dance' || !(f.vy < 0 && f.y < 1))
   if (g.phase === 'play') {
     if (g.congaTime > 0) { g.congaTime -= STEP; if (g.congaTime <= 0) g.conga = 0 } g.heat = Math.max(0, g.heat - STEP * .3)
     for (const b of L.buckets) if (!g.boss && near(b.x, g.cam, w)) { const t = (g.time + b.phase) % 2.6; if (t < STEP) g.fx.push({ type: 'drip', x: b.x, y: 4.4 }); else if (t >= .87 && t - STEP < .87) { addShot(g, { kind: 'cubo', mine: false, x: b.x, y: 4.6, vx: 0, vy: -3, g: 16, size: .42 }); g.fx.push({ type: 'throw', kind: 'cubo', x: b.x, y: 4.6 }) } }
-    for (const v of L.vents) if (near(v.x, g.cam, w + 1)) { const t = (g.time + v.phase) % VENT.every; if (t < STEP) g.fx.push({ type: 'steam', x: v.x, y: 0 }); if (blowing(g, v) && near(h.x, v.x, .4 + .32) && h.y < 2.3) hurt(g) }
-    for (const v of L.gates ?? []) if (near(v.x, g.cam, w + 1)) { if ((g.time + v.phase) % GATE.every < STEP) g.fx.push({ type: 'gate', x: v.x, y: 2.6 }); if (barrier(g, v) > .6 && near(h.x, v.x, .4) && h.y < GATE.y1 && h.y + heroBox(h).height > GATE.y0) hurt(g) }
+    for (const v of L.vents) if (near(v.x, g.cam, w + 1)) { const t = (g.time + v.phase) % VENT.every; if (t < STEP) g.fx.push({ type: 'steam', x: v.x, y: 0 }); if (blowing(g, v) && near(h.x, v.x, .4 + .32) && h.y < 2.3) hurt(g, 'vapor') }
+    for (const v of L.gates ?? []) if (near(v.x, g.cam, w + 1)) { if ((g.time + v.phase) % GATE.every < STEP) g.fx.push({ type: 'gate', x: v.x, y: 2.6 }); if (barrier(g, v) > .6 && near(h.x, v.x, .4) && h.y < GATE.y1 && h.y + heroBox(h).height > GATE.y0) hurt(g, 'barra') }
     if (dark(g) > 0 && g.time % DARK.every - DARK.from < STEP) g.fx.push({ type: 'dark', x: h.x, y: h.y + 2.4 })
     moveSweeps(g); moveSecrets(g)
     { const w = windAt(g); if (w && !g.boss && w.t < STEP) g.fx.push({ type: 'wind', x: h.x, y: h.y + 2.4 }) }
     // Waits for the edge of the screen so nobody pops into view.
     L.spawns.forEach((s, i) => { if (!g.spawned[i] && s.x < g.cam + w + 1.2 && h.x > (s.door ? s.x - 3.6 : s.at - w)) { g.spawned[i] = true; const f = spawnFoe(g, s.kind, s.x, s.y); if (s.door) { f.state = 'recover'; f.act = .8; g.fx.push({ type: 'open', x: s.x, y: 1.2 }) } } })
     L.ambushes.forEach((a, i) => { if (!g.ambushed[i] && !g.ambush && h.x > a.x && h.x < a.to) { g.ambushed[i] = true; g.lull = 0; g.ambush = { index: i, wave: -1 }; g.fx.push({ type: 'warning', x: h.x, y: 3 }) } })
-    if (g.ambush && !g.foes.some(f => f.ambush && f.state !== 'dance')) {
+    // The next wave does not wait for the last straggler.
+    if (g.ambush && g.foes.filter(f => f.ambush && f.state !== 'dance').length <= (easy(g) || g.ambush.wave < 0 || g.ambush.wave >= L.ambushes[g.ambush.index].waves.length - 1 ? 0 : 1)) {
       const a = L.ambushes[g.ambush.index]; g.ambush.wave++
       if (g.ambush.wave >= a.waves.length) { g.ambush = null; g.fx.push({ type: 'go', x: h.x, y: 3 }) }
       else a.waves[g.ambush.wave].forEach((e, i) => spawnFoe(g, e.kind, landing(g, e.side > 0 ? Math.max(a.to + .5, sky(e) ? 0 : g.cam + w + .8) + i * 1.8 : Math.min(a.from - .5, sky(e) ? 999 : g.cam - w - .8) - i * 1.8, e.side > 0 ? a.to : a.from), e.y, true))
@@ -597,7 +609,8 @@ export function step(g: Game, input: Input) {
     g.pickups = g.pickups.filter(p => p.age >= 0)
   }
   for (const c of g.crates) c.hurt -= STEP
-  for (const f of [...g.foes]) moveFoe(g, f)
+  // Whoever is in the smoke lives at half speed.
+  for (const f of [...g.foes]) { if ((f.slow ?? 0) > 0 && f.state !== 'dance') { f.slow! -= STEP; if (Math.round(g.time / STEP) % 2) continue } moveFoe(g, f) }
   if (g.boss) moveBoss(g, g.boss)
   moveShots(g)
   g.foes = g.foes.filter(f => f.y > -4 && f.x > g.cam - w - (f.state === 'dance' ? 2 : 12))

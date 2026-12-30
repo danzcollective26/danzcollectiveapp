@@ -135,6 +135,7 @@ export function createAudio(on: boolean) {
         case 'dead': ended = 'dead'; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1, t, .02); tone('sawtooth', key(-5), key(-5) / 9, t, .75, .4); tone('square', key(0), key(0) / 9, t, .7, .16); noise('lowpass', 900, t, .5, .3); break
         case 'win': { const at = beatAfter(t, .02); [-5, -3, -1, 0, -1, 0, 3].forEach((m, i) => { const f = key(m), w = at + i * S16 * 1; note('square', f, w, i > 5 ? .5 : .07, i > 5 ? .5 : .06, .14, out); note('triangle', f / 2, w, i > 5 ? .5 : .07, i > 5 ? .5 : .06, .28, out) }); thump(at + S16 * 6, 180, 50, .03, .1, .4, 1); break }
         case 'go': case 'checkpoint': [76, 83].forEach((m, i) => tone('square', hz(m), hz(m), t + i * .09, .14, .14)); break
+        case 'swap': tone('triangle', 420, 760, t, .07, .16); break
         case 'empty': tone('square', 180, 150, t, .08, .14); break
       }
     },

@@ -12,7 +12,11 @@
 .bafle-life i.is-on{opacity:1;background:radial-gradient(circle,#101016 0 12%,#c8323c 13% 42%,#101016 43%)}
 .bafle-life .is-van i{width:13px;height:9px;border-radius:2px}.bafle-life .is-van i.is-on{background:#ffc98a}
 .bafle-arms small{font-size:13px;color:#ffffffc7;white-space:nowrap}.bafle-arms{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:19px;color:#ff9a3c}.bafle-arms em{font-style:normal;color:#fff;font-size:23px}
-.bafle-load{display:flex;gap:4px;align-self:center}.bafle-load i{width:11px;height:19px;border:1px solid #ffffffb0;border-radius:2px;background:#101016;opacity:.55}.bafle-load i.is-on{opacity:1;background:#ffb03c}.bafle-load.is-full i{background:#fff3d8}
+.bafle-swap{min-height:44px;margin:-10px 0;padding:0 10px;border:1px solid #ffffff80;border-radius:4px;background:#101016a6;color:#ffffffe6;font-size:15px;white-space:nowrap}
+/* Noise swallowed: four arcs round the ball, where the thumb is about to go. */
+.bafle-buttons .is-ball:not(.is-full)::before{content:'';position:absolute;inset:-7px;border-radius:50%;pointer-events:none;background:conic-gradient(#ffb03c calc(var(--load)*25%),#ffffff2e 0);-webkit-mask:conic-gradient(#000 0 21%,#0000 0 25%,#000 0 46%,#0000 0 50%,#000 0 71%,#0000 0 75%,#000 0 96%,#0000 0),radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));-webkit-mask-composite:source-in;mask-composite:intersect}
+.bafle-beyond{position:absolute;top:44%;font-style:normal;font-size:28px;line-height:1;color:#ffe14a;-webkit-text-stroke:5px #101016;paint-order:stroke fill;pointer-events:none;animation:bafle-in .2s ease-out both}.bafle-beyond.is-left{left:6px}.bafle-beyond.is-right{right:6px}
+.bafle-toggles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bafle-over .bafle-toggles button{font-size:15px;padding:4px}.bafle-over .bafle-blame{color:#ffc98a}
 .bafle-score em{display:block;margin-top:5px;font-style:normal;font-size:20px;color:#ffc98a;animation:bafle-in .2s ease-out both}
 .bafle-score{text-align:right;line-height:1}.bafle-score b{display:block;font-size:27px;font-weight:400;font-variant-numeric:tabular-nums}.bafle-score small{font-size:13px;opacity:.95}
 .bafle-boss{position:absolute;z-index:1;padding:4px 10px 8px;border-radius:4px;background:#0c0c14b8;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,76%);text-align:center;font-size:16px;text-shadow:0 2px 0 #101016}

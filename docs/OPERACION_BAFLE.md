@@ -182,3 +182,18 @@ El propietario pidió un comité de expertos y eligió en tarjeta «Todo, empeza
 - FURGO ENTERA pide haberse montado: antes se regalaba. La medición añade `tirones`, el tanto por ciento de imágenes que llegan tarde.
 
 Mirado en capturas de las cuatro misiones con tarjeta gráfica emulada. **Sin comprobar en un móvil real**: fluidez y nitidez con estas luces.
+
+## Comité de expertos, tanda 2: cómo se juega (30/12)
+
+En rama, sin publicar. «Con calma» conserva las reglas de antes.
+
+- **En guardia**: el revisor y el socorrista paran lo ligero por delante mientras se acercan o avisan (`guarding` en `engine.ts`). Entran lo pesado, el bate, la espalda y el segundo que quedan abiertos tras tirar.
+- **Platos y casetes ya no borran lo que te tiran**: hay que batearlo, esquivarlo o tragárselo. El burofax sí, porque persigue. Aporrear FUEGO no batea: hace falta soltar 0,3 s antes.
+- **Más presión**: la siguiente oleada sale cuando queda uno; emboscadas de tres a cinco; la cámara se asoma más allá del cierre y una flecha dice de qué lado vienen.
+- **Jefes más cortos**: 130, 180, 260 y 210 de energía (antes 145, 255, 330 y 260).
+- **Armas**: bumerán 3,2; el humo llega más lejos y frena a la mitad; el confeti empuja. El arma guardada se cambia tocando su nombre o con E.
+- **Al repetir ronda** vuelven las cajas con premio, y el panel dice qué te dio y qué hacer.
+- **Pantalla**: la carga del bafle rodea a BOLA; vibración, zurdos, menos movimiento y empezar de nuevo en la pausa.
+- Garaje: un chorro de vapor y una mancha de aceite menos.
+
+Las misiones se terminan con el jugador simulado de las pruebas. **La dificultad con personas está sin comprobar.**

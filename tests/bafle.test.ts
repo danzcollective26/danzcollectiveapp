@@ -15,7 +15,7 @@ const empty = () => { const g = createGame(7); g.spawned.fill(true); g.crates = 
 /** A clumsy but honest player: walks right, shoots, jumps holes, walls and low attacks. */
 function bot(g: Game): Input {
   const h = g.hero, i: Input = { ...NO_INPUT, x: 1, fire: true }, me = h.inVan ? g.van : h
-  const close = g.foes.filter(f => f.state !== 'dance' && Math.abs(f.x - h.x) < 9).sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]
+  const close = g.foes.filter(f => f.state !== 'dance' && Math.abs(f.x - h.x) < 9 && !(f.kind === 'revisor' && f.y > h.y + 3 && !f.ambush)).sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]
   const jump = () => { i.jump = true; i.jumpPressed = me.ground }
   if (close && close.y > h.y - 1) { const d = close.x - h.x; i.x = Math.abs(d) > 4 ? Math.sign(d) : h.face !== Math.sign(d) ? Math.sign(d) * .5 : 0; if (close.y > h.y + 1.4) { i.up = true; i.x = Math.abs(d) < .35 ? 0 : Math.sign(d) * (Math.abs(d) < 1 ? .3 : 1) } if (close.kind === 'presidente') i.ball = true }
   if (g.level.holes.some(([a, b]) => h.x > a - .9 && h.x < b)) { i.x = 1; jump() }
@@ -306,4 +306,20 @@ test('contar partidas: sin nombre ni nada que siga a la persona, y callado donde
   assert.equal(a.event, 'bafle_cae'); assert.notEqual(a.distinct_id, b.distinct_id)
   assert.deepEqual([a.properties.mision, a.properties.punto, a.properties.fps, a.properties.entorno, a.properties.$process_person_profile, a.properties.$geoip_disable], ['calle', '40 %', 50, 'production', false, true])
   assert.deepEqual(Object.keys(b.properties).sort(), ['$geoip_disable', '$ip', '$process_person_profile', 'como', 'entorno', 'mision', 'modo', 'punto', 'puntos', 'segundos', 'vidas'])
+})
+
+test('the inspector covers himself while he comes at you: from behind, heavy or after the throw it does get in', () => {
+  const met = (state: 'windup' | 'recover', face: 1 | -1, weapon: 'plato' | 'graves' = 'plato', most?: number) => { const g = at(METRO, 6); g.most = most ?? g.most; g.hero.weapon = weapon; g.hero.ammo = 50; const f = spawnFoe(g, 'revisor', 11); let least = f.hp
+    for (let i = 0; i < 40; i++) { if (f.state !== 'dance') { f.state = state; f.act = 9; f.wait = 9; f.face = face; f.vx = face * 2; f.x = weapon === 'graves' ? 9 : 11 } const before = f.hp; step(g, { ...NO_INPUT, fire: true }); least = Math.min(least, f.hp, before) } return least }
+  assert.equal(met('windup', -1), 2); assert.ok(met('recover', -1) < 2); assert.ok(met('windup', -1, 'graves') < 2); assert.ok(met('windup', -1, 'plato', 5) < 2)
+})
+test('records and tapes do not clear what they throw, and hammering fire is not a swing', () => {
+  const left = (weapon: 'plato' | 'laser') => { const g = empty(); g.hero.weapon = weapon; g.hero.ammo = 50; g.hero.safe = 99; addShot(g, { kind: 'zapatilla', mine: false, x: g.hero.x + 6, y: 1.2, vx: -3, vy: 0, size: .24, life: 4 }); run(g, .5, { fire: true }); return g.shots.some(s => !s.mine) }
+  assert.equal(left('plato'), true); assert.equal(left('laser'), false)
+  const swings = (every: number) => { const g = empty(); g.hero.safe = 99; for (let i = 0; i < 60; i++) { if (i === 40) addShot(g, { kind: 'zapatilla', mine: false, x: g.hero.x + 1.5, y: 1.2, vx: -1, vy: 0, size: .24, life: 4 }); step(g, { ...NO_INPUT, firePressed: i % every === 0 }) } return g.tally.homers }
+  assert.equal(swings(6), 0); assert.equal(swings(42), 1)
+})
+test('the weapon in reserve comes to hand and goes back, and broken crates return after a continue', () => {
+  const g = empty(); g.hero.weapon = 'laser'; g.hero.ammo = 9; g.hero.spare = { weapon: 'humo', ammo: 5 }; step(g, { ...NO_INPUT, swap: true }); assert.deepEqual([g.hero.weapon, g.hero.ammo, g.hero.spare?.weapon, g.hero.spare?.ammo], ['humo', 5, 'laser', 9])
+  const c = createGame(1, STREET); c.checkpoint = 0; c.crates = []; c.phase = 'dead'; carryOn(c); assert.equal(c.crates.length, STREET.crates.filter(k => k.gift).length)
 })
