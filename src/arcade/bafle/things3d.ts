@@ -167,3 +167,11 @@ export const nookGeometry = () => thing(s => { s.box('#6b4a30', 104, 118, 46, 0,
 export const barGeometry = () => thing(s => { for (const x of [-62, 62]) s.box('#8a8f9a', 5, 700, 5, x, 460, 0, 0); s.box('#f0b52c', 170, 112, 44, 0, 56, 0, 6); for (let i = 0; i < 6; i++) s.box('#17151d', 15, 20, 46, -70 + i * 28, 12, 0, 0, 0, 0, -.5); s.box('#d8202c', 172, 8, 46, 0, 2, 0, 2) })
 /** Three carriages of the train that goes the other way. */
 export const passingGeometry = () => thing(s => { for (let c = 0; c < 3; c++) { const x = c * 1040 - 1040; s.box('#2f7fc0', 1010, 300, 60, x, 190, 0, 22).box('#f4ead0', 1012, 26, 62, x, 116, 0, 3).box('#2a2c38', 980, 40, 56, x, 26, 0, 3); for (let i = 0; i < 7; i++) s.box('#ffe9b0', 104, 100, 8, x - 426 + i * 142, 226, 29, 8).box('#3a4a66', 34, 60, 8, x - 440 + i * 142, 206, 32, 8).ball('#3a4a66', 17, x - 440 + i * 142, 250, 30, 1, 1, .3) } })
+
+/** What a boss is left with after a third of the beating: a torn hole with its bent plate and loose wires. `c` is the paint of the machine. */
+export const woundGeometry = (c: string) => thing(s => {
+  s.box('#17131a', 84, 58, 6, 0, 0, 0, 3).box('#17131a', 50, 82, 6, 6, 2, 0, 3, 0, 0, .5).box('#17131a', 66, 46, 6, -8, 6, 0, 3, 0, 0, -.7).box('#4a4452', 40, 7, 8, -4, 8, 1, 1, 0, 0, .3).box('#4a4452', 34, 7, 8, 8, -10, 1, 1, 0, 0, -.2)
+  s.box(c, 62, 44, 5, 40, -34, 16, 2, .5, .2, -.75).tube('#ffd23f', 2.4, 2.4, 46, -18, -30, 6, 0, .3).tube('#5fd8ff', 2.4, 2.4, 38, 0, -28, 7, 0, -.25)
+})
+/** A plate that comes off. */
+export const panelGeometry = (c: string) => thing(s => { s.box(c, 58, 42, 6, 0, 0, 0, 3).box('#17131a', 20, 8, 8, 14, -10, 0, 1); for (const x of [-22, 22]) for (const y of [-14, 14]) s.ball('#c9ced8', 3, x, y, 4) })
