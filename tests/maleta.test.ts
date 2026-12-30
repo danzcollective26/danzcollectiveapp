@@ -93,7 +93,10 @@ test('records keep the day apart and survive broken storage', () => {
   r = record(r, { score: 100, best: 1 }, 20261228); assert.deepEqual(r.daily, { day: 20261228, best: 100 }); assert.equal(r.level, 5)
 })
 test('a chain is what one piece sets off: hurrying with the next one does not make it longer', () => {
-  const g = createGame(5); Object.assign(g, { combo: 2, comboAt: 0, time: .1 }); drop(g); assert.equal(g.combo, 0); assert.ok(g.time - g.comboAt > 1.4)
+  const g = createGame(5); put(g, 0, 2).n = 1; put(g, 0, 3).n = 5; put(g, 1, 7).n = 2; put(g, 1, 7 + PIECES[1].r * 2).n = 6; run(g, .3)
+  assert.deepEqual([g.merges, g.combo, g.chain], [2, 1, 1], 'two pieces, two fusions apart')
+  // One piece joins its twin and what comes out joins the next: that is a chain, also when another one is dropped meanwhile.
+  const h = createGame(5); put(h, 0, 4.4).n = 1; put(h, 0, 5.4).n = 4; const near = put(h, 1, 8); near.n = 2; run(h, .1); drop(h); run(h, .4); near.x = h.pieces.find(p => p !== near && p.level === 1)!.x + 1.3; run(h, .1); assert.equal(h.chain, 2); assert.equal(h.chainOf, 4)
 })
 test('LIBRE tightens at the end, the gigs and the obstacles do not', () => {
   assert.equal(tightAt(TIGHT_FROM - 1), 0); assert.ok(tightAt(TIGHT_FROM) > 0 && tightAt(TIGHT_FROM + 40) > tightAt(TIGHT_FROM)); assert.ok(tightAt(9999) < 2.5)
