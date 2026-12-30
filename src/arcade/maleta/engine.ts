@@ -126,7 +126,7 @@ export function createGame(seed: number, rules: Rules | null = null, course: rea
   return g
 }
 /** What the case has inside at this piece. */
-function twistOf(g: Game): Twist | null {
+export function twistOf(g: Game): Twist | null {
   const turns = g.mods?.turns; if (turns) return turns.filter(t => t.at <= g.drops).at(-1)?.twist ?? null
   return g.course.length ? g.course[Math.floor(g.drops / g.change) % g.course.length] : null
 }

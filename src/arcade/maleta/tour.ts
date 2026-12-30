@@ -1,5 +1,6 @@
 import { mult, queueAt, type Game, type Level, type Rules, type Turn } from './engine.ts'
 import type { PlaceId } from './places.ts'
+import { inOrder, upNext } from './skips.ts'
 
 /** LA GIRA: fifteen gigs. Each one asks for something with a fixed number of pieces, always the same ones, and the case closes when you get it. */
 export type Goal = { type: 'make'; level: Level; n: number } | { type: 'chain'; n: number } | { type: 'throw'; n: number } | { type: 'double'; n: number }
@@ -74,11 +75,5 @@ export function say(goal: Goal): string {
 }
 
 /** Best stars of each gig, kept in this browser. */
-export function parseTour(raw: string | null): number[] {
-  let saved: unknown = null; try { saved = JSON.parse(raw ?? 'null') } catch { /* Broken storage starts again. */ }
-  const list = Array.isArray(saved) ? saved : []
-  const stars = GIGS.map((_, i) => Number.isInteger(list[i]) ? Math.min(3, Math.max(0, list[i] as number)) : 0), stop = stars.indexOf(0)
-  // Gigs open in order: nothing counts after the first one not passed.
-  return stop < 0 ? stars : stars.map((s, i) => i < stop ? s : 0)
-}
-export const nextGig = (stars: readonly number[]) => { const i = stars.indexOf(0); return i < 0 ? GIGS.length - 1 : i }
+export const parseTour = (raw: string | null, left?: readonly number[]) => inOrder(raw, GIGS.length, left)
+export const nextGig = upNext

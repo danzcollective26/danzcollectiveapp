@@ -36,6 +36,8 @@ export function weekOf(now: Date) {
 export const weekNow = (now: Date) => weekOf(now) % WEEKS.length
 /** The ones you can play today: the one of this week and then the others, the newest first. */
 export const weeksOpen = (now: Date) => { const at = weekNow(now); return [at, ...WEEKS.map((_, i) => i).filter(i => i <= weekOf(now) && i !== at).reverse()] }
+/** What each one is called on a card: only one is the one of this week. */
+export const weekName = (i: number, now: Date) => i === weekNow(now) ? 'EL BOLO DE LA SEMANA' : `SEMANA ${i + 1}`
 /** Best stars of each one, kept in this browser. Here any of them can be missing. */
 export function parseWeeks(raw: string | null): number[] {
   let saved: unknown = null; try { saved = JSON.parse(raw ?? 'null') } catch { /* Broken storage starts again. */ }

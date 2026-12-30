@@ -1,4 +1,5 @@
 import type { Ask } from './engine.ts'
+import { inOrder, upNext } from './skips.ts'
 import { HEAVY, needed, TWIN, WILD, type ShotLevel } from './shots.ts'
 
 /**
@@ -117,10 +118,6 @@ export function order(i: number, spare: number): Pick<ShotLevel, 'goal' | 'queue
   return { goal, queue }
 }
 export const SHOT_LEVELS: readonly ShotLevel[] = BOARDS.map((board, i) => ({ ...board, box: { ...board.box, w: board.box.w * (WIDTH[i] ?? 1) }, ...PLUS[i] ? { plus: { x: PLUS[i], w: SMALL } } : {}, ...order(i, Number(SPARE[i])) }))
-/** Best stars of each level, kept in this browser. A level opens when the one before has a star. */
-export function parseShots(raw: string | null): number[] {
-  let saved: unknown = null; try { saved = JSON.parse(raw ?? 'null') } catch { /* Broken storage starts again. */ }
-  const list = Array.isArray(saved) ? saved : []; let open = true
-  return SHOT_LEVELS.map((_, i) => { const n = open && Number.isInteger(list[i]) ? Math.min(3, Math.max(0, list[i] as number)) : 0; open = n > 0; return n })
-}
-export const nextShot = (stars: readonly number[]) => { const i = stars.indexOf(0); return i < 0 ? SHOT_LEVELS.length - 1 : i }
+/** Best stars of each level, kept in this browser. A level opens when the one before has a star or was left for later. */
+export const parseShots = (raw: string | null, left?: readonly number[]) => inOrder(raw, SHOT_LEVELS.length, left)
+export const nextShot = upNext

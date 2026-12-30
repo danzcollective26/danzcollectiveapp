@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { MONTHS, months, page, type Days } from './days'
+import { nextDay, specialOf } from './daily'
 import { mult, PIECES, SHAKE_NEED, type Level } from './engine'
 import { HOW, zoneStickers } from './feats'
 import { num, sum } from './numbers'
@@ -8,7 +9,9 @@ import { PLACES, ZONE_PLACES } from './places'
 import { nextShot, SHOT_LEVELS, ZONE_LINES, ZONES, zoneOf } from './shotLevels'
 import { TONES, WILD, type ShotLevel } from './shots'
 import { isOpen, prizeOf, SKINS, type Skin } from './skins'
+import { openTill } from './skips'
 import { stickerPicture, STICKERS } from './stickers'
+import { soft } from './texts'
 import { GIGS, nextGig, say, type Goal } from './tour'
 import { WEEKS, weeksOpen } from './weeks'
 
@@ -19,8 +22,9 @@ export const Piece = ({ i, size = 40 }: { i: number; size?: number }) => <i clas
 /** What a gig asks for, with its picture. */
 export function GoalIcon({ goal, icons }: { goal: Goal; icons: string[] }) {
   if (goal.type === 'chain') return <b className="maleta-times" aria-hidden="true">×{mult(goal.n)}</b>
-  const at = goal.type === 'make' ? goal.level : goal.type === 'throw' ? 7 : 6
-  return icons[at] ? <img src={icons[at]} alt="" width="44" height="44"/> : null
+  if (goal.type === 'clear') return <CaseIcon skin={SKINS[0]}/>
+  const at = 'level' in goal ? goal.level : goal.type === 'throw' ? 7 : 6
+  return icons[at] ? goal.type === 'keep' ? <span className="maleta-fragile"><img src={icons[at]} alt="" width="44" height="44"/><img src={icons[8]} alt="" width="44" height="44"/></span> : <img src={icons[at]} alt="" width="44" height="44"/> : null
 }
 export const Stars = ({ n }: { n: number }) => <span className="maleta-stars" role="img" aria-label={`${n} de 3 estrellas`}>{[1, 2, 3].map(i => <i key={i} data-on={i <= n || undefined}/>)}</span>
 
@@ -57,8 +61,8 @@ export function MiniBoard({ level }: { level: ShotLevel }) {
 }
 
 /** The road of LA BOLA: it starts at the bottom, at the door of the club, and climbs until six in the morning. */
-export function ShotMap({ stars, half, onBack, onPick }: { stars: readonly number[]; /** The ones left halfway. */ half: ReadonlySet<number>; onBack: () => void; onPick: (i: number) => void }) {
-  const next = nextShot(stars), here = useRef<HTMLButtonElement>(null), total = stars.reduce((a, b) => a + b, 0), won = zoneStickers(stars), place = (i: number) => ({ x: 50 + Math.sin(i * .82) * 31, y: 60 + (SHOT_LEVELS.length - 1 - i) * 82 + (ZONES.length - 1 - zoneOf(i)) * 148 }), high = place(0).y + 224
+export function ShotMap({ stars, left, half, onBack, onPick }: { stars: readonly number[]; /** Left for later. */ left: readonly number[]; /** The ones left halfway. */ half: ReadonlySet<number>; onBack: () => void; onPick: (i: number) => void }) {
+  const next = nextShot(stars, left), till = openTill(stars, left), here = useRef<HTMLButtonElement>(null), total = stars.reduce((a, b) => a + b, 0), won = zoneStickers(stars), place = (i: number) => ({ x: 50 + Math.sin(i * .82) * 31, y: 60 + (SHOT_LEVELS.length - 1 - i) * 82 + (ZONES.length - 1 - zoneOf(i)) * 148 }), high = place(0).y + 224
   useEffect(() => { here.current?.scrollIntoView({ block: 'center' }); here.current?.focus({ preventScroll: true }) }, [])
   const road = (to: number) => SHOT_LEVELS.slice(0, to + 1).map((_, i) => { const p = place(i); return `${i ? 'L' : 'M'}${p.x} ${p.y}` }).join('')
   return <section className="maleta-lobby maleta-map" role="dialog" aria-modal="true" aria-label="LA BOLA" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onBack() } }}>
@@ -66,9 +70,9 @@ export function ShotMap({ stars, half, onBack, onPick }: { stars: readonly numbe
     {nextCase(total) && <p className="maleta-far"><CaseIcon skin={nextCase(total)!.skin}/>{missingStars(nextCase(total)!.missing)} para <b>{nextCase(total)!.skin.name}</b></p>}
     <div className="maleta-road"><div style={{ height: high }}>
       {ZONES.map((name, z) => <div key={name} className="maleta-zone" data-zone={z} aria-hidden="true" style={{ top: place(z * 10 + 9).y - (z === ZONES.length - 1 ? 60 : 41), height: place(z * 10).y - place(z * 10 + 9).y + (z === ZONES.length - 1 ? 60 : 41) + (z ? 189 : 224), background: PLACES[ZONE_PLACES[z]].foam }}/>)}
-      <svg viewBox={`0 0 100 ${high}`} preserveAspectRatio="none" aria-hidden="true"><path d={road(SHOT_LEVELS.length - 1)} data-back/><path d={road(SHOT_LEVELS.length - 1)}/><path d={road(next)} data-done/></svg>
+      <svg viewBox={`0 0 100 ${high}`} preserveAspectRatio="none" aria-hidden="true"><path d={road(SHOT_LEVELS.length - 1)} data-back/><path d={road(SHOT_LEVELS.length - 1)}/><path d={road(till)} data-done/></svg>
       {ZONES.map((name, z) => <div key={name} className="maleta-sign" style={{ top: place(z * 10).y + 112 }}><Sticker zone={z} gold={won[z] > 1} off={!won[z]}/><div><h2>{name}</h2><p>{ZONE_LINES[z]}</p></div></div>)}
-      <ol>{SHOT_LEVELS.map((_, i) => { const p = place(i), open = i <= next; return <li key={i} style={{ left: `${p.x}%`, top: p.y }}><button type="button" ref={i === next ? here : undefined} disabled={!open} data-next={i === next && !stars[i] || undefined} data-half={half.has(i) || undefined} data-big={i % 10 === 9 || undefined} aria-label={open ? `Nivel ${i + 1}. ${stars[i]} de 3 estrellas${half.has(i) ? '. A medias' : ''}` : `Nivel ${i + 1}, cerrado`} onClick={() => onPick(i)}><MiniBoard level={SHOT_LEVELS[i]}/><b>{i + 1}</b></button>{stars[i] > 0 && <Stars n={stars[i]}/>}</li> })}</ol>
+      <ol>{SHOT_LEVELS.map((_, i) => { const p = place(i), open = i <= till; return <li key={i} style={{ left: `${p.x}%`, top: p.y }}><button type="button" ref={i === next ? here : undefined} disabled={!open} data-next={i === next && !stars[i] || undefined} data-half={half.has(i) || undefined} data-big={i % 10 === 9 || undefined} aria-label={open ? `Nivel ${i + 1}. ${stars[i]} de 3 estrellas${half.has(i) ? '. A medias' : ''}` : `Nivel ${i + 1}, cerrado`} onClick={() => onPick(i)}><MiniBoard level={SHOT_LEVELS[i]}/><b>{i + 1}</b></button>{stars[i] > 0 && <Stars n={stars[i]}/>}</li> })}</ol>
     </div></div>
   </section>
 }
@@ -78,16 +82,16 @@ const label = (stars: number, half: boolean) => `${stars} de 3 estrellas${half ?
 function WeekPass({ i, stars, half, onPick, now }: Pass & { now?: boolean }) {
   const gig = WEEKS[i]
   return <button type="button" className="maleta-week" data-now={now || undefined} data-half={half || undefined} aria-label={`${now ? 'El bolo de la semana' : `Semana ${i + 1}`}: ${gig.name}. ${label(stars, half)}`} onClick={() => onPick(GIGS.length + i)}>
-    <span><small>{now ? 'EL BOLO DE LA SEMANA' : `SEMANA ${i + 1}`}</small><strong>{gig.name}</strong>{now && <em>{gig.goals.map(say).join(' Y ').toLowerCase()}</em>}</span><Stars n={stars}/></button>
+    <span><small>{now ? 'EL BOLO DE LA SEMANA' : `SEMANA ${i + 1}`}</small><strong>{gig.name}</strong>{now && <em>{soft(gig.goals.map(say).join(' y '))}</em>}</span><Stars n={stars}/></button>
 }
-export function TourMap({ stars, weeks, half, onBack, onPick }: { stars: readonly number[]; /** Stars of the gigs of the week. */ weeks: readonly number[]; half: ReadonlySet<number>; onBack: () => void; onPick: (i: number) => void }) {
-  const total = sum(stars), upcoming = nextGig(stars), [now, ...before] = useMemo(() => weeksOpen(new Date()), []), pass = (i: number): Pass => ({ i, stars: weeks[i], half: half.has(GIGS.length + i), onPick })
+export function TourMap({ stars, left, weeks, half, onBack, onPick }: { stars: readonly number[]; /** Left for later. */ left: readonly number[]; /** Stars of the gigs of the week. */ weeks: readonly number[]; half: ReadonlySet<number>; onBack: () => void; onPick: (i: number) => void }) {
+  const total = sum(stars), upcoming = nextGig(stars, left), till = openTill(stars, left), [now, ...before] = useMemo(() => weeksOpen(new Date()), []), pass = (i: number): Pass => ({ i, stars: weeks[i], half: half.has(GIGS.length + i), onPick })
   return <section className="maleta-lobby maleta-map" role="dialog" aria-modal="true" aria-label="LA GIRA" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onBack() } }}>
     <header><button type="button" aria-label="Volver" onClick={onBack}>←</button><h1>LA GIRA</h1><b aria-label={`${total} de ${GIGS.length * 3} estrellas`}><i/>{total}/{GIGS.length * 3}</b></header>
     <div className="maleta-scroll">
       <WeekPass {...pass(now)} now/>
-      <ol>{GIGS.map((g, i) => <li key={g.name}><button type="button" disabled={i > upcoming} data-half={half.has(i) || undefined} data-big={g.big || undefined} data-next={i === upcoming && !stars[i] || undefined} autoFocus={i === upcoming} aria-label={i > upcoming ? `Bolo ${i + 1}, cerrado` : `Bolo ${i + 1}: ${g.name}. ${label(stars[i], half.has(i))}`} onClick={() => onPick(i)}>
-        <strong>{i + 1}</strong><span>{i > upcoming ? '···' : g.name}</span><Stars n={stars[i]}/>{!stars[i] && prizeOf(i) && <CaseIcon skin={prizeOf(i)!}/>}</button></li>)}</ol>
+      <ol>{GIGS.map((g, i) => <li key={g.name}><button type="button" disabled={i > till} data-half={half.has(i) || undefined} data-big={g.big || undefined} data-next={i === upcoming && !stars[i] || undefined} autoFocus={i === upcoming} aria-label={i > till ? `Bolo ${i + 1}, cerrado` : `Bolo ${i + 1}: ${g.name}. ${label(stars[i], half.has(i))}`} onClick={() => onPick(i)}>
+        <strong>{i + 1}</strong><span>{i > till ? '···' : g.name}</span><Stars n={stars[i]}/>{!stars[i] && prizeOf(i) && <CaseIcon skin={prizeOf(i)!}/>}</button></li>)}</ol>
       {before.length > 0 && <><h2>DE OTRAS SEMANAS</h2><div className="maleta-weeks">{before.map(i => <WeekPass key={i} {...pass(i)}/>)}</div></>}
     </div>
   </section>
@@ -100,6 +104,7 @@ export function DayMap({ days, today, onBack, onPlay }: { days: Days; /** AAAAMM
     <header><button type="button" aria-label="Volver" onClick={onBack}>←</button><h1>LA DE HOY</h1><b>{played} {played === 1 ? 'DÍA' : 'DÍAS'}</b></header>
     <div className="maleta-scroll"><div className="maleta-calendar">
       <div className="maleta-day"><strong>{today % 100}</strong><span><b>{days[today] ? `${num(days[today])} puntos` : 'Maleta nueva'}</b><em>{days[today] ? 'Puedes mejorarla hasta las doce.' : 'La misma para todo el mundo.'}</em></span></div>
+      {specialOf(today).name && <p className="maleta-news"><b>{specialOf(today).name}</b> {specialOf(today).text}</p>}<p className="maleta-far">Mañana: <b>{specialOf(nextDay(today)).name}</b></p>
       <button type="button" className="maleta-play" autoFocus onClick={onPlay}>{days[today] ? 'OTRO INTENTO' : 'JUGAR LA DE HOY'}</button>
       <nav><button type="button" aria-label="Mes anterior" disabled={at < 1} onClick={() => setAt(at - 1)}>←</button><h2 aria-live="polite">{MONTHS[month % 100 - 1]} {Math.floor(month / 100)}</h2><button type="button" aria-label="Mes siguiente" disabled={at >= list.length - 1} onClick={() => setAt(at + 1)}>→</button></nav>
       <ol className="maleta-page">{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => <li key={d} data-head aria-hidden="true">{d}</li>)}{page(month).map((day, i) => day === null ? <li key={`hole${i}`} data-hole aria-hidden="true"/> : <li key={day} data-today={day === today || undefined} data-played={days[day] ? '' : undefined} data-top={days[day] && days[day] === top ? '' : undefined} aria-label={`${day % 100}${days[day] ? `: ${num(days[day])} puntos${days[day] === top ? ', la mejor del mes' : ''}` : ''}`}><i>{day % 100}</i>{days[day] > 0 && <b>{num(days[day])}</b>}</li>)}</ol>
@@ -119,16 +124,16 @@ export function Help({ only }: { only?: string }) {
       <figure><Drawing>{at(1, 15, 50, 26)}{at(1, 41, 50, 26)}<em>→</em>{at(2, 82, 50, 35)}</Drawing><figcaption><b>DOS IGUALES HACEN LA SIGUIENTE</b>Si una pieza provoca varias uniones seguidas, valen el doble y el triple.</figcaption></figure>
       <div className="maleta-chainof" role="img" aria-label={`De menor a mayor: ${PIECES.map(p => p.name.toLowerCase()).join(', ')}`}>{PIECES.map((p, i) => <Piece key={p.name} i={i as Level} size={24 + i * 4}/>)}</div>
       <figure><Drawing line="red">{at(4, 34, 66, 48)}{at(3, 68, 60, 38)}{at(2, 52, 26, 30)}</Drawing><figcaption><b>QUE NADA ASOME</b>Si algo se queda por encima de la línea, la maleta no cierra.</figcaption></figure>
-      <figure><Drawing><span className="maleta-meneo">MENEO</span></Drawing><figcaption><b>MENEO</b>Se carga con {SHAKE_NEED} uniones. Tres golpes, y fuera hasta tres piezas pequeñas.</figcaption></figure>
+      <figure><Drawing><span className="maleta-meneo">MENEO</span></Drawing><figcaption><b>MENEO</b>Se carga uniendo: {SHAKE_NEED} veces, y menos en los bolos cortos. Tres golpes, y fuera hasta tres piezas pequeñas.</figcaption></figure>
       <figure><Drawing>{at(6, 28, 50, 54)}{at(6, 72, 50, 54)}</Drawing><figcaption><b>DOBLE YEPPO</b>Salen bailando, te dejan el hueco y 500 puntos.</figcaption></figure>
     </>}
     {!only && <h3 className="maleta-h3">LOS MODOS</h3>}
-    {show('gira') && <figure><Drawing>{at(4, 26, 50, 38)}<strong style={{ left: '71%' }}>0/2</strong></Drawing><figcaption><b>LA GIRA</b>Cada bolo pide algo con las piezas contadas. Solo valen las que haces tú. Si te sobran, más estrellas. Y cada lunes, un bolo nuevo.</figcaption></figure>}
+    {show('gira') && <figure><Drawing>{at(4, 26, 50, 38)}<strong style={{ left: '71%' }}>0/2</strong></Drawing><figcaption><b>LA GIRA</b>Cada bolo pide algo con las piezas contadas. Solo valen las que haces tú. Si uno se te atraganta, podrás dejarlo para luego. Si te sobran, más estrellas. Y cada lunes, un bolo nuevo.</figcaption></figure>}
     {show('bola') && <><figure><Drawing>{at(9, 15, 50, 25)}{at(9, 40, 50, 25)}<em>→</em>{at(10, 82, 50, 33)}</Drawing><figcaption><b>LA BOLA</b>Cuela bolas en la caja del fondo. Dos iguales hacen la siguiente: {TONES.slice(0, WILD).map(t => t.name.toLowerCase()).join(', ')}.</figcaption></figure>
       <figure><Drawing>{at(13, 18, 50, 32)}<span className="maleta-stack">{at(12, 50, 50, 32)}{at(14, 50, 50, 32)}</span><span className="maleta-stack is-two">{at(11, 50, 50, 32)}{at(15, 50, 50, 32)}</span></Drawing><figcaption><b>BOLAS RARAS</b>La de espejos se une con cualquiera. La de hierro casi no rebota. La doble se parte en dos.</figcaption></figure></>}
-    {show('obstaculos') && <figure><Drawing><svg viewBox="0 0 100 60">{[[24, 20], [50, 14], [76, 20], [38, 40], [62, 40]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="6" fill="#ff3e9e" stroke="#120e16" strokeWidth="2.5"/>)}</svg></Drawing><figcaption><b>CON OBSTÁCULOS</b>Hay cosas en medio y cambian cada {CHANGE} piezas. Al cambiar tienes un respiro.</figcaption></figure>}
+    {show('obstaculos') && <figure><Drawing><svg viewBox="0 0 100 60">{[[24, 20], [50, 14], [76, 20], [38, 40], [62, 40]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="6" fill="#ff3e9e" stroke="#120e16" strokeWidth="2.5"/>)}</svg></Drawing><figcaption><b>CON OBSTÁCULOS</b>Hay cosas en medio y cambian cada {CHANGE} piezas. La segunda vuelta aprieta más.</figcaption></figure>}
     {show('libre') && <figure><Drawing line="calm"><u className="is-pad" style={{ left: '12%' }}/><u className="is-pad" style={{ left: '88%' }}/>{at(3, 50, 66, 40)}</Drawing><figcaption><b>LIBRE</b>Hasta que no cierre. Desde la pieza 100 la maleta se estrecha.</figcaption></figure>}
-    {show('dia') && <figure><Drawing><strong style={{ left: '50%', fontSize: 40 }}>{new Date().getDate()}</strong></Drawing><figcaption><b>LA DE HOY</b>Las mismas piezas para todo el mundo. Repite las veces que quieras: cuenta la mejor.</figcaption></figure>}
+    {show('dia') && <figure><Drawing><strong style={{ left: '50%', fontSize: 40 }}>{new Date().getDate()}</strong></Drawing><figcaption><b>LA DE HOY</b>Las mismas piezas para todo el mundo, y cada día de la semana tiene lo suyo. Repite las veces que quieras: cuenta la mejor.</figcaption></figure>}
     {!only && <><p>Si sales a medias, la partida te espera.</p><details><summary>TECLADO</summary><p>Flechas o A y D para mover, Espacio para soltar, M para el meneo, P o Esc para la pausa.</p></details></>}
   </div>
 }
