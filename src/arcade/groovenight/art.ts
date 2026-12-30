@@ -1,3 +1,4 @@
+import type { BossId } from './engine'
 import * as THREE from 'three'
 /** Everything here is painted in code with the inks of the approved cover: cream paper, black ink, red, yellow and petrol. */
 export const INK = '#140d0b', CREAM = '#f7e9c8', RED = '#e2281c', YELLOW = '#ffc21c', TEAL = '#1b8587', GOLD = '#f2b322'
@@ -54,13 +55,32 @@ export function burstTexture(outer: string, inner: string, seed: number, edge = 
   })
 }
 /** The boss: a record in a very bad mood. Scars stay where you cut it. */
-export function bossFace(gold: boolean, scars: readonly number[], hurt: boolean) {
+export function bossFace(who: BossId, scars: readonly number[], hurt: boolean) {
   return paint(768, 768, g => {
     const R = 384; g.translate(R, R)
-    circle(g, R * .99, CREAM); circle(g, R * .955, INK); circle(g, R * .93, gold ? '#c98312' : '#1c1513')
-    g.strokeStyle = gold ? '#ffd65c' : '#4a3c37'
-    for (let r = R * .9, i = 0; r > R * .56; r -= R * .022, i++) { g.lineWidth = i % 5 === 4 ? 6 : 2.4; g.globalAlpha = .75; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke() }
-    g.globalAlpha = 1; circle(g, R * .545, INK); circle(g, R * .52, gold ? RED : YELLOW)
+    circle(g, R * .99, CREAM); circle(g, R * .955, INK)
+    if (who === 'bola') {
+      // A mirror ball: rows of tiles that narrow towards the edge, some of them catching the light.
+      circle(g, R * .93, '#26555c'); g.save(); g.beginPath(); g.arc(0, 0, R * .93, 0, 7); g.clip()
+      const rows = 11, cols = 12, tones = ['#7fdcd6', '#3f9a9c', '#c8f5ef', '#5bbdbb', '#2f7378', '#f2fffb', '#ff8fb4']
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const la = (r / rows - .5) * Math.PI, lb = ((r + 1) / rows - .5) * Math.PI, m = Math.cos((la + lb) / 2), xa = Math.sin((c / cols - .5) * Math.PI) * m, xb = Math.sin(((c + 1) / cols - .5) * Math.PI) * m
+        g.fillStyle = tones[Math.floor(hash(r * 31 + c * 7 + 5) * tones.length)]; g.fillRect(xa * R * .93 + 3, Math.sin(la) * R * .93 + 3, (xb - xa) * R * .93 - 6, (Math.sin(lb) - Math.sin(la)) * R * .93 - 6)
+      }
+      g.restore(); circle(g, R * .56, INK); circle(g, R * .525, '#ff8fb4')
+    } else if (who === 'altavoz') {
+      // A club woofer: bolted rim, rubber surround, paper cone and the face on the dust cap.
+      circle(g, R * .93, '#3a3f45')
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.save(); g.translate(Math.cos(a) * R * .855, Math.sin(a) * R * .855); circle(g, R * .05, INK); circle(g, R * .034, CREAM); g.restore() }
+      circle(g, R * .78, INK); circle(g, R * .755, '#17191c'); g.strokeStyle = '#5a626b'; g.lineWidth = 14; g.beginPath(); g.arc(0, 0, R * .715, 0, 7); g.stroke()
+      circle(g, R * .665, '#a43d22'); g.strokeStyle = '#d9653c'; g.lineWidth = 7; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; g.beginPath(); g.moveTo(Math.cos(a) * R * .54, Math.sin(a) * R * .54); g.lineTo(Math.cos(a) * R * .65, Math.sin(a) * R * .65); g.stroke() }
+      circle(g, R * .545, INK); circle(g, R * .52, '#ff7a2f')
+    } else {
+      const gold = who === 'master'
+      circle(g, R * .93, gold ? '#c98312' : '#1c1513'); g.strokeStyle = gold ? '#ffd65c' : '#4a3c37'
+      for (let r = R * .9, i = 0; r > R * .56; r -= R * .022, i++) { g.lineWidth = i % 5 === 4 ? 6 : 2.4; g.globalAlpha = .75; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke() }
+      g.globalAlpha = 1; circle(g, R * .545, INK); circle(g, R * .52, gold ? RED : YELLOW)
+    }
     // Face: furious brows, white eyes and clenched teeth.
     const eye = (s: number) => {
       g.save(); g.scale(s, 1); g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 11; g.lineJoin = 'round'

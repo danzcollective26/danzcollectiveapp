@@ -4,7 +4,7 @@
  * straight from storage, so the library does not have to download eight games to paint a list.
  * tests/daily-board.test.ts checks it against the functions the games use to save.
  */
-export type DailyGame = 'snake' | 'seis' | 'kart' | 'collecta' | 'clash' | 'butano' | 'maleta' | 'bafle'
+export type DailyGame = 'snake' | 'seis' | 'kart' | 'collecta' | 'clash' | 'butano' | 'maleta' | 'bafle' | 'groove'
 export type DailyEntry = { id: DailyGame; name: string; done: boolean; status: string }
 
 const read = (key: string): Record<string, unknown> => { try { const v: unknown = JSON.parse(localStorage.getItem(key) ?? 'null'); return v && typeof v === 'object' ? v as Record<string, unknown> : {} } catch { return {} } }
@@ -25,6 +25,7 @@ export function dailyBoard(now = new Date()): DailyEntry[] {
   // Left halfway on the first try: its points already count, but it is not finished.
   const waiting = read('danz-maleta-seguir-v1').dia as { day?: number; bar?: number } | undefined, halfway = waiting?.day === compact && !waiting.bar
   const bafle = (read('danz-bafle-v3').daily ?? {}) as Record<string, unknown>, bafleToday = bafle.day === madrid
+  const night = read('danz-groove-night-day-v1'), nightBest = night.day === Number(madrid.replaceAll('-', '')) ? count(night.best) : 0
   const jackBest = jack.day === compact ? count(jack.best) : 0, lapMs = kart.key === dashed ? count(kart.ms) : 0, keys = butano.day === compact ? count(butano.best) : 0
   const seisToday = seis.day === madrid, collectaToday = collecta.day === compact, clashToday = clash.day === dashed, clashStars = clashToday ? count(clash.stars) : 0
   return [
@@ -35,6 +36,7 @@ export function dailyBoard(now = new Date()): DailyEntry[] {
     entry('clash', 'TEKNO K.O.', clashStars > 0 && stars(clashStars), clashToday && count(clash.tries) > 0),
     entry('butano', 'Y las llaves', keys > 0 && `${num(keys)} puntos`),
     entry('maleta', 'LA MALETA', packed > 0 && !halfway && `${num(packed)} puntos`, halfway),
+    entry('groove', 'Groove Ninja', nightBest > 0 && `${num(nightBest)} puntos`),
     entry('bafle', 'Operación Bafle', bafleToday && count(bafle.best) > 0 && `${num(count(bafle.best))} puntos`, bafleToday && count(bafle.tries) > 0),
   ]
 }
