@@ -1555,6 +1555,16 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pruebas:** `npm test` 937/937, build y Playwright de Mike en ordenador, tableta y móvil simulados (13 pasan, 2 no aplican). Capturas de las dos ciudades, jefes, avisos rojos, DROP y nivel bajo. Fluidez en móvil real sin medir.
 - **Revertir:** deshacer el commit de MM53. No hay migraciones.
 
+### MM54 · MIKE&MONEY · ahora sí se ve (30/12/2026)
+
+- **Petición:** comité de expertos (simulados) sobre gráficos, dinámicas y desarrollo; en la tarjeta se eligió «Gráficos: ahora sí se ve».
+- **Antes:** la calidad gráfica solo bajaba (dos segundos lentos bastaban), por debajo de 20 imágenes por segundo saltaba sola a ARCADE RETRO y la mínima perdía contorno, sombras y nitidez. Mike se perdía entre la gente y el decorado. La portada era anterior a MM53.
+- **Ahora:** `quality.ts` decide entre cuatro niveles con reglas probadas: baja tras dos tramos lentos seguidos, vuelve a subir, reconoce el móvil limitado a 30 y nunca sale del 3D; recuerda el nivel en `danz-mike-money-calidad-v1`. Si el móvil quita la imagen, la partida se pausa y se recupera; solo pasa a RETRO si no vuelve en 6 segundos. En pausa y cartas se deja de dibujar. La pausa dice la calidad y las imágenes por segundo, sin enviar nada.
+- **Aspecto:** Mike un 16 % más grande, más claro y con borde crema propio (su zona de golpe no cambia); su silueta se ve también tras las mochilas; el prestamista deja el morado y el dorado; las casas se hunden y los árboles encogen si van a taparlo; menos brillo en Pekín; portada y carteles nuevos sacados de los modelos del juego.
+- **Riesgos:** aquí no hay tarjeta gráfica, así que la fluidez en un móvil real está sin medir. Un móvil justo puede notar un tirón breve cuando prueba a subir de nivel; cada vez lo intenta menos.
+- **Pendiente:** cartas y golpes, música por ciudad y sucesos en Madrid (siguientes entregas del informe).
+- **Revertir:** deshacer el commit de MM54. La clave local se puede quedar.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.

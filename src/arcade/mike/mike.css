@@ -18,6 +18,9 @@
 .mike-stats span:first-child{color:#ffd23f}
 .mike-stage{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px #241d2c}
 .mike-canvas{position:absolute;inset:0;display:block}
+/* Without the glow pass, the browser gives the picture back its contrast almost for free. */
+.mike-canvas[data-quality=low],.mike-canvas[data-quality=light]{filter:contrast(1.16) saturate(1.18)}
+.mike-look{color:#a79fb2;font-size:12px;text-align:center}
 .mike-stage{background:#07050c;isolation:isolate}
 .mike-stick,.mike-hint,.mike-drop{z-index:5}
 .mike-stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2px solid rgba(243,239,228,.35);background:rgba(11,9,16,.25);pointer-events:none}

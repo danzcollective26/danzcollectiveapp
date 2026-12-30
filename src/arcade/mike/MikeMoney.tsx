@@ -5,6 +5,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
 import { bosses, choose, createGame, fireDrop, FUSIONS, fusionReady, levelOf, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId } from './engine.ts'
+import { QUALITY_NAME } from './quality.ts'
 import { createMikeAudio, type MikeAudio } from './audio.ts'
 import { loadModels } from './models3d.ts'
 import { createRenderer } from './render.ts'
@@ -78,6 +79,13 @@ function MikeFund({ fund, onBuy }: { fund: Fund; onBuy: (id: PerkId) => void }) 
   </section>
 }
 
+/** What this phone is showing, in the pause menu: the look adapts by itself and this says where it stands. */
+const lookLine = (canvas: HTMLCanvasElement | null, flat: boolean) => {
+  if (flat) return 'Aspecto: arcade retro'
+  const level = canvas?.dataset.quality as keyof typeof QUALITY_NAME | undefined, fps = canvas?.dataset.fps
+  return `Calidad gráfica: ${level ? QUALITY_NAME[level] : 'ajustando'} (automática)${fps ? ` · ${fps} imágenes por segundo` : ''}`
+}
+
 export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [progress, setProgress] = useState<Progress>(() => readProgress())
   // The lobby replays the last city played or chosen.
@@ -96,6 +104,13 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   // No WebGL, a lost context or a failed download: this visit plays in RETRO without changing the preference.
   const [no3d, setNo3d] = useState(false), [loading, setLoading] = useState(false)
   const flat = look === 'retro' || no3d
+  // The phone took the 3D away (memory, a call): the run waits, paused, until the picture is back.
+  const [away, setAway] = useState(false), refresh = useRef(0)
+  useEffect(() => {
+    if (!away) return
+    let left = 6; const id = window.setInterval(() => { if (!document.hidden && --left <= 0) { setAway(false); setNo3d(true) } }, 1000)
+    return () => window.clearInterval(id)
+  }, [away])
   useEffect(() => { if (look === 'diorama') void loadModels().catch(() => {}) }, [look])
   const audio = useRef<MikeAudio | null>(null)
   const [chest, setChest] = useState<{ key: number; text: string; items: UpgradeId[] } | null>(null)
@@ -125,10 +140,10 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     const canvas = canvasRef.current, box = stage.current, g = game.current, honk = () => audio.current?.honk()
     const run = (stage3d?: Stage3D) => {
     const renderer = createRenderer(canvas, reduced, honk, stage3d)
-    const fit = () => { const box = stage.current!.getBoundingClientRect(); g.view = renderer.resize(box.width, box.height) }
+    const fit = () => { const box = stage.current!.getBoundingClientRect(); g.view = renderer.resize(box.width, box.height); refresh.current = 3 }
     fit()
     const observer = new ResizeObserver(fit); observer.observe(box)
-    let frame = 0, last = performance.now(), acc = 0, lastHud = 0, prevPhase = g.phase
+    let frame = 0, last = performance.now(), acc = 0, lastHud = 0, prevPhase = g.phase, wasLive = true
     const tick = (t: number) => {
       frame = requestAnimationFrame(tick)
       const dt = Math.min(0.05, (t - last) / 1000); last = t
@@ -143,7 +158,9 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       }
       for (const e of g.events) if (e.type === 'chest') setChest({ key: t, text: e.text ?? '¡PREMIO!', items: e.items ?? [] })
       audio.current?.events(g.events); renderer.consume(g.events); g.events.length = 0
-      renderer.draw(g, pausedRef.current || g.phase !== 'playing' ? 0 : dt, t)
+      // Behind the pause and the cards nothing moves: a few frames settle the picture and then the phone rests.
+      const live = !pausedRef.current && g.phase === 'playing'; if (live !== wasLive) { wasLive = live; refresh.current = 3 }
+      if (live || refresh.current > 0) { if (!live) refresh.current--; renderer.draw(g, live ? dt : 0, t) }
       if (t - lastHud > 150 || g.phase !== prevPhase) {
         lastHud = t; prevPhase = g.phase; setHud(hudOf(g))
         if (g.phase === 'won' || g.phase === 'lost') finish(g)
@@ -158,7 +175,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     setLoading(true)
     loadModels().then(models => {
       if (gone) return
-      const stage3d = createStage3D(canvas, models, { reduced, onHonk: honk, onLost: () => setNo3d(true) })
+      const stage3d = createStage3D(canvas, models, { reduced, onHonk: honk, onLost: () => { setPaused(true); setAway(true) }, onBack: () => { refresh.current = 3; setAway(false) } })
       setLoading(false)
       if (stage3d) stop = run(stage3d); else setNo3d(true)
     }).catch(() => { if (!gone) { setLoading(false); setNo3d(true) } })
@@ -302,7 +319,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       </div>
     </div>}
 
-    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v5.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, locked: isOpen(progress, c.id) ? undefined : `Limpia ${CITIES[CITIES.indexOf(c) - 1]?.name} y se abre`, image: `/arcade/modos/mike-${c.id}.webp`, note: `Jefe: ${BOSS_INFO[c.boss].name}`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
@@ -316,10 +333,11 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
         <span className="mike-kicker">{city.name} · {clock(hud?.time ?? 0)}{hud ? ` · NIVEL ${hud.level}` : ''}</span>
         {paused && running ? <>
           <h1>EN PAUSA.</h1>
-          <p>Los zombis esperan. Mike también.</p>
-          <button type="button" className="mike-play" onClick={() => setPaused(false)}>SEGUIR</button>
+          <p role="status">{away ? 'El móvil ha parado la imagen. Un momento, que vuelve.' : 'Los zombis esperan. Mike también.'}</p>
+          <button type="button" className="mike-play" disabled={away} onClick={() => setPaused(false)}>SEGUIR</button>
           <button type="button" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>
           <button type="button" className={quitArmed ? 'is-danger' : undefined} onClick={() => { if (!quitArmed) { setQuitArmed(true); return } quit() }}>{quitArmed ? '¿SEGURO? TOCA OTRA VEZ PARA SALIR' : 'SALIR AL MENÚ'}</button>
+          <small className="mike-look">{lookLine(canvasRef.current, flat)}</small>
         </> : result && shop ? <>
           <MikeFund fund={fund} onBuy={spend}/>
           <button type="button" className="mike-play" onClick={() => setShop(false)}>VOLVER</button>

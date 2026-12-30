@@ -225,7 +225,7 @@ def face_zombi(h, c):
 ZOMBI_SKIN = ('#bfd873', '#7c9450')  # MM34: olive, bright green is for money only
 LOOKS = {
     'pesado':    dict(shirt='#8a8496', pants='#554c80', hat='hair', hair='#7a4a2c', scale=1.0),
-    'prestame':  dict(shirt='#7b4fd0', pants='#4c3c80', hat='cap', hat_color='#ffd23f', scale=0.92),
+    'prestame':  dict(shirt='#c8643c', pants='#5a4a3c', hat='cap', hat_color='#f6e3b8', scale=0.92),
     'selfi':     dict(shirt='#ff5fa2', pants='#4a4a72', hat='hair', hair='#f2c230', prop='phone', scale=0.95),
     'patinete':  dict(shirt='#3fb0d8', pants='#4a4a72', hat='helmet', hat_color='#ff8a1f', vehicle='scooter', scale=0.95),
     'guia':      dict(shirt='#ff8a1f', pants='#554c80', hat='cap', hat_color='#ff4a3c', prop='flag', scale=1.0),

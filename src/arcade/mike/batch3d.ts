@@ -91,14 +91,32 @@ export function ghostMaterials(shared: Shared, bones: THREE.Texture, fill: numbe
   return { body, edge, depth, dispose() { body.dispose(); edge.dispose(); depth.dispose() } }
 }
 
+/** A thick line of one colour around a model, behind it: the sticker edge that only the hero has. */
+export function haloMaterials(shared: Shared, bones: THREE.Texture, color: number, width: number): ModelMaterials {
+  const hull = (paints: boolean) => {
+    const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: false, depthWrite: !paints, colorWrite: paints }); m.defines = { BONES: '' }
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { uBones: { value: bones }, ...shared }, { uHull: { value: width } })
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+        .replace('#include <begin_vertex>', `${boneOf}vec3 transformed = (bone * vec4(position, 1.)).xyz; transformed += normalize(mat3(bone) * aHull.xyz + 1e-5) * uHull * aHull.w;`)
+    }
+    m.customProgramCacheKey = () => 'mmhalo'; return m
+  }
+  // First the colour, under the hero; after him, only its depth, so what lies on the street cannot paint over it.
+  const body = hull(true), edge = hull(false), depth = new THREE.MeshDepthMaterial()
+  return { body, edge, depth, dispose() { body.dispose(); edge.dispose(); depth.dispose() } }
+}
+
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), T = new THREE.Vector3(), S = new THREE.Vector3()
 /** Many copies of one model in two draw calls: the body and its ink line. Refilled every frame. */
 export class Batch {
   readonly body: THREE.InstancedMesh; readonly edge: THREE.InstancedMesh | null; readonly geometry: THREE.BufferGeometry
   n = 0
+  /** Characters keep their ink line at every quality. */
+  readonly cast: boolean
   private anim: THREE.InstancedBufferAttribute; private tint: THREE.InstancedBufferAttribute; private max: number
-  constructor(scene: THREE.Object3D, model: Model, materials: ModelMaterials, max: number, outline = true) {
-    this.max = max
+  constructor(scene: THREE.Object3D, model: Model, materials: ModelMaterials, max: number, outline = true, cast = false) {
+    this.max = max; this.cast = cast
     const g = this.geometry = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(model.geometry.attributes)) g.setAttribute(k, a); g.setIndex(model.geometry.index)
     this.anim = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3)
     for (const a of [this.anim, this.tint]) a.setUsage(THREE.DynamicDrawUsage)

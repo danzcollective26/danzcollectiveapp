@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { MAP, type Obstacle } from './cities.ts'
 import { orbiters, seeded, WAVE_SPEED, BURST_WARN, TAICHI_DASH, TAICHI_WARN, type Enemy, type Game, type GameEvent } from './engine.ts'
-import { Batch, CARD, DISC, ghostMaterials, GLOW, ink, modelMaterials, PUFF, RING, SHADE, Sprites, STAR, type Shared } from './batch3d.ts'
+import { Batch, CARD, DISC, ghostMaterials, GLOW, haloMaterials, ink, modelMaterials, PUFF, RING, SHADE, Sprites, STAR, type Shared } from './batch3d.ts'
 import { buildGround, groundAt, type Ground } from './ground3d.ts'
 import { createPost, type Grade } from './post3d.ts'
 import { boneTexture, MAX_BONES, type Clip, type Model } from './models3d.ts'
+import { createQuality, QUALITY, type Level } from './quality.ts'
 import { carXY, makeStreet, stepStreet, type Street } from './street.ts'
 
 /**
@@ -26,7 +27,7 @@ export type Stage3D = {
 }
 
 const TILT = 46 * Math.PI / 180, FOV = 22, SPARKS = 420, CROWD = 150
-const SHIRTS = ['#a29cb4', '#3fb2c0', '#d8604a', '#d9a63c', '#d85a92', '#5180dc'].map(c => ink(c))
+const SHIRTS = ['#c3c9c4', '#3fb2c0', '#d8604a', '#d9a63c', '#d85a92', '#5180dc'].map(c => ink(c))
 const PIGEONS = ['#a9afc0', '#c4c7d2', '#858a9a'].map(c => ink(c)), CONFETTI = ['#ffd23f', '#ff5fa2', '#6bd5ff', '#9be564', '#ffffff'].map(c => ink(c))
 const CARS = { madrid: ['m0', 'm0', 'm2', 'm3', 'm4'], pekin: ['p0', 'p1', 'p2', 'p3'] }
 const HOUSES = { madrid: ['casa_m1', 'casa_m2', 'casa_m3'], pekin: ['casa_p1', 'casa_p2', 'casa_p3'] }
@@ -37,32 +38,41 @@ const WALLS = { madrid: ['#f0a648', '#e8705a', '#f2cf9a', '#d85a78', '#e88a4a', 
 const BASE: Record<string, number> = { farola: 12, farolillo: 12, arbol: 12, fuente: 70, estatua: 46, pagoda: 60, terraza: 90, kiosco: 90, metro: 160, puerta: 50, bicis: 100, alcala: 220, cibeles: 70, churreria: 90, ratonperez: 60, chimeneas: 140, cielo: 92, leon: 16, baozi: 90, dragones: 230, reloj: 216, estanque: 100, cristal: 130, debod: 150, felipe: 20, bocata: 90, rastro: 90, tiananmen: 216, tambor: 100, houhai: 90, siheyuan: 76, mahjong: 26, tanghulu: 52, rickshaw: 56, muralla: 200, casa_m1: 170, casa_m2: 170, casa_m3: 170, casa_p1: 170, casa_p2: 170, casa_p3: 170 }
 /** Places that spill light on the street: colour, radius and strength. */
 const LIT: Record<string, [string, number, number]> = { kiosco: ['#ffdf9a', 90, .3], churreria: ['#ffcf7a', 95, .34], bocata: ['#ffcf7a', 95, .34], rastro: ['#ffcf7a', 80, .24], terraza: ['#ffcf7a', 85, .26], ratonperez: ['#ffcf7a', 80, .4], baozi: ['#ff9a5a', 100, .42], tanghulu: ['#ff7a5a', 70, .36], siheyuan: ['#ff7a5a', 80, .34], metro: ['#ff8a7a', 110, .3], tiananmen: ['#ffb05a', 220, .36], tambor: ['#ffb05a', 130, .32], pagoda: ['#ffb05a', 150, .34], cielo: ['#ffd23f', 170, .3], alcala: ['#ffe2a0', 190, .24], cibeles: ['#bfe6ff', 130, .2], fuente: ['#bfe6ff', 110, .2] }
-type Mood = { sun: string; power: number; from: [number, number, number]; sky: string; earth: string; fill: number; haze: string; rim: string; rimK: number; lamp: number; snow: number; lift: number; grade: Grade }
+type Mood = { sun: string; power: number; from: [number, number, number]; sky: string; earth: string; fill: number; haze: string; rim: string; rimK: number; lamp: number; snow: number; lift: number; hero: number; grade: Grade }
 const MOOD: Record<'madrid' | 'pekin', Mood> = {
   // The last sun of a verbena evening: long orange light, violet shadows and every lamp already on.
-  madrid: { sun: '#ffab62', power: 3.7, from: [-.86, .5, .42], sky: '#9a9cf0', earth: '#b06a80', fill: 1.55, haze: '#d9718a', rim: '#ffb45e', rimK: 1.5, lamp: .3, snow: 0, lift: 1.2, grade: { dark: '#120428', light: '#1c0c00', contrast: .5, colour: 1.1, bloom: .42, edge: .42 } },
+  madrid: { sun: '#ffab62', power: 3.7, from: [-.86, .5, .42], sky: '#9a9cf0', earth: '#b06a80', fill: 1.55, haze: '#d9718a', rim: '#ffb45e', rimK: 1.5, lamp: .3, snow: 0, lift: 1.2, hero: 1.75, grade: { dark: '#120428', light: '#1c0c00', contrast: .5, colour: 1.1, bloom: .42, edge: .42 } },
   // A snowy night: blue moonlight, white roofs and red lanterns.
-  pekin: { sun: '#c8d2ff', power: 1.9, from: [-.6, .78, .5], sky: '#8a96dc', earth: '#58407e', fill: 1.4, haze: '#2b2f6e', rim: '#8fb4ff', rimK: 1.3, lamp: .5, snow: 1, lift: 1.75, grade: { dark: '#04072a', light: '#0c0806', contrast: .42, colour: 1.12, bloom: .45, edge: .46 } },
+  pekin: { sun: '#c8d2ff', power: 1.9, from: [-.6, .78, .5], sky: '#8a96dc', earth: '#58407e', fill: 1.4, haze: '#2b2f6e', rim: '#8fb4ff', rimK: 1.3, lamp: .5, snow: 1, lift: 1.75, hero: 2.5, grade: { dark: '#04072a', light: '#0c0806', contrast: .42, colour: 1.12, bloom: .3, edge: .46 } },
 }
+/** The level this phone held last time, so a run does not start by stumbling. It can climb again from there. */
+const LEVEL = 'danz-mike-money-calidad-v1'
+const readLevel = (): Level => { try { const v = localStorage.getItem(LEVEL); return v === '1' || v === '2' ? Number(v) as Level : v === '0' ? 1 : 3 } catch { return 3 } }
+const saveLevel = (level: Level) => { try { localStorage.setItem(LEVEL, String(level)) } catch { /* Private mode: it is measured again. */ } }
+/** 1 up to `full`, then fades to 0 over `fade` units. */
+const near01 = (d: number, full: number, fade: number) => { const k = Math.max(0, Math.min(1, 1 - (d - full) / fade)); return k * k * (3 - 2 * k) }
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 const TAU = Math.PI * 2
 /** Bodies big enough to hide Mike, like the buildings and the cars: his silhouette shows through them. */
-const COVERS = new Set(['tapon', 'tapon-rojo', 'dragon', 'seg-a', 'seg-b'])
+const COVERS = new Set(['mochila', 'tapon', 'tapon-rojo', 'dragon', 'seg-a', 'seg-b'])
+/** Mike's drawn size. It changes nothing in the rules: he is hit where he always was. */
+const MIKE = 1.18
 /** The DROP's bodyguards: how many run out, how far and for how long. */
 const RUNNERS = 8, RUN = 430, RUN_TIME = .75, SHOUT = .8
 
-export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Model>, options: { reduced: boolean; onHonk?: () => void; onLost?: () => void }): Stage3D | null {
+export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Model>, options: { reduced: boolean; onHonk?: () => void; onLost?: () => void; onBack?: () => void }): Stage3D | null {
   let renderer: THREE.WebGLRenderer
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }) } catch { return null }
   const { reduced } = options, gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
   const software = /swiftshader|llvmpipe|software|softpipe/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''))
-  // 2 = everything, 1 = fewer pixels and ink lines, 0 = round shadows. ?mike3d=full keeps the full look for reference pictures.
-  const forced = new URLSearchParams(location.search).get('mike3d') === 'full'
-  let quality = software && !forced ? 0 : 2, W = 1, H = 1
+  // full = everything · mid = fewer pixels · light = no glow pass · low = round shadows too. The cast keeps its ink line in all of them.
+  // ?mike3d=full (or any other level) holds that look for reference pictures.
+  const asked = QUALITY.indexOf(new URLSearchParams(location.search).get('mike3d') as typeof QUALITY[number]), forced = asked >= 0, fixed = forced || software
+  const meter3d = createQuality(forced ? asked as Level : software ? 0 : readLevel()); let quality: number = meter3d.level, W = 1, H = 1
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
-  const lost = (e: Event) => { e.preventDefault(); options.onLost?.() }
-  canvas.addEventListener('webglcontextlost', lost)
+  const lost = (e: Event) => { e.preventDefault(); options.onLost?.() }, restored = () => options.onBack?.()
+  canvas.addEventListener('webglcontextlost', lost); canvas.addEventListener('webglcontextrestored', restored)
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 200, 5200), shared: Shared = { uHole: { value: new THREE.Vector4(0, 0, 1, 0) }, uTime: { value: 0 }, uRim: { value: new THREE.Color() }, uSnow: { value: 0 }, uLift: { value: 1 } }, post = createPost(renderer)
   const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1), sun = new THREE.DirectionalLight(0xffffff, 1)
@@ -70,14 +80,17 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   scene.add(hemi, sun, sun.target)
 
   // ── Models ──
+  const heroLift = { value: 1 }
   const animated = [...models.keys()].filter(k => k !== 'mike' && models.get(k)!.rows.length), { texture, first } = boneTexture(models, animated)
   const hero = models.get('mike')!, heroData = new Float32Array(MAX_BONES * 12), heroTexture = new THREE.DataTexture(heroData, MAX_BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType)
-  const still = modelMaterials(shared, null, true), open = modelMaterials(shared, null, false), alive = modelMaterials(shared, texture, false), mikeMat = modelMaterials(shared, heroTexture, false)
+  const still = modelMaterials(shared, null, true), open = modelMaterials(shared, null, false), alive = modelMaterials(shared, texture, false), mikeMat = modelMaterials({ ...shared, uLift: heroLift }, heroTexture, false)
   const batches = new Map<string, Batch>()
-  const batch = (name: string, max: number, outline = true, hole = false, own = name) => { let b = batches.get(own); if (!b) { const m = models.get(name)!; b = new Batch(scene, m, m.rows.length ? alive : hole ? still : open, max, outline).order(hole || COVERS.has(name) || name.startsWith('car_') ? 0 : 3); batches.set(own, b) } return b }
+  const batch = (name: string, max: number, outline = true, hole = false, own = name) => { let b = batches.get(own); if (!b) { const m = models.get(name)!; b = new Batch(scene, m, m.rows.length ? alive : hole ? still : open, max, outline, m.rows.length > 0 || name === 'billete' || name === 'caja').order(hole || COVERS.has(name) || name.startsWith('car_') ? 0 : 3); batches.set(own, b) } return b }
   // The city and the bosses go first, then Mike's violet silhouette over whatever hides him, then the crowd and Mike.
-  const ghostMat = ghostMaterials(shared, heroTexture, 0x9a5cff, 0xfff1c8), ghost = new Batch(scene, hero, ghostMat, 1).order(2, 1); ghost.body.castShadow = ghost.body.receiveShadow = false; batches.set('silueta', ghost)
-  const mikeBatch = new Batch(scene, hero, mikeMat, 1).order(3); batches.set('mike', mikeBatch)
+  const ghostMat = ghostMaterials(shared, heroTexture, 0x9a5cff, 0xfff1c8), ghost = new Batch(scene, hero, ghostMat, 1, true, true).order(2, 1); ghost.body.castShadow = ghost.body.receiveShadow = false; batches.set('silueta', ghost)
+  const mikeBatch = new Batch(scene, hero, mikeMat, 1, true, true).order(5); batches.set('mike', mikeBatch)
+  // A cream sticker line around him, outside the ink: nobody else has one. It goes just before him so only its outer edge is seen.
+  const haloMat = haloMaterials(shared, heroTexture, 0xfff1c8, 2.4), halo = new Batch(scene, hero, haloMat, 1, true, true).order(4, 6); halo.body.castShadow = halo.body.receiveShadow = false; batches.set('halo', halo)
   const clip = (name: string, which = 'walk'): Clip => { const c = models.get(name)!.clips[which]; return [first[name] + c[0], c[1]] }
   const clips = Object.fromEntries(animated.map(n => [n, models.get(n)!.clips.walk ? clip(n) : clip(n, 'rest')])), fly = clip('paloma', 'fly')
   /** The two frames around a moment of a looping clip, and how far between them. */
@@ -89,14 +102,14 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   const WHITE = C('#ffffff'), GOLD = C('#ffd23f'), BLACK = C('#120a1a'), RED = C('#ff3b30'), MINT = C('#5ef2a0')
 
   // ── The city ──
-  let city = '', ground: Ground | null = null, street: Street | null = null, things: { o: Obstacle; name: string; x: number; y: number; s: number; r: number; turn: number; tall: number; tint: THREE.Color }[] = [], lamp = .3, chimneys: Obstacle | null = null
+  let city = '', ground: Ground | null = null, street: Street | null = null, things: { o: Obstacle; name: string; x: number; y: number; s: number; r: number; turn: number; tall: number; tint: THREE.Color; duck: number; shown: number }[] = [], lamp = .3, chimneys: Obstacle | null = null
   function build(g: Game) {
     city = g.city.id; const mood = MOOD[g.city.id]; ground?.dispose(); ground = buildGround(g.city, g.obstacles, Math.min(8, renderer.capabilities.getMaxAnisotropy())); scene.add(ground.group)
     street = makeStreet(g.city.id, seeded(g.city.id === 'madrid' ? 77 : 88)); lamp = mood.lamp; chimneys = g.obstacles.find(o => o.look === 'chimeneas') ?? null
     sun.color.set(mood.sun); sun.intensity = mood.power; hemi.color.set(mood.sky); hemi.groundColor.set(mood.earth); hemi.intensity = mood.fill
-    scene.background = new THREE.Color(mood.haze); scene.fog = new THREE.Fog(mood.haze, 1, 2); shared.uRim.value.set(mood.rim).multiplyScalar(mood.rimK); shared.uSnow.value = mood.snow; shared.uLift.value = mood.lift; post.grade(mood.grade)
+    scene.background = new THREE.Color(mood.haze); scene.fog = new THREE.Fog(mood.haze, 1, 2); shared.uRim.value.set(mood.rim).multiplyScalar(mood.rimK); shared.uSnow.value = mood.snow; shared.uLift.value = mood.lift; heroLift.value = mood.hero; post.grade(mood.grade)
     things = []
-    const put = (o: Obstacle, name: string, x: number, y: number, s: number, spin = 0) => { const m = models.get(name); if (!m) return; const paints = name === 'arbol' ? TREES[g.city.id] : WALLS[g.city.id]; m.geometry.computeBoundingSphere(); things.push({ o, name, x, y, s, r: m.geometry.boundingSphere!.radius * s, turn: spin, tall: m.height * s, tint: paints[Math.abs(Math.floor(x * 3.7 + y * 1.3)) % paints.length] }) }
+    const put = (o: Obstacle, name: string, x: number, y: number, s: number, spin = 0) => { const m = models.get(name); if (!m) return; const paints = name === 'arbol' ? TREES[g.city.id] : WALLS[g.city.id]; m.geometry.computeBoundingSphere(); things.push({ o, name, x, y, s, r: m.geometry.boundingSphere!.radius * s, turn: spin, tall: m.height * s, tint: paints[Math.abs(Math.floor(x * 3.7 + y * 1.3)) % paints.length], duck: 0, shown: -1e9 }) }
     for (const o of g.obstacles) put(o, o.look, o.kind === 'circle' ? o.x : o.x + o.w / 2, o.kind === 'circle' ? o.y : o.y + o.h / 2, (o.kind === 'circle' ? o.r : o.w) / (BASE[o.look] ?? (o.kind === 'circle' ? o.r : o.w)), o.look === 'arbol' ? (o.x * 7 + o.y) % 6.28 : 0)
     // The city goes on beyond the playable streets, so the edge of the map is a row of houses and not a void.
     const rnd = seeded(41), list = HOUSES[g.city.id], wall = (x: number, y: number, s: number) => put({ kind: 'rect', x, y, w: 1, h: 1, look: 'x' }, list[Math.floor(rnd() * 3)], x, y, s)
@@ -109,10 +122,10 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   // ── Camera ──
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), V = new THREE.Vector3(), ray = new THREE.Vector3(); let distance = 1500, leadX = 0, leadY = 0, visW = 400, visH = 900, near = 300, farAway = 700
   function applyQuality() {
-    const dpr = window.devicePixelRatio || 1; renderer.setPixelRatio(quality === 2 ? Math.min(forced ? 6 : 2, dpr) : quality === 1 ? Math.min(1.4, dpr) : software ? .6 : 1)
-    renderer.setSize(W, H, false); const px = renderer.getDrawingBufferSize(new THREE.Vector2()); if (quality) post.resize(px.x, px.y); sun.castShadow = quality > 0; const size = quality === 2 ? 2048 : 1024
+    const dpr = window.devicePixelRatio || 1; renderer.setPixelRatio(forced ? Math.min(quality === 3 ? 6 : 1.5, dpr) : software ? .6 : Math.min([1.25, 1.5, 1.5, 2][quality], dpr))
+    renderer.setSize(W, H, false); const px = renderer.getDrawingBufferSize(new THREE.Vector2()); if (quality > 1) post.resize(px.x, px.y); sun.castShadow = quality > 0; const size = quality === 3 ? 2048 : 1024
     if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null }
-    canvas.dataset.quality = ['low', 'mid', 'full'][quality]
+    canvas.dataset.quality = QUALITY[quality]
   }
   /** Where the ray through a screen point (−1..1) meets the street. */
   const floorAt = (nx: number, ny: number, out: THREE.Vector3) => { out.set(nx, ny, .5).unproject(camera).sub(camera.position); return out.multiplyScalar(Math.min(6, -camera.position.y / Math.min(-1e-4, out.y))).add(camera.position) }
@@ -228,7 +241,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     // Packed as three texels per bone.
     heroData.set(heroRow); heroTexture.needsUpdate = true
     const hurt = Math.max(0, 1 - (now - hurtAt) / 250), ox = Math.cos(hurtA) * 9 * hurt, oy = Math.sin(hurtA) * 9 * hurt, blink = m.invuln > 0 && !g.wave && !reduced && Math.floor(now / 70) % 2 === 0, x = m.x + ox, y = m.y + oy, h = groundAt(x, y)
-    const pose = { flash: hurt > .2 ? -hurt * .7 : blink ? .14 : 0, pitch: pace * .06 - hurt * .3, roll: reduced ? 0 : -lastTurn * .16 * pace, squash: 1 - hurt * .12 }; mikeBatch.add(x, h, y, yawMike, 1.02, pose); ghost.add(x, h, y, yawMike, 1.02, pose)
+    const pose = { flash: hurt > .2 ? -hurt * .7 : blink ? .14 : 0, pitch: pace * .06 - hurt * .3, roll: reduced ? 0 : -lastTurn * .16 * pace, squash: 1 - hurt * .12 }; for (const b of [mikeBatch, ghost, halo]) b.add(x, h, y, yawMike, MIKE, pose)
     const pulse = reduced ? 1 : 1 + Math.sin(now / 300) * .06; spot(x, y, 26)
     floorFx.add(GLOW, x, h + 1.7, y, 92 * pulse, 92 * pulse, GOLD, 0, .42); floorFx.add(RING, x, h + 1.8, y, 37 * pulse, 37 * pulse, GOLD, .75)
     if (moving && !reduced && now - lastDust > 130) { lastDust = now; spray(PUFF, x - Math.sin(yawMike) * 14, y - Math.cos(yawMike) * 14, 5, 1, 22, 26, .45, 9, one('#f3dfc0')) }
@@ -258,9 +271,12 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     for (const t of things) {
       if (t.x + t.r < left - 40 || t.x - t.r > right + 60 || t.y + t.r < back - 60 || t.y - t.tall * 1.05 > front + 40) continue
       const sway = t.name === 'arbol' && !reduced ? Math.sin(now / 900 + t.x) * .018 : 0
-      batch(t.name, 70, true, true).add(t.x, 0, t.y, t.turn, t.s, { roll: sway, tint: t.tint })
+      // Whatever is about to stand between the camera and Mike makes room: houses sink to their top floor, trees shrink.
+      const house = t.name.startsWith('casa_'), ducks = house || t.name === 'arbol'
+      if (ducks) { const gap = t.y - m.y - (house ? 60 * t.s : 0), want = near01(Math.abs(t.x - m.x), house ? 110 * t.s + 40 : 90, 110) * (gap > -30 ? near01(gap, t.tall * .97 + 30, 130) : 0); t.duck += (want - t.duck) * (now - t.shown > 300 ? 1 : dt ? ease(5, dt) : 0); t.shown = now }
+      batch(t.name, 70, true, true).add(t.x, house ? -Math.max(0, t.tall - 105) * t.duck : 0, t.y, t.turn, house ? t.s : t.s * (1 - .5 * t.duck), { roll: sway, tint: t.tint })
       const lit = LIT[t.name]
-      if (t.name === 'farola' || t.name === 'farolillo') { const red = t.name === 'farolillo', c = C(red ? '#ff6a3a' : '#ffcf7a'), lx = t.x + (red ? 10 * t.s : 0), ly = (red ? 96 : 171) * t.s; air.add(GLOW, lx, ly, t.y, 46, 46, c, 0, .5 + lamp * .6, 0, 8); floorFx.add(GLOW, lx, 2, t.y, 130, 130, c, 0, lamp) }
+      if (t.name === 'farola' || t.name === 'farolillo') { const red = t.name === 'farolillo', c = C(red ? '#ff6a3a' : '#ffcf7a'), lx = t.x + (red ? 10 * t.s : 0), ly = (red ? 96 : 171) * t.s; air.add(GLOW, lx, ly, t.y, 46, 46, c, 0, red ? .5 : .5 + lamp * .6, 0, 8); floorFx.add(GLOW, lx, 2, t.y, 130, 130, c, 0, lamp) }
       else if (lit && t.o.look !== 'x') floorFx.add(GLOW, t.x, 2, t.y + (t.o.kind === 'rect' ? t.o.h * .5 + 24 : 0), lit[1] * 1.5, lit[1] * 1.1, C(lit[0]), 0, lit[2] * (.5 + lamp))
       if ((t.name === 'cibeles' || t.name === 'fuente') && !reduced) for (let i = 0; i < 2; i++) { const k = (now / 1400 + i / 2) % 1; air.add(GLOW, t.x + Math.cos(i * 3 + now / 300) * 14, 40 + Math.sin(k * Math.PI) * 26, t.y + 20, 10, 16, C('#d6f1ff'), 0, .6 * (1 - k)) }
     }
@@ -279,7 +295,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
 
     enemies(g, now, dt); mike(g, now, dt)
     for (const o of orbiters(g)) {
-      if (o.kind === 'guarda') { const a = Math.atan2(o.y - m.y, o.x - m.x); batch('guarda', 16).add(o.x, groundAt(o.x, o.y), o.y, Math.atan2(-Math.sin(a), Math.cos(a)), 1.12, at(clips.guarda, reduced ? 0 : now / 560)); spot(o.x, o.y, 26) }
+      if (o.kind === 'guarda') { const a = Math.atan2(o.y - m.y, o.x - m.x); batch('guarda', 16).add(o.x, groundAt(o.x, o.y), o.y, Math.atan2(-Math.sin(a), Math.cos(a)), .98, at(clips.guarda, reduced ? 0 : now / 560)); spot(o.x, o.y, 26) }
       else { batch('cadena', 6).add(o.x, 34, o.y, now / 130, 1.05, { pitch: .5 }); air.add(GLOW, o.x, 34, o.y, 44, 44, GOLD, 0, .4); spot(o.x, o.y, 16, 40) }
     }
     // The DROP: bodyguards burst out in a star behind the golden front that sweeps the street.
@@ -287,7 +303,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     if (since < .6) { const reach = Math.max(8, since * WAVE_SPEED), a = 1 - (since / .6) ** 3, h = groundAt(dropX, dropY) + 4; danger.add(GLOW, dropX, h, dropY, reach * 1.25, reach * 1.25, GOLD, 0, .55 * a); danger.add(RING, dropX, h + .2, dropY, reach, reach, GOLD, a) }
     if (since < RUN_TIME && !reduced) for (let i = 0; i < RUNNERS; i++) {
       const a = (i + .5) / RUNNERS * TAU, k = since / RUN_TIME, far = 24 + RUN * (1 - (1 - k) ** 2), x = dropX + Math.cos(a) * far, y = dropY + Math.sin(a) * far
-      batch('guarda', 16).add(x, groundAt(x, y), y, Math.atan2(Math.cos(a), Math.sin(a)), 1.25 * Math.min(1, k * 8, (1 - k) * 5), { ...at(clips.guarda, since * 4), pitch: .3 }); spot(x, y, 24)
+      batch('guarda', 16).add(x, groundAt(x, y), y, Math.atan2(Math.cos(a), Math.sin(a)), 1.1 * Math.min(1, k * 8, (1 - k) * 5), { ...at(clips.guarda, since * 4), pitch: .3 }); spot(x, y, 24)
       if (Math.random() < .35) spray(PUFF, x, y, 8, 1, 40, 40, .5, 16, one('#fff0cf'))
     }
     for (const t of g.turrets) { batch('impresora', 6).add(t.x, groundAt(t.x, t.y), t.y, 0, 1.7, { squash: reduced ? 1 : 1 + Math.sin(now / 70) * .04 }); spot(t.x, t.y, 34); air.add(GLOW, t.x, 34, t.y, 60, 60, MINT, 0, .28) }
@@ -322,8 +338,8 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
       for (const side of [-1, 1]) danger.add(CARD, e.x + dx * run / 2 - dy * side * wide, 2.6, e.y + dy * run / 2 + dx * side * wide, run / 2, 2.6, C('#fff1c8'), .8, .8, a) }
 
     particles(dt, now, g)
-    for (const b of batches.values()) b.flush(quality > 0 || b === mikeBatch || b === ghost)
-    floorFx.flush(); danger.flush(); air.flush(); top.flush(); if (quality) post.render(scene, camera); else renderer.render(scene, camera)
+    for (const b of batches.values()) b.flush(quality > 1 || b.cast)
+    floorFx.flush(); danger.flush(); air.flush(); top.flush(); if (quality > 1) post.render(scene, camera); else renderer.render(scene, camera)
   }
 
   function shots(g: Game, now: number) {
@@ -364,19 +380,19 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     }
   }
 
-  // ── Keeping it fluid: two steps down when a phone cannot hold the pace for a few seconds, then the sprite look ──
-  let slow = 1 / 60, last = 0, sampled = 0
+  // ── Keeping it fluid: quality.ts watches the pace and says how much look this phone can hold ──
+  let last = 0
   function measure(dt: number, now: number) {
-    const gap = now - last; last = now
-    if (forced || !dt || gap > 400) return
-    slow = slow * .98 + Math.min(quality ? .034 : .1, gap / 1000) * .02; sampled += gap / 1000
-    if (!quality) { if (sampled > 6 && slow > 1 / 20) { sampled = -1e9; options.onLost?.() } return }
-    if (sampled > 3 && slow > (quality === 2 ? 1 / 50 : 1 / 44)) { quality--; sampled = 0; slow = 1 / 60; applyQuality(); snap = (sun.shadow.camera.right * 2) / sun.shadow.mapSize.x }
+    const gap = (now - last) / 1000; last = now
+    if (!dt) return
+    const to = fixed ? null : meter3d.sample(gap)
+    if (to !== null) { quality = to; saveLevel(to); applyQuality(); snap = (sun.shadow.camera.right * 2) / sun.shadow.mapSize.x }
+    if (!fixed) canvas.dataset.fps = String(meter3d.fps)
   }
   return {
     resize, consume, draw, project, inView, labels,
     dispose() {
-      canvas.removeEventListener('webglcontextlost', lost); ground?.dispose(); batches.forEach(b => b.dispose()); for (const s of [floorFx, danger, air, top]) s.dispose(); for (const m of [still, open, alive, mikeMat, ghostMat]) m.dispose()
+      canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', restored); ground?.dispose(); batches.forEach(b => b.dispose()); for (const s of [floorFx, danger, air, top]) s.dispose(); for (const m of [still, open, alive, mikeMat, ghostMat, haloMat]) m.dispose()
       texture.dispose(); heroTexture.dispose(); post.dispose(); sun.shadow.map?.dispose(); renderer.dispose()
     },
   }
