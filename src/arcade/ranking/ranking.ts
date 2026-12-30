@@ -69,7 +69,7 @@ export async function save(client: Client, board: BoardId, score: number, day = 
   return answer
 }
 
-/** A mark made without an account. It is kept only if the person asks to sign in with it, for an hour, and goes out when they are on the tables. */
+/** A mark made without an account, or on the way out of a game. It stays on this phone for an hour and goes out when the person is on the tables. */
 export type Mark = { board: BoardId; score: number; day?: number }
 const CLAIM = 'danz-arcade-ranking-claim-v1', HOUR = 3_600_000
 export function keepClaim(mark: Mark, now = Date.now()) { try { localStorage.setItem(CLAIM, JSON.stringify({ board: mark.board, score: Math.round(mark.score), day: mark.day ?? dayOf(new Date(now)), until: now + HOUR })) } catch { /* It is lost, as before. */ } }
@@ -77,6 +77,12 @@ export function readClaim(now = Date.now()): Mark | null {
   try { const c = JSON.parse(localStorage.getItem(CLAIM) ?? 'null') as (Mark & { until?: number }) | null; return c && isBoard(String(c.board)) && Number.isInteger(c.score) && c.score > 0 && Number.isInteger(c.day) && Number(c.until) > now && Number(c.until) <= now + HOUR ? { board: c.board, score: c.score, day: c.day } : null } catch { return null }
 }
 export const dropClaim = () => { try { localStorage.removeItem(CLAIM) } catch { /* It expires by itself. */ } }
+/** For who leaves without seeing the end card: it goes out now if they are on the tables, and waits for them if they are not. */
+export async function offer(mark: Mark, connect: () => Promise<Client | null> = () => import('../../auth/client').then(m => m.supabase)): Promise<void> {
+  if (!(mark.score > 0)) return
+  keepClaim(mark)
+  try { const client = await connect(), who = client && await me(client); if (client && who && typeof who !== 'string' && who.alias) { dropClaim(); await save(client, mark.board, mark.score, mark.day) } } catch { /* It waits. */ }
+}
 
 const isRow = (r: unknown): r is Row => { const v = r as Row; return Boolean(v) && typeof v.alias === 'string' && Number.isFinite(v.place) && Number.isFinite(v.score) }
 export async function table(client: Client, board: BoardId, scope: Scope): Promise<Table | Problem> {

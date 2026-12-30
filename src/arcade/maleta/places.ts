@@ -27,6 +27,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
   festival: { id: 'festival', foam: '#6d1f8c', wall: '#e79bff', lid: ['#56186f', '#4a145f'], key: 3, turn: { kind: 'lights', x: 5, y: 9.6, size: 18, speed: -.16, color: '#ffd257', opacity: .26 } },
 }
 /** One per zone of LA BOLA, in order, and one per gig of LA GIRA. */
+/** At what time you play in each gig, when it is not until six. */
+export const GIG_HOURS: Partial<Record<number, string>> = { 12: '16:00' }
 export const ZONE_PLACES: readonly PlaceId[] = ['cola', 'escalera', 'barra', 'pista', 'ventilador', 'seis']
 export const GIG_PLACES: readonly PlaceId[] = ['casa', 'casa', 'barra', 'festival', 'nave', 'escalera', 'aire', 'cola', 'aire', 'pista', 'aire', 'casa', 'festival', 'aire', 'seis']
 /** LA MALETA DE HOY opens somewhere else every day. */

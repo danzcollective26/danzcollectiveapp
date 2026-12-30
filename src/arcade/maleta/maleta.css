@@ -102,6 +102,7 @@
 .maleta-map li strong{font:400 40px/1 'LM Display',Impact,sans-serif}
 .maleta-map li span:not(.maleta-stars){align-self:center;font:400 clamp(11px,3.4vw,14px)/1.05 'LM Display',Impact,sans-serif;text-align:center}
 .maleta-map li button[data-big]{background:var(--acid)}
+.maleta-map li button[data-half]:after{content:'A MEDIAS';position:absolute;right:-6px;top:-9px;z-index:1;padding:3px 6px;background:var(--acid);color:var(--ink);font:400 12px/1 'LM Display',Impact,sans-serif;white-space:nowrap;transform:rotate(4deg);pointer-events:none}
 .maleta-map li button[data-next]{background:var(--pink);animation:maleta-pass .8s ease-in-out infinite alternate}
 .maleta-map li .maleta-stars i[data-on]{background:var(--pink)}
 .maleta-map li button[data-next] .maleta-stars i{background:var(--ink)}
@@ -211,6 +212,6 @@
 .maleta-over .maleta-share small{padding:0;background:none;font-size:14px;transform:none}
 .maleta-share b{font:400 25px/1 'LM Display',Impact,sans-serif}
 .maleta-flash{position:absolute;inset:0;z-index:6;background:#fff;pointer-events:none;animation:maleta-flash .5s ease-out both}
-@keyframes maleta-flash{from{opacity:.95}to{opacity:0}}
+@keyframes maleta-flash{from{opacity:.6}to{opacity:0}}
 @media(max-height:480px){.maleta-over h1{font-size:34px}.maleta-over h1.is-name{font-size:28px}.maleta .maleta-over .maleta-share img{display:block;width:44px;height:55px}.maleta-prize .maleta-sticker{display:block;width:52px;height:52px}}
 @media(max-height:640px){.maleta-over .maleta-sticker{width:60px;height:60px}.maleta-share img{width:60px;height:75px}}

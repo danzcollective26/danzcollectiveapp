@@ -5,14 +5,15 @@ import { useBackStep } from '../backStep'
 import { wantsDaily } from '../dailyBoard'
 import { keepTabInside } from '../menuSurface'
 import { ScoreRank } from '../ranking/Ranking'
+import { offer } from '../ranking/ranking'
 import { pulse } from '../../feel/haptics'
 import { createAudio, parseSound, SOUNDS, type Sound } from './audio'
 import { aim, CASE, createGame, daySeed, drop, left, mult, parseRecords, PIECES, record, shake, SHAKE_NEED, STEP, step, takeEvents, win, type Event as GameEvent, type Game, type Kind, type Level, type Records } from './engine'
 import { CHANGE, OBSTACLES } from './obstacles'
 import { BALLS, CaseIcon, CasePicker, EFFECTS, GoalIcon, Help, ShotMap, Stars, Sticker, stickersOf, TourMap } from './panels'
 import { drawPhoto, sharePhoto, type Photo } from './photo'
-import { GIG_PLACES, hourOf, nightAt, PLACES, placeOfDay, ZONE_PLACES, type Place } from './places'
-import { pack, parseSlots, SAVED, unpack, writeSlots, type Slots } from './saved'
+import { GIG_HOURS, GIG_PLACES, hourOf, nightAt, PLACES, placeOfDay, ZONE_PLACES, type Place } from './places'
+import { lastSlot, pack, parseSlots, putSlot, SAVED, slotKey, unpack, writeSlots, type Slots } from './saved'
 import { nextShot, parseShots, SHOT_LEVELS, ZONE_LINES, ZONE_NEWS, zoneOf, ZONES } from './shotLevels'
 import { createShots, effectOf, HEAVY, shoot, shotStars, stepShots, toneOf, TONES, WILD } from './shots'
 import { caseFor, parseSkin, prizeOf, type Skin } from './skins'
@@ -38,14 +39,15 @@ const TABLES = ['maleta-libre', 'maleta-hoy'] as const
 const RECORDS = 'danz-maleta-v1', OBSTACLE_RECORDS = 'danz-maleta-obstaculos-v1', SHOTS = 'danz-maleta-bola-v1', MUTED = 'danz-maleta-muted-v1', SOUND = 'danz-maleta-sonido-v1', TAUGHT = 'danz-maleta-meneo-v1', JOINED = 'danz-maleta-mano-v1', TOUR = 'danz-maleta-gira-v1', SKIN = 'danz-maleta-caja-v1', MODE = 'danz-maleta-modo-v1'
 const get = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* Local practice: storage is optional. */ } }
-const today = () => daySeed(new Date()), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
+/** LA DE HOY can be finished on the next day, as the tables take it. */
+const today = () => daySeed(new Date()), stillOpen = (day: number | null) => day === today() || day === daySeed(new Date(Date.now() - 864e5)), most = (a: readonly number[], b: readonly number[]) => a.map((n, i) => Math.max(n, b[i] ?? 0)), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 const readMode = (): Mode => { const m = get(MODE) as Mode; return wantsDaily() ? 'dia' : MODES.includes(m) ? m : 'gira' }
 const fire = (g: Game) => g.shots ? shoot(g) : drop(g)
 /** What the panels show of a game. */
 const look = (g: Game, gig: number): Hud => ({ score: g.score, next: g.next, best: g.best, shake: g.shake, danger: g.danger > .12, phase: g.phase, nextKind: g.nextKind, left: g.rules || g.shots ? left(g) : -1, goals: g.rules ? GIGS[gig].goals.map(goal => done(goal, g)).join() : g.shots ? [g.phase === 'won' ? 1 : 0, g.shots.queue[g.drops + 1] ?? -1].join() : '', change: CHANGE - g.drops % CHANGE })
 const num = (n: number) => n.toLocaleString('es-ES', { useGrouping: true })
 const calm = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-const ballName = (code: number) => `${TONES[toneOf(code)].name.toLowerCase()}${effectOf(code) ? effectOf(code) === HEAVY ? ' de hierro' : ' partida' : ''}`
+const ballName = (code: number) => `${TONES[toneOf(code)].name.toLowerCase()}${effectOf(code) ? effectOf(code) === HEAVY ? ' de hierro' : ' doble' : ''}`
 
 export default function Maleta({ onBack }: { onBack: () => void }) {
   // What this browser keeps. The refs are the truth while playing, also when storage is blocked.
@@ -54,24 +56,26 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   const kept = useRef({ stars, shots, records, hard }), slots = useRef<Slots>(parseSlots(get(SAVED))), skinRef = useRef(skin), dayRef = useRef(0)
   const [gig, setGig] = useState(0), [map, setMap] = useState(false), [intro, setIntro] = useState(false), [run, setRun] = useState(0), [view, setView] = useState(0), [paused, setPausedState] = useState(false), [resumed, setResumed] = useState(false), [asking, setAsking] = useState(false), [help, setHelp] = useState(false)
   const [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<Banner | null>(null), [icons, setIcons] = useState<string[]>([]), [failed, setFailed] = useState(false), [status, setStatus] = useState(''), [hint, setHint] = useState(0), [chain, setChain] = useState<{ id: number; n: number } | null>(null)
-  const [end, setEnd] = useState<End | null>(null), [count, setCount] = useState(0), [photo, setPhoto] = useState(''), [flash, setFlash] = useState(0), [shared, setShared] = useState('')
+  const [end, setEnd] = useState<End | null>(null), [count, setCount] = useState(0), [photo, setPhoto] = useState(''), [flash, setFlash] = useState(0), [shared, setShared] = useState(''), [bar, setBar] = useState(0)
   const host = useRef<HTMLDivElement>(null), root = useRef<HTMLElement>(null), card = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), game = useRef<Game | null>(null), audio = useRef<ReturnType<typeof createAudio> | null>(null)
-  const pausedRef = useRef(false), ids = useRef(0), keys = useRef(0), seeds = useRef(0), gigRef = useRef(0), timers = useRef<number[]>([]), finger = useRef<number | null>(null), wanted = useRef(0), falls = useRef(0), shot = useRef<HTMLCanvasElement | null>(null), picture = useRef<HTMLCanvasElement | null>(null), endedAt = useRef(0), where = useRef<{ place: Place | null; hour?: string }>({ place: null })
+  const pausedRef = useRef(false), ids = useRef(0), keys = useRef(0), seeds = useRef(0), gigRef = useRef(0), timers = useRef<number[]>([]), finger = useRef<number | null>(null), wanted = useRef(0), falls = useRef(0), lost = useRef(false), refit = useRef<() => void>(() => {}), sending = useRef(false), shot = useRef<HTMLCanvasElement | null>(null), picture = useRef<HTMLCanvasElement | null>(null), endedAt = useRef(0), where = useRef<{ place: Place | null; hour?: string }>({ place: null })
   const later = (ms: number, job: () => void) => { timers.current.push(window.setTimeout(job, ms)) }, forgetTimers = () => { timers.current.forEach(t => window.clearTimeout(t)); timers.current = [] }
 
   /** Writes the game in progress, or forgets it when it is over. */
   const keep = () => {
     const g = game.current; if (!g) return
-    const slot = pack(g, gigRef.current, mode === 'dia' ? dayRef.current : null), next = { ...slots.current }; if (slot) next[mode] = slot; else delete next[mode]
-    slots.current = next; save(SAVED, writeSlots(next))
+    const slot = pack(g, gigRef.current, mode === 'dia' ? dayRef.current : null), key = slotKey(mode, gigRef.current); if (!slot && g.phase === 'playing' && !slots.current[key]) return
+    const next = putSlot(slots.current, mode, gigRef.current, slot && { ...slot, bar }); slots.current = next; save(SAVED, writeSlots(next))
   }
   /** Points count even if you never come back to finish. */
   const settle = (g: Game) => {
-    if (g.rules || g.shots) return { before: 0, isRecord: false }
+    if (g.rules || g.shots) return { before: 0, isRecord: false, better: false }
     const free = mode !== 'obstaculos', day = mode === 'dia' ? dayRef.current : null, was = free ? kept.current.records : kept.current.hard, before = day === null ? was.best : was.daily?.day === day ? was.daily.best : 0, after = record(was, g, day)
     if (free) { kept.current.records = after; setRecords(after) } else { kept.current.hard = after; setHard(after) }
-    save(free ? RECORDS : OBSTACLE_RECORDS, JSON.stringify(after)); return { before, isRecord: g.score > before && g.score > 0 }
+    save(free ? RECORDS : OBSTACLE_RECORDS, JSON.stringify(after)); return { before: bar, isRecord: g.score > bar && (day === null || bar > 0), better: g.score > before }
   }
+  /** Leaving a game halfway: its points count here and on the tables. */
+  const bank = (g: Game) => { if (settle(g).better && mode !== 'obstaculos') void offer({ board: mode === 'dia' ? 'maleta-hoy' : 'maleta-libre', score: g.score, day: mode === 'dia' ? dayRef.current : undefined }) }
   const setPaused = (on: boolean) => {
     if (on && game.current && game.current.phase !== 'playing') return
     pausedRef.current = on; setPausedState(on); setAsking(false); setHelp(false); finger.current = null; wanted.current = 0; keys.current = 0
@@ -88,15 +92,15 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     const box = host.current; if (!run || !box) return
     // The phone took the drawing away (memory, another app): the game waits in pause and it is drawn again. Only if it keeps happening do we say so.
-    const reduced = calm(), onLost = () => { live.current.setPaused(true); if (++falls.current > 3) setFailed(true); else later(300, () => setView(n => n + 1)) }
+    const reduced = calm(), onLost = () => { lost.current = true; live.current.setPaused(true); if (++falls.current > 3) setFailed(true); else later(300, () => setView(n => n + 1)) }
     const stageNow = createStage(box, { reduced, onLost }); if (!stageNow) { live.current.setPaused(true); setFailed(true); return }
-    const v = stageNow; stage.current = v; v.setSkin(skinRef.current); v.setPlace(where.current.place, where.current.hour); v.setStickers(stickersOf(kept.current.shots)); setIcons(v.icons)
+    const v = stageNow; stage.current = v; lost.current = false; v.setSkin(skinRef.current); v.setPlace(where.current.place, where.current.hour); v.setStickers(stickersOf(kept.current.shots)); setIcons(v.icons)
     const fit = () => {
       const r = box.getBoundingClientRect(), at = (q: string) => root.current?.querySelector(q)?.getBoundingClientRect(), top = at('.maleta-top'), foot = at('.maleta-foot'), side = r.width > r.height * 1.15
       v.resize(r.width, r.height, side ? { top: 6, bottom: 6, left: 0, right: 0 } : { top: (top?.bottom ?? 80) - r.top + 4, bottom: r.bottom - (foot?.top ?? r.bottom - 90) + 6, left: 0, right: 0 })
-      root.current?.style.setProperty('--lid', `${Math.round(Math.max(24, v.project(CASE.w / 2, CASE.h + 4.4).y))}px`)
+      root.current?.style.setProperty('--lid', `${Math.round(Math.max(side ? 24 : (top?.bottom ?? 80) - r.top + 58, v.project(CASE.w / 2, CASE.h + 4.4).y))}px`)
     }
-    let still = false; fit(); const watch = new ResizeObserver(() => { still = false; fit() }); watch.observe(box)
+    let still = false; fit(); refit.current = () => { still = false; fit() }; const watch = new ResizeObserver(() => { still = false; fit() }); watch.observe(box)
     const pop = (x: number, y: number, text: string, size: number) => { const id = ++ids.current; setPops(list => [...list.slice(-5), { id, x, y, text, size }]); window.setTimeout(() => setPops(list => list.filter(o => o.id !== id)), 900) }
     const shout = (text: string, note?: string) => setBanner({ id: ++ids.current, text, note })
     let hold = 0, tense = 0, frame = 0, last = performance.now(), acc = 0, clock = 0, hudAt = 0, saidJoin = get(JOINED) === '1', drops = game.current?.drops ?? 0, playing = game.current
@@ -105,7 +109,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     const travels = mode === 'libre' || mode === 'obstaculos', route = (g: Game) => nightAt(g.drops, mode === 'obstaculos' ? CHANGE : 0); let stop = game.current && travels ? route(game.current).stop : 0
     const travel = (g: Game) => {
       const now = route(g); if (now.stop === stop) return
-      stop = now.stop; where.current = { place: now.place && PLACES[now.place], hour: now.hour }; v.setPlace(where.current.place, now.hour)
+      stop = now.stop; where.current = { place: now.place && PLACES[now.place], hour: now.hour }; v.setPlace(where.current.place, now.hour); audio.current?.travel(where.current.place?.key ?? 0)
       if (mode === 'libre') shout(ZONES[stop - 1], ZONE_LINES[stop - 1])
     }
     /** The end of any game: what the band, the hand and the screen do with it. */
@@ -187,6 +191,21 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     return () => { cancelAnimationFrame(frame); watch.disconnect(); v.dispose(); stage.current = null }
   }, [run, mode, view])
 
+  // The strips grow once their pictures are in, and not every level has one: the case makes room again.
+  useEffect(() => { if (!run) return; const watch = new ResizeObserver(() => refit.current()); root.current?.querySelectorAll('.maleta-top,.maleta-foot').forEach(o => watch.observe(o)); return () => watch.disconnect() }, [run, mode, gig])
+  // The game open in another tab: what is won there is kept here too.
+  useEffect(() => {
+    const other = (e: StorageEvent) => {
+      const k = kept.current; if (e.newValue === null) return
+      if (e.key === SAVED) slots.current = parseSlots(e.newValue)
+      else if (e.key === TOUR) setStars(k.stars = most(k.stars, parseTour(e.newValue))); else if (e.key === SHOTS) setShots(k.shots = most(k.shots, parseShots(e.newValue)))
+      else if (e.key === RECORDS || e.key === OBSTACLE_RECORDS) {
+        const own = e.key === RECORDS ? k.records : k.hard, next = parseRecords(e.newValue), daily = !own.daily || next.daily && (next.daily.day > own.daily.day || next.daily.day === own.daily.day && next.daily.best > own.daily.best) ? next.daily : own.daily, both: Records = { best: Math.max(own.best, next.best), level: Math.max(own.level, next.level) as Level, daily }
+        if (e.key === RECORDS) setRecords(k.records = both); else setHard(k.hard = both)
+      }
+    }
+    window.addEventListener('storage', other); return () => window.removeEventListener('storage', other)
+  }, [])
   useEffect(() => { void document.fonts?.load("40px 'LM Display'", 'LA MALETA').catch(() => {}) }, [])
   useEffect(() => {
     if (!end) return
@@ -218,28 +237,30 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
   const fresh = (i: number): Game => mode === 'bola' ? createShots(SHOT_LEVELS[i]) : mode === 'gira' ? createGame(GIGS[i].seed, GIGS[i]) : createGame(mode === 'dia' ? dayRef.current : (Date.now() + ++seeds.current * 7919) >>> 0, null, mode === 'obstaculos' ? OBSTACLES : [], CHANGE)
   /** `again` leaves aside the game that was waiting. */
   const start = (at?: number, again = false) => {
-    forgetTimers(); const levels = mode === 'gira' || mode === 'bola'; dayRef.current = today()
-    const slot = again ? undefined : slots.current[mode], fits = slot && (at === undefined || slot.gig === at) && (mode !== 'dia' || slot.day === dayRef.current) && slot.gig < (mode === 'gira' ? GIGS.length : mode === 'bola' ? SHOT_LEVELS.length : 1), old = fits ? unpack(slot, fresh(slot.gig)) : null
+    forgetTimers(); const levels = mode === 'gira' || mode === 'bola', slot = again ? undefined : at === undefined ? lastSlot(slots.current, mode) : slots.current[slotKey(mode, at)], fits = slot && (mode !== 'dia' || stillOpen(slot.day)) && slot.gig < (mode === 'gira' ? GIGS.length : mode === 'bola' ? SHOT_LEVELS.length : 1)
+    dayRef.current = fits && slot.day || today(); const old = fits ? unpack(slot, fresh(slot.gig)) : null; if (!old) dayRef.current = today()
     if (!old && levels && at === undefined && (mode === 'bola' || stars[0] > 0)) { setMap(true); return }
     const i = old ? slot!.gig : at ?? 0, z = zoneOf(i), card = !old && (mode === 'gira' || mode === 'bola' && i % 10 === 0 && !kept.current.shots[i]), wait = card || Boolean(old); gigRef.current = i; setGig(i); setMap(false); setIntro(card); setResumed(Boolean(old))
+    const own = mode === 'obstaculos' ? kept.current.hard : kept.current.records; setBar(old && slot?.bar !== undefined ? slot.bar : mode !== 'dia' ? own.best : own.daily?.day === dayRef.current ? own.daily.best : 0)
     game.current = old ?? fresh(i); keys.current = 0; wanted.current = 0; finger.current = null; falls.current = 0
-    const night = mode === 'libre' || mode === 'obstaculos' ? nightAt(game.current.drops, mode === 'obstaculos' ? CHANGE : 0) : null, id = night ? night.place : mode === 'bola' ? ZONE_PLACES[z] : mode === 'gira' ? GIG_PLACES[i] : mode === 'dia' ? placeOfDay(dayRef.current) : null; where.current = { place: id && PLACES[id], hour: mode === 'bola' ? hourOf(i) : night?.hour }; stage.current?.setPlace(where.current.place, where.current.hour)
+    const night = mode === 'libre' || mode === 'obstaculos' ? nightAt(game.current.drops, mode === 'obstaculos' ? CHANGE : 0) : null, id = night ? night.place : mode === 'bola' ? ZONE_PLACES[z] : mode === 'gira' ? GIG_PLACES[i] : mode === 'dia' ? placeOfDay(dayRef.current) : null; where.current = { place: id && PLACES[id], hour: mode === 'bola' ? hourOf(i) : mode === 'gira' ? GIG_HOURS[i] : night?.hour }; stage.current?.setPlace(where.current.place, where.current.hour)
     pausedRef.current = wait; setPausedState(wait); setAsking(false); setHelp(false); setEnd(null); setHud(old ? look(old, i) : null); setPops([]); setHint(get(JOINED) === '1' && mode !== 'bola' ? 2 : 0); setChain(null); setFailed(false)
     setBanner(old ? null : mode === 'bola' ? { id: ++ids.current, text: `NIVEL ${i + 1}`, note: shotNote(i) } : mode === 'obstaculos' ? { id: ++ids.current, text: OBSTACLES[0].name, note: OBSTACLES[0].text } : mode === 'dia' ? { id: ++ids.current, text: dayName(dayRef.current), note: 'La misma maleta para todo el mundo' } : null)
-    audio.current?.start(where.current.place?.key ?? 0); if (wait) audio.current?.pause(); requestArcadeFullscreen(); if (!run) setRun(n => n + 1); else if (failed) setView(n => n + 1)
+    audio.current?.start(where.current.place?.key ?? 0); if (wait) audio.current?.pause(); requestArcadeFullscreen(); if (!run) setRun(n => n + 1); else if (failed || lost.current) setView(n => n + 1)
   }
   const go = () => { setIntro(false); setPaused(false) }
-  const leave = (toMap = false) => { const g = game.current; forgetTimers(); if (g?.phase === 'playing') { settle(g); keep() } setMap(toMap); setIntro(false); audio.current?.stop(); game.current = null; pausedRef.current = false; setPausedState(false); setResumed(false); setFailed(false); setEnd(null); setRun(0) }
+  const leave = (toMap = false) => { const g = game.current; forgetTimers(); if (g?.phase === 'playing') { bank(g); keep() } setMap(toMap); setIntro(false); audio.current?.stop(); game.current = null; pausedRef.current = false; setPausedState(false); setResumed(false); setFailed(false); setEnd(null); setRun(0) }
   /** Starting again throws the game away: it asks once. */
-  const again = () => { const g = game.current; if (!asking && g && g.drops > 2) { setAsking(true); return } if (g?.phase === 'playing') settle(g); start(gig, true) }
+  const again = () => { const g = game.current; if (!asking && g && g.drops > 2) { setAsking(true); return } if (g?.phase === 'playing') bank(g); start(gig, true) }
   const redraw = () => { falls.current = 0; setFailed(false); if (game.current) setView(n => n + 1); else start(gig) }
-  const share = async () => { const p = end?.photo; if (!p) return; const text = end?.gig || end?.shot ? `${p.title}: la maleta me ha cerrado. ¿A ti te cierra?` : `${p.title} puntos en LA MALETA${p.today ? ' DE HOY' : ''}. ¿A ti te cierra?`, got = await sharePhoto(picture.current, text, Boolean(p.today)); setShared(got === 'copied' ? 'ENLACE COPIADO' : got === 'failed' ? 'NO SE HA PODIDO' : got === 'shared' ? 'ENVIADA' : '') }
+  const share = async () => { const p = end?.photo; if (!p || sending.current) return; sending.current = true; const text = end?.gig || end?.shot ? `${p.title}: la maleta me ha cerrado. ¿A ti te cierra?` : `${p.title} puntos en LA MALETA${p.today ? ' DE HOY' : ''}. ¿A ti te cierra?`, got = await sharePhoto(picture.current, text, Boolean(p.today)); sending.current = false; setShared(got === 'copied' ? 'ENLACE COPIADO' : got === 'failed' ? 'NO SE HA PODIDO' : got === 'shared' ? 'ENVIADA' : '') }
   const click = (e: React.PointerEvent) => { if (e.target instanceof Element && e.target.closest('button:not(:disabled):not(.maleta-shake)')) audio.current?.tap() }
 
-  const daily = records.daily?.day === today() ? records.daily.best : 0, ball = sum(shots), upcoming = nextGig(stars), waiting = useMemo(() => { const s = slots.current[mode]; return !run && s && (mode !== 'dia' || s.day === today()) ? s : undefined }, [mode, run])
+  const daily = records.daily?.day === today() ? records.daily.best : 0, ball = sum(shots), upcoming = nextGig(stars), waiting = useMemo(() => { const s = lastSlot(slots.current, mode); return !run && s && (mode !== 'dia' || stillOpen(s.day)) ? s : undefined }, [mode, run])
+  const half = useMemo(() => new Set(map ? Object.entries(slots.current).flatMap(([k, s]) => s && k.startsWith(`${mode}:`) ? [s.gig] : []) : []), [mode, map])
   useBackStep(run > 0 || map, () => { if (!run) setMap(false); else if (help) setHelp(false); else if (paused || end || failed) leave(); else setPaused(true) })
   const soundPicker = <div className="maleta-sounds" role="group" aria-label="Sonido">{SOUNDS.map(s => <button key={s.id} type="button" aria-pressed={sound === s.id} onClick={() => setSound(s.id)}>{s.name}</button>)}</div>
-  if (!run && map) return <div onPointerDownCapture={click}>{mode === 'bola' ? <ShotMap stars={shots} onBack={() => setMap(false)} onPick={i => start(i)}/> : <TourMap stars={stars} ball={ball} skin={skin} onSkin={wearSkin} onBack={() => setMap(false)} onPick={i => start(i)}/>}</div>
+  if (!run && map) return <div onPointerDownCapture={click}>{mode === 'bola' ? <ShotMap stars={shots} half={half} onBack={() => setMap(false)} onPick={i => start(i)}/> : <TourMap stars={stars} half={half} ball={ball} skin={skin} onSkin={wearSkin} onBack={() => setMap(false)} onPick={i => start(i)}/>}</div>
   if (!run) {
     const total = sum(stars), modes: LobbyMode[] = [
       { id: 'gira', name: 'LA GIRA', note: `${GIGS.length} bolos`, image: '/arcade/modos/maleta-gira.webp', stat: total ? `${total}/${GIGS.length * 3} ★` : undefined },
@@ -248,15 +269,15 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
       { id: 'libre', name: 'LIBRE', note: 'Hasta que se llene', image: '/arcade/modos/maleta-libre.webp', stat: records.best ? num(records.best) : undefined },
       { id: 'dia', name: 'LA DE HOY', note: 'Igual para todos', today: true, image: '/arcade/modos/maleta-hoy.webp', stat: daily ? num(daily) : undefined },
     ]
-    const summary = waiting ? mode === 'gira' ? `Te espera a medias: ${GIGS[waiting.gig]?.name ?? ''}` : mode === 'bola' ? `Te espera a medias: nivel ${waiting.gig + 1}` : `Te espera a medias: ${num(Number(waiting.game.score) || 0)} puntos`
-      : mode === 'gira' ? stars.every(Boolean) ? 'Gira completa. Ve a por las estrellas.' : `Bolo ${upcoming + 1} de ${GIGS.length}: ${GIGS[upcoming].name}` : mode === 'bola' ? `Vas por el nivel ${nextShot(shots) + 1} de ${SHOT_LEVELS.length}` : mode === 'obstaculos' ? hard.best ? `Récord ${num(hard.best)}` : 'Aguanta todo lo que puedas.' : mode === 'dia' ? daily ? `Récord de hoy ${num(daily)}` : `${dayName(today())}. Mañana, otra maleta.` : records.best ? `Récord ${num(records.best)} · ${PIECES[records.level].name}` : 'Junta dos iguales. Que cierre.'
+    const summary = waiting ? mode === 'gira' ? `Te espera a medias: ${GIGS[waiting.gig]?.name ?? ''}` : mode === 'bola' ? `Te espera a medias: nivel ${waiting.gig + 1}` : `Te espera a medias${mode === 'dia' && waiting.day !== today() ? ' la de ayer' : ''}: ${num(Number(waiting.game.score) || 0)} puntos`
+      : mode === 'gira' ? stars.every(Boolean) ? 'Gira completa. Ve a por las estrellas.' : `Bolo ${upcoming + 1} de ${GIGS.length}: ${GIGS[upcoming].name}` : mode === 'bola' ? ball === SHOT_LEVELS.length * 3 ? 'Los 60 niveles y todas las estrellas. Yeppo aplaude.' : shots.every(Boolean) ? 'Has llegado a las seis. Ve a por las estrellas.' : `Vas por el nivel ${nextShot(shots) + 1} de ${SHOT_LEVELS.length}` : mode === 'obstaculos' ? hard.best ? `Récord ${num(hard.best)}` : 'Aguanta todo lo que puedas.' : mode === 'dia' ? daily ? `Récord de hoy ${num(daily)}` : `${dayName(today())}. Mañana, otra maleta.` : records.best ? `Récord ${num(records.best)} · ${PIECES[records.level].name}` : 'Junta dos iguales. Que cierre.'
     return <div className="maleta-lobby" onPointerDownCapture={click}><ArcadeLobby title="LA MALETA" artTitle art="/arcade/maleta/portada-alpi-v1.webp" accent="#d8ff1f" modesLabel="Modo de juego" modes={modes} mode={mode} onMode={id => setMode(MODES.includes(id as Mode) ? id as Mode : 'gira')}
       summary={summary} onBack={onBack} ranking={{ boards: TABLES, start: mode === 'dia' ? 'maleta-hoy' : 'maleta-libre' }} action={{ label: 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => start() }}
       settings={<>{soundPicker}<CasePicker skin={skin} stars={stars} ball={ball} onPick={wearSkin}/></>} help={<Help/>}/></div>
   }
 
   const nextBall = hud ? Number(hud.goals.split(',')[1] ?? -1) : SHOT_LEVELS[gig]?.queue[1] ?? -1, level = SHOT_LEVELS[mode === 'bola' ? gig : 0], codes = new Set(level.queue.map(effectOf)), zone = zoneOf(gig)
-  const ready = (hud?.shake ?? 0) >= SHAKE_NEED, best = mode === 'dia' ? daily : mode === 'obstaculos' ? hard.best : records.best
+  const ready = (hud?.shake ?? 0) >= SHAKE_NEED
   const point = (e: React.PointerEvent) => { const g = game.current, box = host.current; if (g && box && stage.current && !pausedRef.current) aim(g, stage.current.toCase(e.clientX - box.getBoundingClientRect().left)) }
   /** Over a panel the piece is not dropped: it is the way to change your mind. */
   const onPanel = (e: React.PointerEvent) => [...root.current?.querySelectorAll('.maleta-top>*,.maleta-foot>*') ?? []].some(o => { const r = o.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom })
@@ -276,7 +297,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
       {end.gig.won && gig < GIGS.length - 1 ? <><button type="button" className="is-main" autoFocus onClick={() => start(gig + 1)}>SIGUIENTE BOLO</button><button type="button" onClick={() => start(gig, true)}>REPETIR</button></> : <button type="button" className="is-main" autoFocus onClick={() => start(gig, true)}>OTRA VEZ</button>}</>
     if (end) return <><small>{end.isRecord ? '¡NUEVO RÉCORD!' : end.day ? `LA DE HOY · ${dayName(end.day)}` : 'LA MALETA NO CIERRA'}</small><h1 aria-label={num(end.score)}>{num(count)}</h1><p>{ending(end.best, end.score)}{!end.isRecord && end.record > end.score && <><br/>A {num(end.record - end.score)} de tu récord.</>}{end.day && <><br/><b>Mañana, otra maleta.</b></>}</p>{shareRow}{mode !== 'obstaculos' && <ScoreRank board={mode === 'dia' ? 'maleta-hoy' : 'maleta-libre'} score={end.score} day={mode === 'dia' ? end.day : undefined} boards={TABLES}/>}<button type="button" className="is-main" autoFocus onClick={() => start(0, true)}>{end.day ? 'OTRO INTENTO' : 'OTRA MALETA'}</button></>
     if (asking) return <><h1 className="is-name">¿EMPEZAR OTRA VEZ?</h1><p>La partida que llevas se pierde.</p><button type="button" className="is-main" autoFocus onClick={() => setAsking(false)}>NO, SIGO</button><button type="button" onClick={again}>SÍ, EMPEZAR</button></>
-    return <><h1 className={resumed ? 'is-name' : undefined}>{resumed ? 'TE ESTABA ESPERANDO' : 'EN PAUSA'}</h1>{resumed && <p>{mode === 'bola' ? `Nivel ${gig + 1}` : mode === 'gira' ? GIGS[gig].name : `${num(game.current?.score ?? 0)} puntos`}. La maleta sigue como la dejaste.</p>}<button type="button" className="is-main" autoFocus onClick={() => setPaused(false)}>SEGUIR</button><div className="maleta-pair"><button type="button" onClick={again}>REPETIR</button><button type="button" onClick={() => setHelp(true)}>CÓMO JUGAR</button></div>{soundPicker}</>
+    return <><h1 className={resumed ? 'is-name' : undefined}>{resumed ? 'TE ESTABA ESPERANDO' : 'EN PAUSA'}</h1>{resumed && <p>{mode === 'bola' ? `Nivel ${gig + 1}` : mode === 'gira' ? GIGS[gig].name : `${mode === 'dia' && dayRef.current !== today() ? 'Es la de ayer. ' : ''}${num(game.current?.score ?? 0)} puntos`}. La maleta sigue como la dejaste.</p>}<button type="button" className="is-main" autoFocus onClick={() => setPaused(false)}>SEGUIR</button><div className="maleta-pair"><button type="button" onClick={again}>REPETIR</button><button type="button" onClick={() => setHelp(true)}>CÓMO JUGAR</button></div>{soundPicker}</>
   }
   return <section ref={root} className={`maleta${hud?.danger ? ' is-danger' : ''}`} aria-label="Partida de LA MALETA" data-phase={hud?.phase ?? 'playing'} data-score={hud?.score ?? 0} onPointerDownCapture={click}>
     <div ref={host} className="maleta-stage" role="img" aria-label="Una maleta de DJ abierta con las piezas que has ido soltando"
@@ -285,7 +306,7 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
       onPointerUp={e => { if (e.button || finger.current !== e.pointerId) return; finger.current = null; if (onPanel(e)) return; point(e); const g = game.current; if (!g || pausedRef.current) return; if (fire(g)) setHint(h => Math.max(1, h)); else if (g.phase === 'playing' && g.cooldown > 0 && g.cooldown < .3) wanted.current = .35 }} onContextMenu={e => e.preventDefault()}/>
     <header className="maleta-top">
       <button type="button" className="maleta-icon" onClick={() => setPaused(true)} aria-label="Pausa"><i aria-hidden="true"/></button>
-      <div className="maleta-score">{mode === 'bola' ? <><b key={hud?.left} data-few={(hud?.left ?? 9) <= 1 || undefined}>{hud?.left ?? level.queue.length}</b><span>NIVEL {gig + 1}</span></> : mode === 'gira' ? <><b key={hud?.left} data-few={(hud?.left ?? 9) <= 3 || undefined}>{hud?.left ?? GIGS[gig].pieces}</b><span>PIEZAS</span></> : <><b key={hud?.score ?? 0}>{num(hud?.score ?? 0)}</b>{best > 0 && (hud?.score ?? 0) > best ? <span className="is-new">¡RÉCORD!</span> : best > 0 && <span>{mode === 'dia' ? 'HOY' : 'RÉCORD'} {num(best)}</span>}</>}{mode === 'obstaculos' && <span className="maleta-change">CAMBIA EN {hud?.change ?? CHANGE}</span>}</div>
+      <div className="maleta-score">{mode === 'bola' ? <><b key={hud?.left} data-few={(hud?.left ?? 9) <= 1 || undefined}>{hud?.left ?? level.queue.length}</b><span>NIVEL {gig + 1}</span></> : mode === 'gira' ? <><b key={hud?.left} data-few={(hud?.left ?? 9) <= 3 || undefined}>{hud?.left ?? GIGS[gig].pieces}</b><span>PIEZAS</span></> : <><b key={hud?.score ?? 0}>{num(hud?.score ?? 0)}</b>{bar > 0 && (hud?.score ?? 0) > bar ? <span className="is-new">¡RÉCORD!</span> : bar > 0 && <span>{mode === 'dia' ? 'HOY' : 'RÉCORD'} {num(bar)}</span>}</>}{mode === 'obstaculos' && <span className="maleta-change">CAMBIA EN {hud?.change ?? CHANGE}</span>}</div>
       {mode === 'gira' && <ul className="maleta-goals" aria-label="Encargo">{GIGS[gig].goals.map((goal, i) => { const got = Number(hud?.goals.split(',')[i] || 0); return <li key={say(goal)} data-done={got >= goal.n || undefined} aria-label={`${say(goal)}: ${got} de ${goal.n}`}><GoalIcon goal={goal} icons={icons}/>{goal.type !== 'chain' && <b key={got}>{got}/{goal.n}</b>}</li> })}</ul>}
       {mode === 'bola' ? <><ul className="maleta-goals" aria-label="Encargo"><li data-done={hud?.goals.startsWith('1') || undefined} aria-label={`Consigue la bola ${ballName(level.goal)} en la caja`}>{icons[BALLS] && <img src={icons[BALLS + level.goal]} alt="" width="44" height="44"/>}<b>{hud?.goals.startsWith('1') ? 1 : 0}/1</b></li></ul><div className="maleta-next" role="img" aria-label={nextBall < 0 ? 'No quedan más' : `Sigue: bola ${ballName(nextBall)}`}><small>SIGUE</small>{icons[BALLS] && (nextBall < 0 ? <em>FIN</em> : <div key={hud?.left}><img src={icons[BALLS + toneOf(nextBall)]} alt="" width="48" height="48"/>{effectOf(nextBall) > 0 && <img src={icons[EFFECTS + (effectOf(nextBall) === HEAVY ? 0 : 1)]} alt="" width="48" height="48"/>}</div>)}</div></> : <div className="maleta-next" role="img" aria-label={hud?.left === 1 || hud?.left === 0 ? 'No quedan más' : `Sigue: ${hud?.nextKind === 'junk' ? 'TRASTO' : PIECES[hud?.next ?? 0].name}${hud?.nextKind === 'glass' ? ' frágil' : ''}`}><small>SIGUE</small>{icons.length > 0 && (hud?.left === 1 || hud?.left === 0 ? <em>FIN</em> : <div key={`${hud?.next}${hud?.nextKind}`}><img src={icons[hud?.nextKind === 'junk' ? 7 : hud?.next ?? 0]} alt="" width="48" height="48"/>{hud?.nextKind === 'glass' && <img src={icons[8]} alt="" width="48" height="48"/>}</div>)}</div>}
     </header>
@@ -294,11 +315,11 @@ export default function Maleta({ onBack }: { onBack: () => void }) {
     {mode === 'bola' && gig > 2 && <footer className="maleta-foot is-balls"><ol aria-label="Cómo se unen"><li className="is-pair" data-on><small>DOS<br/>IGUALES</small></li>{TONES.slice(0, level.goal + 1).map((t, i) => <li key={t.name} data-on data-best={i === level.goal || undefined}>{icons[BALLS] && <img src={icons[BALLS + i]} alt={i ? `Dos bolas de la anterior hacen una ${t.name.toLowerCase()}` : t.name} width="40" height="40"/>}</li>)}{level.queue.includes(WILD) && <li className="is-wild" data-on>{icons[BALLS] && <img src={icons[BALLS + WILD]} alt="" width="40" height="40"/>}<small>CON<br/>TODAS</small></li>}{[HEAVY, 20].filter(c => codes.has(c)).map(c => <li key={c} className="is-wild" data-on>{icons[EFFECTS] && <img src={icons[EFFECTS + (c === HEAVY ? 0 : 1)]} alt="" width="40" height="40"/>}<small>{c === HEAVY ? <>PESA<br/>MUCHO</> : <>SE PARTE<br/>EN DOS</>}</small></li>)}</ol></footer>}
     {mode !== 'bola' && <footer className="maleta-foot">
       <ol aria-label="De menor a mayor">{PIECES.map((p, i) => <li key={p.name} data-on={i <= Math.max(2, hud?.best ?? 0) || undefined} data-best={i === (hud?.best ?? 0) || undefined} title={p.name} style={{ ['--s' as string]: `${28 + i * 2}px` }}>{icons[i] && <img src={icons[i]} alt={p.name} width="40" height="40"/>}</li>)}</ol>
-      <button type="button" className="maleta-shake" data-ready={ready || undefined} aria-disabled={!ready} aria-label={ready ? 'Meneo: listo' : `Meneo: ${hud?.shake ?? 0} de ${SHAKE_NEED} uniones`} style={{ ['--fill' as string]: (hud?.shake ?? 0) / SHAKE_NEED }} onClick={() => { const g = game.current; if (g && !pausedRef.current) shake(g) }}><span>MENEO{!ready && <small>{hud?.shake ?? 0}/{SHAKE_NEED}</small>}</span></button>
+      {(mode !== 'gira' || GIGS[gig].pieces > SHAKE_NEED) && <button type="button" className="maleta-shake" data-ready={ready || undefined} aria-disabled={!ready} aria-label={ready ? 'Meneo: listo' : `Meneo: ${hud?.shake ?? 0} de ${SHAKE_NEED} uniones`} style={{ ['--fill' as string]: (hud?.shake ?? 0) / SHAKE_NEED }} onClick={() => { const g = game.current; if (g && !pausedRef.current) shake(g) }}><span>MENEO{!ready && <small>{hud?.shake ?? 0}/{SHAKE_NEED}</small>}</span></button>}
     </footer>}
     {flash > 0 && end && <i key={flash} className="maleta-flash" aria-hidden="true"/>}
     {over && <div className="maleta-over" role="dialog" aria-modal="true" aria-label={label} onKeyDown={e => keepTabInside(e, card.current)}
       // The tap that was meant for the last piece must not press what has just come up.
-      onClickCapture={e => { if (end && performance.now() - endedAt.current < 500) { e.preventDefault(); e.stopPropagation() } }}><div ref={card}>{panel()}{!help && !asking && exit}</div></div>}
+      onClickCapture={e => { if (end && performance.now() - endedAt.current < 500) { endedAt.current = performance.now(); e.preventDefault(); e.stopPropagation() } }}><div ref={card}>{panel()}{!help && !asking && exit}</div></div>}
   </section>
 }

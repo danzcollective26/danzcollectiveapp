@@ -20,7 +20,7 @@ const one = (t: number) => TONES[t].name.toLowerCase()
 /** What a level asks for. The first level with something new says how it works instead. */
 export function shotNote(i: number) {
   const { goal } = SHOT_LEVELS[i]
-  if (i === FIRST_PLUS) return 'La caja dorada sube la bola un color'; if (i === FIRST_HEAVY) return 'La de hierro pesa: casi no rebota'; if (i === FIRST_TWIN) return 'La partida se divide al primer golpe'
+  if (i === FIRST_PLUS) return 'La caja dorada sube la bola un color'; if (i === FIRST_HEAVY) return 'La de hierro pesa: casi no rebota'; if (i === FIRST_TWIN) return 'La doble se parte en dos al primer golpe'
   if (!goal) return 'Mete la bola en la caja'
   return SHOT_LEVELS.findIndex(l => l.goal === goal) === i ? `Dos bolas ${['rosas', 'azules', 'naranjas'][goal - 1]} hacen una ${one(goal)}` : `Consigue una bola ${one(goal)} en la caja`
 }

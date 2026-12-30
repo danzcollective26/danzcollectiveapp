@@ -22,6 +22,8 @@ export function dailyBoard(now = new Date()): DailyEntry[] {
   const jack = read('danz-jack-daily-v1'), seis = read('danz-seis-daily-v1'), kart = read('danzporter-daily-v1'), collecta = read('danz-collecta-daily-v1'), clash = read('danz-clash-daily-v1')
   const butano = (read('danz-butano-records-v1').daily ?? {}) as Record<string, unknown>
   const maleta = (read('danz-maleta-v1').daily ?? {}) as Record<string, unknown>, packed = maleta.day === compact ? count(maleta.best) : 0
+  // Left halfway on the first try: its points already count, but it is not finished.
+  const waiting = read('danz-maleta-seguir-v1').dia as { day?: number; bar?: number } | undefined, halfway = waiting?.day === compact && !waiting.bar
   const jackBest = jack.day === compact ? count(jack.best) : 0, lapMs = kart.key === dashed ? count(kart.ms) : 0, keys = butano.day === compact ? count(butano.best) : 0
   const seisToday = seis.day === madrid, collectaToday = collecta.day === compact, clashToday = clash.day === dashed, clashStars = clashToday ? count(clash.stars) : 0
   return [
@@ -31,7 +33,7 @@ export function dailyBoard(now = new Date()): DailyEntry[] {
     entry('collecta', 'Collecta', collectaToday && collecta.won === true && `Ganado en ${Math.round(count(collecta.seconds))} s`, collectaToday && count(collecta.tries) > 0),
     entry('clash', 'TEKNO K.O.', clashStars > 0 && stars(clashStars), clashToday && count(clash.tries) > 0),
     entry('butano', 'Y las llaves', keys > 0 && `${num(keys)} puntos`),
-    entry('maleta', 'LA MALETA', packed > 0 && `${num(packed)} puntos`),
+    entry('maleta', 'LA MALETA', packed > 0 && !halfway && `${num(packed)} puntos`, halfway),
   ]
 }
 

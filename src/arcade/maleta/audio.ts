@@ -8,6 +8,7 @@ import type { Level } from './engine.ts'
 const NOTE = (n: number) => 440 * 2 ** ((n - 69) / 12)
 export const BPM = 122
 const BEAT = 60 / BPM, STEP = BEAT / 4, BARS = 8
+export const STEP_SECONDS = STEP
 const SCALE = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84]
 // Four bars: la minor, fa, re minor and sol. The hook and its answer, one row per bar and one number per sixteenth (0 is silence).
 const CHORDS = [[69, 72, 76], [69, 72, 77], [69, 74, 77], [67, 71, 74]], ROOTS = [45, 41, 38, 43], BASS = [0, 0, 12, 0, 0, 12, 0, 0, 7, 0, 12, 0, 0, 10, 12, 0]
@@ -20,7 +21,7 @@ export const parseSound = (raw: string | null, muted: string | null): Sound => r
 export type MaletaAudio = ReturnType<typeof createAudio>
 export function createAudio() {
   const Context = typeof window === 'undefined' ? undefined : window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  let ctx: AudioContext | null = null, master: GainNode, music: GainNode, tone: BiquadFilterNode, noise: AudioBuffer, timer = 0, step = 0, at0 = 0, sound: Sound = 'todo', playing = false, level = 0, key = 0, danger = 0
+  let ctx: AudioContext | null = null, master: GainNode, music: GainNode, tone: BiquadFilterNode, noise: AudioBuffer, timer = 0, step = 0, at0 = 0, sound: Sound = 'todo', playing = false, level = 0, key = 0, danger = 0, nextKey = 0
   const loud = () => sound === 'nada' ? 0 : .72, band = () => sound === 'todo' ? .5 : 0, open = () => 3200 + level * 1500
   function wake() {
     if (!Context) return false
@@ -54,31 +55,37 @@ export function createAudio() {
     if (level > 3 && [0, 3, 6, 10, 14].includes(s)) for (const c of CHORDS[four]) osc('sawtooth', NOTE(up(c)), NOTE(up(c)), t, .15, .05, music)
     if (level > 4 && s % 2 === 0) { const c = up(CHORDS[four][(s / 2) % 3] + 12); osc('square', NOTE(c), NOTE(c), t, .08, .05, music) }
     const a = ANSWER[four][s]; if (level > 5 && a && bar % 8 > 3) pluck(up(a), t, .3, .16, music)
-    // The alarm is a part of the band: two notes that will not resolve, faster when it is about to end.
-    if (danger && s % (danger > 1 ? 2 : 4) === 0) osc('square', NOTE(up(s % 8 ? 80 : 81)), NOTE(up(s % 8 ? 80 : 81)), t, .09, .13, master)
   }
-  function tick() { if (!ctx || !playing || ctx.state !== 'running') return; if (at0 + step * STEP < ctx.currentTime - .2) { at0 = ctx.currentTime; step = 0 } while (at0 + step * STEP < ctx.currentTime + .14) { if (sound === 'todo') schedule(Math.max(ctx.currentTime, at0 + step * STEP), step); step++ } }
+  /** The alarm goes with the band, two notes that will not resolve, faster when it is about to end. It also sounds with only the effects. */
+  const alarm = (t: number, s: number) => { if (danger && s % (danger > 1 ? 2 : 4) === 0) { const f = NOTE(key + (s % 8 ? 80 : 81)); osc('square', f, f, t, .09, .13, master) } }
+  /** After a pause or a stall the tune goes on from the start of its bar, `wait` seconds from now. */
+  const hold = (wait: number) => { step -= step % 16; at0 = ctx!.currentTime + wait - step * STEP }
+  function tick() { if (!ctx || !playing || ctx.state !== 'running') return; if (at0 + step * STEP < ctx.currentTime - .2) hold(0); while (at0 + step * STEP < ctx.currentTime + .14) { const t = Math.max(ctx.currentTime, at0 + step * STEP); if (step % 16 === 0) key = nextKey; if (sound === 'todo') schedule(t, step); if (sound !== 'nada') alarm(t, step % 16); step++ } }
   const sfx = (f: (t: number) => void) => { if (ctx && sound !== 'nada' && ctx.state === 'running') f(ctx.currentTime + .003) }
   /** The band steps back while something big happens. */
   const duck = (t: number, to: number, len: number) => { const g = music.gain; g.cancelScheduledValues(t); g.setTargetAtTime(band() * to, t, .02); g.setTargetAtTime(band(), t + len, .18) }
-  const run = (notes: readonly number[], t: number, gap: number, len: number, peak: number) => notes.forEach((n, j) => pluck(n, t + j * gap, len, peak, master))
+  /** The effects sound in the key of the place, never more than half an octave away. */
+  const own = (n: number) => n + (key > 5 ? key - 12 : key)
+  const run = (notes: readonly number[], t: number, gap: number, len: number, peak: number) => notes.forEach((n, j) => pluck(own(n), t + j * gap, len, peak, master))
   const settle = () => { if (ctx) tone.frequency.setTargetAtTime(danger > 1 ? 1300 : open(), ctx.currentTime, .15) }
   const api = {
-    start(transpose = 0) { if (!wake()) return; playing = true; level = 0; key = transpose; danger = 0; step = 0; at0 = ctx!.currentTime + .05; music.gain.cancelScheduledValues(ctx!.currentTime); music.gain.setValueAtTime(band(), ctx!.currentTime); settle(); window.clearInterval(timer); timer = window.setInterval(tick, 40) },
-    resume() { if (!wake()) return; playing = true; at0 = ctx!.currentTime + .05; step -= step % 16 }, pause() { playing = false },
+    start(transpose = 0) { if (!wake()) return; playing = true; level = 0; key = nextKey = transpose; danger = 0; step = 0; at0 = ctx!.currentTime + .05; music.gain.cancelScheduledValues(ctx!.currentTime); music.gain.setValueAtTime(band(), ctx!.currentTime); settle(); window.clearInterval(timer); timer = window.setInterval(tick, 40) },
+    resume() { if (!wake()) return; playing = true; hold(.05) }, pause() { playing = false },
     /** The band fades instead of being cut, so the last fusion is heard. */
     stop() { if (ctx && playing) { const t = ctx.currentTime, g = music.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t + .12, .14) } playing = false; window.clearInterval(timer) },
     /** 1 on the kick, falling to 0: the lights follow it. Without sound it keeps its own time. */
     beat(clock: number) { const t = ctx && playing && ctx.state === 'running' ? ctx.currentTime - at0 : clock; return t < 0 ? 0 : (1 - (t % BEAT) / BEAT) ** 2.4 },
     set(next: Sound) { sound = next; if (!ctx) return; master.gain.setTargetAtTime(loud(), ctx.currentTime, .02); music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setTargetAtTime(band(), ctx.currentTime, .05) },
+    /** The night moves on: the tune changes key at the next bar. */
+    travel(transpose: number) { nextKey = transpose },
     level(l: number) { if (l === level) return; level = l; settle() },
     /** 0 calm, 1 something sticks out, 2 it is about to give up. */
     tense(n: 0 | 1 | 2) { danger = n; settle() },
     drop() { sfx(t => { hiss('bandpass', 1100, t, .08, .2, master); osc('sine', 620, 330, t, .09, .2, master) }) },
     hit(l: Level, speed: number) { sfx(t => { const k = Math.min(1, speed / 26); osc('sine', 230 - l * 24, 60, t, .07 + l * .025, .45 * k, master); osc('triangle', [2100, 1500, 1050, 620, 480, 1900, 700][l], [1500, 1000, 700, 380, 300, 1300, 420][l], t, .045 + l * .008, .2 * k, master); hiss(l === 0 || l === 5 ? 'highpass' : 'bandpass', l === 0 ? 5200 : l === 5 ? 6500 : 1300 - l * 120, t, .05, .26 * k, master) }) },
-    merge(l: Level, combo: number) { sfx(t => { const i = Math.min(SCALE.length - 3, l + combo - 1); for (const [j, n] of [SCALE[i], SCALE[i + 2]].entries()) pluck(n + 12, t + j * .055, .26, .3, master); osc('sine', 150 + l * 8, 45, t, .16, .5, master); osc('triangle', 900, 260, t, .06, .3, master); if (l > 2) { duck(t, .55, .18); hiss('bandpass', 1800, t, .12, .3, master) } if (l === 5) for (let j = 0; j < 9; j++) osc('sine', 2200 + j * 340, 2200 + j * 340, t + .08 + j * .04, .22, .08, master)
-      if (l === 6) { duck(t, .12, 1.1); hiss('bandpass', 500, t, .5, .4, master, 5000); run([69, 72, 76, 81], t + .12, .09, .3, .3); for (const n of [69, 76, 81, 88]) osc('sawtooth', NOTE(n), NOTE(n), t + .5, .7, .075, master); run([93, 88, 93], t + .52, .12, .35, .22) } }) },
-    double() { sfx(t => { duck(t, .08, 1.9); hiss('lowpass', 7000, t, .9, .7, master); osc('sine', 200, 30, t, .8, .9, master); run([69, 72, 76, 81, 84, 88, 93], t + .05, .08, .32, .28); for (const at of [.7, 1.05]) for (const n of [69, 76, 81, 84, 88]) osc('sawtooth', NOTE(n), NOTE(n), t + at, at > 1 ? .9 : .28, .07, master) }) },
+    merge(l: Level, combo: number) { sfx(t => { const i = Math.min(SCALE.length - 3, l + combo - 1); for (const [j, n] of [SCALE[i], SCALE[i + 2]].entries()) pluck(own(n + 12), t + j * .055, .26, .3, master); osc('sine', 150 + l * 8, 45, t, .16, .5, master); osc('triangle', 900, 260, t, .06, .3, master); if (l > 2) { duck(t, .55, .18); hiss('bandpass', 1800, t, .12, .3, master) } if (l === 5) for (let j = 0; j < 9; j++) osc('sine', 2200 + j * 340, 2200 + j * 340, t + .08 + j * .04, .22, .08, master)
+      if (l === 6) { duck(t, .12, 1.1); hiss('bandpass', 500, t, .5, .4, master, 5000); run([69, 72, 76, 81], t + .12, .09, .3, .3); for (const n of [69, 76, 81, 88]) osc('sawtooth', NOTE(own(n)), NOTE(own(n)), t + .5, .7, .075, master); run([93, 88, 93], t + .52, .12, .35, .22) } }) },
+    double() { sfx(t => { duck(t, .08, 1.9); hiss('lowpass', 7000, t, .9, .7, master); osc('sine', 200, 30, t, .8, .9, master); run([69, 72, 76, 81, 84, 88, 93], t + .05, .08, .32, .28); for (const at of [.7, 1.05]) for (const n of [69, 76, 81, 84, 88]) osc('sawtooth', NOTE(own(n)), NOTE(own(n)), t + at, at > 1 ? .9 : .28, .07, master) }) },
     ready() { sfx(t => run([76, 81, 88], t, .06, .18, .2)) },
     /** MENEO: the breath before the blows, and each one of them. */
     shake() { sfx(t => { hiss('bandpass', 400, t, .34, .45, master, 2600); osc('triangle', 240, 700, t, .34, .22, master) }) },
@@ -94,7 +101,7 @@ export function createAudio() {
     /** The obstacles change: a motor and its stop. */
     twist() { sfx(t => { duck(t, .5, .4); osc('sawtooth', 260, 620, t, .3, .13, master); osc('square', 523, 523, t + .32, .09, .12, master); osc('square', 784, 784, t + .42, .16, .12, master); hiss('bandpass', 2400, t + .3, .05, .3, master) }) },
     /** The lid slams and the two latches click shut. */
-    won() { sfx(t => { osc('sine', 130, 36, t + .6, .4, .9, master); osc('triangle', 640, 150, t + .6, .13, .6, master); hiss('lowpass', 1800, t + .6, .16, .7, master); for (const [i, d] of [.82, .94].entries()) { hiss('highpass', 3000, t + d, .035, .6, master); osc('square', 1900 + i * 500, 1500 + i * 500, t + d, .03, .2, master) } run([69, 72, 76, 81, 84], t + 1.05, .075, .3, .28); for (const n of [69, 76, 81, 84]) osc('sawtooth', NOTE(n), NOTE(n), t + 1.44, .6, .06, master) }) },
+    won() { sfx(t => { osc('sine', 130, 36, t + .6, .4, .9, master); osc('triangle', 640, 150, t + .6, .13, .6, master); hiss('lowpass', 1800, t + .6, .16, .7, master); for (const [i, d] of [.82, .94].entries()) { hiss('highpass', 3000, t + d, .035, .6, master); osc('square', 1900 + i * 500, 1500 + i * 500, t + d, .03, .2, master) } run([69, 72, 76, 81, 84], t + 1.05, .075, .3, .28); for (const n of [69, 76, 81, 84]) osc('sawtooth', NOTE(own(n)), NOTE(own(n)), t + 1.44, .6, .06, master) }) },
     over() { sfx(t => { osc('sawtooth', 440, 70, t, 1.1, .22, master); osc('triangle', 660, 220, t, .9, .2, master); hiss('lowpass', 1400, t, .5, .5, master); osc('sine', 90, 38, t + .1, .5, .8, master) }) },
     // The panels.
     tap() { if (wake()) sfx(t => { osc('triangle', 980, 720, t, .05, .2, master); hiss('highpass', 5000, t, .02, .12, master) }) },

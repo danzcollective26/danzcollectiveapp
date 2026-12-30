@@ -50,6 +50,8 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   const el = renderer.domElement; el.className = 'maleta-canvas'; el.setAttribute('aria-hidden', 'true'); host.prepend(el)
   const lost = (e: globalThis.Event) => { e.preventDefault(); options.onLost() }; el.addEventListener('webglcontextlost', lost)
   const trash: { dispose: () => void }[] = [], keep = <T extends { dispose: () => void }>(o: T): T => { trash.push(o); return o }
+  /** What is replaced while playing leaves memory at once: the list would keep its picture until the end. */
+  const drop = (o?: { dispose: () => void } | null) => { if (!o) return; o.dispose(); const i = trash.indexOf(o); if (i >= 0) trash.splice(i, 1) }
 
   // --- What the shiny things reflect: a photo studio with dark gaps between the lights ---
   const studio = new THREE.Scene(); studio.background = new THREE.Color(0x5a5364)
@@ -157,12 +159,12 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   let here: Place | null = null, hourNow = '06:00', art: THREE.Texture | null = null, inside = ''
   const dress = (skin: Skin) => {
     lined = skin; tint.value.setStyle(here?.foam ?? skin.foam, THREE.LinearSRGBColorSpace); const lid = skin.id === 'serie' && here ? here.lid : skin.lid, name = lid.join() + hourNow
-    if (name !== inside) { inside = name; const next = keep(lidInside(...lid, hourNow)); next.offset.copy(lining.offset); lining.dispose(); liningMat.map = lining = next }
+    if (name !== inside) { inside = name; const next = keep(lidInside(...lid, hourNow)); next.offset.copy(lining.offset); drop(lining); liningMat.map = lining = next }
   }
   const wallTint = new THREE.Color(1, 1, 1)
   const setPlace = (place: Place | null, hour = '06:00') => {
     hourNow = hour; if (place !== here) {
-      here = place; art?.dispose(); art = place ? keep(placeArt(place)) : null; backFoam.uniforms.art.value = art; backFoam.uniforms.drawn.value = art ? 1 : 0; wallTint.set(place?.wall ?? '#ffffff'); if (place) wallTint.multiplyScalar(1.5)
+      here = place; drop(art); art = place ? keep(placeArt(place)) : null; backFoam.uniforms.art.value = art; backFoam.uniforms.drawn.value = art ? 1 : 0; wallTint.set(place?.wall ?? '#ffffff'); if (place) wallTint.multiplyScalar(1.5)
       const t = place?.turn; wheel.visible = Boolean(t); turning = 0
       if (t) { wheelMat.map = wheels[t.kind]; wheelMat.color.set(t.color); wheelMat.opacity = t.opacity; wheelMat.blending = t.kind === 'blades' ? THREE.NormalBlending : THREE.AdditiveBlending; wheelMat.needsUpdate = true; wheel.position.set(t.x - W / 2, t.y, -D + .015); wheel.scale.set(t.size, t.size, 1) }
     }
@@ -171,7 +173,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   setSkin(SKINS[0])
   // Stickers on the two posts of the case, three on each side.
   const stuck = STICKERS.map((_, i) => { const o = mesh(plane, printed(null), [(i % 2 ? 1 : -1) * (PX + (i % 4 < 2 ? .03 : -.05)), 9.9 - Math.floor(i / 2) * 1.62 - i % 2 * .5, D + .235], [1.16, 1.16, 1], flight); o.rotation.z = [.16, -.2, -.12, .14, .22, -.1][i]; o.visible = false; return o })
-  const setStickers = (won: readonly number[]) => stuck.forEach((o, i) => { const n = won[i] ?? 0, mat = o.material as THREE.MeshBasicMaterial; o.visible = n > 0; if (n && o.userData.n !== n) { o.userData.n = n; mat.map = keep(paint(256, 256, g => drawSticker(g, i, n > 1))); mat.needsUpdate = true } })
+  const setStickers = (won: readonly number[]) => stuck.forEach((o, i) => { const n = won[i] ?? 0, mat = o.material as THREE.MeshBasicMaterial; o.visible = n > 0; if (n && o.userData.n !== n) { o.userData.n = n; drop(mat.map); mat.map = keep(paint(256, 256, g => drawSticker(g, i, n > 1))); mat.needsUpdate = true } })
   // LA BOLA with two boxes: the small one is golden, stands still and raises the ball one colour.
   const small = new THREE.Group(); small.visible = false; flight.add(small)
   const smallFront = mesh(boxGeo, barInk, [0, BOX_H / 2, .98], [1, BOX_H, .08], small), smallFace = mesh(boxGeo, kit.flat({ color: '#ffc82e' }), [0, BOX_H / 2, 1.02], [1, BOX_H - .14, .08], small), smallBack = mesh(boxGeo, kit.flat({ color: '#7a4c08' }), [0, BOX_H / 2, -.9], [1, BOX_H, .08], small), smallPoles = [-1, 1].map(() => mesh(boxGeo, barInk, [0, BOX_H / 2, 0], [POLE * 2, BOX_H, 1.9], small)); mesh(plane, printed(smallSign()), [0, BOX_H / 2, 1.07], [1.42, .88, 1], small)

@@ -325,6 +325,7 @@ export function parseRecords(raw: string | null): Records {
 export function record(r: Records, g: Pick<Game, 'score' | 'best'>, day: number | null): Records {
   return {
     best: day === null ? Math.max(r.best, g.score) : r.best, level: Math.max(r.level, g.best) as Level,
-    daily: day === null ? r.daily : { day, best: Math.max(g.score, r.daily?.day === day ? r.daily.best : 0) },
+    // Finishing yesterday's after midnight does not touch today's.
+    daily: day === null || r.daily && r.daily.day > day ? r.daily : { day, best: Math.max(g.score, r.daily?.day === day ? r.daily.best : 0) },
   }
 }

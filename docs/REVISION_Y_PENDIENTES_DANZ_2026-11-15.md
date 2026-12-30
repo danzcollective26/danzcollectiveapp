@@ -2254,3 +2254,10 @@ El propietario pidió que un comité revisara el juego (media 6,2 de 9 expertos 
 - **Fuera de LA MALETA:** «Retos de hoy» tiene siete juegos; una marca hecha sin cuenta se conserva una hora solo si se pulsa «ENTRAR EN MI CUENTA».
 - **Sin probar:** móvil real, iPhone, sonido de oído, fluidez y dificultad con personas.
 - **Revertir:** revertir el PR. Los récords y estrellas guardados no cambian de formato.
+
+### Segunda ronda del comité (30/12/2026)
+
+El propietario pidió volver a presentárselo a los expertos y saber qué falta para acercarse al 10. Nueve expertos simulados, media de 6,2 a 7,2; techo 8,3 solo con programación y 9,1 con móviles, personas, música y material de DANZ. Informe: https://claude.ai/artifact/V2j8CiPQWnVec3gB6oufM2
+
+- **Arreglado en la rama:** música y alarma mudas tras una pausa; memoria que crecía al cambiar de sitio; un bolo o nivel a medias se borraba al mirar otro (ahora cada uno guarda el suyo, los ocho últimos); salir de LIBRE o LA DE HOY ya ofrece la marca a la clasificación; LA DE HOY se puede acabar al día siguiente; dos pestañas no se pisan las estrellas; alarma con SOLO EFECTOS; efectos en el tono de cada sitio; guardados dañados; carteles y medidor en pantallas pequeñas; MENEO oculto donde no se puede cargar.
+- **Pendiente de que el propietario elija:** encargos variados en LA BOLA, cierre de la maleta, calendario y encargo semanal, reto con puntos para el amigo, dificultad, música con subida y bajada, cada bolo en su sitio.

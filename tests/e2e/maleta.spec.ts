@@ -33,7 +33,9 @@ test('one finger drops pieces, two alike join, and the case pauses and leaves', 
 })
 
 for (const [name, width, height] of [['portrait', 390, 844], ['small phone', 320, 568], ['landscape', 844, 390], ['desktop', 1280, 900]] as const) test(`the panels fit without covering each other: ${name}`, async ({ page }) => {
-  await page.setViewportSize({ width, height }); await open(page)
+  // The second gig: the first has too few pieces to charge the MENEO, so it does not show it.
+  await page.setViewportSize({ width, height }); await page.addInitScript(() => localStorage.setItem('danz-maleta-gira-v1', '[3]')); await page.goto('/?seccion=arcade&juego=la-maleta'); await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await page.getByRole('button', { name: /^Bolo 2: / }).click(); await page.getByRole('button', { name: 'VAMOS' }).click(); await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('.maleta-next img')).toBeVisible()
   const rects = await page.evaluate(() => ['.maleta-icon', '.maleta-score', '.maleta-goals', '.maleta-next', '.maleta-foot ol', '.maleta-shake'].map(q => { const r = document.querySelector(q)!.getBoundingClientRect(); return { q, l: r.left, t: r.top, r: r.right, b: r.bottom } }))
   if (width > height * 1.15) for (const r of rects) expect(r.r < width * .32 || r.l > width * .68, `${r.q} leaves the case free`).toBe(true)
   for (const a of rects) {
@@ -153,4 +155,21 @@ test('a game left halfway waits where it was, also after closing the app', async
   await pause.getByRole('button', { name: 'CÓMO JUGAR' }).click(); await expect(page.getByRole('dialog', { name: 'Cómo jugar' })).toContainText('MENEO'); await page.getByRole('button', { name: 'ENTENDIDO' }).click()
   await pause.getByRole('button', { name: 'SOLO EFECTOS' }).click(); await expect(pause.getByRole('button', { name: 'SOLO EFECTOS' })).toHaveAttribute('aria-pressed', 'true')
   await pause.getByRole('button', { name: 'SEGUIR' }).click(); await expect(pause).toHaveCount(0)
+})
+
+test('looking at another gig does not lose the one left halfway, and leaving LA DE HOY keeps its mark for the tables', async ({ page }) => {
+  test.slow()
+  await page.addInitScript(() => { if (!localStorage.getItem('danz-maleta-gira-v1')) localStorage.setItem('danz-maleta-gira-v1', '[3]') })
+  await page.goto('/?seccion=arcade&juego=la-maleta'); await startMode(page, 'LA GIRA')
+  const map = page.getByRole('dialog', { name: 'LA GIRA' }), pause = page.getByRole('dialog', { name: 'Pausa' }), left = page.locator('.maleta-score b')
+  await map.getByRole('button', { name: /^Bolo 2: / }).click(); await page.getByRole('button', { name: 'VAMOS' }).click()
+  await expect.poll(async () => { await page.keyboard.press('Space'); return Number(await left.textContent()) }, { timeout: 40_000, intervals: [900] }).toBeLessThan(17)
+  await page.waitForTimeout(900); await page.keyboard.press('p'); const pieces = await left.textContent(); await pause.getByRole('button', { name: 'VER LA GIRA' }).click()
+  await map.getByRole('button', { name: /^Bolo 1: / }).click(); await expect(page.locator('.maleta-shake')).toHaveCount(0); await page.getByRole('button', { name: 'VER LA GIRA' }).click()
+  await map.getByRole('button', { name: /^Bolo 2: .*A medias/ }).click(); await expect(pause).toContainText('TE ESTABA ESPERANDO', { timeout: 20_000 }); await expect(left).toHaveText(pieces!)
+  await pause.getByRole('button', { name: 'VER LA GIRA' }).click(); await map.getByRole('button', { name: 'Volver' }).click()
+  await startMode(page, 'LA DE HOY'); const game = page.locator('.maleta')
+  await expect.poll(async () => { await page.keyboard.press('Space'); return Number(await game.getAttribute('data-score')) }, { timeout: 60_000, intervals: [900] }).toBeGreaterThan(0)
+  await page.keyboard.press('p'); await pause.getByRole('button', { name: 'SALIR' }).click()
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('danz-arcade-ranking-claim-v1') ?? '{}').board)).toBe('maleta-hoy')
 })
