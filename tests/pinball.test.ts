@@ -24,7 +24,7 @@ test('drop bank and J-K-O light the jackpots; a bank starts the mode', () => {
   for (let bank = 0; bank < 2; bank++) for (let i = 0; i < 4; i++) s = hit(s, 'drop', bank * 1000 + i, i)
   assert.equal(s.banks, 2); assert.equal(s.miniLit, true); assert.ok(s.rage)
   const before = s.score; s = hit(s, 'ramp', 3000)
-  assert.ok(s.score - before >= (7500 + 50_000) * 2, 'Mini Jackpot paid under the rage multiplier'); assert.equal(s.minis, 1)
+  assert.ok(s.score - before >= 7500 * 2 + 50_000, 'Mini Jackpot paid on top of the shot'); assert.equal(s.minis, 1)
   for (const i of [0, 1, 2]) s = hit(s, 'jko', 4000 + i, i)
   assert.equal(s.superLit, true)
 })
@@ -57,7 +57,7 @@ test('each venue table brings its own words, drop bank and unlock rule', async (
   assert.equal(s.banks, 1, 'five targets complete the Amazonia bank')
   s = hit(s, 'saucer', 1000); assert.deepEqual(s.jko, [true, false, false], 'the jaguar cave spots a letter')
   s = hit(s, 'saucer', 3000); s = hit(s, 'saucer', 5000)
-  assert.equal(s.superLit, true); assert.match(s.message, /A-M-Z/)
+  assert.equal(s.lockLit, true); assert.equal(s.superLit, false, 'letters light one thing at a time'); assert.match(s.message, /A-M-Z/)
 })
 
 test('missions pay 100.000 once per session', async () => {
@@ -78,8 +78,8 @@ test('the second set of letters starts a three-ball multiball with double points
   for (let set = 0; set < 2; set++) for (const i of [0, 1, 2]) s = hit(s, 'jko', set * 100 + i, i)
   assert.equal(s.extraBalls, 2); assert.match(s.message, /MULTIBALL/)
   const before = s.score; s = hit(s, 'sling', 1000); assert.equal(s.score - before, 110 * 2 * 1.25, 'double points (the two sets also reached level 2: +25 %)')
-  s = drainExtra(s); s = drainExtra(s); assert.equal(s.extraBalls, 0); assert.equal(s.ball, 1, 'extra drains never cost a ball')
-  assert.equal(drainExtra(s), s)
+  s = drainExtra(s, 60_000); s = drainExtra(s, 60_000); assert.equal(s.extraBalls, 0); assert.equal(s.ball, 1, 'extra drains never cost a ball')
+  assert.equal(drainExtra(s, 60_000), s)
 })
 
 test('levels rise with progress: faster game, shorter ball save, side lanes open, more points', async () => {
@@ -144,8 +144,9 @@ test('deeper rules: skill shot, ball lock to multiball with jackpots, extra ball
   b = drain(b, 1000); assert.equal(b.phase, 'launch'); assert.equal(b.shootAgain, true); assert.match(b.message, /BOLA SALVADA/)
   b = launch(b, 2000); assert.equal(b.ballSaveUntil, 0, 'each ball is saved once')
   b = drain(b, 2500); assert.equal(b.ball, 2)
-  // Wizard: one multiball, one completed mode and three letter sets.
-  let w = { ...s, counts: { ...s.counts, ragesDone: 1, letterSets: 3 } }
+  // Wizard: two multiballs, one completed mode and four letter sets.
+  const early = hit({ ...s, counts: { ...s.counts, ragesDone: 1, letterSets: 4 } }, 'sling', 20_000); assert.equal(early.wizard, null, 'one multiball is not enough')
+  let w = { ...s, counts: { ...s.counts, multiballs: 2, ragesDone: 1, letterSets: 4 } }
   w = hit(w, 'sling', 20_000); assert.ok(w.wizard && w.wizard.until === 20_000 + WIZARD_MS); assert.match(w.message, /AFTER HASTA EL AMANECER/)
   // Extra ball after three missions, once.
   let e = launch(readyBall(createPinball(0, antro.text, 4, antro.missions)), 0)
@@ -275,7 +276,7 @@ test('every text of the display fits in its 128 dots, on every table', async () 
     const t = tableById(id); let now = 0, s = readyBall(createPinball(0, t.text, t.layout.drops.count, t.missions, t.tier, t.layout.boss?.hits))
     for (let i = 0; i < 900 && s.phase !== 'over'; i++) {
       now += 400; const was = s.events
-      s = s.phase === 'launch' ? launch(s, now) : rnd(150) === 0 ? (s.extraBalls ? drainExtra(s) : drain(s, now)) : rnd(200) === 0 ? nudge(nudge(nudge(nudge(s, now), now), now), now) : hit(s, kinds[rnd(kinds.length)], now, rnd(3))
+      s = s.phase === 'launch' ? launch(s, now) : rnd(150) === 0 ? (s.extraBalls ? drainExtra(s, now) : drain(s, now)) : rnd(200) === 0 ? nudge(nudge(nudge(nudge(s, now), now), now), now) : hit(s, kinds[rnd(kinds.length)], now, rnd(3))
       if (s.events !== was) for (const e of s.events) { seen.add(e.event); assert.ok(dmdWidth(e.big, 2) <= 128, `${id}: ${e.big}`); assert.ok(dmdWidth(e.line) <= 128, `${id}: ${e.line}`) }
       const d = displayLines(s, now); assert.ok(dmdWidth(d.top) <= 128 && dmdWidth(d.bottom) <= 128, `${id}: ${d.top} / ${d.bottom}`)
     }
@@ -295,4 +296,32 @@ test('settings, progress and challenges read only what makes sense', async () =>
   p = markProgress(p, 'antro', [false, true, true, false], none, true)
   assert.equal(tableOpen(p, 'amazonia', none), true, 'three missions in any number of games open the next table'); assert.deepEqual(p.opened, ['amazonia'])
   assert.equal(tableOpen({ opened: ['amazonia'], tables: {} }, 'amazonia', none), true, 'an open table stays open')
+})
+
+test('hits stop at ten times their value and a prize never piles up', async () => {
+  const { JACKPOT, MAX_HITS_X } = await import('../src/arcade/pinball/scoring.ts')
+  const wild = { ...playing(), multiplier: 5, extraBalls: 2, rage: { until: 1e9, hits: 0, multiplier: 3 }, wizard: { until: 1e9 }, saucerJackpot: false }
+  assert.equal(hit(wild, 'sling', 100).score, 110 * MAX_HITS_X)
+  const multi = { ...playing(), multiplier: 5, extraBalls: 2 }
+  assert.equal(hit(multi, 'loop', 100).score, 6000 * 10 + JACKPOT, 'the jackpot is worth the same with any chain')
+})
+
+test('the Super Jackpot waits on the ramps of the tables that have them', async () => {
+  const { superName } = await import('../src/arcade/pinball/scoring.ts')
+  const { tableById } = await import('../src/arcade/pinball/tables.ts')
+  const on = (id: 'antro' | 'amazonia' | 'shango') => ({ ...launch(readyBall(createPinball(0, tableById(id).text)), 0), superLit: true })
+  let s = on('amazonia'); assert.equal(superName(s), 'LA LIANA'); assert.equal(shotLights(s, 1).loop, null); assert.equal(shotLights(s, 1).ramp, 'jackpot')
+  assert.equal(hit(s, 'loop', 10).counts.supers, 0); assert.equal(hit(s, 'skyramp', 10).counts.supers, 1)
+  assert.equal(hit(on('antro'), 'loop', 10).counts.supers, 1); assert.equal(hit(on('antro'), 'ramp', 10).counts.supers, 0)
+  s = on('shango'); assert.equal(superName(s), 'LAS RAMPAS'); assert.equal(hit(s, 'skyramp', 10, 1).counts.supers, 1)
+  s = { ...s, lastRamp: 0 }; assert.equal(superName(s), 'TRUENO'); assert.deepEqual([shotLights(s, 1).ramp, shotLights(s, 1).ramp2], [null, 'jackpot'])
+  assert.equal(hit(s, 'skyramp', 10, 0).counts.supers, 0); assert.equal(hit(s, 'skyramp', 10, 1).counts.supers, 1)
+})
+
+test('a ball lost in the first ten seconds of a multiball comes back', async () => {
+  const { MULTI_SAVE_MS, drainExtra } = await import('../src/arcade/pinball/scoring.ts')
+  let s = playing(); for (let set = 0; set < 2; set++) for (const i of [0, 1, 2]) s = hit(s, 'jko', 1000 + i, i)
+  assert.equal(s.extraBalls, 2)
+  const saved = drainExtra(s, 1000 + MULTI_SAVE_MS - 10); assert.equal(saved.extraBalls, 2); assert.equal(saved.events[0].event, 'saved')
+  assert.equal(drainExtra(s, 1010 + MULTI_SAVE_MS).extraBalls, 1)
 })
