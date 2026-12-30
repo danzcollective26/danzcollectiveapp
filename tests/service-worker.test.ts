@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createContext, runInContext } from 'node:vm'
 
 const source = readFileSync(new URL('../scripts/service-worker.js', import.meta.url), 'utf8')
@@ -50,4 +50,17 @@ test('LA MALETA opens without a connection from its short address and with a dar
   assert.equal(ask('shortMaleta','/maleta?r=b1-2'),'/?seccion=arcade&juego=la-maleta&r=b1-2')
   assert.equal(ask('shortMaleta','/maleta?r=<b>'),'/?seccion=arcade&juego=la-maleta')
   assert.equal(ask('shortMaleta','/photo?r=b1-2'),null)
+})
+
+test('a challenge of ¿Y LAS LLAVES? opens offline from its link, and only if it is made of letters, digits and dashes',()=>{
+  const context=createContext({BUILD:{version:'test',paths:[]},URL,self:{location:{origin:'https://danz.example'},addEventListener(){}}})
+  runInContext(source,context)
+  const opens=(path:string)=>{context.candidate=new URL(`https://danz.example${path}`);return runInContext('publicGameNavigation(candidate)',context)}
+  assert.equal(opens('/?seccion=arcade&juego=witzmi&pique=2-5-0-7-1s0-abc-UUVV'),true)
+  for(const bad of ['/?seccion=arcade&juego=witzmi&pique=a%20b','/?seccion=arcade&juego=jack&pique=2-5','/?seccion=arcade&juego=witzmi&pique=2-5&token=private',`/?seccion=arcade&juego=witzmi&pique=${'a'.repeat(2701)}`])assert.equal(opens(bad),false,bad.slice(0,60))
+})
+
+test('the offline copy carries the cover and the lettering of ¿Y LAS LLAVES?',()=>{
+  const list=readFileSync(new URL('../scripts/build-service-worker.mjs',import.meta.url),'utf8')
+  for(const file of ['/arcade/butano/portada-y-las-llaves-v1.webp','/fonts/press-start-2p/press-start-2p-latin-400.woff2']){assert.ok(list.includes(`'${file}'`),file);assert.ok(existsSync(new URL(`../public${file}`,import.meta.url)),file)}
 })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { NO_INPUT, STEP, TUNING, beamAt, bouncerY, careerOpen, cleanRecords, createGame, daySeed, difficulty, emptyRecords, heat, keysLeft, moverAt, multiplier, recordCareer, recordRun, step, surface, takeEvents, type Game, type GameEvent, type Hazard, type Input } from '../src/arcade/butano/engine.ts'
+import { NO_INPUT, STEP, TUNING, beamAt, bouncerY, careerOpen, cleanRecords, createGame, daySeed, difficulty, doorShut, dueling, emptyRecords, heat, keysLeft, moverAt, multiplier, recordCareer, recordRun, step, surface, takeEvents, type Game, type GameEvent, type Hazard, type Input } from '../src/arcade/butano/engine.ts'
 import { AZOTEA, FACHADA, PATIO, ROUTE, W } from '../src/arcade/butano/levels.ts'
 import { CAREER, FRIENDS } from '../src/arcade/butano/career.ts'
 import { challengeLink, packChallenge, packPath, unpackChallenge, unpackPath } from '../src/arcade/butano/challenge.ts'
@@ -219,7 +219,8 @@ test('doors take you to their twin once per push, and nothing weighs much in the
 
 test('the camera charges 500 and never hurts; the last round rocks the roof', () => {
   const g = career('c4'), b = g.level.beams![0]; g.score = 1200; stand(g, b.floor, b.x); run(g, b.period * 0.95, () => { stand(g, b.floor, b.x); return {} })
-  assert.equal(g.hits, 0); assert.equal(g.score, 700)
+  assert.equal(g.hits, 0); assert.equal(g.bill, 500); assert.equal(g.score, 1200, 'he charges at the door, not on the way')
+  stand(g, g.level.goal.floor, g.level.goal.x); const paid = run(g, 0.1).find(e => e.type === 'clear')!; assert.equal(paid.type === 'clear' && paid.bill, 500); assert.equal(g.score, 1200 + (paid.type === 'clear' ? paid.bonus : 0))
   const r = career('c11'); stand(r, 0, 180); let lo = 180, hi = 180; run(r, 5.6, () => { lo = Math.min(lo, r.player.x); hi = Math.max(hi, r.player.x); return {} }); assert.ok(hi - lo > 40)
 })
 
@@ -284,7 +285,7 @@ test('a challenge fits in a link and comes out the same: level, deal, time and s
 
 test('a broken or made-up link is not a challenge, and a rebuilt level drops the old shadow', () => {
   const code = packChallenge({ level: 2, round: 1, seed: 9, time: 20, path: [10, 20, 14, 24, 18, 28] }, CAREER)
-  for (const bad of [null, '', 'x', '1-0-0-1-zz-abc-', '1-13-0-1-zz-abc-', '1-1-0-zzzzzzz-zz-abc-', code.replace(/^1/, '2'), `${code}<script>`]) assert.equal(unpackChallenge(bad, CAREER), null, String(bad))
+  for (const bad of [null, '', 'x', '1-0-0-1-zz-abc-', '1-13-0-1-zz-abc-', '1-1-0-zzzzzzz-zz-abc-', code.replace(/^2/, '3'), `${code}<script>`]) assert.equal(unpackChallenge(bad, CAREER), null, String(bad))
   const moved = CAREER.map(l => ({ ...l, start: { x: l.start.x + 1, floor: 0 } })), old = unpackChallenge(code, moved)!
   assert.equal(old.time, 20); assert.deepEqual(old.path, [])
 })
@@ -295,6 +296,8 @@ test('the challenge of the day: three maps and a rule, never the ones from yeste
     const t = new Date(2026, 11, 28 + d), plan = dailyPlan(daySeed(t)); assert.deepEqual(plan.route.map(l => l.number), [1, 2, 3])
     assert.notEqual(plan.rule.id, last.rule.id); plan.route.forEach((l, i) => { assert.notEqual(l.id, last.route[i].id); maps.add(l.id) }); rules.add(plan.rule.id); last = plan
   }
+  // A hundred and twenty-five trios, and all of them go by before the first one comes back.
+  const trios = Array.from({ length: 125 }, (_, d) => dailyPlan(daySeed(new Date(2026, 11, 28 + d))).route.map(l => l.id).join()); assert.equal(new Set(trios).size, 125)
   assert.equal(maps.size, 15); assert.equal(rules.size, RULES.length)
   const two = RULES.find(r => r.id === 'corazon')!, g = createGame(1, 0, 0, [{ ...FACHADA, ...two.bend(FACHADA) }]); assert.equal(g.hearts, 2)
 })
@@ -309,4 +312,53 @@ test('every map can be finished under every rule, and the whole career in its se
 test('hoodies come with levels first and with stars after', () => {
   const got = (levels: number, stars: number) => HOODIES.filter(h => earned(h, levels, stars)).length
   assert.deepEqual([got(0, 0), got(6, 6), got(12, 12), got(12, 18), got(12, 35), got(12, 36)], [1, 3, 5, 6, 7, 8])
+})
+
+test('on a ladder, going up, the jump button lets go too, and the ladder does not grab you straight back', () => {
+  const g = quiet(), l = FACHADA.ladders[0]; stand(g, 0, l.x); run(g, 0.4, { up: true }); assert.equal(g.player.ladder, l.id)
+  const e = run(g, 0.2, t => ({ up: true, jump: t < 0.05, jumpPressed: t === 0 })); assert.ok(e.some(v => v.type === 'jump')); assert.equal(g.player.ladder, null)
+  run(g, 0.4, { up: true }); assert.equal(g.player.ladder, l.id, 'still pushing up, it catches you again')
+})
+
+test('what rolls down a chute does not hit whoever walks underneath, but does hit whoever is on it', () => {
+  const under = career('c1'), slide = under.level.floors[1]; let near = 0
+  for (let x = 170; x <= 250; x += 10) { const h = cylinder(under, 1, x, 1); stand(under, 0, x); run(under, STEP); if (under.player.y - 30 < h.y + h.r) near++; h.dead = true; run(under, STEP); assert.equal(under.hits, 0, `at ${x}, chute at ${surface(slide, x)}`) }
+  assert.ok(near > 0, 'some of them do overlap')
+  const on = career('c1'); stand(on, 1, 200); cylinder(on, 1, 185, 1); run(on, 0.5); assert.equal(on.hits, 1)
+})
+
+test('two people with the same deal get the same cylinders down the same ladders, whatever their pace', () => {
+  const taken = (wait: number, stage: number) => {
+    const g = createGame(77, stage, 0, CAREER), bot = createBot(), out = new Map<number, string>()
+    run(g, 1.5)
+    for (let i = 0; i < 120 * 30; i++) {
+      step(g, g.levelTime > wait ? bot(g) : NO_INPUT); g.hearts = 3; g.sleep = 1; g.horns = 0; g.player.invuln = 1; if (g.phase !== 'play') break
+      for (const e of takeEvents(g)) if (e.type === 'hiss') out.set(e.id, `${out.get(e.id) ?? ''}${g.hazards.find(h => h.id === e.id)!.pending} `)
+    }
+    return out
+  }
+  for (const stage of [0, 5]) { const a = taken(0, stage), b = taken(2.3, stage); let shared = 0; for (const [id, path] of a) { const other = b.get(id); if (other === undefined) continue; shared++; assert.ok(path.startsWith(other) || other.startsWith(path), `${id}: ${path}/ ${other}`) } assert.ok(shared || !a.size, `level ${stage + 1}`) }
+})
+
+test('the last roof: keys first, then three times on top of the pigeon, each time faster', () => {
+  const g = career('c12'), said: string[] = [], speeds: number[] = [], hear = (e: GameEvent[]) => { for (const v of e) if (v.type === 'boss') said.push(v.state); else if (v.type === 'unlock') said.push('unlock') }
+  const goal = g.level.goal; stand(g, goal.floor, goal.x); g.player.invuln = 9; hear(run(g, 0.2)); assert.equal(g.phase, 'play'); assert.deepEqual(said, [])
+  for (const k of g.level.items) { stand(g, k.floor, k.x); g.player.invuln = 9; hear(run(g, 0.03)) }
+  assert.equal(keysLeft(g), 0); assert.ok(doorShut(g))
+  stand(g, 6, 200); hear(run(g, 0.05)); assert.ok(dueling(g)); stand(g, goal.floor, goal.x); run(g, 0.05); assert.equal(g.phase, 'play', 'the keys alone are not enough')
+  for (let n = 0; n < 3; n++) {
+    let last = 0
+    for (let i = 0; i < 120 * 12 && g.duel!.mode !== 'mareo'; i++) { stand(g, 6, 200); g.player.invuln = 9; g.sleep = 1; const x = g.duel!.x; step(g, NO_INPUT); hear(takeEvents(g)); if (g.duel!.mode === 'carga') last = Math.max(last, Math.abs(g.duel!.x - x) / STEP) }
+    speeds.push(last); assert.equal(g.duel!.mode, 'mareo')
+    Object.assign(g.player, { floor: null, x: g.duel!.x, y: g.duel!.y - 60, vy: 40 }); hear(run(g, 0.3)); assert.equal(g.duel!.left, 2 - n)
+  }
+  assert.ok(speeds[0] < speeds[1] && speeds[1] < speeds[2], speeds.join()); assert.equal(said.filter(s => s === 'pisada').length, 3); assert.equal(said.at(-1), 'unlock')
+  g.hazards = []; stand(g, goal.floor, goal.x); run(g, 0.1); assert.equal(g.phase, 'clear')
+})
+
+test('her charge hurts from the side, not from above, and she waits if you fall off the roof', () => {
+  const fight = () => { const g = career('c12'); g.items = g.items.map(() => true); stand(g, 6, 200); run(g, 0.1); g.hazards = []; Object.assign(g.duel!, { mode: 'carga', x: 260, y: 120, dir: -1, eggs: 0 }); return g }
+  const side = fight(); run(side, 0.8); assert.equal(side.hits, 1); assert.equal(side.hitBy, 'jefa')
+  const top = fight(); let hop = -1; run(top, 0.8, t => { if (hop < 0 && top.duel!.x - top.player.x < 60) hop = t; return { jump: hop >= 0, jumpPressed: hop === t } }); assert.equal(top.hits, 0); assert.equal(top.duel!.left, 2)
+  const away = fight(); stand(away, 0, 180); away.duel!.mode = 'anda'; run(away, 6, () => { away.sleep = 1; stand(away, 0, 180); away.hazards = []; return {} }); assert.equal(away.duel!.mode, 'anda'); assert.equal(away.hits, 0)
 })
