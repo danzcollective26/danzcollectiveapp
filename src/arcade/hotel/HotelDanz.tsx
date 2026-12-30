@@ -125,12 +125,12 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
   const [corta, setCorta] = useState(!saved.name)
   useBackStep(settings, () => setSettings(false))
   // el mote y el personaje de la cuenta llegan un poco después: solo se ponen si aún no has tocado los tuyos
-  const start = useRef({ name, look }), now = useRef({ name, look })
-  now.current = { name, look }
+  // se mira al aplicarlo, no antes: lo que estés escribiendo en ese instante manda
+  const start = useRef({ name, look })
   useEffect(() => {
-    if (!ficha || now.current.name !== start.current.name || now.current.look !== start.current.look) return
-    setName(ficha.name)
-    if (ficha.look) setLook(ficha.look)
+    if (!ficha) return
+    setName((v) => (v === start.current.name ? ficha.name : v))
+    if (ficha.look) setLook((v) => (v === start.current.look ? ficha.look! : v))
   }, [ficha])
   const ok = cleanName(name), malo = ok ? moteMalo(ok) : null
   const enter = (e: FormEvent) => { e.preventDefault(); if (!ok || malo) return; store({ ...saved, name: ok, look }); onEnter() }
