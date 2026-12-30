@@ -8,6 +8,7 @@ import { DROP_MUTE_KEY } from '../../feel/sounds'
 import { keepTabInside, useOnlySurface } from '../menuSurface'
 import { pulse } from '../../feel/haptics'
 import { BOARD, CHALLENGES, STEP, clearedWaves, leaveAfter, DEFENSES, DIFFICULTIES, ENEMIES, HEADLINERS, MAPS, MAX_LEVEL, TUNE, UNLOCKS, WAVES, BRANCHES, aimDefense, canAim, unlocked, type DefenseAim, starLocked, startAfter, towerName, type DefenseLevel, canRush, enemyPoint, jammed, mapOf, buildDefense, callWave, upgradeDefense, createDrop, defenseStats, earlyBonus, mikeNeed, mvpOf, pauseDrop, rushBonus, sellDefense, sellValue, startDrop, starsOf, stepDrop, upgradeCost, useMike, waveSummary, type Defense, type DefenseBranch, type DefenseType, type DropDifficulty, type DropEvent, type DropState, type EnemyType } from './engine'
+import { createDropAudio, type DropAudio } from './audio'
 import Board3D, { type Board3DHandle } from './Board3D'
 import type { Pace } from './stage3d'
 import './drop.css'
@@ -55,29 +56,6 @@ const WADDLE: Record<EnemyType, number> = { waterparty: 520, guysong: 300, tenta
 const SPEEDS = [1, 2, 3] as const
 const NEXT_MODE: Partial<Record<DropDifficulty, DropDifficulty>> = { tranquila: 'normal', normal: 'lleno' }
 
-/** Tiny synth cues, with their own switch. */
-let audio: AudioContext | null = null
-function sfx(kind: 'build' | 'kill' | 'leak' | 'wave' | 'clear' | 'mike' | 'won' | 'lost' | 'boss') {
-  if (typeof window === 'undefined' || readMuted()) return
-  const Ctx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!Ctx) return
-  try {
-    audio ??= new Ctx()
-    if (audio.state === 'suspended') void audio.resume().catch(() => {})
-    const notes: Record<typeof kind, [number, number, OscillatorType]> = {
-      build: [330, .08, 'square'], kill: [880, .05, 'triangle'], leak: [140, .25, 'sawtooth'], wave: [220, .3, 'square'],
-      clear: [660, .2, 'triangle'], mike: [110, .45, 'sawtooth'], won: [784, .5, 'triangle'], lost: [98, .6, 'sawtooth'], boss: [73, .8, 'square'],
-    }
-    const [freq, length, type] = notes[kind], now = audio.currentTime
-    const osc = audio.createOscillator(), gain = audio.createGain()
-    osc.type = type; osc.frequency.setValueAtTime(freq, now)
-    if (kind === 'wave' || kind === 'clear' || kind === 'won') osc.frequency.exponentialRampToValueAtTime(freq * 2, now + length)
-    if (kind === 'leak' || kind === 'lost' || kind === 'mike' || kind === 'boss') osc.frequency.exponentialRampToValueAtTime(freq / 2, now + length)
-    gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(kind === 'kill' ? .025 : .05, now + .01); gain.gain.exponentialRampToValueAtTime(.0001, now + length)
-    osc.connect(gain).connect(audio.destination); osc.start(now); osc.stop(now + length + .02)
-  } catch { /* Sound is optional. */ }
-}
-
 type Floater = { id: number; x: number; y: number; text: string; kind: 'cash' | 'leak'; born: number }
 /** A knocked-down gatecrasher: squash, flash and confetti where it fell (art review P1). */
 type Pop = { id: number; x: number; y: number; type: EnemyType; born: number }
@@ -108,7 +86,8 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const hudKey = useRef('')
   // Time already gone by that does not fill a whole step yet, and what the board needs to draw in between.
   const owed = useRef(0), pace = useRef<Pace>({ before: new Map(), share: 1 })
-  const [muted, setMuted] = useState(readMuted)
+  const [muted, setMutedState] = useState(readMuted), [audio] = useState(() => createDropAudio())
+  const setMuted = (v: boolean) => { try { localStorage.setItem(DROP_MUTE_KEY, String(v)) } catch { /* The button still shows the tap. */ } setMutedState(v); audio.mute(v) }
   const [reduced] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
   // Tower sheet: tapping a built defense opens it and freezes the night while you decide.
   const [sheetPad, setSheetPad] = useState<number | null>(null)
@@ -119,7 +98,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const [leakFlash, setLeakFlash] = useState(0)
   const [justBuilt, setJustBuilt] = useState<{ pad: number; at: number } | null>(null)
   const floaterId = useRef(0)
-  const lastCommit = useRef(0), lastKillSound = useRef(0)
+  const lastCommit = useRef(0)
   // Short notes ("Faltan…", "…montado.") fade back to the wave counter after a few seconds.
   const messageAt = useRef({ text: '', at: 0 })
 
@@ -127,20 +106,15 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const react = (events: DropEvent[]) => {
     if (!events.length) return
     const now = performance.now(), born: Floater[] = [], fell: Pop[] = []
-    let kills = 0
     for (const e of events) {
-      board.current?.event(e, state.current)
-      if (e.kind === 'kill') { kills++; if (flat.current && fell.length < 8) fell.push({ id: floaterId.current++, x: e.x, y: e.y, type: e.type, born: now }); if (born.length < 6) born.push({ id: floaterId.current++, x: e.x, y: e.y - 30, text: `+${e.amount}`, kind: 'cash', born: now }) }
-      else if (e.kind === 'leak') { setLeakFlash(now); sfx('leak'); pulse('confirm'); born.push({ id: floaterId.current++, x: mapOf(state.current).vip.x, y: mapOf(state.current).vip.y - 30, text: `−${e.bite ?? 1} AFORO`, kind: 'leak', born: now }) }
-      else if (e.kind === 'boss') { setBanner({ text: '¡EL SEGURATA!', until: now + 1800 }); sfx('boss'); pulse('confirm') }
-      else if (e.kind === 'wave') { setBanner({ text: e.wave === WAVES ? 'ÚLTIMA OLEADA' : `OLEADA ${e.wave}`, until: now + 1300 }); sfx('wave') }
-      else if (e.kind === 'clear') { setBanner({ text: `¡SUPERADA! +${e.bonus}`, until: now + 1300 }); sfx('clear') }
-      else if (e.kind === 'mike') sfx('mike')
-      else if (e.kind === 'won') sfx('won')
-      else if (e.kind === 'lost') { sfx('lost'); pulse('confirm') }
+      board.current?.event(e, state.current); audio.event(e)
+      if (e.kind === 'kill') { if (flat.current && fell.length < 8) fell.push({ id: floaterId.current++, x: e.x, y: e.y, type: e.type, born: now }); if (born.length < 6) born.push({ id: floaterId.current++, x: e.x, y: e.y - 30, text: `+${e.amount}`, kind: 'cash', born: now }) }
+      else if (e.kind === 'leak') { setLeakFlash(now); pulse('confirm'); born.push({ id: floaterId.current++, x: mapOf(state.current).vip.x, y: mapOf(state.current).vip.y - 30, text: `−${e.bite ?? 1} AFORO`, kind: 'leak', born: now }) }
+      else if (e.kind === 'boss') { setBanner({ text: '¡EL SEGURATA!', until: now + 1800 }); pulse('confirm') }
+      else if (e.kind === 'wave') { setBanner({ text: e.wave === WAVES ? 'ÚLTIMA OLEADA' : `OLEADA ${e.wave}`, until: now + 1300 }) }
+      else if (e.kind === 'clear') { setBanner({ text: `¡SUPERADA! +${e.bonus}`, until: now + 1300 }) }
+      else if (e.kind === 'lost') { pulse('confirm') }
     }
-    // One knock-down blip per 80 ms at most: a stampede should not buzz.
-    if (kills && now - lastKillSound.current > 80) { lastKillSound.current = now; sfx('kill') }
     if (born.length) setFloaters(list => [...list.filter(f => now - f.born < 900), ...born])
     if (fell.length) setPops(list => [...list.filter(f => now - f.born < 600), ...fell])
   }
@@ -160,9 +134,18 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   }
   const prevPhase = useRef(game.phase)
   const running = game.phase === 'build' || game.phase === 'wave'
-  const play = () => { commit(startDrop(state.current, state.current.phase === 'paused' ? state.current.difficulty : mode)); requestArcadeFullscreen() }
-  const start = (pick: DropDifficulty = mode) => { setNewRecord(false); setPlan(null); setOpened([]); commit(startDrop(createDrop(pick), pick)); requestArcadeFullscreen() }
-  const goAfter = () => { commit(startAfter(state.current)); requestArcadeFullscreen() }
+  // The sound starts inside the tap, the only place where a phone lets it, and rests whenever the night does.
+  useEffect(() => { audio.mute(readMuted()); return () => audio.close() }, [audio])
+  useEffect(() => {
+    if (running) { audio.start(); return }
+    if (game.phase === 'paused') audio.hush(); else if (game.phase === 'ready') audio.stop()
+    else { const id = window.setTimeout(() => audio.stop(), 16_000); return () => window.clearTimeout(id) }
+  }, [audio, running, game.phase])
+  const bossIn = game.enemies.some(e => ENEMIES[e.type].boss), tense = game.lives <= Math.ceil(DIFFICULTIES[game.difficulty].lives / 3)
+  useEffect(() => { audio.mood({ night: game.difficulty, on: game.phase === 'wave' || game.phase === 'paused' && game.resumePhase === 'wave', wave: game.wave, boss: bossIn, tense }) }, [audio, game.difficulty, game.phase, game.resumePhase, game.wave, bossIn, tense])
+  const play = () => { audio.start(); commit(startDrop(state.current, state.current.phase === 'paused' ? state.current.difficulty : mode)); requestArcadeFullscreen() }
+  const start = (pick: DropDifficulty = mode) => { setNewRecord(false); setPlan(null); setOpened([]); audio.start(); commit(startDrop(createDrop(pick), pick)); requestArcadeFullscreen() }
+  const goAfter = () => { audio.start(); commit(startAfter(state.current)); requestArcadeFullscreen() }
   const nextNight = () => { const next = NEXT_MODE[state.current.difficulty]; if (!next) return; setMode(next); start(next) }
   /** Leaving an AFTER HOURS night ends it with its mark: the results come first, the menu after. */
   const toMenu = () => { setSheetPad(null); const ended = leaveAfter(state.current); if (ended !== state.current) { setPlan(null); commit(ended); return } setPlan(null); setFloaters([]); setPops([]); writeSaved(null); commit(createDrop(modeRef.current)) }
@@ -200,9 +183,9 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         while (owed.current >= STEP && (next.phase === 'build' || next.phase === 'wave')) {
           owed.current -= STEP
           if (owed.current < STEP) pace.current.before = new Map(next.enemies.map(e => [e.id, e.distance]))
-          next = stepDrop(next, STEP); if (next.events?.length) events.push(...next.events)
+          next = stepDrop(next, STEP); for (const d of next.defenses) if (d.shotAt === next.elapsed) audio.shot(d.type, d.level, mapOf(next).pads[d.pad].x / BOARD.w * 2 - 1); if (next.events?.length) events.push(...next.events)
         }
-        pace.current.share = Math.min(1, owed.current / STEP)
+        pace.current.beats = audio.beats(); pace.current.share = Math.min(1, owed.current / STEP)
       }
       if (next !== state.current) commit({ ...next, events }, false)
       if (state.current.phase === 'build' || state.current.phase === 'wave') frame = requestAnimationFrame(tick)
@@ -240,12 +223,13 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const tap = (pad: number) => {
     const built = state.current.defenses.find(d => d.pad === pad)
     if (built) { setPlan(null); setSheetPad(pad); return }
-    if (pad < 0 || plan !== pad) { setPlan(pad < 0 ? null : pad); if (pad >= 0) pulse('tap'); return }
+    if (pad < 0 || plan !== pad) { setPlan(pad < 0 ? null : pad); if (pad >= 0) { pulse('tap'); audio.touch('plan') } return }
     const next = buildDefense(state.current, pad, selected)
     if (next.defenses.length > state.current.defenses.length) {
-      sfx('build'); pulse('tap'); setPlan(null); setJustBuilt({ pad, at: performance.now() })
+      audio.touch('build'); pulse('tap'); setPlan(null); setJustBuilt({ pad, at: performance.now() })
       try { localStorage.setItem(TUTORIAL, 'done') } catch { /* Optional. */ }
     }
+    else audio.touch('no')
     commit(next)
   }
   const tapIfRunning = (pad: number) => { if (state.current.phase === 'build' || state.current.phase === 'wave') tap(pad) }
@@ -260,8 +244,8 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     tapIfRunning(best)
   }
   const sheetTower = sheetPad === null ? undefined : game.defenses.find(d => d.pad === sheetPad)
-  const upgrade = (branch: DefenseBranch) => { if (sheetPad !== null) { const next = upgradeDefense(state.current, sheetPad, branch); if (next !== state.current) { sfx('build'); pulse('tap') } commit(next) } setSheetPad(null) }
-  const sell = () => { if (sheetPad !== null) commit(sellDefense(state.current, sheetPad)); setSheetPad(null) }
+  const upgrade = (branch: DefenseBranch) => { if (sheetPad !== null) { const next = upgradeDefense(state.current, sheetPad, branch); if (next !== state.current) { audio.touch(next.defenses.find(d => d.pad === sheetPad)?.level === MAX_LEVEL ? 'star' : 'upgrade'); pulse('tap') } commit(next) } setSheetPad(null) }
+  const sell = () => { if (sheetPad !== null) { audio.touch('sell'); commit(sellDefense(state.current, sheetPad)) } setSheetPad(null) }
   const aim = (to: DefenseAim) => { if (sheetPad !== null) { pulse('tap'); commit(aimDefense(state.current, sheetPad, to)) } }
   const mikeOn = game.mikeUntil > game.elapsed
   const over = game.phase === 'won' || game.phase === 'lost'
@@ -279,6 +263,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       action={{ label: 'JUGAR AHORA', hint: 'Clasifican las oleadas superadas en AFTER HOURS', onClick: () => start() }}
       settings={<div className="drop-lobby-settings">
         <LookPicker look={shown} onLook={setLook}/>
+        <Volumes audio={audio} muted={muted} onMuted={setMuted}/>
         <p className="drop-lobby-note"><b>{MAPS[mode].name}.</b> {MAPS[mode].note}</p>
         <p className="drop-lobby-note">Tu récord en esta noche: <b>{recordLabel(records[mode], mode).toLowerCase()}</b>. Estrellas: salvar la noche, guardar tres cuartos del aforo y el reto de la noche: <b>{lower(CHALLENGES[mode].label)}</b>.</p>
         <ul className="drop-legend drop-legend-traits" aria-label="Defensas extra">{TYPES.filter(t => UNLOCKS[t]).map(t => <li key={t} className={have(t) ? undefined : 'is-locked'}><img src={towerArt(t, 1, undefined, shown)} alt="" width="36" height="36"/><span><b>{DEFENSES[t].name}{have(t) ? '' : ` · se abre con ${UNLOCKS[t]} ★`}</b>{DEFENSES[t].note}.</span></li>)}</ul>
@@ -319,7 +304,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         <span className="drop-mike-meter" aria-label={`Mike nivel ${game.mikeLevel}: ${Math.floor(game.mike)} de ${need}`}>MIKE {game.mikeLevel}<i><s style={{ width: `${game.mike / need * 100}%` }}/></i></span>
       </div>
       <div className="drop-top-actions">
-        <button type="button" className="drop-icon drop-sound" aria-pressed={!muted} aria-label={muted ? 'Activar sonido' : 'Silenciar'} onClick={() => { try { localStorage.setItem(DROP_MUTE_KEY, String(!muted)) } catch { /* The button still shows the tap. */ } setMuted(!muted) }}>{muted ? '🔇' : '🔊'}</button>
+        <button type="button" className="drop-icon drop-sound" aria-pressed={!muted} aria-label={muted ? 'Activar sonido' : 'Silenciar'} onClick={() => setMuted(!muted)}>{muted ? '🔇' : '🔊'}</button>
         <button type="button" className="drop-icon drop-hold" disabled={!running && game.phase !== 'paused'} onClick={() => running ? pause() : play()} aria-label={game.phase === 'paused' ? 'Seguir' : 'Pausar'}>{game.phase === 'paused' ? '▶' : 'II'}</button>
       </div>
     </header>
@@ -434,7 +419,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         {game.phase === 'won' && NEXT_MODE[game.difficulty] && <button type="button" className="drop-play" onClick={nextNight}>SIGUIENTE NOCHE: {DIFFICULTIES[NEXT_MODE[game.difficulty]!].name}</button>}
         {game.phase === 'won' && <button type="button" className={NEXT_MODE[game.difficulty] ? 'drop-after' : 'drop-play'} onClick={goAfter}>SEGUIR EN AFTER HOURS<small>Sin última oleada, con todo lo montado</small></button>}
         <button type="button" className={game.phase === 'won' ? 'drop-again' : 'drop-play'} onClick={play}>{game.phase === 'paused' ? 'SEGUIR LA NOCHE' : game.phase === 'won' ? 'REPETIR ESTA NOCHE' : 'OTRA NOCHE'}</button>
-        {game.phase === 'paused' && <LookPicker look={shown} onLook={setLook}/>}
+        {game.phase === 'paused' && <><Volumes audio={audio} muted={muted} onMuted={setMuted}/><LookPicker look={shown} onLook={setLook}/></>}
         <button type="button" className="drop-menu" onClick={toMenu}>{game.phase === 'paused' ? game.after ? 'PLANTARSE Y GUARDAR LA MARCA' : 'DEJAR LA NOCHE Y VOLVER AL MENÚ' : 'CAMBIAR DE NOCHE'}</button>
         {!game.after && <small className="drop-note">{over ? 'Las noches no dan DANZPOINTS. La clasificación es la de AFTER HOURS.' : 'La noche se guarda en este móvil aunque cierres la app.'}</small>}
       </div>
@@ -451,6 +436,14 @@ function Overlay({ children }: { children: ReactNode }) {
   useOnlySurface(box, '.drop-play')
   useEffect(() => { const game = box.current?.closest('.drop-game'); return () => { requestAnimationFrame(() => { if (document.activeElement === document.body) game?.querySelector<HTMLElement>('.drop-hold')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions) }) } }, [])
   return <div ref={box} className="drop-overlay" role="dialog" aria-modal="true" aria-label="Menú de DROP DEFENSE" onKeyDown={e => keepTabInside(e, box.current)}>{children}</div>
+}
+
+/** Music and effects apart. Moving either one also brings the sound back if it was off. */
+function Volumes({ audio, muted, onMuted }: { audio: DropAudio; muted: boolean; onMuted: (v: boolean) => void }) {
+  const [now, setNow] = useState(audio.levels)
+  const change = (what: 'music' | 'effects', v: number) => { if (muted) onMuted(false); if (what === 'music') audio.setMusic(v); else audio.setEffects(v); setNow(audio.levels()) }
+  return <div className="drop-volumes">{([['music', 'MÚSICA'], ['effects', 'EFECTOS']] as const).map(([what, name]) => <label key={what}><span>{name}</span>
+    <input type="range" min="0" max="10" step="1" value={muted ? 0 : Math.round(now[what] * 10)} onChange={e => change(what, Number(e.target.value) / 10)} onPointerUp={() => audio.sample(what)} onKeyUp={() => audio.sample(what)}/></label>)}</div>
 }
 
 function LookPicker({ look, onLook }: { look: Look; onLook: (l: Look) => void }) {

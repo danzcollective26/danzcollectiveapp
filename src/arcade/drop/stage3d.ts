@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BOARD, ENEMIES, MAPS, TUNE, defenseStats, enemyPoint, jammedPads, pathLength, pointAt, type Defense, type DefenseType, type DropDifficulty, type DropEvent, type DropState, type EnemyType, type Point } from './engine'
+import { BPM } from './audio'
 import { BRANCH_TONE, CROWD, FOOT, GOLD, LIME, MIKE, THEMES, build, buildTower, disposeLibrary, post, stickerMaterials, type Model, type TowerModel } from './models3d'
 
 /**
@@ -11,7 +12,7 @@ export type Insets = { top: number; bottom: number; left: number; right: number 
 /** What the player is doing: pad with its range shown, first-tower hint, whether the chosen defense is affordable. */
 export type StageView = { focus: number | null; hint: boolean; canPay: boolean; /** Empty pad being considered and the defense that would go there. */ plan: { pad: number; type: DefenseType } | null }
 /** The rules move in fixed steps: `before` is where everybody was a step ago and `share` how much of the next one has gone by. */
-export type Pace = { before: Map<number, number>; share: number }
+export type Pace = { before: Map<number, number>; share: number; /** Beats of the music heard so far, when there is music. */ beats?: number }
 export type DropStage = {
   resize: (width: number, height: number, insets: Insets) => void
   render: (game: DropState, view: StageView, now: number, dt: number, pace?: Pace) => void
@@ -21,7 +22,7 @@ export type DropStage = {
   dispose: () => void
 }
 
-const U = 40, BPM = 124, SPARKS = 420, MAX = 130, TYPES = Object.keys(CROWD) as EnemyType[]
+const U = 40, SPARKS = 420, MAX = 130, TYPES = Object.keys(CROWD) as EnemyType[]
 const HALF = .62, RIM = .13, TOWER = 1.24, CROWD_SIZE = 1.22
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s) }
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
@@ -42,6 +43,8 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
   const lost = (e: Event) => { e.preventDefault(); options.onLost() }
   el.addEventListener('webglcontextlost', lost)
 
+  /** The beat everything dances to: the music's when it can be heard, a clock of the same tempo when not. */
+  let beats = 0, drift = 0
   const trash: { dispose: () => void }[] = []
   const keep = <T extends { dispose: () => void }>(o: T): T => { trash.push(o); return o }
   const scene = new THREE.Scene(), background = new THREE.Color(0x07040f); scene.background = background
@@ -105,7 +108,7 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
   const screenTex = keep(new THREE.CanvasTexture(screenCanvas)); screenTex.colorSpace = THREE.SRGBColorSpace; let screenAt = -1
   function drawScreen(g: DropState, now: number) {
     if (now - screenAt < .07 && now >= screenAt) return
-    screenAt = now; const c = screenCanvas.getContext('2d')!, theme = THEMES[g.difficulty], beat = reduced ? .4 : Math.exp(-((now * BPM / 60) % 1) * 4), hot = g.phase === 'wave' ? 1 : .55
+    screenAt = now; const c = screenCanvas.getContext('2d')!, theme = THEMES[g.difficulty], beat = reduced ? .4 : Math.exp(-((beats) % 1) * 4), hot = g.phase === 'wave' ? 1 : .55
     if (g.difficulty === 'tranquila') {
       const sky = c.createLinearGradient(0, 0, 0, 112); sky.addColorStop(0, '#5b2bc4'); sky.addColorStop(.5, '#ff4f8b'); sky.addColorStop(1, '#ffb347'); c.fillStyle = sky; c.fillRect(0, 0, 320, 112)
       c.fillStyle = '#ffe36a'; c.beginPath(); c.arc(160, 74, 34 + beat * 4, 0, 7); c.fill(); c.fillStyle = '#ff4f8b'; for (let i = 0; i < 4; i++) c.fillRect(110, 70 + i * 9, 100, 2 + i)
@@ -267,7 +270,7 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
           else { wave(x, z, '#5ff0ff', st.range / U, now, .3); let n = 0; for (const e of seen.values()) if (n < 4 && Math.hypot(e.x - x, e.z - z) < st.range / U) { n++; burst(e.x, .9, e.z, 3, ['#d9ff3d', '#ffffff'], 2, 2) } }
         }
       }
-      const t = now - v.fired, kick = t < .18 ? 1 - t / .18 : 0, beat = reduced ? 0 : Math.exp(-((now * BPM / 60) % 1) * 5)
+      const t = now - v.fired, kick = t < .18 ? 1 - t / .18 : 0, beat = reduced ? 0 : Math.exp(-((beats) % 1) * 5)
       if (v.kind === 'aim') {
         const aim = d.target === null ? undefined : seen.get(d.target); if (aim && !off) v.yaw = turnTo(v.yaw, Math.atan2(aim.x - x, aim.z - z), ease(16, dt)); else if (g.phase === 'build') v.yaw = turnTo(v.yaw, .5 + Math.sin(now * .7 + d.pad) * .5, ease(2, dt))
         v.head.rotation.y = v.yaw; v.head.position.set(-Math.sin(v.yaw) * kick * .2, v.headY, -Math.cos(v.yaw) * kick * .2); v.head.scale.setScalar(1 + kick * .1)
@@ -331,7 +334,7 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
 
   function drawFloor(g: DropState, now: number) {
     if (!tiles || (now - tilesAt < .05 && now >= tilesAt)) return
-    tilesAt = now; const beat = reduced ? 0 : now * BPM / 60, step = Math.floor(beat), fall = 1 - (beat - step), night = g.difficulty, hot = g.phase === 'wave' ? 1 : .55
+    tilesAt = now; const beat = reduced ? 0 : beats, step = Math.floor(beat), fall = 1 - (beat - step), night = g.difficulty, hot = g.phase === 'wave' ? 1 : .55
     for (let i = 0; i < tileW * tileH; i++) {
       const x = i % tileW, y = Math.floor(i / tileW); tint.copy((x + y) % 2 ? floorA : floorB); let force = 0, which = 0
       if (night === 'tranquila') { force = Math.max(0, Math.sin(x * .7 + y * .45 + now * 1.5) * Math.sin(x * .31 - y * .6 + now * .9) - .35) * .75 }
@@ -364,12 +367,14 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
     },
     render(g, view, now, dt, pace) {
       const key = `${g.difficulty}:${turned}`; if (key !== roomKey) { roomKey = key; lastNight = g.difficulty; restoring = true; buildRoom(g.difficulty) }
-      clock = now; const map = MAPS[g.difficulty], beat = reduced ? .3 : Math.exp(-((now * BPM / 60) % 1) * 4), mikeOn = g.mikeUntil > g.elapsed && g.phase !== 'won' && g.phase !== 'lost'
+      if (pace?.beats !== undefined) drift = pace.beats - now * BPM / 60
+      beats = now * BPM / 60 + drift
+      clock = now; const map = MAPS[g.difficulty], beat = reduced ? .3 : Math.exp(-((beats) % 1) * 4), mikeOn = g.mikeUntil > g.elapsed && g.phase !== 'won' && g.phase !== 'lost'
       LEAN.setFromAxisAngle(T.set(1, 0, 0), -.42)
       drawFloor(g, now); drawScreen(g, now); drawTowers(g, now, dt); restoring = false; drawCrowd(g, now, dt, pace); drawShots(now)
       if (pathTex && !reduced) pathTex.offset.x = -(now * .45) % 1
       const theme = THEMES[g.difficulty]; frame?.color.set(theme.rim).multiplyScalar(.82 + beat * .18)
-      crowdRows.forEach((o, i) => { o.position.y = .1 + (reduced ? 0 : Math.abs(Math.sin(now * BPM / 60 * Math.PI + i * 1.1)) * .32) })
+      crowdRows.forEach((o, i) => { o.position.y = .1 + (reduced ? 0 : Math.abs(Math.sin(beats * Math.PI + i * 1.1)) * .32) })
       const busy = new Set(g.defenses.map(d => d.pad))
       padMat.color.set(view.canPay ? LIME : '#9a8fc0')
       pads.forEach((o, i) => { const p = map.pads[i]; o.visible = Boolean(p) && !busy.has(i); if (!o.visible) return; o.position.set(X(p), .05, Z(p)); const s = 1.34 * (view.plan?.pad === i ? 1.3 : view.hint && !view.plan ? 1.12 + Math.sin(now * 6 + i * .5) * .1 : 1); o.scale.set(s, 1, s) })
