@@ -550,3 +550,10 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - **Fallos:** alejarse y repetir el ESPECIAL ya no gana a DIFÍCIL (la CPU mide hasta dónde llega cada golpe y lo bloquea); un tercero con otra versión no corta un duelo; apoyar el pulgar en la palanca no hace saltar; si la sala no carga, reintenta, prueba el decorado dibujado y, si tampoco, ofrece REINTENTAR.
 - **Momentos grandes:** el K.O. tiene fondo a dos tintas, estrella propia y cámara al ganador; las caídas suenan, levantan polvo y vibran; en los DROP nada tapa las caras y la cámara enseña a los dos también en la pared; el resultado lleva al ganador a gran tamaño con su color.
 - Implementado y probado en el PR 203, **sin publicar**. Sin probar en un teléfono físico. Quedan los bloques 2 a 5 del informe de expertos.
+
+## TEKNO K.O. · Hacia el 10, bloque 2 (30/12/2026)
+
+- **Música viva** (`src/arcade/clash/music.ts`, partitura propia y sintetizada a 120 BPM): crece con la vida, el HYPE y el asalto decisivo; un DROP la corta y, si acierta, arranca el drop del tema. Cada sala tiene la suya y hay música en el menú, al ganar y al perder.
+- **Público** sintetizado: murmura, crece, calla en el K.O. y estalla. Se para al salir de la app.
+- **A COMPÁS:** el golpe a ritmo suena más fuerte y con una nota que sube con cada acierto seguido.
+- Medido, no escuchado: faltan el altavoz de un teléfono y los temas del colectivo. En el PR 203, **sin publicar**.

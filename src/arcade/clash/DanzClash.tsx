@@ -5,6 +5,7 @@ import { invitedRoom } from '../invite'
 import { turnText } from '../turno'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
+import { CALM, fightOf } from './music'
 import { createCpu, cpuInput, dummyInput, levelName, DIFFICULTY_LABEL, LEVEL, type Cpu, type Difficulty, type DummyMode } from './ai'
 import { FIRST_SIGN, HYPE_MAX, NO_INPUT, ROUNDS_TO_WIN, ROUND_FRAMES, createClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef } from './fighters'
@@ -198,7 +199,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const countDown = () => {
     stopCount(); pausedRef.current = true; setCount(3)
     let left = 3
-    const beep = () => audio.current?.events([{ type: 'beat', player: 0, x: 700, y: 0, value: 3 - left }], { heat: 0 })
+    const beep = () => audio.current?.events([{ type: 'beat', player: 0, x: 700, y: 0, value: 3 - left }], { ...CALM, place: boutRef.current?.stage ?? 'pista' })
     beep()
     counting.current = window.setInterval(() => {
       left -= 1; setCount(left)
@@ -237,8 +238,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
 
   /** Sound and vibration of this frame. */
   const sense = (s: ClashState, events: ClashEvent[], me: PlayerId | null) => {
-    const hot = !s.training && s.fighters.some(f => f.hype >= HYPE_MAX || f.hp / FIGHTERS[f.def].health < 0.25)
-    audio.current?.events(events, { heat: hot ? 1 : 0 })
+    audio.current?.events(events, { ...fightOf(s), place: boutRef.current?.stage ?? setupRef.current.stage, lost: me !== null && s.winner === (me ? 0 : 1) })
     if (setupRef.current.pad.vibrate) feel(events, me)
   }
   const tick = (): ClashEvent[] => {
@@ -405,6 +405,18 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       orientation?.removeEventListener?.('change', turn)
     }
   }, [screen, pause, releaseAll])
+
+  // The menu and the result have their own music. Browsers wait for the first tap to let it sound.
+  const outside = screen === 'fight' ? ending || result && !bout?.film ? ending || result!.winner === (room.current?.view.me ?? 0) || setup.mode === 'versus' ? 'win' as const : 'lose' as const : null : screen === 'night' ? null : 'menu' as const
+  const place = outside === 'menu' ? setup.stage : bout?.stage ?? setup.stage
+  useEffect(() => {
+    if (outside) audio.current?.scene(outside, place); else if (screen === 'night') audio.current?.scene(null)
+    if (outside !== 'menu') return
+    const wake = () => { if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setupRef.current.muted) } audio.current.resume(); audio.current.scene('menu', place) }
+    window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)
+    return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake) }
+  }, [outside, place, screen])
+  useEffect(() => { if (paused && setup.mode !== 'online') audio.current?.scene(null) }, [paused, setup.mode])
 
   /** From the tap that starts or says ready: browsers only allow sound and full screen from a gesture. */
   const prepare = () => {
