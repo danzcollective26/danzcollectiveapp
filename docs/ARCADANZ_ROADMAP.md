@@ -454,7 +454,7 @@ Sin publicar. No cambian las reglas de pelea ni `RULES`.
   - Al entrar ya no sale el menú de pausa: cuenta 3, 2, 1. Antes, el cambio a pantalla completa o el giro del móvil contaban como salir. Girarlo a mitad de combate también repite la cuenta.
   - JOYSTICK nuevo y puesto de serie: sale donde cae el pulgar, le sigue, mezcla direcciones y corre si se empuja a tope hacia delante. FLECHAS sigue en AJUSTES.
   - NORMAL baja de 1 a 0,6 en la escala de la máquina y la escalera del ARCADE acaba en 0,9 en vez de 1,4; cada derrota seguida afloja un poco más. Un jugador simulado que pulsa casi al azar pasa de ganar el 36 % a cerca del 70 % en NORMAL. Sin medir con personas.
-  - Portada nueva (`portada/portada.mjs`): cartel con los retratos dibujados de los doce. La de los muñecos, rechazada («cutrísima»).
+  - Portada nueva (`portada/portada.mjs`): dos guantes de boxeo realistas chocando ante un vinilo roto. Rechazadas antes: los muñecos 3D («cutrísima») y los retratos dibujados («no me gusta el estilo anime»).
 
 ## ¿Y LAS LLAVES? (nombre interno BUTANO) — plataformas de escaleras y saltos, 24/12
 

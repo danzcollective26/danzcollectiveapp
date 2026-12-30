@@ -524,7 +524,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   if (screen === 'lobby') {
     const me = setup.fighters[0], today = dailyView(daily, dailyFor(dayKey(new Date())).day), { step } = climbOf(arcade, me), name = FIGHTERS[me].name
     const summary = setup.mode === 'daily' ? (today.tries ? `${today.stars} de 3 estrellas` : 'Hoy sin jugar') : setup.mode === 'cpu' ? `${name} contra ${FIGHTERS[setup.fighters[1]].name}` : setup.mode === 'training' ? `${TRIALS.length} lecciones con ${name}` : `${name}, rival ${step + 1} de ${ARCADE_STEPS}`
-    return <ArcadeLobby title="TEKNO K.O." art="/arcade/tekno-ko/portada-v2.webp" artTitle accent="#ffd23f" modesLabel="Modo" onBack={onBack}
+    return <ArcadeLobby title="TEKNO K.O." art="/arcade/tekno-ko/portada-v3.webp" artTitle accent="#ffd23f" modesLabel="Modo" onBack={onBack}
       modes={POSTERS.map(m => ({ ...m, setup: () => { setDay(dayKey(new Date())); setNewDay(false); setScreen('menu') } }))} mode={setup.mode} onMode={id => update({ mode: id as Mode })} summary={summary}
       action={{ label: 'JUGAR AHORA', onClick: start }} onFriend={() => { update({ mode: 'online' }); setScreen('menu') }}
       settings={<>
