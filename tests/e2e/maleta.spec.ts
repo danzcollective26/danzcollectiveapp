@@ -100,6 +100,7 @@ test('the big gigs give a case that can be worn in every mode', async ({ page })
 })
 
 test('CON OBSTÁCULOS starts at once, says what is inside and changes it as pieces fall', async ({ page }) => {
+  test.slow() // it adds up to more than 30 s on a machine without a graphics card
   // Three pieces per change instead of fifteen: dropping fifteen one by one is too slow without a graphics card.
   await page.route('**/maleta/obstacles.ts*', async route => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/CHANGE = 15/, 'CHANGE = 3') }) })
   await page.goto('/?seccion=arcade&juego=la-maleta')

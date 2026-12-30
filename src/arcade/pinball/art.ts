@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import type { CheerKind } from './cues'
 import { LED, ledBolt } from './paint'
 import type { ShotLights } from './scoring'
 import { SHOT_COLORS, dropSpots, inFront, rampsOf, shotSpots, type TableDef } from './tables'
@@ -7,7 +8,7 @@ import { SHOT_COLORS, dropSpots, inFront, rampsOf, shotSpots, type TableDef } fr
  * Painted playfields, drawn with vector graphics so they stay sharp on phones and weigh nothing to download.
  * Static art is drawn once; `drawLights` runs every frame on an additive layer (lasers, beat, waterfall, eyes).
  */
-export type TableView = { letters: boolean[]; drops: boolean[]; mode: boolean; superLit: boolean; miniLit: boolean; multiplier: number; extraBalls: number; level: number; topLanes?: boolean[]; boss?: number; bossMax?: number; shots?: ShotLights }
+export type TableView = { letters: boolean[]; drops: boolean[]; mode: boolean; superLit: boolean; miniLit: boolean; multiplier: number; extraBalls: number; level: number; topLanes?: boolean[]; boss?: number; bossMax?: number; /** Last big moment, on the clock of the rules. */ cheer?: { kind: CheerKind; at: number } | null; shots?: ShotLights }
 /** Lit shots blink twice a second: enough to see them, and below the three flashes a second that can harm. */
 export const shotOn = (now: number) => Math.floor(now / 250) % 2 === 0
 

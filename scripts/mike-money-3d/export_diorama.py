@@ -5,10 +5,10 @@ It runs the same builders that made the sprites (build_props, build_sprites, bui
 adds the models that only existed as flat drawings (the hero, the Great Wall, a pigeon, the briefcase...), bakes
 ambient occlusion into the vertex colours and writes one compressed file:
 
-  public/arcade/mike-money/diorama-v1.bin   zlib( u32 header length | JSON header | vertex and index data )
+  public/arcade/mike-money/diorama-v3.bin   zlib( u32 header length | JSON header | vertex and index data )
 
 Vertex (20 bytes): int16 x,y,z,bone · int8 normal xyz + outline flag · uint8 r,g,b,kind · int8 smooth normal xyz, 0
-kind: 0 painted, 128 takes the instance's own colour (shirts), 255 glows.
+kind: 0 painted, 128 takes the instance's own colour (shirts), 215 glows a little (the bills in Mike's hand), 255 glows.
 Characters carry `clips`: per frame one 3x4 matrix per bone, so the game bends them on the GPU and can turn them freely.
 Units are game units, y is up and every model looks towards +z (towards the camera).
 
@@ -22,9 +22,11 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 import build_sprites as B
+import hero
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GLOWS = {'#fff3b0', '#ffe7a8', '#fff1c0', '#ff4a3d'}
+GLOWS = {'#fff3b0', '#ffe7a8', '#fff1c0', '#ff4a3d', '#ffb13d', '#ff3fa1', '#3fe0fe', '#ff4a3e'}
+PANES = {'#2a2238'}
 
 
 # ── A low-poly version of part() and friends. The builders look these names up when they run. ──
@@ -148,24 +150,52 @@ def build_mike():
 
 def pose_mike(h, clip, t):
     """t runs 0..1 over the clip."""
+    bend_mike(h, clip, t); h['hips'].location.z += h.get('lift', 0)
+
+
+def bend_mike(h, clip, t):
     s, c = math.sin(t * math.tau), math.cos(t * math.tau); E = lambda o, x=0, y=0, z=0: setattr(o, 'rotation_euler', (x, y, z))
     (tl, sl), (tr, sr) = h['legs']; (ul, fl), (ur, fr) = h['arms']   # l is his right hand (y < 0), the one with the bills
-    h['hips'].location = (0, 0, 0.42); E(h['hips']); E(h['body']); E(h['head'])
+    h['hips'].location = (0, 0, 0.42); E(h['hips']); E(h['body']); E(h['head']); talk = 0
     if clip == 'walk':
-        h['hips'].location.z = 0.405 + 0.035 * abs(c); E(h['hips'], 0, 0.05, 0.12 * s); E(h['body'], 0.03 * s, 0.13, -0.26 * s); E(h['head'], -0.03 * s, -0.12, 0.14 * s)
-        for th, sh, k, q in ((tl, sl, s, c), (tr, sr, -s, -c)): E(th, 0, -0.72 * k - 0.08, 0); E(sh, 0, 0.12 + 0.95 * max(0, q), 0)
-        E(ul, 0.16, 0.75 * s, 0); E(fl, 0, -0.95 - 0.25 * s, 0); E(ur, -0.16, -0.75 * s, 0); E(fr, 0, -0.95 + 0.25 * s, 0)
+        # A run with some swagger: chest forward, chin up so the face reads from the high camera, the bills at chest height.
+        h['hips'].location.z = 0.445 + 0.02 * abs(s); h['hips'].location.y = 0.02 * c; E(h['hips'], 0, 0.08, 0.16 * s); E(h['body'], 0.03 * s, 0.24, -0.34 * s); E(h['head'], -0.03 * s, -0.46, 0.2 * s)
+        for th, sh, k, q in ((tl, sl, s, c), (tr, sr, -s, -c)): E(th, 0, -0.85 * k - 0.15, 0); E(sh, 0, 0.3 + 1.15 * max(0, q), 0)
+        E(ul, -0.45, -0.45 + 0.3 * s, 0); E(fl, 0, -1.4, 0); E(ur, 0.2, -0.95 * s, 0); E(fr, 0, -1.3, 0)
     elif clip == 'idle':
         # Weight on one leg, hip out, a slow breath and a nod to the beat.
-        h['hips'].location.z = 0.412 + 0.006 * s; h['hips'].location.y = 0.02; E(h['hips'], 0.07, 0, 0.1); E(h['body'], -0.1, 0.02 + 0.02 * s, -0.08); E(h['head'], 0.05, 0.05 * c, 0.04 * s)
-        E(tl, 0.06, -0.14, 0); E(sl, 0, 0.2, 0); E(tr, -0.2, 0.05, 0.2); E(sr, 0, 0.05, 0)
-        E(ul, 0.22, -0.25 + 0.05 * s, 0); E(fl, 0, -1.25 - 0.06 * s, 0.1); E(ur, -0.42, 0.42, 0); E(fr, 0.75, -0.8, 0)
+        h['hips'].location.z = 0.412 + 0.006 * s; h['hips'].location.y = 0.045; E(h['hips'], 0.12, 0, 0.1); E(h['body'], -0.2, 0.02 + 0.02 * s, -0.08); E(h['head'], 0.09, -0.24 + 0.05 * c, 0.04 * s)
+        E(tl, -0.34, -0.36, -0.25); E(sl, 0, 0.42, 0); E(tr, -0.06, 0.02, 0.3); E(sr, 0, 0.03, 0)
+        E(ul, -0.25, -0.4 + 0.05 * s, 0); E(fl, 0, -1.35 - 0.06 * s, 0.1); E(ur, 0.72, 0.34, 0); E(fr, -1.35, -0.5, 0)
     elif clip == 'throw':
-        E(h['body'], 0, 0.16, 0.5); E(h['head'], 0, -0.1, -0.35); E(ul, 0.1, -1.75, 0.2); E(fl, 0, -0.12, 0); E(ur, -0.3, 0.7, 0); E(fr, 0, -0.9, 0)
+        # Three beats: wind up over the shoulder, whip the bill out with the whole body behind it, and follow through.
+        beat = round(t * 3); E(ur, 0.35, 0.9, 0); E(fr, 0, -1.2, 0); E(tl, -0.12, 0.45, 0); E(sl, 0, 0.55, 0); E(tr, 0.12, -0.75, 0); E(sr, 0, 0.5, 0)
+        h['hips'].location.z = (0.415, 0.395, 0.4)[beat]; E(h['hips'], 0, 0.08, (-0.1, 0.1, 0.14)[beat])
+        if beat == 0: E(h['body'], 0, 0.0, -0.65); E(h['head'], 0, -0.24, 0.62); E(ul, -0.9, 0.9, 0); E(fl, 0, -0.8, 0); E(ur, 0.2, -0.9, 0)
+        elif beat == 1: E(h['body'], 0, 0.22, 0.5); E(h['head'], 0, -0.42, -0.5); E(ul, 0, -1.75, -0.6); E(fl, 0, -0.1, 0)
+        else: E(h['body'], 0, 0.3, 0.68); E(h['head'], 0, -0.46, -0.66); E(ul, 0.2, -1.05, -0.65); E(fl, 0, -0.45, 0)
     elif clip == 'win':
-        h['hips'].location.z = 0.41 + 0.09 * abs(s); E(h['body'], 0, -0.1, 0.08 * s); E(h['head'], 0.05 * s, -0.14, 0)
-        for th, sh, k in ((tl, sl, 1), (tr, sr, -1)): E(th, 0.12 * k, -0.35 * abs(s), 0); E(sh, 0, 0.6 * abs(s), 0)
-        E(ul, 0.55, -2.75 + 0.15 * s, 0); E(fl, 0, -0.35, 0); E(ur, -0.55, -2.75 - 0.15 * s, 0); E(fr, 0, -0.35, 0)
+        # One fist of bills to the sky, the other hand on the hip, bouncing on open legs.
+        h['hips'].location.z = 0.42 + 0.08 * abs(s); h['hips'].location.y = 0.02 * c; E(h['hips'], 0.08 * c, 0, 0); E(h['body'], -0.12 * c, -0.06, 0.12 * s); E(h['head'], 0.08 * s, -0.24, 0); talk = 1
+        for th, sh, k in ((tl, sl, -1), (tr, sr, 1)): E(th, 0.28 * k, -0.2, 0); E(sh, 0, 0.32, 0)
+        E(ul, -0.35, -2.9 + 0.18 * s, 0); E(fl, 0, -0.12 - 0.2 * abs(c), 0); E(ur, 0.72, 0.34, 0); E(fr, -1.35, -0.5, 0)
+    elif clip == 'drop':
+        # «¡Lo compro todo!»: he gathers himself, bursts open with a jump and holds it. The game plays it once.
+        k = min(1, t / 0.2); k = k * k * (3 - 2 * k); u = max(0, min(1, (t - 0.2) / 0.16)); u = 1 - (1 - u) ** 3; hop = math.sin(math.pi * max(0, min(1, (t - 0.2) / 0.5)))
+        crouch = k * (1 - u); mix = lambda low, high: low * crouch + high * u; talk = u
+        h['hips'].location.z = 0.42 - 0.1 * crouch + 0.2 * hop; E(h['body'], 0, mix(0.38, -0.2), 0); E(h['head'], 0, mix(-0.35, -0.24), 0)
+        for th, sh, q in ((tl, sl, -1), (tr, sr, 1)): E(th, mix(0.3, 0.34) * q, mix(-0.72, -0.1 - 0.35 * hop), 0); E(sh, 0, mix(1.0, 0.15 + 0.7 * hop), 0)
+        E(ul, mix(-0.1, -0.5), mix(-0.9, -2.75), 0); E(fl, 0, mix(-1.7, -0.12), 0); E(ur, mix(0.1, 0.95), mix(-0.9, -1.75), 0); E(fr, 0, mix(-1.7, -0.25), 0)
+        E(tl, mix(-0.3, -0.3), mix(-0.72, -0.15 - 0.75 * hop), 0); E(sl, 0, mix(1.0, 0.2 + 1.1 * hop), 0); h['body'].rotation_euler.z = 0.22 * u; h['head'].rotation_euler.z = -0.2 * u
+    elif clip == 'fall':
+        # The end of a run: he staggers back, his feet go and he lands sitting on the street, dazed. The game plays it once and holds it.
+        ease = lambda a, b: (lambda q: q * q * (3 - 2 * q))(max(0, min(1, (t - a) / (b - a))))
+        reel, sit = ease(0, 0.28), ease(0.28, 0.62); bump = math.sin(math.pi * max(0, min(1, (t - 0.62) / 0.2))); mix = lambda low, high: low * reel * (1 - sit) + high * sit; talk = reel * (1 - 0.5 * sit)
+        h['hips'].location.z = 0.42 + 0.03 * reel * (1 - sit) - 0.29 * sit + 0.05 * bump; h['hips'].location.x = -0.05 * reel - 0.1 * sit
+        E(h['body'], 0, mix(-0.4, -0.16) + 0.1 * bump, 0.1 * sit); E(h['head'], 0.2 * sit, mix(-0.3, -0.26) + 0.22 * bump, 0)
+        E(tl, -0.3 * sit, mix(-0.9, -1.5) - 0.25 * bump, 0); E(sl, 0, mix(0.5, 0.18), 0); E(tr, 0.34 * sit, mix(0.15, -1.38) - 0.2 * bump, 0); E(sr, 0, mix(0.2, 0.5), 0)
+        E(ul, mix(-1.3, -0.5), mix(-1.2, 0.72), 0); E(fl, 0, mix(-0.4, -0.15), 0); E(ur, mix(1.3, 0.5), mix(-1.2, 0.72), 0); E(fr, 0, mix(-0.4, -0.15), 0)
+    if h.get('mouth'): h['mouth'].scale = (1, 1, max(0.02, talk)); h['mouth'].location.x = h['shut'] + 0.045 * talk
 
 
 # ── Models that were flat drawings ──
@@ -227,7 +257,7 @@ for i in range(40):
 def lin(hexa): return [int(hexa.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def extract(basis, clips=None, ground=True, tint=None):
+def extract(basis, clips=None, ground=True, tint=None, lean=False):
     """clips: list of (name, frames, pose(t)). Returns arrays in game units."""
     clips = clips or [('rest', 1, lambda t: None)]
     clips[0][2](0); bpy.context.view_layer.update()
@@ -248,8 +278,10 @@ def extract(basis, clips=None, ground=True, tint=None):
         L = basis @ S @ M; N = L.to_3x3().inverted().transposed(); flip = L.determinant() < 0
         W = basis @ Matrix.Scale(74, 4) @ o.matrix_world
         hexa = (me.materials[0] or o.data.materials[0])['hex'] if me.materials else '#888888'
-        kind = 255 if hexa.lower() in GLOWS and tint != 'noglow' else 128 if hexa == tint or o.get('tag') == 'tint' else 0
-        edge = o.get('edge', 0); rgb = lin(hexa)
+        kind = 215 if tint == 'noglow' and hexa in ('#6fe88c', '#53cf72') else 255 if hexa.lower() in GLOWS and tint != 'noglow' else 128 if hexa == tint or o.get('tag') == 'tint' else 0
+        # Evening windows: two thirds of the dark panes of a landmark have somebody at home.
+        if hexa.lower() in PANES and len(me.vertices) == 8 and (round(o.location.x * 97) + round(o.location.z * 61)) % 3: hexa, kind = '#ffb13d', 255
+        edge = o.get('edge', 0); rgb = lin(hexa); own = me.color_attributes.get('col')
         me.calc_loop_triangles(); cn = me.corner_normals
         smooth = {}
         for t in me.loop_triangles:
@@ -258,11 +290,14 @@ def extract(basis, clips=None, ground=True, tint=None):
         off = len(soup_v); soup_v += [W @ v.co for v in me.vertices]
         for t in me.loop_triangles:
             if t.area < 1e-12: continue
+            if lean and not edge:  # trim of the houses: the camera never sees its back or its underside
+                f = (N @ Vector(t.normal)).normalized()
+                if f.z < -.7 or f.y < -.7: continue
             soup_f.append([off + i for i in t.vertices])
             tri = []
             for vi, li in zip(t.vertices, t.loops):
                 co = me.vertices[vi].co; n = (N @ Vector(cn[li].vector)).normalized(); h = (N @ smooth[tuple(round(x, 5) for x in co)]).normalized()
-                verts.append((*(L @ co), bone, *n, edge, *rgb, kind, *h, *(W @ co), *((W.to_3x3().inverted().transposed() @ Vector(cn[li].vector)).normalized())))
+                verts.append((*(L @ co), bone, *n, edge, *([x * 255 for x in own.data[vi].color[:3]] if own else rgb), kind, *(h if edge else (0, 0, 0)), *(W @ co), *((W.to_3x3().inverted().transposed() @ Vector(cn[li].vector)).normalized())))
                 tri.append(len(verts) - 1)
             index += tri[::-1] if flip else tri
         ev.to_mesh_clear()
@@ -312,7 +347,8 @@ def add(name, build, basis, clips=None, **kw):
 
 
 def main():
-    add('mike', build_mike, C, lambda h: [(n, f, (lambda t, n=n: pose_mike(h, n, t))) for n, f in (('idle', 12), ('walk', 12), ('throw', 1), ('win', 12))], tint='noglow')
+    look = B.arg('--mike', 'calle')
+    add('mike', build_mike if look == 'viejo' else lambda: hero.build(look, part, pivot, paint, B.new_root), C, lambda h: [(n, f, (lambda t, n=n: pose_mike(h, n, t))) for n, f in (('idle', 12), ('walk', 12), ('throw', 3), ('win', 12), ('drop', 12), ('fall', 12))], tint='noglow')
     def cast(kind):
         def f():
             r = B.build_guard() if kind == 'guarda' else B.build_zombi(kind); return r
@@ -326,7 +362,7 @@ def main():
     add('paloma', paloma, C, lambda p: [('rest', 6, lambda t: p('rest', t)), ('fly', 6, lambda t: p('fly', t))])
     for name, build in BP.SET:
         if name.startswith('car_') and not name.endswith('_side'): continue
-        add(name[:-5] if name.startswith('car_') else name, build, CP)
+        add(name[:-5] if name.startswith('car_') else name, build, CP, lean=name.startswith('casa_'))
     for f in (muralla, maletin, moneda, cadena, petardo, mapa): add(f.__name__, f, CP, ground=f is muralla)
     head, blobs, at = {}, [], 0
     for n, m in OUTM.items():
@@ -335,7 +371,7 @@ def main():
         if len(planes[4]) % 4: planes[4] += b'\0\0'
         data = b''.join(planes); head[n] = dict(at=at, v=nv, i=len(m['i']), q=round(m['q'], 8), bones=m['bones'], clips=m['clips'], rows=len(m['rows'])); blobs.append(data); at += len(data)
     h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
-    raw = struct.pack('<I', len(h)) + h + b''.join(blobs); out = B.arg('--out', os.path.join(HERE, '../../public/arcade/mike-money/diorama-v1.bin'))
+    raw = struct.pack('<I', len(h)) + h + b''.join(blobs); out = B.arg('--out', os.path.join(HERE, '../../public/arcade/mike-money/diorama-v3.bin'))
     open(out, 'wb').write(zlib.compress(raw, 9)); print(out, len(raw) // 1024, 'KB ->', os.path.getsize(out) // 1024, 'KB', sum(len(m['v']) for m in OUTM.values()), 'v')
 
 

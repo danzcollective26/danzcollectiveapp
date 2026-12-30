@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import type { Model } from './models3d.ts'
 
 /** Shared by every material of the scene and refreshed once a frame. */
-export type Shared = { uHole: { value: THREE.Vector4 }; uTime: { value: number }; uRim: { value: THREE.Color } }
+export type Shared = { uHole: { value: THREE.Vector4 }; uTime: { value: number }; uRim: { value: THREE.Color }; uSnow: { value: number }; uLift: { value: number } }
 
 const VERTEX_HEAD = /* glsl */`
 attribute vec4 aCol; attribute vec4 aHull; attribute float aBone; attribute vec4 aAnim; attribute vec3 aTint;
-varying vec4 vCol; varying float vFlash;
+varying vec4 vCol; varying float vFlash; varying float vUp;
 uniform float uHull;
 #ifdef BONES
 uniform sampler2D uBones;
@@ -25,7 +25,7 @@ const HOLE = /* glsl */`
   float k = 1. - length(gl_FragCoord.xy - uHole.xy) / uHole.z;
   if (k > 0. && gl_FragCoord.z < uHole.w) {
     ivec2 p = ivec2(gl_FragCoord.xy) & 3; int v = ((p.x ^ p.y) & 1) * 8 + (p.y & 1) * 4 + (((p.x ^ p.y) >> 1) & 1) * 2 + ((p.y >> 1) & 1);
-    if (min(.86, k * 3.) > (float(v) + .5) / 16.) discard;
+    if (min(1., k * 3.) > (float(v) + .5) / 16.) discard;
   }
 }
 #endif
@@ -41,24 +41,27 @@ export function modelMaterials(shared: Shared, bones: THREE.Texture | null, hole
     Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
       .replace('#include <beginnormal_vertex>', `${boneOf}vec3 objectNormal = normal;\n#ifdef BONES\nobjectNormal = mat3(bone) * objectNormal;\n#endif`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz;\n#endif\nvec3 paint = aCol.a > .3 && aCol.a < .7 ? aTint * (.35 + aCol.g * 1.25) : aCol.rgb; vCol = vec4(pow(paint, vec3(2.2)), step(.9, aCol.a)); vFlash = aAnim.w;`)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCol; varying float vFlash; uniform vec4 uHole; uniform vec3 uRim;')
-      .replace('#include <color_fragment>', `diffuseColor.rgb = vCol.rgb;${HOLE}`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz;\n#endif\nvec3 paint = aCol.a > .3 && aCol.a < .7 ? aTint * (.35 + aCol.g * 1.25) : aCol.rgb; vCol = vec4(pow(paint, vec3(2.2)), smoothstep(.7, 1., aCol.a)); vFlash = aAnim.w; vUp = normalize(mat3(instanceMatrix) * objectNormal).y;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCol; varying float vFlash; varying float vUp; uniform vec4 uHole; uniform vec3 uRim; uniform float uSnow, uLift;')
+      .replace('#include <color_fragment>', `diffuseColor.rgb = vCol.rgb;\n#ifdef HOLE\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .68, .9), uSnow * smoothstep(.45, .7, vUp) * (1. - vCol.a));\n#endif\n${HOLE}`)
       .replace('#include <opaque_fragment>', /* glsl */`
         // A warm light from behind catches the upper edges, like a lamp over a model table.
         float edge = pow(1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), 3.) * smoothstep(-.1, .7, vNormal.y);
+        #ifndef HOLE
+        outgoingLight *= uLift; // the cast is lit a little more than the street, so nobody gets lost in the dark
+        #endif
         outgoingLight += uRim * edge * (.25 + vCol.rgb);
         outgoingLight = mix(outgoingLight, vCol.rgb * 1.9, vCol.a);
         outgoingLight = vFlash < 0. ? mix(outgoingLight, vec3(1., .08, .12), -vFlash) : mix(outgoingLight, vec3(1.25), vFlash);
         #include <opaque_fragment>`)
   }
-  const edge = new THREE.MeshBasicMaterial({ color: 0x1a1024, side: THREE.BackSide }); edge.defines = { ...defines }
+  const edge = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide }); edge.defines = { ...defines }
   edge.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms, { uHull: { value: 1.25 } })
+    Object.assign(s.uniforms, uniforms, { uHull: { value: 1.05 } })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
-      .replace('#include <begin_vertex>', `${boneOf}vec3 transformed = position; vec3 grow = aHull.xyz;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz; grow = mat3(bone) * grow;\n#endif\ntransformed += normalize(grow + 1e-5) * uHull * aHull.w; vCol = vec4(aHull.w); vFlash = aAnim.w;`)
+      .replace('#include <begin_vertex>', `${boneOf}vec3 transformed = position; vec3 grow = aHull.xyz;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz; grow = mat3(bone) * grow;\n#endif\ntransformed += normalize(grow + 1e-5) * uHull * aHull.w; vec3 paint = aCol.a > .3 && aCol.a < .7 ? aTint * (.35 + aCol.g * 1.25) : aCol.rgb; vCol = vec4(pow(paint, vec3(2.2)) * .1 + vec3(.012, .004, .024), aHull.w);`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCol; varying float vFlash; uniform vec4 uHole;')
-      .replace('#include <color_fragment>', `if (vCol.x < .004) discard;${HOLE}`)
+      .replace('#include <color_fragment>', `if (vCol.a < .004) discard; diffuseColor.rgb = vCol.rgb;${HOLE}`)
   }
   const depth = new THREE.MeshDepthMaterial(); depth.defines = bones ? { BONES: '' } : {}
   depth.onBeforeCompile = s => {
@@ -68,16 +71,52 @@ export function modelMaterials(shared: Shared, bones: THREE.Texture | null, hole
   const key = `mm${bones ? 1 : 0}${hole ? 1 : 0}`; body.customProgramCacheKey = () => `${key}b`; edge.customProgramCacheKey = () => `${key}e`; depth.customProgramCacheKey = () => `${key}d`
   return { body, edge, depth, dispose() { body.dispose(); edge.dispose(); depth.dispose() } }
 }
-export type ModelMaterials = ReturnType<typeof modelMaterials>
+export type ModelMaterials = { body: THREE.Material; edge: THREE.Material; depth: THREE.Material; dispose: () => void }
+
+/**
+ * A flat figure with a sticker edge, painted only where something nearer to the camera covers the model.
+ * Drawn before the model itself and without touching the depth, so it never shows over the model.
+ */
+export function ghostMaterials(shared: Shared, bones: THREE.Texture, fill: number, line: number): ModelMaterials {
+  const flat = (color: number, hull: number, side: THREE.Side) => {
+    const m = new THREE.MeshBasicMaterial({ color, side, fog: false, depthFunc: THREE.GreaterDepth, depthWrite: false }); m.defines = { BONES: '' }
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { uBones: { value: bones }, ...shared }, { uHull: { value: hull } })
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+        .replace('#include <begin_vertex>', `${boneOf}vec3 transformed = (bone * vec4(position, 1.)).xyz; transformed += normalize(mat3(bone) * aHull.xyz + 1e-5) * uHull * aHull.w;`)
+    }
+    m.customProgramCacheKey = () => 'mmghost'; return m
+  }
+  const body = flat(fill, 0, THREE.FrontSide), edge = flat(line, 2.6, THREE.BackSide), depth = new THREE.MeshDepthMaterial()
+  return { body, edge, depth, dispose() { body.dispose(); edge.dispose(); depth.dispose() } }
+}
+
+/** A thick line of one colour around a model, behind it: the sticker edge that only the hero has. */
+export function haloMaterials(shared: Shared, bones: THREE.Texture, color: number, width: number): ModelMaterials {
+  const hull = (paints: boolean) => {
+    const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: false, depthWrite: !paints, colorWrite: paints }); m.defines = { BONES: '' }
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { uBones: { value: bones }, ...shared }, { uHull: { value: width } })
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+        .replace('#include <begin_vertex>', `${boneOf}vec3 transformed = (bone * vec4(position, 1.)).xyz; transformed += normalize(mat3(bone) * aHull.xyz + 1e-5) * uHull * aHull.w;`)
+    }
+    m.customProgramCacheKey = () => 'mmhalo'; return m
+  }
+  // First the colour, under the hero; after him, only its depth, so what lies on the street cannot paint over it.
+  const body = hull(true), edge = hull(false), depth = new THREE.MeshDepthMaterial()
+  return { body, edge, depth, dispose() { body.dispose(); edge.dispose(); depth.dispose() } }
+}
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), T = new THREE.Vector3(), S = new THREE.Vector3()
 /** Many copies of one model in two draw calls: the body and its ink line. Refilled every frame. */
 export class Batch {
   readonly body: THREE.InstancedMesh; readonly edge: THREE.InstancedMesh | null; readonly geometry: THREE.BufferGeometry
   n = 0
+  /** Characters keep their ink line at every quality. */
+  readonly cast: boolean
   private anim: THREE.InstancedBufferAttribute; private tint: THREE.InstancedBufferAttribute; private max: number
-  constructor(scene: THREE.Object3D, model: Model, materials: ModelMaterials, max: number, outline = true) {
-    this.max = max
+  constructor(scene: THREE.Object3D, model: Model, materials: ModelMaterials, max: number, outline = true, cast = false) {
+    this.max = max; this.cast = cast
     const g = this.geometry = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(model.geometry.attributes)) g.setAttribute(k, a); g.setIndex(model.geometry.index)
     this.anim = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3)
     for (const a of [this.anim, this.tint]) a.setUsage(THREE.DynamicDrawUsage)
@@ -88,6 +127,8 @@ export class Batch {
     for (const m of [this.body, this.edge]) if (m) { m.frustumCulled = false; m.count = 0; scene.add(m) }
     if (this.edge) this.edge.instanceMatrix = this.body.instanceMatrix
   }
+  /** Later orders are drawn over earlier ones; the ink line can go before its body. */
+  order(body: number, edge = body) { this.body.renderOrder = body; if (this.edge) this.edge.renderOrder = edge; return this }
   reset() { this.n = 0 }
   /** Position in game units (z is the game's y), turn around the vertical, tilt forwards and to the side, size, and squash. */
   add(x: number, y: number, z: number, yaw: number, size: number, o: { pitch?: number; roll?: number; squash?: number; a?: number; b?: number; mix?: number; flash?: number; tint?: THREE.Color } = {}) {
