@@ -1,7 +1,7 @@
-import { TUNING, beamAt, bouncerY, isKey, keysLeft, moverAt, printAt, surface, swayAt, type Game, type GameEvent, type Hazard } from './engine'
+import { TUNING, beamNow, bouncerY, doorShut, dueling, isKey, keysLeft, moverAt, printAt, surface, swayAt, type Game, type GameEvent, type Hazard } from './engine'
 import { BILLS, CHICHARRO, COINS_ROLL, CRATE, CREW, NOTE, EGGS, MIKE, PALOMA, RAT, RECORDS_ROLL, dress } from './crew'
 import { PH, PW, paint, puff } from './scenery'
-import { BOTTLE, CAT, FLYING, FOUNTAIN, GASMAN, ITEMS, JET, NEIGHBOUR, PALETTE as C, PIGEON, POT, ROLLING, SPIN, TUMBLE, WITZMI, sprite, type Grid } from './sprites'
+import { BOTTLE, CAT, FLYING, FOUNTAIN, GASMAN, HEART, ITEMS, JET, NEIGHBOUR, PALETTE as C, PIGEON, POT, ROLLING, SPIN, TUMBLE, WITZMI, sprite, type Grid } from './sprites'
 
 /**
  * BUTANO · renderer. Everything is drawn on a 180 × 282 board in whole pixels and then enlarged without
@@ -41,7 +41,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
   /** Where he was yesterday. He is never here. */
   const TRIPS = ['VENGO DE TOKIO', 'AYER, EN LIMA', '¿ESTO ES MADRID?', 'SALGO PARA BALI']
   let trips = 0, sawBau = '', frozen = false
-  let bubble: { who: 'boss' | 'hero'; text: string; until: number } | null = null
+  let bubble: { who: 'boss' | 'hero' | 'friend'; text: string; until: number } | null = null
   const stars = Array.from({ length: 12 }, (_, i) => ({ x: (i * 47 + 9) % PW, y: (i * 29 + 5) % 92, p: i * 1.7 }))
 
   function resize(w: number, h: number) {
@@ -78,7 +78,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
   }
   const burst = (x: number, y: number, n: number, colors: string[], speed: number, g = 210) => { for (let i = 0; i < (reduced ? Math.ceil(n / 3) : n); i++) { const a = Math.random() * Math.PI * 2, v = speed * (0.35 + Math.random() * 0.8) / 2; bits.push({ x: x / 2, y: y / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.2, g, life: 0, max: 0.35 + Math.random() * 0.4, size: Math.random() < 0.4 ? 2 : 1, color: colors[i % colors.length] }) } }
   const ring = (x: number, y: number, size: number, color: string, max = 0.45) => rings.push({ x: x / 2, y: y / 2, size: size / 2, color, life: 0, max })
-  const say = (who: 'boss' | 'hero', text: string, now: number, time = 1100) => { bubble = { who, text, until: now + time } }
+  const say = (who: 'boss' | 'hero' | 'friend', text: string, now: number, time = 1100) => { bubble = { who, text, until: now + time } }
 
   const outfit = new Map<Grid, Grid>()
   const suit = (g: Grid) => { let v = outfit.get(g); if (!v) { v = dress(g, hoodie); outfit.set(g, v) } return v }
@@ -96,13 +96,20 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
       case 'hit': burst(p.x, p.y - 22, 14, [C.r, C.y, C.w], 130); if (!reduced) shake = 0.3; flash = 0.2; flashColor = C.r; if (e.by !== 'sueño') say('hero', e.by === 'láser' ? '¡MI BIGOTE!' : e.by === 'gato' && g.level.look === 'estudio' ? '¡LA RATA!' : e.by === 'mordisco' ? '¡MI RELOJ!' : GRUMBLES[g.hits % GRUMBLES.length], now, 900); break
       case 'yawn': say('hero', 'ZZZ...', now, 1200); break
       case 'item': burst(e.x, e.y, 12, [C.y, C.l, C.w], 90); ring(e.x, e.y, 26, C.y); break
-      case 'unlock': flash = 0.2; flashColor = C.l; say('hero', g.level.dark ? '¡Y SE HIZO LA LUZ!' : '¡TODAS!', now, 1600); break
+      case 'unlock': flash = 0.2; flashColor = C.l; say('hero', g.level.dark ? '¡Y SE HIZO LA LUZ!' : g.duel ? '¡TRAE PARA ACÁ!' : '¡TODAS!', now, 1600); break
+      case 'boss':
+        if (e.state === 'reto') say('boss', '¡SON MÍAS!', now, 1800)
+        else if (e.state === 'llega') { say('boss', '¡BAJO YO!', now, 1500); if (g.level.helper) { const q = g.level.helper; burst(q.x, surface(g.level.floors[q.floor], q.x) - 30, 16, [C.o, C.q, C.w], 110) } }
+        else if (e.state === 'carga') burst(e.x, e.y, 6, [C.W, C.b], 60, 40)
+        else if (e.state === 'choca') { if (!reduced) shake = 0.18; burst(e.x, e.y - 20, 8, [C.y, C.w], 80) }
+        else if (e.state === 'pisada') { if (!reduced) shake = 0.25; burst(e.x, e.y, 20, e.left ? [C.b, C.w, C.B] : [C.y, C.Y, C.w], 140); ring(e.x, e.y, 34, C.w, 0.35); say('boss', ['¡CURRUCUUU!', '¡LAS MÍAS NO!', '¡ASÍ NO SE VALE!'][e.left], now, 1100) }
+        break
       case 'water': burst(e.x, e.y - 34, 22, [C.c, C.w], 120); ring(p.x, p.y - 20, 50, C.c, 0.6); say('hero', '¡FRESQUITA!', now, 1300); break
       case 'horns': ring(e.x, e.y, TUNING.hornsRadius, C.l, 0.5); ring(e.x, e.y, TUNING.hornsRadius * 0.7, C.v, 0.42); if (!reduced) shake = 0.3; flash = 0.15; flashColor = C.l; say('hero', '¡JAJAJA!', now, 1200); break
       case 'smash': burst(e.x, e.y, 10, e.kind === 'zapatilla' ? [C.v, C.w] : e.kind === 'paloma' ? [C.b, C.w] : g.level.boss.kind === 'mike' ? [C.y, C.Y, C.w] : g.level.boss.kind === 'tecnico' ? [C.v, C.B, C.w] : [C.o, C.q, C.w], 110); break
       case 'door': ring(e.x, e.y - 24, 34, C.w, 0.35); burst(e.x, e.y - 24, 10, [C.w, C.c, C.v], 90, 0); break
       case 'crack': burst(e.x, e.y + 4, e.state === 'cae' ? 14 : 5, [C.a, C.E, C.y], e.state === 'cae' ? 110 : 50); break
-      case 'photo': flash = 0.25; flashColor = C.w; popups.push({ x: e.x, y: e.y, text: '-500', born: now, color: C.r }); say('boss', '¡CORTEN! SON 500', now, 1300); break
+      case 'photo': flash = 0.25; flashColor = C.w; popups.push({ x: e.x, y: e.y, text: '-500', born: now, color: C.r }); say('friend', '¡GRABADO! SON 500', now, 1500); break
       case 'stomp': burst(e.x, e.y - 8, 8, [C.b, C.w], 80, 80); break
       case 'clank': burst(e.x, e.y + 8, 4, [C.y, C.w], 60); break
       case 'pot': if (e.state === 'rota') burst(e.x, e.y - 4, 10, [C.a, C.n, C.r], 100); break
@@ -115,7 +122,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     const level = g.level, tick = reduced ? 0 : Math.floor(t * 4) % 2
     for (const f of level.floors) if (f.belt) { const way = Math.sign(f.belt), run = reduced ? 0 : Math.floor(g.levelTime * Math.abs(f.belt) / 2) % 10, a: number = Math.round(f.x0 / 2), b: number = Math.round(f.x1 / 2), y = f.y0 / 2; for (let x = a - 10; x < b; x += 10) { const o = x + (way > 0 ? run : 10 - run); for (const [dx, dy] of [[0, 1], [1, 2], [0, 3]] as const) { const px = o + (way > 0 ? dx : -dx); if (px >= a && px < b) rect(px, y + dy, 1, 1, C.y) } } }
     for (const b of level.beams ?? []) {
-      const { state } = beamAt(level, b.id, g.levelTime), x = Math.round(b.x / 2), y = Math.round(surface(level.floors[b.floor], b.x) / 2), top = y - TUNING.beam / 2
+      const state = beamNow(g, b.id), x = Math.round(b.x / 2), y = Math.round(surface(level.floors[b.floor], b.x) / 2), top = y - TUNING.beam / 2
       
       if (b.kind === 'boca') { // Mono's doors: they shut like jaws.
         const open = state === 'on' ? 0 : state === 'aviso' && !reduced ? 9 + Math.floor(t * 16) % 2 * 3 : 14, cy = y - 13
@@ -201,7 +208,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) for (const q of [-k, k]) rect(g.player.x / 2 + way * (13 + i * 5 - k), g.player.y / 2 - 14 + q, 2, 1, C.y)
   }
   function goal(g: Game, t: number) {
-    const go = g.level.goal, x = go.x / 2, y = surface(g.level.floors[go.floor], go.x) / 2, locked = go.needsKeys && keysLeft(g) > 0
+    const go = g.level.goal, x = go.x / 2, y = surface(g.level.floors[go.floor], go.x) / 2, locked = doorShut(g)
     const f = g.level.friend; if (f) { const hop = g.phase === 'clear' && !reduced ? Math.floor(t * 6) % 2 : 0; put(CREW[f.id], x + f.side * 21, y - hop, f.side > 0)
       if (f.id === 'tomy' && !reduced) for (let i = 0; i < 2; i++) { const k = (t * 0.6 + i / 2) % 1; put(NOTE, x + f.side * 21 + (i ? 12 : -12) + Math.round(Math.sin(k * 6) * 2), y - 20 - Math.round(k * 14)) }
     }
@@ -227,6 +234,17 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     } else if (h.kind === 'paloma') { const away = h.mode === 'away'; put(away ? FLYING[Math.floor(t * 12) % 2] : PIGEON[Math.floor(h.spin * 7) % 2], x, y, (away ? h.vx : h.dir) < 0) }
     else put((g.level.look === 'estudio' ? RAT : CAT)[Math.floor(h.spin * 7) % 2], x, y, h.dir < 0)
   }
+  /** The pigeon in person. Red and crouching is the warning; stars are the invitation. */
+  function duel(g: Game, t: number) {
+    const d = g.duel!, x = d.x / 2, y = d.y / 2, flap = Math.floor(t * (reduced ? 4 : 14)) % 2, ground = surface(g.level.floors[g.level.goal.floor], d.x) / 2
+    const air = d.mode === 'vuela' || d.mode === 'baja' || d.mode === 'fuera', jit = d.mode === 'aviso' && !reduced ? Math.floor(t * 24) % 2 : 0
+    if (d.mode === 'baja') for (const o of [-12, 10]) rect(x + o, ground - 2, 3, 2, flap ? C.w : C.r)
+    if (d.mode === 'baja') rect(x - 9, ground - 1, 18, 1, flap ? C.w : C.r)
+    put(air ? PALOMA.windup[flap] : d.mode === 'carga' ? (flap ? PALOMA.throw[0] : PALOMA.idle[1]) : d.mode === 'anda' ? PALOMA.idle[Math.floor(t * 7) % 2] : PALOMA.idle[1], x + jit, y + 2, d.dir < 0)
+    if (d.mode === 'aviso') { const w = word('!', C.r, C.w); ctx.drawImage(w, Math.round(x + d.dir * 9) - 5, Math.round(y) - 32) }
+    if (d.mode === 'mareo') for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; rect(x + d.dir * 6 + Math.cos(a) * 9, y - 21 + Math.sin(a) * 2, 2, 2, C.y) }
+    if (d.left > 0) for (let i = 0; i < TUNING.duel; i++) { const g0 = sprite(HEART); ctx.globalAlpha = i < d.left ? 1 : 0.25; ctx.drawImage(g0, Math.round(x) - 14 + i * 10, Math.max(1, Math.round(y) - 31 - (d.mode === 'aviso' ? 8 : 0))) } ctx.globalAlpha = 1
+  }
   function hero(g: Game, t: number) {
     const p = g.player, air = p.floor === null && p.mover === null
     if (p.invuln > 0 && p.horns <= 0 && g.phase === 'play' && Math.floor(t * 14) % 2) return
@@ -246,7 +264,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     }
     if (!bubble || now > bubble.until) { bubble = null; return }
     const b = g.level.boss, text = word(bubble.text, '#000', null), w = text.width + 5
-    const [x, y] = bubble.who === 'hero' ? [g.player.x / 2, g.player.y / 2 - 30] : b.kind === 'vecina' ? [g.bossX / 2, 16] : b.kind === 'paloma' ? [g.bossX / 2, 22] : [b.x / 2 + 8, surface(g.level.floors[b.floor], b.x) / 2 - 46]
+    const f = g.level.friend, go = g.level.goal
+    const [x, y] = bubble.who === 'friend' && f ? [go.x / 2 + f.side * 21, surface(g.level.floors[go.floor], go.x) / 2 - 32] : bubble.who === 'boss' && g.duel && dueling(g) ? [g.duel.x / 2, g.duel.y / 2 - 32] : bubble.who === 'hero' ? [g.player.x / 2, g.player.y / 2 - 30] : b.kind === 'vecina' ? [g.bossX / 2, 16] : b.kind === 'paloma' ? [g.bossX / 2, 22] : [b.x / 2 + 8, surface(g.level.floors[b.floor], b.x) / 2 - 46]
     const left = Math.round(Math.max(1, Math.min(PW - w - 1, x - w / 2))), top = Math.round(Math.max(1, y - 14)), tip = Math.round(Math.max(left + 4, Math.min(left + w - 5, x)))
     rect(left, top + 1, w, 11, C.k); rect(left + 1, top, w - 2, 13, C.k); rect(left + 1, top + 1, w - 2, 11, '#fff'); rect(tip - 1, top + 12, 3, 1, '#fff'); rect(tip, top + 13, 1, 1, '#fff'); ctx.drawImage(text, left + 2, top)
   }
@@ -261,12 +280,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, tube
     const helping = Boolean(level.helper) && g.throws % 2 === (g.windup ? 1 : 0), swing = Math.floor(t * 14) % 2
     const cast = (who: typeof GASMAN, on: boolean, x: number, y: number) => put(on && g.windup ? who.windup[swing] : on && g.pose > 0 ? who.throw[0] : who.idle[up], x, y)
     if (b.kind === 'vecina') { cast({ ...NEIGHBOUR, idle: [NEIGHBOUR.idle[0], NEIGHBOUR.idle[0]] }, true, g.bossX / 2, 33 - up); rect(34, 33, 113, 2, C.w) }
-    else if (b.kind === 'paloma') { cast(PALOMA, !helping, g.bossX / 2, 40 + (reduced ? 0 : Math.round(Math.sin(t * 2) * 3))) }
+    else if (b.kind === 'paloma') { if (dueling(g)) duel(g, t); else cast(PALOMA, !helping, g.bossX / 2, 40 + (reduced ? 0 : Math.round(Math.sin(t * 2) * 3))) }
     else {
       const [who, pile] = b.kind === 'tecnico' ? [CHICHARRO, CRATE] : b.kind === 'mike' ? [MIKE, BILLS] : [GASMAN, BOTTLE], both = level.id === 'azotea', x = b.x / 2 + (level.look === 'fachada' && b.x < PW ? 6 : 0)
       put(pile, x - 17, by); if (both) put(pile, x + 18, by); cast(who, true, x, by)
     }
-    if (level.helper) { const q = level.helper; cast(GASMAN, helping, q.x / 2, surface(level.floors[q.floor], q.x) / 2) }
+    if (level.helper && !dueling(g)) { const q = level.helper; cast(GASMAN, helping, q.x / 2, surface(level.floors[q.floor], q.x) / 2) }
     // Which ladder a hissing cylinder is about to take.
     for (const h of g.hazards) if (h.pending !== null && (reduced || Math.floor(t * 9) % 2)) { const l = level.ladders[h.pending], x = l.x / 2, y = surface(level.floors[l.upper], l.x) / 2 + 9; for (let k = 0; k < 4; k++) rect(x - 3 + k, y + k, 7 - k * 2, 1, C.r) }
     for (const h of g.hazards) if (h.kind !== 'zapatilla') hazard(h, t, g)

@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { pickMode, startMode } from './consoleMenus'
+import type { Page } from '@playwright/test'
+
+/** Hands the running game to the test, and the controls to the autopilot when it is asked for. */
+async function wire(page: Page) {
+  await page.route('**/butano/engine.ts*', async route => { const answer = await route.fetch(), code = await answer.text(); await route.fulfill({ response: answer, body: code.replace(/export function step\(g, input, dt = STEP\) \{/, m => `${m} globalThis.__g = g; if (globalThis.__bot) input = globalThis.__bot(g);`) }) })
+}
+const autopilot = (page: Page) => page.evaluate(async () => { const from = '/tests/butanoBot.ts', bot = await import(from); Object.assign(globalThis, { __bot: bot.createBot() }) })
 
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) }) })
 
@@ -91,5 +98,40 @@ test('the challenge of the day says its rule, and the second round opens after t
   await expect(page.getByRole('button', { name: 'Sudadera BARRIO' })).toBeEnabled(); await expect(page.getByRole('button', { name: /Sudadera JAPÓN: consigue 27/ })).toBeDisabled()
   await page.getByRole('button', { name: 'OTRA RONDA' }).click(); await expect(page.locator('[data-level="1"]')).toBeEnabled(); await expect(page.locator('[data-level="2"]')).toBeDisabled()
   await page.locator('.lobby-done').click(); await startMode(page, 'EL DE HOY')
-  await expect(page.locator('.butano-card')).toContainText('HOY:'); await expect(page.locator('.butano-game')).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+  await expect(page.locator('.butano-card')).toContainText('HOY:'); await page.waitForTimeout(400); await page.locator('.butano-canvas').click(); await expect(page.locator('.butano-game')).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+})
+
+test('the first card goes away with a tap, and the last one is not skipped by hammering', async ({ page }) => {
+  await wire(page)
+  await page.goto('/?seccion=arcade&juego=witzmi'); await page.locator('.lobby-play').click()
+  await expect(page.locator('.butano-card')).toContainText('TOCA PARA EMPEZAR'); await page.waitForTimeout(400)
+  const at = Date.now(); await page.locator('.butano-canvas').click(); await expect(page.locator('.butano-game')).toHaveAttribute('data-phase', 'play', { timeout: 4000 }); expect(Date.now() - at).toBeLessThan(4000)
+  await page.evaluate(() => { Object.assign((globalThis as unknown as { __g: object }).__g, { hearts: 1, sleep: 0.001 }) })
+  const over = page.getByRole('dialog', { name: 'Nivel perdido' }); await over.waitFor()
+  for (let i = 0; i < 8; i++) { await page.keyboard.press('Space'); await page.waitForTimeout(80) }
+  await expect(over).toBeVisible(); await expect(page.getByRole('button', { name: 'OTRA VEZ' })).toBeFocused()
+  await page.getByRole('button', { name: 'NIVELES', exact: true }).click(); await expect(page.locator('[data-level="1"]')).toBeVisible()
+})
+
+test('leaving halfway shows the score, and the challenge of the day explains itself and waits the first time', async ({ page }) => {
+  await wire(page)
+  await page.goto('/?seccion=arcade&juego=witzmi'); await pickMode(page, 'EL DE HOY')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click(); await expect(page.locator('.butano-today li')).toHaveCount(3); await page.locator('.lobby-done').click()
+  await page.locator('.lobby-play').click(); await expect(page.locator('.butano-rule')).toContainText('HOY:'); await page.waitForTimeout(3000)
+  await expect(page.locator('.butano-card')).toContainText('TOCA PARA EMPEZAR'); await page.locator('.butano-canvas').click()
+  await expect(page.locator('.butano-game')).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+  await page.evaluate(() => { (globalThis as unknown as { __g: { score: number } }).__g.score = 4200 })
+  await page.getByRole('button', { name: 'Pausar para salir' }).click(); await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
+  await expect(page.locator('.butano-result')).toContainText('4200 PUNTOS')
+})
+
+test('a browser that refuses to store still lets you go on, and says so', async ({ page }) => {
+  test.setTimeout(90_000); await wire(page)
+  await page.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k: string, v: string) { if (k.startsWith('danz-butano')) throw new DOMException('full', 'QuotaExceededError'); set.call(this, k, v) } })
+  await page.goto('/?seccion=arcade&juego=witzmi'); await page.locator('.lobby-play').click(); await page.locator('.butano-card').waitFor(); await autopilot(page)
+  await expect(page.getByRole('dialog', { name: 'Nivel superado' })).toBeVisible({ timeout: 60_000 })
+  await page.getByRole('button', { name: 'A POR JUANFRAN' }).click(); await expect(page.locator('.butano-game')).toHaveAttribute('data-stage', '1')
+  await page.getByRole('button', { name: 'Pausar para salir' }).click(); await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
+  await expect(page.locator('.butano-result')).toContainText('NO DEJA GUARDAR')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click(); await expect(page.locator('[data-level="2"]')).toBeEnabled()
 })

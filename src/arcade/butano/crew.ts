@@ -110,7 +110,7 @@ export const HOODIES: { id: string; name: string; /** Levels finished, or stars 
   { id: 'oro', name: 'LAS LLAVES', need: 12, map: { g: 'l', G: 'n', t: 'z', T: 'Z' } },
   { id: 'barrio', name: 'BARRIO', need: 18, stars: true, map: { g: 'c', G: 'C' } },
   { id: 'japon', name: 'JAPÓN', need: 27, stars: true, map: { g: 'w', G: 'W', t: 'r', T: 'm' } },
-  { id: 'fiera', name: 'FIERA', need: 36, stars: true, map: { g: 'K', G: 'k', t: 'y', T: 'Y' } },
+  { id: 'fiera', name: 'FIERA', need: 36, stars: true, map: { g: 'r', G: 'm', t: 'y', T: 'Y' } },
 ]
 /** What this many finished levels and stars have earned. */
 export const earned = (h: { need: number; stars?: true }, levels: number, stars: number) => h.need <= (h.stars ? stars : levels)
