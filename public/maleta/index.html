@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#120e16" />
+    <!-- The short address of LA MALETA: its own picture in WhatsApp and Instagram, and straight into the game with whatever dare it carries. -->
+    <title>LA MALETA · ¿A ti te cierra?</title>
+    <meta name="description" content="Junta dos iguales y consigue que cierre. Mismas piezas, a ver quién llega más lejos." />
+    <meta name="robots" content="noindex" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DANZ Collective" />
+    <meta property="og:title" content="LA MALETA · ¿A ti te cierra?" />
+    <meta property="og:description" content="Junta dos iguales y consigue que cierre. Mismas piezas, a ver quién llega más lejos." />
+    <meta property="og:url" content="https://danzcollectiveapp.vercel.app/maleta" />
+    <meta property="og:image" content="https://danzcollectiveapp.vercel.app/maleta/reto-1200x630-v1.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="es_ES" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>body{margin:0;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:18px;background:#120e16;color:#f6e9d2;font:800 18px/1.4 system-ui,sans-serif}a{padding:16px 26px;border-radius:12px;background:#d8ff1f;color:#120e16;text-decoration:none}</style>
+    <script>
+      var dare = /^[lohgb]\d{1,6}-[0-9a-z]{1,8}$/.exec(new URLSearchParams(location.search).get('r') || '')
+      location.replace('/?seccion=arcade&juego=la-maleta' + (dare ? '&r=' + dare[0] : ''))
+    </script>
+  </head>
+  <body><p>Abriendo LA MALETA…</p><a href="/?seccion=arcade&amp;juego=la-maleta">ABRIR EL JUEGO</a></body>
+</html>

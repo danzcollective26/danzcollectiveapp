@@ -1,13 +1,14 @@
 import { mult, queueAt, type Game, type Level, type Rules } from './engine.ts'
+import type { PlaceId } from './places.ts'
 
 /** LA GIRA: fifteen gigs. Each one asks for something with a fixed number of pieces, always the same ones, and the case closes when you get it. */
 export type Goal = { type: 'make'; level: Level; n: number } | { type: 'chain'; n: number } | { type: 'throw'; n: number } | { type: 'double'; n: number }
-export type Gig = { name: string; line: string; goals: readonly Goal[]; stars: readonly [three: number, two: number]; big?: boolean; news?: { title: string; text: string } } & Rules
+export type Gig = { name: string; line: string; /** Where it is played: the ones of LA GIRA are in places.ts. */ place?: PlaceId; goals: readonly Goal[]; stars: readonly [three: number, two: number]; big?: boolean; news?: { title: string; text: string } } & Rules
 
-const make = (level: Level, n = 1): Goal => ({ type: 'make', level, n })
-const JUNK = { title: 'TRASTO', text: 'La zapatilla no se une con nada. Haz una unión a su lado y sale volando.' }
-const NARROW = { title: 'MALETA ESTRECHA', text: 'Han metido espuma a los lados. Cabe menos.' }
-const GLASS = { title: 'FRÁGIL', text: 'Si le cae encima algo distinto, se rompe. Únela pronto o déjala tranquila.' }
+export const make = (level: Level, n = 1): Goal => ({ type: 'make', level, n })
+export const JUNK = { title: 'TRASTO', text: 'La zapatilla no se une con nada. Haz una unión a su lado y sale volando.' }
+export const NARROW = { title: 'MALETA ESTRECHA', text: 'Han metido espuma a los lados. Cabe menos.' }
+export const GLASS = { title: 'FRÁGIL', text: 'Si le cae encima algo distinto, se rompe. Únela pronto o déjala tranquila.' }
 
 /** `stars` says how many pieces must be left over for three and for two stars. Tuned with simulated players in tests/maleta-tour.test.ts. */
 export const GIGS: readonly Gig[] = [

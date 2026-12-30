@@ -69,9 +69,9 @@ test('finishing the one of yesterday leaves today alone', () => {
 test('the music comes back at once after a pause, in its bar, and the alarm sounds with only the effects', () => {
   const heard: { at: number; hz: number }[] = [], ctx = { currentTime: 0, state: 'running', sampleRate: 100, destination: {} }
   const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} }), node = () => ({ gain: param(), frequency: param(), Q: param(), threshold: param(), ratio: param(), attack: param(), release: param(), connect() {}, stop() {}, start() {} })
-  class Fake { constructor() { Object.assign(this, ctx); Object.defineProperty(this, 'currentTime', { get: () => ctx.currentTime }) } createGain = node; createDynamicsCompressor = node; createBiquadFilter = node; createBufferSource = node; createBuffer = () => ({ getChannelData: () => new Float32Array(100) }); resume = async () => {}; close = async () => {}
+  class Fake { constructor() { Object.assign(this, ctx); Object.defineProperty(this, 'currentTime', { get: () => ctx.currentTime }) } createGain = node; createDynamicsCompressor = node; createBiquadFilter = node; createBufferSource = node; createBuffer = () => ({ getChannelData: () => new Float32Array(100) }); resume = async () => {}; suspend = async () => {}; close = async () => {}
     createOscillator = () => { const o = { ...node(), hz: 0 }; o.frequency.setValueAtTime = ((hz: number) => { o.hz = hz }) as never; o.start = ((at: number) => heard.push({ at, hz: o.hz })) as never; return o } }
-  let beat = () => {}; const g = globalThis as Record<string, unknown>, before = g.window; g.window = { AudioContext: Fake, setInterval: (f: () => void) => { beat = f; return 1 }, clearInterval() {} }
+  let beat = () => {}; const g = globalThis as Record<string, unknown>, before = g.window; g.window = { AudioContext: Fake, setInterval: (f: () => void) => { beat = f; return 1 }, clearInterval() {}, setTimeout() { return 1 }, clearTimeout() {} }
   try {
     const run = (seconds: number) => { const from = heard.length; for (let t = 0; t < seconds; t += .04) { ctx.currentTime += .04; beat() } return heard.slice(from) }
     const a = createAudio(); a.start(0); assert.ok(run(30).length > 50); a.pause(); assert.equal(run(2).length, 0)
@@ -79,5 +79,7 @@ test('the music comes back at once after a pause, in its bar, and the alarm soun
     const stalled = ctx.currentTime += 5; assert.ok(run(1)[0].at - stalled < .3)
     a.set('efectos'); assert.equal(run(4).length, 0); a.tense(2); assert.ok(run(4).length > 6); a.set('nada'); assert.equal(run(4).length, 0)
     a.set('todo'); a.tense(0); a.pause(); a.resume(); const low = run(16 * STEP_SECONDS * 4), hits = low.filter(o => o.hz === 165).map(o => o.at); assert.ok(hits.length >= 12 && hits.every((t, i) => !i || Math.abs(t - hits[i - 1] - STEP_SECONDS * 4) < .06), 'the drum keeps its time')
+    // A Yeppo cuts the drum for the rest of the bar and it comes back exactly on a bar.
+    a.merge(6, 1); const after = run(16 * STEP_SECONDS * 4).filter(o => o.hz === 165).map(o => o.at), wait = after[0] - hits[hits.length - 1]; assert.ok(wait > STEP_SECONDS * 7 && after.length > 6, 'break and drop')
   } finally { g.window = before }
 })

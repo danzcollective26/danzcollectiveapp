@@ -189,7 +189,6 @@
 
 /* Each zone of the road is another place, with its sticker at the door: grey until it is yours. */
 .maleta-zone{position:absolute;left:calc(50% - 50vw);width:100vw;background:var(--z,#4d2794);opacity:.62}
-.maleta-zone[data-zone='0']{--z:#24407a}.maleta-zone[data-zone='1']{--z:#8a3423}.maleta-zone[data-zone='2']{--z:#7a4f12}.maleta-zone[data-zone='3']{--z:#6a1f74}.maleta-zone[data-zone='4']{--z:#12665f}.maleta-zone[data-zone='5']{--z:#a5475a}
 .maleta-zone:after{content:'';position:absolute;inset:0 0 auto;height:14px;background:var(--ink);clip-path:polygon(0 0,100% 0,100% 40%,96% 90%,90% 45%,83% 100%,76% 50%,68% 85%,60% 40%,51% 95%,43% 50%,35% 100%,27% 45%,18% 88%,9% 50%,3% 95%,0 40%)}
 .maleta-sign{position:absolute;left:50%;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 28px);padding:7px 18px 7px 8px;border:3px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);box-shadow:4px 5px 0 var(--pink),4px 5px 0 3px var(--ink);transform:translate(-50%,-50%) rotate(-1.5deg)}
 .maleta-sign h2{margin:0;font:400 26px/1 'LM Display',Impact,sans-serif}
@@ -217,3 +216,82 @@
 @keyframes maleta-flash{from{opacity:.6}to{opacity:0}}
 @media(max-height:480px){.maleta-over h1{font-size:34px}.maleta-over h1.is-name{font-size:28px}.maleta .maleta-over .maleta-share img{display:block;width:44px;height:55px}.maleta-prize .maleta-sticker{display:block;width:52px;height:52px}}
 @media(max-height:640px){.maleta-over .maleta-sticker{width:60px;height:60px}.maleta-share img{width:60px;height:75px}}
+
+/* The pictures of the pieces, painted beforehand. */
+.maleta-piece{display:inline-block;flex:none;background:url('/arcade/maleta/piezas-v1.webp') 0 0/1600% 100% no-repeat}
+/* LA GIRA: the gig of the week over the tour. */
+.maleta-map .maleta-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 0 max(24px,env(safe-area-inset-bottom))}
+.maleta-scroll>ol{overflow:visible;padding-block:18px}
+.maleta-scroll h2{margin:6px 0 10px;font:400 22px/1 'LM Display',Impact,sans-serif;text-align:center;color:var(--paper)}
+.maleta-week{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(calc(100% - 32px),648px);min-height:64px;margin:0 auto;padding:9px 14px;border:3px solid var(--ink);border-radius:9px;outline:3px solid var(--paper);background:var(--paper);color:var(--ink);text-align:left;cursor:pointer;touch-action:manipulation;transform:rotate(-.5deg)}
+.maleta-week span:not(.maleta-stars){display:grid;gap:4px;min-width:0}
+.maleta-week small{justify-self:start;padding:3px 8px 4px;background:var(--ink);color:var(--acid);font:400 14px/1 'LM Display',Impact,sans-serif}
+.maleta-week strong{font:400 21px/1.05 'LM Display',Impact,sans-serif}
+.maleta-week em{font-size:14px;font-style:normal;line-height:1.2}
+.maleta-week em:first-letter{text-transform:uppercase}
+.maleta-week[data-now]{background:linear-gradient(100deg,var(--acid) 62%,var(--pink) 62.4%)}
+.maleta-week[data-now] .maleta-stars i{width:22px;height:22px;background:var(--ink)}
+.maleta-week[data-half]:after{content:'A MEDIAS';position:absolute;right:-6px;top:-9px;padding:3px 6px;background:var(--ink);color:var(--acid);font:400 12px/1 'LM Display',Impact,sans-serif;transform:rotate(4deg)}
+.maleta-weeks{display:grid;gap:12px}
+/* LA DE HOY: a page of a calendar. */
+.maleta-calendar{display:grid;gap:14px;width:min(calc(100% - 32px),460px);margin:0 auto}
+.maleta-day{display:flex;align-items:center;gap:16px;padding:12px 16px;border-radius:9px;background:var(--paper);color:var(--ink)}
+.maleta-day strong{display:grid;place-items:center;min-width:78px;padding:14px 6px 8px;border:3px solid var(--ink);border-top-width:12px;border-radius:8px;background:#fffaf0;font:400 46px/1 'LM Display',Impact,sans-serif}
+.maleta-day span{display:grid;gap:4px}.maleta-day b{font:400 25px/1.05 'LM Display',Impact,sans-serif}.maleta-day em{font-size:15px;font-style:normal;line-height:1.25}
+.maleta-map .maleta-play{min-height:62px;border:3px solid var(--ink);border-radius:12px;background:var(--acid);color:var(--ink);box-shadow:0 5px 0 var(--pink);font:400 25px/1 'LM Display',Impact,sans-serif;cursor:pointer;touch-action:manipulation}
+.maleta-calendar nav{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.maleta-calendar nav h2{margin:0}
+.maleta-calendar nav button{width:48px;height:48px;border:3px solid var(--paper);border-radius:12px;background:var(--ink);color:var(--paper);font:900 18px/1 system-ui;cursor:pointer}
+.maleta-calendar nav button:disabled{opacity:.25}
+.maleta-map .maleta-page{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;width:auto;margin:0;padding:10px;border-radius:9px;background:var(--paper);color:var(--ink);overflow:visible}
+.maleta-map .maleta-page li{display:grid;align-content:space-between;justify-items:center;min-height:50px;padding:4px 1px 5px;border-radius:7px;background:#e7d8bd;transform:none}
+.maleta-map .maleta-page li[data-head]{min-height:0;background:none;font-size:13px}.maleta-map .maleta-page li[data-hole]{background:none}
+.maleta-page i{font-size:13px;font-style:normal;line-height:1}
+.maleta-page b{font:400 clamp(11px,3.3vw,15px)/1 'LM Display',Impact,sans-serif}
+.maleta-map .maleta-page li[data-played]{background:var(--ink);color:var(--paper)}
+.maleta-map .maleta-page li[data-top]{background:var(--acid);color:var(--ink)}
+.maleta-map .maleta-page li[data-today]{box-shadow:0 0 0 3px var(--pink)}
+/* LA BOLA: each level is a ticket with its own board drawn on it. */
+.maleta-far{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:7px 14px;background:var(--paper);color:var(--ink);font-size:15px;line-height:1.2}
+.maleta-far .maleta-case{width:40px;height:33px}.maleta-far b{font-family:'LM Display',Impact,sans-serif;font-weight:400}
+.maleta-mini{position:absolute;inset:16px 3px 3px;width:calc(100% - 6px);height:calc(100% - 19px);--box:#5d7f00}
+.maleta-road .maleta-mini path{fill:none;stroke-width:.8;vector-effect:none}.maleta-mini line{stroke:#d61f7a}.maleta-mini line[data-kick]{stroke:#ffb800}.maleta-mini line[data-moves]{stroke:#2f5bff}
+.maleta-map .maleta-road li button{position:relative;display:block;width:64px;height:70px;border-radius:9px;overflow:visible}
+.maleta-map .maleta-road li button[data-big]{width:76px;height:80px}
+.maleta-map .maleta-road li button>b{position:absolute;left:-7px;top:-9px;min-width:28px;padding:4px 5px;border-radius:7px;background:var(--ink);color:var(--paper);font:400 18px/1 'LM Display',Impact,sans-serif}
+.maleta-map .maleta-road li button[data-big]>b{background:var(--acid);color:var(--ink);font-size:22px;border:3px solid var(--ink)}
+.maleta-map .maleta-road li button[data-big]{background:var(--paper)}
+.maleta-map .maleta-road li button[data-next]{background:var(--paper);outline-color:var(--pink)}.maleta-map .maleta-road li button[data-next]>b{background:var(--pink);color:var(--ink)}
+.maleta-map .maleta-road li button:disabled{background:#3a3145}.maleta-map .maleta-road li button:disabled .maleta-mini{--box:#85778f}.maleta-map .maleta-road li button:disabled .maleta-mini line{stroke:#85778f}.maleta-map .maleta-road li button:disabled>b{background:#2b2333;color:#b7a9c5}
+.maleta-map .maleta-road li button[data-half]:after{right:-10px;top:auto;bottom:-6px}
+/* The menu sheet and the pause: print on cream paper, and the rules drawn. */
+.maleta-lobby .lobby-help,.maleta-lobby .lobby-settings{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:10px;padding:14px;font-family:'LM Body',system-ui,sans-serif;font-weight:800}
+.maleta-lobby .maleta-h3,.maleta-h3{display:flex;justify-content:space-between;margin:14px 0 8px;font:400 20px/1 'LM Display',Impact,sans-serif;color:var(--ink)}
+.maleta-lobby .lobby-settings .maleta-h3,.maleta-lobby .lobby-help .maleta-h3{margin:14px 0 8px;font:400 20px/1 'LM Display',Impact,sans-serif;letter-spacing:0;color:var(--ink)}
+.maleta-h3 b{font-weight:400}
+.maleta-help{display:grid;gap:10px;color:var(--ink)}
+.maleta-help figure{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:12px;margin:0;text-align:left}
+.maleta-help figcaption{font:800 15px/1.35 'LM Body',system-ui,sans-serif;color:var(--ink)}
+.maleta-lobby .maleta-help figcaption b,.maleta-help figcaption b{display:block;margin-bottom:2px;font:400 18px/1.1 'LM Display',Impact,sans-serif;color:var(--ink)}
+.maleta-drawing{position:relative;display:block;height:84px;border:3px solid var(--ink);border-radius:9px;background:#ffd1e6 radial-gradient(#ff9cc9 22%,#0000 24%) 0 0/9px 9px;overflow:hidden}
+.maleta-help figure:nth-of-type(even) .maleta-drawing{background-color:#e6ff8a;background-image:radial-gradient(#c6ec2c 22%,#0000 24%)}
+.maleta-drawing[data-line]:before{content:'';position:absolute;inset:33px 0 auto;height:5px;background:#8fb800}.maleta-drawing[data-line=red]:before{background:repeating-linear-gradient(100deg,#ff2e3d 0 9px,var(--ink) 9px 16px)}
+.maleta-drawing[data-line=calm]:before{background:var(--ink);opacity:.25}
+.maleta-drawing u{position:absolute;top:30%;bottom:30%;width:0;border-left:3px dashed var(--ink)}.maleta-drawing u.is-pad{top:0;bottom:0;width:18%;border:0;background:var(--ink);translate:-50% 0}
+.maleta-drawing em{position:absolute;left:61%;top:50%;translate:-50% -50%;font:900 16px/1 system-ui}
+.maleta-drawing strong{position:absolute;top:50%;translate:-50% -50%;font:400 26px/1 'LM Display',Impact,sans-serif}
+.maleta-drawing svg{position:absolute;inset:0;width:100%;height:100%}
+.maleta-stack{position:absolute;left:50%;top:50%;width:32px;height:32px;translate:-50% -50%}.maleta-stack.is-two{left:82%}
+.maleta-meneo{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:62px;height:62px;border:4px solid var(--ink);border-radius:50%;background:var(--acid);font:400 15px/1 'LM Display',Impact,sans-serif;translate:-50% -50%;rotate:-6deg}
+.maleta-chainof{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:9px;background:var(--ink)}
+.maleta-lobby .maleta-help p,.maleta-help p{margin:0;font:800 15px/1.4 'LM Body',system-ui,sans-serif;color:var(--ink)}.maleta-lobby .maleta-help summary{color:var(--ink);font:400 17px/1 'LM Display',Impact,sans-serif;min-height:44px}
+.maleta-album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin:0;padding:0;list-style:none}
+.maleta-album li{display:grid;justify-items:center;align-content:start;gap:5px;font-size:13px;line-height:1.2;text-align:center;color:var(--ink)}
+.maleta-album .maleta-sticker{width:76px;height:76px}
+.maleta-sounds+small{display:block;margin:8px 0 0;padding:0;background:none;color:inherit;font:800 14px/1.3 'LM Body',system-ui,sans-serif;transform:none}
+/* A dare: what they got, over the menu, over the case and at the end. */
+.maleta-dare{display:grid;gap:3px;margin:0 0 10px;padding:11px 14px 12px;border:3px solid #120e16;border-radius:9px;background:#ff3e9e;color:#120e16;text-align:center;font:800 15px/1.25 'LM Body',system-ui,sans-serif;transform:rotate(-1deg)}
+.maleta-dare b{font:400 27px/1 'LM Display',Impact,sans-serif}
+.maleta-over .maleta-verdict{width:100%;padding:9px 10px 10px;border-radius:8px;background:var(--ink);color:var(--paper);font:400 21px/1.05 'LM Display',Impact,sans-serif}.maleta-over .maleta-verdict[data-won]{background:var(--pink);color:var(--ink)}
+.maleta-wall{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px}.maleta-wall .maleta-sticker{width:58px;height:58px}
+.maleta-totals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;margin:0;padding:0;list-style:none;font-size:13px}.maleta-totals b{display:block;font:400 28px/1 'LM Display',Impact,sans-serif}

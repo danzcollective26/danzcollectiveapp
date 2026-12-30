@@ -37,3 +37,12 @@ export function shotEnd(g: Game, i: number): { title: string; text: string } {
 }
 /** «30 DIC», for LA DE HOY. */
 export const dayName = (day: number) => `${day % 100} ${['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'][Math.floor(day / 100) % 100 - 1]}`
+
+/** What is said when a gig of LA GIRA does not close, in order. The ones of the week share the last ones. */
+const LOST = [
+  'El vecino ha llamado a la poli. Antes de empezar.', 'El dueño ha vuelto de vacaciones.', 'Las croquetas, tampoco.', 'La novia baila. Con el otro grupo.', 'La nave, llena. La maleta, también.',
+  'Ni la maleta ni la escalera. Todo atascado.', 'La marea se ha llevado una zapatilla.', 'La furgo arranca. Tú no.', 'Seis pisos para abajo. Con todo.', 'Yeppo se ha dormido en el guardarropa.',
+  'Alguien ha tirado un altavoz por la borda.', 'Han llamado de recepción. Tres veces.', 'Prueba de sonido y adiós.', 'Exceso de equipaje. El equipaje eres tú.', 'El sol ya está. La maleta, no.',
+]
+const LOST_WEEK = ['Esta semana no. O sí: todavía queda.', 'Era fácil. Lo dice el que no juega.', 'La maleta te ha ganado un bolo.', 'Casi. Pero casi no cierra.']
+export const gigLost = (i: number, drops: number) => LOST[i] ?? LOST_WEEK[(i + drops) % LOST_WEEK.length]

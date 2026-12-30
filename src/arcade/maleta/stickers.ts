@@ -1,7 +1,7 @@
 import { ACID, flower, FONT, INK, PAPER, PINK } from './pieces3d.ts'
 
-/** What each zone of LA BOLA gives: a sticker that stays on the front of the case, in every mode. With all its stars it turns golden. */
-export const STICKERS = ['EN LISTA', 'SIEMPRE ABAJO', 'LA ÚLTIMA', 'YO NO ME VOY', 'HACE AIRE', 'LAS SEIS'] as const
+/** The stickers of the front of the case, in every mode: the six zones of LA BOLA and the three of feats.ts. The best version is golden. */
+export const STICKERS = ['EN LISTA', 'SIEMPRE ABAJO', 'LA ÚLTIMA', 'YO NO ME VOY', 'HACE AIRE', 'LAS SEIS', 'YEPPO VIAJA', 'SIN FRENOS', 'GIRA HECHA'] as const
 type G = CanvasRenderingContext2D
 const shape = (g: G, points: readonly number[]) => { g.beginPath(); for (let i = 0; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]); g.closePath(); g.fill() }
 const ICONS: readonly ((g: G) => void)[] = [
@@ -11,8 +11,12 @@ const ICONS: readonly ((g: G) => void)[] = [
   g => { g.beginPath(); g.arc(128, 112, 46, 0, 7); g.fill(); g.fillRect(124, 48, 8, 24); g.strokeStyle = PAPER; g.lineWidth = 5; for (const k of [-.55, 0, .55]) { g.beginPath(); g.ellipse(128, 112, 46 * Math.abs(k) + 2, 44, 0, 0, 7); g.moveTo(128 - 42, 112 + k * 46); g.lineTo(128 + 42, 112 + k * 46); g.stroke() } },
   g => { g.save(); g.translate(128, 108); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(12, -26, 46, -50, 12, -54); g.bezierCurveTo(-18, -54, -20, -28, 0, 0); g.fill() } g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.restore() },
   g => { g.beginPath(); g.arc(128, 126, 32, Math.PI, 0); g.fill(); g.fillRect(70, 130, 116, 10); g.lineWidth = 10; for (let i = 0; i < 7; i++) { const a = Math.PI + i * Math.PI / 6; g.beginPath(); g.moveTo(128 + Math.cos(a) * 44, 126 + Math.sin(a) * 44); g.lineTo(128 + Math.cos(a) * 64, 126 + Math.sin(a) * 64); g.stroke() } },
+  // Yeppo looking out of a case, a wheel in a hurry and the van of the tour.
+  g => { g.fillRect(66, 116, 124, 42); g.fillStyle = '#ffc82e'; flower(g, 128, 92, 82, INK, '#ffc82e', 9); g.fillStyle = PAPER; g.beginPath(); g.arc(128, 92, 19, 0, 7); g.fill(); g.fillStyle = INK; for (const x of [121, 135]) { g.beginPath(); g.arc(x, 89, 3.4, 0, 7); g.fill() } g.lineWidth = 3; g.beginPath(); g.arc(128, 94, 8, .3, 2.8); g.stroke(); g.fillStyle = INK; g.fillRect(60, 120, 136, 38); g.fillStyle = PAPER; g.fillRect(114, 130, 28, 8) },
+  g => { g.beginPath(); g.arc(150, 112, 44, 0, 7); g.fill(); g.fillStyle = PAPER; g.beginPath(); g.arc(150, 112, 24, 0, 7); g.fill(); g.fillStyle = INK; for (let i = 0; i < 5; i++) { const a = i * Math.PI * .4; g.beginPath(); g.arc(150 + Math.cos(a) * 14, 112 + Math.sin(a) * 14, 5, 0, 7); g.fill() } g.lineWidth = 10; g.beginPath(); for (const [y, x] of [[86, 62], [112, 48], [138, 62]]) { g.moveTo(x, y); g.lineTo(96, y) } g.stroke() },
+  g => { g.beginPath(); g.roundRect(58, 74, 140, 70, 14); g.fill(); g.fillStyle = PAPER; for (const x of [70, 106]) g.fillRect(x, 86, 28, 24); shape(g, [144, 86, 172, 86, 184, 110, 144, 110]); g.fillStyle = INK; for (const x of [88, 168]) { g.fillStyle = PAPER; g.beginPath(); g.arc(x, 146, 20, 0, 7); g.fill(); g.fillStyle = INK; g.beginPath(); g.arc(x, 146, 14, 0, 7); g.fill() } },
 ]
-const BACK = [PINK, ACID, '#ff6a1f', '#ff9ad6', '#7ff0e6', '#ffc82e']
+const BACK = [PINK, ACID, '#ff6a1f', '#ff9ad6', '#7ff0e6', '#ffc82e', PINK, '#ff6a1f', ACID]
 /** A round die-cut sticker of 256 by 256. */
 export function drawSticker(g: G, i: number, gold: boolean) {
   const round = (r: number, color: string) => { g.fillStyle = color; g.beginPath(); g.arc(128, 128, r, 0, 7); g.fill() }

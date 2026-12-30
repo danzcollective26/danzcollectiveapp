@@ -5,6 +5,7 @@ import { FONT, flower, INK, PAPER, paint } from './pieces3d.ts'
  * its own colour on the wall behind. Three tones of one ink and one dim accent, so the pieces are always the brightest thing you see.
  */
 export type PlaceId = 'cola' | 'escalera' | 'barra' | 'pista' | 'ventilador' | 'seis' | 'casa' | 'nave' | 'aire' | 'festival'
+  | 'garaje' | 'boda' | 'furgo' | 'azotea' | 'barco' | 'hotel' | 'aeropuerto'
 export type Place = {
   id: PlaceId
   /** Colour of the foam, of the wall of posters and of the lid with its grooves. */
@@ -20,17 +21,24 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
   barra: { id: 'barra', foam: '#8a3a12', wall: '#ffb066', lid: ['#6d2d0f', '#5f270c'], key: 3 },
   pista: { id: 'pista', foam: '#8b1560', wall: '#ff7cc4', lid: ['#6d114c', '#5e0e41'], key: 5, turn: { kind: 'lights', x: 5, y: 10.2, size: 17, speed: .22, color: '#ff9ad6', opacity: .3 } },
   ventilador: { id: 'ventilador', foam: '#14605f', wall: '#7ff0e6', lid: ['#104b4a', '#0d403f'], key: -4, turn: { kind: 'blades', x: 5, y: 6.2, size: 7.4, speed: 1.1, color: '#0a3938', opacity: .95 } },
-  seis: { id: 'seis', foam: '#b04a1e', wall: '#ffc58a', lid: ['#8c3a18', '#7a3214'], key: 7, turn: { kind: 'rays', x: 5, y: 4.2, size: 19, speed: .1, color: '#ffd27a', opacity: .3 } },
+  seis: { id: 'seis', foam: '#a8405f', wall: '#ffb3c0', lid: ['#86324b', '#752b41'], key: 7, turn: { kind: 'rays', x: 5, y: 4.2, size: 19, speed: .1, color: '#ffd27a', opacity: .3 } },
   casa: { id: 'casa', foam: '#7a5a1c', wall: '#ffd98a', lid: ['#604717', '#533d13'], key: 0 },
   nave: { id: 'nave', foam: '#3b3f63', wall: '#aab2ff', lid: ['#2f3250', '#282b45'], key: -2 },
   aire: { id: 'aire', foam: '#1a7396', wall: '#8fe4ff', lid: ['#155b77', '#124e66'], key: 5, turn: { kind: 'rays', x: 7.6, y: 9.4, size: 12, speed: .08, color: '#fff0a8', opacity: .24 } },
   festival: { id: 'festival', foam: '#6d1f8c', wall: '#e79bff', lid: ['#56186f', '#4a145f'], key: 3, turn: { kind: 'lights', x: 5, y: 9.6, size: 18, speed: -.16, color: '#ffd257', opacity: .26 } },
+  garaje: { id: 'garaje', foam: '#5a4a44', wall: '#e8c9b0', lid: ['#483b36', '#3e332f'], key: 0 },
+  boda: { id: 'boda', foam: '#8c4a6b', wall: '#ffd3e6', lid: ['#703b56', '#61334a'], key: 5, turn: { kind: 'lights', x: 5, y: 9.4, size: 15, speed: .1, color: '#fff0c8', opacity: .13 } },
+  furgo: { id: 'furgo', foam: '#2f4a5c', wall: '#a9d4ee', lid: ['#263b4a', '#203340'], key: -4 },
+  azotea: { id: 'azotea', foam: '#3a2f86', wall: '#b7a8ff', lid: ['#2e256b', '#27205b'], key: 3 },
+  barco: { id: 'barco', foam: '#0f5a73', wall: '#8fe4ff', lid: ['#0c485c', '#0a3d4e'], key: 5 },
+  hotel: { id: 'hotel', foam: '#7c2430', wall: '#ffb0a8', lid: ['#631d26', '#551921'], key: -2 },
+  aeropuerto: { id: 'aeropuerto', foam: '#4d6070', wall: '#d3e6f2', lid: ['#3e4d5a', '#35424d'], key: 2 },
 }
 /** One per zone of LA BOLA, in order, and one per gig of LA GIRA. */
 /** At what time you play in each gig, when it is not until six. */
 export const GIG_HOURS: Partial<Record<number, string>> = { 12: '16:00' }
 export const ZONE_PLACES: readonly PlaceId[] = ['cola', 'escalera', 'barra', 'pista', 'ventilador', 'seis']
-export const GIG_PLACES: readonly PlaceId[] = ['casa', 'casa', 'barra', 'festival', 'nave', 'escalera', 'aire', 'cola', 'aire', 'pista', 'aire', 'casa', 'festival', 'aire', 'seis']
+export const GIG_PLACES: readonly PlaceId[] = ['garaje', 'casa', 'barra', 'boda', 'nave', 'escalera', 'aire', 'furgo', 'azotea', 'pista', 'barco', 'hotel', 'festival', 'aeropuerto', 'seis']
 /** LA MALETA DE HOY opens somewhere else every day. */
 export const placeOfDay = (day: number): PlaceId => { const all = Object.keys(PLACES) as PlaceId[]; return all[day % all.length] }
 /** LIBRE opens with your own case and the night moves on every NIGHT pieces; with obstacles, every obstacle is in its own place. */
@@ -121,6 +129,53 @@ const DRAW: Record<PlaceId, (g: G, dark: string, base: string, light: string, gl
     poly(g, dark, [40, 330, 290, 190, 540, 330, 540, 640, 40, 640]); poly(g, mix(base, glow, .3), [90, 370, 490, 370, 490, 610, 90, 610]); flower(g, 290, 480, 190, dark, null, 8); box(g, light, 40, 326, 500, 13); for (const x of [40, 540]) { box(g, dark, x - 14, 300, 28, 360) }
     for (let i = 0; i < 9; i++) { const x = i * 100, y = 70 + Math.sin(i / 8 * Math.PI) * 60; poly(g, i % 2 ? light : dark, [x + 8, y, x + 92, y + 6, x + 50, y + 74]) }
     for (let i = 0; i < 12; i++) person(g, mix(base, dark, .7), i * 74, 730 + (i * 41) % 40, .72, i % 3 - 1); for (let i = 0; i < 9; i++) person(g, dark, 30 + i * 94, 850 + (i * 29) % 40, .95, (i + 2) % 3 - 1)
+  },
+  // The garage: half-open shutter, tools on the wall and the car that had to share.
+  garaje(g, dark, base, light, glow) {
+    box(g, mix(base, dark, .3), 0, 0, W, H); box(g, mix(base, glow, .3), 110, 90, 580, 480); for (let i = 0; i < 6; i++) { box(g, dark, 90, 60 + i * 42, 620, 34, 4); box(g, mix(base, dark, .4), 100, 66 + i * 42, 600, 8) } box(g, light, 340, 304, 120, 16, 8)
+    for (const [x, y, a] of [[40, 210, .3], [60, 420, -.2], [746, 200, .2], [752, 420, -.3]]) { g.save(); g.translate(x, y); g.rotate(a); box(g, dark, -8, -70, 16, 130, 6); disc(g, dark, 0, -72, 24); disc(g, mix(base, dark, .3), 0, -80, 11); g.restore() }
+    poly(g, dark, [210, 500, 300, 380, 500, 380, 590, 500]); poly(g, mix(base, glow, .5), [250, 492, 316, 404, 484, 404, 550, 492]); box(g, dark, 130, 492, 540, 170, 40); for (const x of [212, 588]) { disc(g, light, x, 572, 38); disc(g, glow, x, 572, 24) } for (let i = 0; i < 5; i++) box(g, light, 298, 540 + i * 18, 204, 8, 4); box(g, dark, 160, 640, 90, 90, 14); box(g, dark, 550, 640, 90, 90, 14)
+    box(g, mix(base, dark, .55), 0, 730, W, 230); for (let i = 0; i < 5; i++) { g.strokeStyle = dark; g.lineWidth = 5; g.beginPath(); g.ellipse(400, 860, 60 + i * 62, 14 + i * 13, 0, 0, 7); g.stroke() }
+  },
+  // The wedding: garlands, balloons, the cake and an aunt who is already dancing.
+  boda(g, dark, base, light, glow) {
+    box(g, mix(base, dark, .15), 0, 0, W, H); for (let i = 0; i < 5; i++) { const x = i * 160; g.fillStyle = mix(base, light, .55); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 160, 0); g.quadraticCurveTo(x + 80, 190, x, 0); g.fill(); disc(g, glow, x, 22, 16) } disc(g, glow, W, 22, 16)
+    for (const [x, y, r, t] of [[90, 260, 52, 0], [170, 210, 44, 1], [60, 370, 40, 1], [710, 250, 52, 1], [630, 206, 42, 0], [748, 360, 40, 0]]) { g.strokeStyle = dark; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y + r); g.quadraticCurveTo(x + 18, y + r + 90, x < 400 ? 110 : 700, 640); g.stroke(); disc(g, t ? light : dark, x, y, r); disc(g, mix(base, glow, .5), x - r * .3, y - r * .35, r * .2) }
+    for (const [w, y, h] of [[330, 560, 120], [240, 450, 110], [150, 350, 100]]) { box(g, dark, 400 - w / 2, y, w, h + 6, 12); box(g, light, 400 - w / 2 + 10, y + 10, w - 20, 22, 10); for (let i = 0; i < w / 44; i++) disc(g, light, 400 - w / 2 + 24 + i * 44, y + 34, 13) }
+    for (const x of [372, 428]) { disc(g, dark, x, 290, 18); poly(g, dark, x < 400 ? [352, 350, 392, 350, 382, 302, 362, 302] : [398, 350, 458, 350, 440, 302, 416, 302]) } box(g, light, 150, 680, 500, 18, 8); box(g, dark, 170, 698, 460, 130); person(g, dark, 90, 830, 1, 1); person(g, dark, 715, 840, 1.05, -1); box(g, dark, 0, 900, W, 60)
+  },
+  // The van: the road ahead, the wheel, the mirror and somebody asleep on the amps.
+  furgo(g, dark, base, light, glow) {
+    box(g, mix(base, dark, .5), 0, 0, W, H); for (let i = 0; i < 7; i++) box(g, mix(mix(base, dark, .4), mix(base, glow, .45), i / 6), 60, 110 + i * 52, 680, 53); disc(g, glow, 590, 250, 34)
+    poly(g, dark, [60, 420, 200, 330, 330, 400, 470, 310, 640, 410, 740, 360, 740, 480, 60, 480]); poly(g, mix(dark, base, .35), [340, 430, 460, 430, 700, 640, 100, 640]); for (const [y, h, w] of [[440, 24, 9], [482, 38, 15], [540, 70, 26]]) box(g, light, 400 - w / 2, y, w, h)
+    g.strokeStyle = dark; g.lineWidth = 60; g.beginPath(); g.roundRect(40, 86, 720, 560, 70); g.stroke(); box(g, dark, 300, 60, 200, 74, 18); box(g, mix(base, light, .6), 316, 74, 168, 46, 10); person(g, dark, 372, 190, .34); person(g, dark, 428, 190, .34)
+    box(g, dark, 0, 640, W, 320, 50); g.strokeStyle = light; g.lineWidth = 26; g.beginPath(); g.arc(250, 860, 168, 0, 7); g.stroke(); g.lineWidth = 20; g.beginPath(); g.moveTo(90, 830); g.lineTo(410, 830); g.moveTo(250, 840); g.lineTo(250, 1020); g.stroke(); disc(g, light, 250, 845, 42); box(g, mix(base, light, .4), 500, 700, 230, 84, 12); print(g, dark, '06:66', 615, 745, 60); for (let i = 0; i < 4; i++) disc(g, light, 530 + i * 56, 836, 18)
+  },
+  // The roof: washing, aerials and the whole city with its lights on.
+  azotea(g, dark, base, light, glow) {
+    for (let i = 0; i < 9; i++) box(g, mix(mix(base, dark, .5), mix(base, light, .3), i / 8), 0, i * 76, W, 77); disc(g, glow, 640, 150, 62); disc(g, mix(base, dark, .42), 612, 134, 56); for (let i = 0; i < 26; i++) disc(g, light, (i * 197) % 800, (i * 83) % 330, 2.5 + i % 3)
+    for (let i = 0; i < 9; i++) { const x = i * 92 - 10, top = 400 + (i * 67) % 130; box(g, dark, x, top, 88, H - top); for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) if ((i * 5 + r * 3 + c * 7) % 3) box(g, mix(base, glow, .5), x + 12 + c * 24, top + 20 + r * 40, 14, 22, 2) }
+    g.strokeStyle = light; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 300); g.quadraticCurveTo(400, 372, 800, 280); g.stroke(); for (const [x, y, k] of [[150, 326, 0], [330, 340, 1], [520, 330, 0]]) if (k) poly(g, light, [x, y, x + 96, y, x + 88, y + 150, x + 54, y + 150, x + 48, y + 54, x + 40, y + 150, x + 6, y + 150]); else poly(g, mix(base, glow, .55), [x - 24, y + 18, x + 20, y, x + 74, y, x + 118, y + 18, x + 100, y + 54, x + 84, y + 46, x + 84, y + 130, x + 10, y + 130, x + 10, y + 46, x - 6, y + 54])
+    box(g, dark, 0, 740, W, 220); for (let x = 0; x < W; x += 74) box(g, mix(dark, base, .3), x + 4, 756, 66, 30, 3); g.strokeStyle = dark; g.lineWidth = 10; for (const x of [80, 700]) { g.beginPath(); g.moveTo(x, 744); g.lineTo(x, 520); for (let i = 0; i < 4; i++) { g.moveTo(x - 60 + i * 8, 540 + i * 34); g.lineTo(x + 60 - i * 8, 540 + i * 34) } g.stroke() }
+  },
+  // The boat, seen from inside: portholes with the sea at an angle, a lifebelt and the rail.
+  barco(g, dark, base, light, glow) {
+    for (let y = 0; y < H; y += 80) box(g, mix(base, dark, y / 80 % 2 ? .2 : .3), 0, y, W, 77); for (let y = 0; y < H; y += 160) for (let x = 30; x < W; x += 105) disc(g, dark, x, y + 6, 6)
+    for (const [x, y, r, k] of [[210, 250, 150, 1], [592, 250, 150, 1], [400, 560, 170, 0]]) { disc(g, dark, x, y, r + 14); disc(g, light, x, y, r); if (k) { g.save(); g.beginPath(); g.arc(x, y, r - 34, 0, 7); g.clip(); box(g, mix(base, glow, .6), x - r, y - r, r * 2, r * 2); g.translate(x, y); g.rotate(-.24); box(g, dark, -r * 1.4, 14, r * 3, r * 2); g.strokeStyle = light; g.lineWidth = 7; for (let j = 0; j < 3; j++) { g.beginPath(); for (let q = -5; q < 5; q++) g.arc(q * 42, 46 + j * 32, 21, Math.PI * .1, Math.PI * .9); g.stroke() } g.restore(); for (let i = 0; i < 8; i++) disc(g, dark, x + Math.cos(i * Math.PI / 4) * (r - 17), y + Math.sin(i * Math.PI / 4) * (r - 17), 7) } else { for (let i = 0; i < 4; i++) { g.fillStyle = dark; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, i * Math.PI / 2 + .5, i * Math.PI / 2 + 1.05); g.fill() } disc(g, mix(base, dark, .25), x, y, 88) } }
+    box(g, light, 0, 790, W, 16, 8); box(g, light, 0, 870, W, 16, 8); for (let x = 60; x < W; x += 170) box(g, light, x, 780, 18, 180, 6)
+  },
+  // The hotel: a corridor of doors, the carpet, and a sign nobody has read.
+  hotel(g, dark, base, light, glow) {
+    box(g, mix(base, dark, .3), 0, 0, W, H); for (let x = 0; x < W; x += 50) for (let y = 0; y < 700; y += 100) disc(g, mix(base, dark, .42), x + y / 100 % 2 * 25, y + 40, 12); poly(g, mix(base, glow, .18), [270, 180, 530, 180, 530, 640, 270, 640])
+    for (const [x, w, y, n] of [[30, 210, 130, '204'], [560, 210, 130, '205'], [320, 160, 250, '206']] as const) { const b = x === 320 ? 640 : 760; box(g, dark, x - 14, y - 14, w + 28, b - y + 14, 8); box(g, mix(base, light, .35), x, y, w, b - y, 4); for (const k of [0, 1]) box(g, mix(base, dark, .3), x + w * .16, y + 90 + k * (b - y) * .42, w * .68, (b - y) * .3, 6); box(g, dark, x + w / 2 - 44, y + 24, 88, 46, 8); print(g, light, n, x + w / 2, y + 48, 40); disc(g, glow, x + w * .88, y + (b - y) * .52, 13) }
+    g.save(); g.translate(152, 500); g.rotate(.12); box(g, light, -52, 0, 104, 130, 8); disc(g, dark, 0, 18, 12); print(g, dark, 'NO', 0, 62, 46); print(g, dark, 'MOLESTAR', 0, 102, 21); g.restore()
+    poly(g, dark, [250, 640, 550, 640, 800, H, 0, H]); poly(g, mix(base, light, .3), [310, 640, 490, 640, 660, H, 140, H]); for (let i = 0; i < 4; i++) flower(g, 400, 678 + i * 74, 50 + i * 20, dark, null, 6); for (const x of [270, 530]) { box(g, dark, x - 6, 236, 12, 34); poly(g, glow, [x - 26, 236, x + 26, 236, x + 16, 186, x - 16, 186]) }
+  },
+  // The airport: the board where everything is late and a plane that did not wait.
+  aeropuerto(g, dark, base, light, glow) {
+    box(g, mix(base, light, .15), 0, 0, W, H); box(g, dark, 60, 60, 680, 330, 14); for (let r = 0; r < 5; r++) { box(g, mix(dark, base, .35), 80, 80 + r * 60, 640, 50, 4); print(g, r === 2 ? glow : light, ['IBZ  06:00  A7', 'BCN  06:15  C2', 'DANZ  YA  ¡CORRE!', 'BIO  06:40  B1', 'SVQ  07:05  A3'][r], 400, 107 + r * 60, 38) } for (const x of [180, 610]) box(g, dark, x, 0, 14, 60)
+    box(g, mix(base, glow, .4), 0, 440, W, 270); for (let x = -10; x < W; x += 202) box(g, dark, x, 430, 16, 290); box(g, dark, 0, 426, W, 18); g.save(); g.translate(420, 570); g.rotate(-.2); box(g, dark, -190, -26, 380, 52, 26); poly(g, dark, [-20, 0, 70, 0, -60, 150, -108, 150]); poly(g, dark, [-20, 0, 46, 0, -34, -104, -72, -104]); poly(g, dark, [-190, -6, -128, -6, -170, -96, -212, -96]); for (let i = 0; i < 8; i++) disc(g, glow, -110 + i * 32, -6, 7); g.restore()
+    box(g, dark, 0, 712, W, 26); box(g, mix(base, dark, .45), 0, 738, W, 222); for (let x = 0; x < W; x += 60) box(g, dark, x, 746, 6, 70); for (const [x, w, h] of [[70, 150, 130], [280, 110, 170], [470, 180, 120]]) { box(g, dark, x, 860 - h, w, h, 14); box(g, light, x + 16, 876 - h, w - 32, 12, 6); box(g, dark, x + w / 2 - 28, 842 - h, 56, 22, 8) } box(g, dark, 0, 860, W, 100)
   },
 }
 /** The picture for the inside of the case. The foam shader writes screen colours as they are, so it is not converted. */
