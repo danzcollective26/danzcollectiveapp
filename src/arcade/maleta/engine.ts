@@ -79,7 +79,7 @@ export type Game = {
   pieces: Piece[]; phase: 'playing' | 'over' | 'won' | 'short'; time: number; score: number; combo: number; comboAt: number
   current: Level; next: Level; handX: number; cooldown: number; drops: number; merges: number; best: Level
   shake: number; shaking: number; seed: number; ids: number; danger: number; events: Event[]
-  rules: Rules | null; /** The rules, or what is special in LA DE HOY. */ mods: Mods | null; /** The drop that set off the chain in course. */ chainOf: number; broken: number; pad: number; currentKind: Kind; nextKind: Kind; made: number[]; chain: number; thrown: number; doubles: number; idle: number
+  rules: Rules | null; /** The rules, or what is special in LA DE HOY. */ mods: Mods | null; /** The drop that set off the chain in course. */ chainOf: number; /** Fragile pieces lost that had to reach the end. */ broken: number; pad: number; currentKind: Kind; nextKind: Kind; made: number[]; chain: number; thrown: number; doubles: number; idle: number
   /** Obstacles, one after another every `change` pieces. `twistAt` is when the current one came in. */
   course: readonly Twist[]; change: number; twist: Twist | null; twistAt: number
   /** LA BOLA (shots.ts): balls thrown at a box on the floor. */
@@ -305,7 +305,7 @@ export function step(g: Game) {
     if (!b || speed > -BREAK || g.shaking > 0) continue
     const low = ny > 0.35 ? b : ny < -0.35 ? a : null
     if (low?.kind !== 'glass' || low.age < 0.9 || !g.pieces.includes(low)) continue
-    g.pieces = g.pieces.filter(p => p !== low); g.broken++; if (low.keep && g.phase === 'playing') { g.phase = 'short'; g.events.push({ type: 'short' }) } g.events.push({ type: 'break', level: low.level, x: low.x, y: low.y })
+    g.pieces = g.pieces.filter(p => p !== low); if (low.keep && g.phase === 'playing') { g.broken++; g.phase = 'short'; g.events.push({ type: 'short' }) } g.events.push({ type: 'break', level: low.level, x: low.x, y: low.y })
   }
   if (g.phase !== 'playing') return
   let worst = 0; const top = topOf(g), calm = g.shaking > 0 || g.twistAt > 0 && g.time - g.twistAt < CALM
