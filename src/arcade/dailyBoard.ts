@@ -1,10 +1,10 @@
 /**
  * RETOS DE HOY: one list with the daily challenge of every game that has one.
  * Each game keeps its own rules and its own record; this only reads what they saved in this browser,
- * straight from storage, so the library does not have to download seven games to paint a list.
+ * straight from storage, so the library does not have to download eight games to paint a list.
  * tests/daily-board.test.ts checks it against the functions the games use to save.
  */
-export type DailyGame = 'snake' | 'seis' | 'kart' | 'collecta' | 'clash' | 'butano' | 'bafle'
+export type DailyGame = 'snake' | 'seis' | 'kart' | 'collecta' | 'clash' | 'butano' | 'maleta' | 'bafle'
 export type DailyEntry = { id: DailyGame; name: string; done: boolean; status: string }
 
 const read = (key: string): Record<string, unknown> => { try { const v: unknown = JSON.parse(localStorage.getItem(key) ?? 'null'); return v && typeof v === 'object' ? v as Record<string, unknown> : {} } catch { return {} } }
@@ -21,6 +21,9 @@ export function dailyBoard(now = new Date()): DailyEntry[] {
   const entry = (id: DailyGame, name: string, done: string | false, tried = false): DailyEntry => ({ id, name, done: done !== false, status: done || (tried ? 'Empezado' : 'Pendiente') })
   const jack = read('danz-jack-daily-v1'), seis = read('danz-seis-daily-v1'), kart = read('danzporter-daily-v1'), collecta = read('danz-collecta-daily-v1'), clash = read('danz-clash-daily-v1')
   const butano = (read('danz-butano-records-v1').daily ?? {}) as Record<string, unknown>
+  const maleta = (read('danz-maleta-v1').daily ?? {}) as Record<string, unknown>, packed = maleta.day === compact ? count(maleta.best) : 0
+  // Left halfway on the first try: its points already count, but it is not finished.
+  const waiting = read('danz-maleta-seguir-v1').dia as { day?: number; bar?: number } | undefined, halfway = waiting?.day === compact && !waiting.bar
   const bafle = (read('danz-bafle-v3').daily ?? {}) as Record<string, unknown>, bafleToday = bafle.day === madrid
   const jackBest = jack.day === compact ? count(jack.best) : 0, lapMs = kart.key === dashed ? count(kart.ms) : 0, keys = butano.day === compact ? count(butano.best) : 0
   const seisToday = seis.day === madrid, collectaToday = collecta.day === compact, clashToday = clash.day === dashed, clashStars = clashToday ? count(clash.stars) : 0
@@ -31,6 +34,7 @@ export function dailyBoard(now = new Date()): DailyEntry[] {
     entry('collecta', 'Collecta', collectaToday && collecta.won === true && `Ganado en ${Math.round(count(collecta.seconds))} s`, collectaToday && count(collecta.tries) > 0),
     entry('clash', 'TEKNO K.O.', clashStars > 0 && stars(clashStars), clashToday && count(clash.tries) > 0),
     entry('butano', 'Y las llaves', keys > 0 && `${num(keys)} puntos`),
+    entry('maleta', 'LA MALETA', packed > 0 && !halfway && `${num(packed)} puntos`, halfway),
     entry('bafle', 'Operación Bafle', bafleToday && count(bafle.best) > 0 && `${num(count(bafle.best))} puntos`, bafleToday && count(bafle.tries) > 0),
   ]
 }

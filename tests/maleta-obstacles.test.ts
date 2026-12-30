@@ -49,6 +49,6 @@ test('the belt drags, the case leans and a moving bar pushes; without them nothi
 
 test('a bar that appears over a piece pushes it aside, and the guide stops on top of the bars', () => {
   const bar: Bar = { x1: 3, y1: 6, x2: 7, y2: 6, r: .3 }, at = placeBar({ ...bar, spin: 1 }, 1.3); assert.ok(Math.abs(Math.hypot(at.x2 - at.x1, at.y2 - at.y1) - 4) < 1e-9)
-  const g = within({ bars: [bar] }), p = put(g, 2, 5, 6.1); let fastest = 0; for (let i = 0; i < 120; i++) { step(g); fastest = Math.max(fastest, Math.hypot(p.vx, p.vy)) } assert.ok(fastest < 25, `${fastest}`)
+  const g = within({ bars: [bar] }), p = put(g, 2, 5, 6.1); let fastest = 0; for (let i = 0; i < 200; i++) { step(g); fastest = Math.max(fastest, Math.hypot(p.vx, p.vy)) } assert.ok(fastest < 25, `${fastest}`)
   g.pieces.length = 0; aim(g, 5); assert.ok(Math.abs(landing(g) - 6 - .3 - PIECES[g.current].r) < 1e-6); aim(g, 1); assert.ok(Math.abs(landing(g) - PIECES[g.current].r) < 1e-6)
 })

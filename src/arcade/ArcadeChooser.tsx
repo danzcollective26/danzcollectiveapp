@@ -12,7 +12,7 @@ const FEATURED_COVER = <img src="/arcade/jack-approved-mobile.webp" srcSet="/arc
 /** Library order. The first one is featured; covers are shown whole and exactly as approved. */
 const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[] = [
   { id: 'snake', name: 'La que has liao, Jack', detail: 'Esquiva, crece y sobrevive.', art: FEATURED_COVER },
-  { id: 'maleta', name: 'LA MALETA', detail: 'Junta piezas y que cierre, 15 bolos', art: cover('/arcade/maleta/portada-alpi-v1.webp', 800, 1200, 'maleta-alpi-180', true) },
+  { id: 'maleta', name: 'LA MALETA', detail: 'Junta piezas y que cierre, 15 bolos y 60 niveles', art: cover('/arcade/maleta/portada-alpi-v1.webp', 800, 1200, 'maleta-alpi-180', true) },
   { id: 'groove', name: 'Groove Ninja', detail: 'Vinyl Cut y Scratch Session', art: cover('/arcade/groove-ninja-approved-mobile.webp', 720, 960, 'groove-180', true) },
   { id: 'kart', name: 'DANZPORTER', detail: 'Carreras, 7 circuitos', art: cover('/arcade/danzporter-cover-v1.webp', 720, 960, 'kart-180', true) },
   { id: 'collecta', name: 'DANZ Collecta', detail: 'Arena y Persecución', art: cover('/arcade/collecta-mobile-v1.webp', 600, 800, 'collecta-180') },
@@ -22,7 +22,7 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   // Provisional art made with the fighters already in the game: the painted cover is still pending approval.
   { id: 'clash', name: 'TEKNO K.O.', detail: 'Lucha, 12 del estudio', art: <span className="arcade-clash-art">{cover('/arcade/tekno-ko/juanfranela.webp', 262, 560, 'clash-a-180')}{cover('/arcade/tekno-ko/chicharro.webp', 253, 560, 'clash-b-180')}</span> },
   // Provisional art: the game's own lobby scene. It has no approved cover yet.
-  { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v4.webp', 780, 1688, 'mike-180') },
+  { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v6.webp', 780, 1688, 'mike-180') },
   { id: 'butano', name: GAME_TITLE, detail: 'WiTzMi sin llaves, 12 niveles', art: cover('/arcade/butano/portada-y-las-llaves-v1.webp', 900, 1350, 'butano-180') },
   // Painted by the owner with the crew as medals. Approved 27/12/2026.
   { id: 'merendola', name: 'Merendola Blindada', detail: 'Tanques de juguete, historia y en directo', art: cover('/arcade/merendola/portada-v7.webp', 900, 1200, 'merendola-180') },

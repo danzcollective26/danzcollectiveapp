@@ -4,13 +4,15 @@ import ArcadeLobby from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
-import { bosses, choose, createGame, fireDrop, FUSIONS, fusionReady, levelOf, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId } from './engine.ts'
+import { bosses, choose, createGame, DROP_HOLD, fireDrop, FUSIONS, fusionReady, FUSION_LEVEL, gainsOf, levelOf, MAX_LEVEL, MAX_SLOTS, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId, type WeaponId } from './engine.ts'
+import { QUALITY_NAME } from './quality.ts'
+import { createTween } from './tween.ts'
 import { createMikeAudio, type MikeAudio } from './audio.ts'
 import { loadModels } from './models3d.ts'
 import { createRenderer } from './render.ts'
 import { createStage3D, type Stage3D } from './stage3d.ts'
 import { upgradeIcon } from './sprites.ts'
-import { buy, canBuy, costOf, earn, PERK_IDS, PERKS, readFund, saveFund, type Fund, type PerkId } from './taller.ts'
+import { buy, canBuy, costOf, earn, holdRun, nextUpgrade, openFund, PERK_IDS, PERKS, saveFund, takeHeld, type Fund, type PerkId } from './taller.ts'
 import './mike.css'
 
 /**
@@ -18,6 +20,13 @@ import './mike.css'
  * Prototype: Madrid and Beijing. Local practice only: no DANZPOINTS, records stay in this browser.
  */
 const STORE = 'danz-mike-money-v1', LAST_CITY = 'danz-arcade-lobby-mike-v1', MUTED = 'danz-mike-money-muted-v1', LOOK = 'danz-mike-money-look-v1'
+const BUZZ = 'danz-mike-money-vibra-v1', SIDE = 'danz-mike-money-drop-lado-v1', KNOWS_DROP = 'danz-mike-money-drop-visto-v1'
+const saved = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
+const save = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* Optional preference. */ } }
+/** How long the street is watched after a run is lost: Mike lands sitting and the zombis celebrate. */
+const FALL_MS = 1250
+/** And after a win: he dances for you. A tap goes on once the first steps have been seen. */
+const DANCE_MS = 3400, DANCE_MIN = 900
 /** DIORAMA is the lit 3D city (MM50); RETRO is the sprite look the game had before, also used without WebGL. */
 type Look = 'diorama' | 'retro'
 type Progress = { beaten: CityId[]; best: Partial<Record<CityId, { time: number; kills: number; won: boolean }>> }
@@ -42,7 +51,7 @@ const hudOf = (g: Game): Hud => {
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const upgradeInfo = (id: UpgradeId) => (id in WEAPONS ? WEAPONS[id as keyof typeof WEAPONS] : PASSIVES[id as keyof typeof PASSIVES])
 
-const LOSE_LINES = ['Los zombis no aceptan Bizum.', 'Mike pidió la cuenta antes de tiempo.', 'Te han cobrado hasta el IVA.', 'Ni con propina te dejan escapar.', 'Hoy pagan ellos. Mañana, Mike.']
+const LOSE_LINES = ['Los zombis solo aceptan efectivo.', 'Mike pidió la cuenta antes de tiempo.', 'Te han cobrado hasta el IVA.', 'Ni con propina te dejan escapar.', 'Hoy pagan ellos. Mañana, Mike.']
 const WIN_LINES = ['La ciudad respira. Mike invita.', 'Ni un zombi sin su factura.', 'Cuenta saldada. Ronda para todos.', 'El jefe ha pagado a escote.']
 
 function UpgradeIcon({ id }: { id: UpgradeId }) {
@@ -55,14 +64,41 @@ function UpgradeIcon({ id }: { id: UpgradeId }) {
   return <canvas ref={ref} className="mike-icon" aria-hidden="true"/>
 }
 
-/** Colour tier of a level-up card: how far along that upgrade is, and gold for a special version. */
-const TIERS = { comun: 'COMÚN', rara: 'RARA', epica: 'ÉPICA', especial: 'ESPECIAL' } as const
-function tierOf(level: number, fused: boolean): keyof typeof TIERS { return fused ? 'especial' : level >= 3 ? 'epica' : level >= 1 ? 'rara' : 'comun' }
+/** What Mike carries: weapons on one row, extras on the other, a dot per level. A weapon and the extra that will fuse it glow together. */
+function Team({ g, title = 'TU EQUIPO', bare = false }: { g: Game; title?: string; bare?: boolean }) {
+  // `bare` leaves out the empty places: after a run nothing can fill them.
+  const weapons = bare ? g.weapons.length : MAX_SLOTS, extras = bare ? g.passives.length : Object.keys(PASSIVES).length
+  const pairs = g.weapons.filter(w => w.level < FUSION_LEVEL && levelOf(g, FUSIONS[w.id].with)).flatMap(w => [w.id, FUSIONS[w.id].with] as UpgradeId[])
+  const slot = (id: UpgradeId | undefined, i: number) => {
+    if (!id) return <li key={`v${i}`} className="is-empty" aria-hidden="true"/>
+    const level = levelOf(g, id), fused = level >= FUSION_LEVEL, name = fused ? FUSIONS[id as WeaponId].name : upgradeInfo(id).name
+    return <li key={id} data-pair={pairs.includes(id) ? '' : undefined} data-fused={fused ? '' : undefined} aria-label={`${name}, ${fused ? 'versión especial' : `nivel ${level} de ${MAX_LEVEL}`}`} title={name}><UpgradeIcon id={id}/><i aria-hidden="true">{fused ? '★' : Array.from({ length: MAX_LEVEL }, (_, k) => <u key={k} data-on={k < level ? '' : undefined}/>)}</i></li>
+  }
+  return <section className="mike-team" aria-label={title}><small>{title}</small>
+    <ul aria-label="Armas">{Array.from({ length: weapons }, (_, i) => slot(g.weapons[i]?.id, i))}</ul>
+    {extras > 0 && <ul aria-label="Extras">{Array.from({ length: extras }, (_, i) => slot(g.passives[i]?.id, i))}</ul>}
+  </section>
+}
+/** Money that is counted in front of you. */
+function Counted({ from, to }: { from: number; to: number }) {
+  const [value, setValue] = useState(from)
+  useEffect(() => {
+    if (from === to || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setValue(to); return }
+    const t0 = performance.now(); let frame = 0
+    const tick = (t: number) => { const k = Math.max(0, Math.min(1, (t - t0 - 250) / 900)); setValue(Math.round(from + (to - from) * (1 - (1 - k) ** 3))); if (k < 1) frame = requestAnimationFrame(tick) }
+    frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame)
+  }, [from, to])
+  return <>{value.toLocaleString('es-ES')} €</>
+}
 /** Shows which extra a weapon still needs for its special version. */
 function fusionHint(g: Game | null, id: UpgradeId) {
-  if (!g || !(id in WEAPONS)) return null
+  if (!g) return null
+  if (!(id in WEAPONS)) {
+    const weapon = levelOf(g, id) ? undefined : g.weapons.find(w => FUSIONS[w.id].with === id)
+    return weapon ? `Es lo que le falta a ${WEAPONS[weapon.id].name} para ser ${FUSIONS[weapon.id].name}.` : null
+  }
   const fusion = FUSIONS[id as keyof typeof WEAPONS]
-  return levelOf(g, fusion.with) ? null : `Al máximo y con ${PASSIVES[fusion.with].name}: ${fusion.name}.`
+  return levelOf(g, fusion.with) ? `Ya tienes ${PASSIVES[fusion.with].name}: al máximo será ${fusion.name}.` : `Al máximo y con ${PASSIVES[fusion.with].name}: ${fusion.name}.`
 }
 function MikeFund({ fund, onBuy }: { fund: Fund; onBuy: (id: PerkId) => void }) {
   return <section className="mike-fund" aria-label="El fondo de Mike">
@@ -74,17 +110,26 @@ function MikeFund({ fund, onBuy }: { fund: Fund; onBuy: (id: PerkId) => void }) 
   </section>
 }
 
+/** What this phone is showing, in the pause menu: the look adapts by itself and this says where it stands. */
+const lookLine = (canvas: HTMLCanvasElement | null, flat: boolean) => {
+  if (flat) return 'Aspecto: arcade retro'
+  const level = canvas?.dataset.quality as keyof typeof QUALITY_NAME | undefined, fps = canvas?.dataset.fps
+  const run = canvas?.dataset.run?.split(' ')
+  if (run) return `Calidad gráfica: ${level ? QUALITY_NAME[level] : 'ajustando'} (automática) · ${run[0]} imágenes por segundo de media · en lo peor, ${run[1]} · ${run[2] === '1' ? '1 tirón' : `${run[2]} tirones`}`
+  return `Calidad gráfica: ${level ? QUALITY_NAME[level] : 'ajustando'} (automática)${fps ? ` · ${fps} imágenes por segundo` : ''}`
+}
+
 export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [progress, setProgress] = useState<Progress>(() => readProgress())
   // The lobby replays the last city played or chosen.
   const [cityId, setCityIdState] = useState<CityId>(() => { try { const saved = localStorage.getItem(LAST_CITY); return CITIES.some(c => c.id === saved) && isOpen(readProgress(), saved as CityId) ? saved as CityId : 'madrid' } catch { return 'madrid' } })
   const setCityId = (id: CityId) => { setCityIdState(id); try { localStorage.setItem(LAST_CITY, id) } catch { /* Optional preference. */ } }
   const [hud, setHud] = useState<Hud | null>(null)
-  const [fund, setFund] = useState<Fund>(() => readFund()), [shop, setShop] = useState(false)
+  const [fund, setFund] = useState<Fund>(() => openFund()), [shop, setShop] = useState(false)
   const spend = (id: PerkId) => { const next = buy(fund, id); if (next === fund) return; saveFund(next); setFund(next) }
   // Each run is banked once, even if its end is seen by two frames.
   const banked = useRef<Game | null>(null)
-  const bank = (g: Game) => { if (banked.current === g) return; banked.current = g; setFund(before => { const next = earn(before, g.mike.money); saveFund(next); return next }) }
+  const bank = (g: Game) => { if (banked.current === g) return; banked.current = g; takeHeld(); setFund(before => { const next = earn(before, g.mike.money); saveFund(next); return next }) }
   const [muted, setMutedState] = useState(() => { try { return localStorage.getItem(MUTED) === '1' } catch { return false } })
   const setMuted = (value: boolean) => { setMutedState(value); try { localStorage.setItem(MUTED, value ? '1' : '0') } catch { /* Optional preference. */ } }
   const [look, setLookState] = useState<Look>(() => { try { return localStorage.getItem(LOOK) === 'retro' ? 'retro' : 'diorama' } catch { return 'diorama' } })
@@ -92,13 +137,23 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   // No WebGL, a lost context or a failed download: this visit plays in RETRO without changing the preference.
   const [no3d, setNo3d] = useState(false), [loading, setLoading] = useState(false)
   const flat = look === 'retro' || no3d
+  // The phone took the 3D away (memory, a call): the run waits, paused, until the picture is back.
+  const [away, setAway] = useState(false), refresh = useRef(0)
+  useEffect(() => {
+    if (!away) return
+    let left = 6; const id = window.setInterval(() => { if (!document.hidden && --left <= 0) { setAway(false); setNo3d(true) } }, 1000)
+    return () => window.clearInterval(id)
+  }, [away])
   useEffect(() => { if (look === 'diorama') void loadModels().catch(() => {}) }, [look])
+  // A download that takes too long offers a way out instead of an endless wait.
+  const [slow, setSlow] = useState(false)
+  useEffect(() => { setSlow(false); if (!loading) return; const id = window.setTimeout(() => setSlow(true), 12000); return () => window.clearTimeout(id) }, [loading])
   const audio = useRef<MikeAudio | null>(null)
   const [chest, setChest] = useState<{ key: number; text: string; items: UpgradeId[] } | null>(null)
   const [paused, setPaused] = useState(false)
   const [quitArmed, setQuitArmed] = useState(false)
-  const levelAt = useRef(0)
-  const [recap, setRecap] = useState<{ record: 'first' | 'new' | null; prev?: number; weapons: UpgradeId[]; line: string } | null>(null)
+  const levelAt = useRef(0), skip = useRef(false), retries = useRef(0)
+  const [recap, setRecap] = useState<{ record: 'first' | 'new' | null; prev?: number; line: string } | null>(null)
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
@@ -107,6 +162,13 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const touch = useRef<{ id: number; x: number; y: number } | null>(null)
   const touchVec = useRef({ x: 0, y: 0 })
   const reduced = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  const canBuzz = typeof navigator !== 'undefined' && 'vibrate' in navigator
+  const [buzzes, setBuzzesState] = useState(() => { const v = saved(BUZZ); return v ? v === '1' : !reduced }), buzzing = useRef(buzzes); buzzing.current = buzzes
+  const buzz = (pattern: number | number[]) => { if (buzzing.current && canBuzz) navigator.vibrate(pattern) }
+  const setBuzzes = (on: boolean) => { setBuzzesState(on); save(BUZZ, on ? '1' : '0'); if (on && canBuzz) navigator.vibrate(40) }
+  const [left, setLeftState] = useState(() => saved(SIDE) === 'izquierda'), setLeft = (on: boolean) => { setLeftState(on); save(SIDE, on ? 'izquierda' : 'derecha') }
+  // The two lessons of the game stay until they are learnt: moving, every run; the DROP, once in this browser.
+  const [moved, setMoved] = useState(false), [knowsDrop, setKnowsDrop] = useState(() => saved(KNOWS_DROP) === '1')
   const running = hud !== null && (hud.phase === 'playing' || hud.phase === 'levelup')
   const city = cityById(cityId)
 
@@ -121,12 +183,15 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     const canvas = canvasRef.current, box = stage.current, g = game.current, honk = () => audio.current?.honk()
     const run = (stage3d?: Stage3D) => {
     const renderer = createRenderer(canvas, reduced, honk, stage3d)
-    const fit = () => { const box = stage.current!.getBoundingClientRect(); g.view = renderer.resize(box.width, box.height) }
+    const fit = () => { const box = stage.current!.getBoundingClientRect(); g.view = renderer.resize(box.width, box.height); refresh.current = 3 }
     fit()
     const observer = new ResizeObserver(fit); observer.observe(box)
-    let frame = 0, last = performance.now(), acc = 0, lastHud = 0, prevPhase = g.phase
+    let frame = 0, last = performance.now(), acc = 0, lastHud = 0, prevPhase = g.phase, wasLive = true, endedAt = 0, broken = 0
+    const tween = createTween(); skip.current = false
     const tick = (t: number) => {
       frame = requestAnimationFrame(tick)
+      // A 120 Hz screen draws every other frame: the street steps 60 times a second, and an even pace looks smoother than extra copies.
+      if (t - last < 9 && t > last) return
       const dt = Math.min(0.05, (t - last) / 1000); last = t
       if (!pausedRef.current && g.phase === 'playing') {
         const k = keys.current, kx = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0), ky = (k.has('down') ? 1 : 0) - (k.has('up') ? 1 : 0)
@@ -134,15 +199,23 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
         // Hit-stop (MM41): a big kill freezes the simulation for ~40 ms so it lands with weight.
         acc += renderer.hitStop(dt)
         let steps = 0
-        while (acc >= STEP && steps < 5 && g.phase === 'playing') { step(g); acc -= STEP; steps++ }
+        while (acc >= STEP && steps < 5 && g.phase === 'playing') { tween.before(g); step(g); acc -= STEP; steps++ }
         if (steps === 5) acc = 0
       }
-      for (const e of g.events) if (e.type === 'chest') setChest({ key: t, text: e.text ?? '¡PREMIO!', items: e.items ?? [] })
-      audio.current?.events(g.events); renderer.consume(g.events); g.events.length = 0
-      renderer.draw(g, pausedRef.current || g.phase !== 'playing' ? 0 : dt, t)
-      if (t - lastHud > 150 || g.phase !== prevPhase) {
+      for (const e of g.events) if (e.type === 'hurt') buzz(25); else if (e.type === 'bossdown') buzz([40, 60, 90]); else if (e.type === 'lose') buzz([60, 80, 140]); else if (e.type === 'chest') setChest({ key: t, text: e.text ?? '¡PREMIO!', items: e.items ?? [] })
+      audio.current?.events(g.events, reduced ? 0 : DROP_HOLD); renderer.consume(g.events); g.events.length = 0
+      // Behind the pause and the cards nothing moves: a few frames settle the picture and then the phone rests.
+      // It is over: record and money are already safe, and the street stays on screen while Mike dances or goes down.
+      if ((g.phase === 'won' || g.phase === 'lost') && !endedAt) { endedAt = t; skip.current = false; finish(g); release() }
+      const seen = t - endedAt, falling = endedAt > 0 && (g.phase === 'won' ? seen < (reduced ? 900 : DANCE_MS) && !(skip.current && seen > DANCE_MIN) : seen < (reduced ? 700 : FALL_MS))
+      const live = !pausedRef.current && (g.phase === 'playing' || falling); if (live !== wasLive) { wasLive = live; refresh.current = 3 }
+      if (live || refresh.current > 0) { if (!live) refresh.current--
+        // One bad picture is reported and forgotten; if they keep coming, the run goes on without 3D.
+        try { tween.show(g, g.phase === 'playing' ? acc / STEP : 1, () => renderer.draw(g, live ? dt : 0, t)); broken = 0 }
+        catch (error) { if (!broken) reportError(error); if (++broken >= 5 && stage3d) { broken = 0; setNo3d(true) } }
+      }
+      if (!falling && (t - lastHud > 150 || g.phase !== prevPhase)) {
         lastHud = t; prevPhase = g.phase; setHud(hudOf(g))
-        if (g.phase === 'won' || g.phase === 'lost') finish(g)
         if (g.phase === 'levelup') release()
       }
     }
@@ -154,7 +227,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     setLoading(true)
     loadModels().then(models => {
       if (gone) return
-      const stage3d = createStage3D(canvas, models, { reduced, onHonk: honk, onLost: () => setNo3d(true) })
+      const stage3d = createStage3D(canvas, models, { reduced, onHonk: honk, onLost: () => { setPaused(true); setAway(true) }, onBack: () => { refresh.current = 3; setAway(false) } })
       setLoading(false)
       if (stage3d) stop = run(stage3d); else setNo3d(true)
     }).catch(() => { if (!gone) { setLoading(false); setNo3d(true) } })
@@ -175,13 +248,18 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     const next: Progress = { beaten: g.phase === 'won' && !before.beaten.includes(g.city.id) ? [...before.beaten, g.city.id] : before.beaten, best: { ...before.best, [g.city.id]: best } }
     saveProgress(next); setProgress(next); bank(g); setShop(false)
     const won = g.phase === 'won', lines = won ? WIN_LINES : LOSE_LINES
-    setRecap({ record: !prev ? 'first' : best !== prev ? 'new' : null, prev: prev && prev.won === won ? prev.time : undefined, weapons: g.weapons.map(w => w.id), line: lines[(g.kills + Math.round(g.time)) % lines.length] })
+    setRecap({ record: !prev ? 'first' : best !== prev ? 'new' : null, prev: prev && prev.won === won ? prev.time : undefined, line: lines[(g.kills + Math.round(g.time)) % lines.length] })
   }
 
   // Pause when the page hides, the window loses focus or the phone turns; release the stick.
   useEffect(() => {
     const stop = () => { if (game.current && game.current.phase === 'playing') setPaused(true); release() }
-    const hide = () => { if (document.hidden) stop() }
+    const live = () => game.current && (game.current.phase === 'playing' || game.current.phase === 'levelup') ? game.current : null
+    const hide = () => {
+      const g = live()
+      if (document.hidden) { stop(); if (g) { holdRun(g.mike.money); audio.current?.setRunning(false) } }
+      else if (g) { takeHeld(); if (g.phase === 'levelup') audio.current?.setRunning(true) }
+    }
     document.addEventListener('visibilitychange', hide); window.addEventListener('blur', stop); window.addEventListener('orientationchange', stop)
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop) }
   }, [])
@@ -191,10 +269,11 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase(), g = game.current
       if (!g) return
+      if (g.phase === 'won' && [' ', 'enter'].includes(k)) skip.current = true
       if (k === 'escape' && g.phase === 'playing') { setPaused(true); return }
       if (g.phase === 'levelup' && ['1', '2', '3'].includes(k)) { const id = g.choices[Number(k) - 1]; if (id) { choose(g, id); setHud(hudOf(g)) } return }
-      if (map[k] && !pausedRef.current) { e.preventDefault(); keys.current.add(map[k]) }
-      if (k === ' ' && !e.repeat) { e.preventDefault(); drop() }
+      if (map[k] && !pausedRef.current) { e.preventDefault(); keys.current.add(map[k]); setMoved(true) }
+      if (k === ' ' && !e.repeat && g.phase === 'playing' && !pausedRef.current) { e.preventDefault(); drop() }
     }
     const up = (e: KeyboardEvent) => { const k = map[e.key.toLowerCase()]; if (k) keys.current.delete(k) }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
@@ -202,21 +281,25 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   }, [])
 
   const start = (id: CityId = cityId) => {
+    // Whatever kept the last run without 3D may be over: it gets two more chances in this visit.
+    if (no3d && look === 'diorama' && retries.current < 2) { retries.current++; setNo3d(false) }
     game.current = createGame(id, Date.now(), fund.perks)
     if (!audio.current) { audio.current = createMikeAudio(); audio.current.setMuted(muted) }
     audio.current.setRunning(true)
-    setCityId(id); release(); setPaused(false); setHud(hudOf(game.current)); requestArcadeFullscreen()
+    setCityId(id); release(); setMoved(false); setShop(false); setPaused(false); setHud(hudOf(game.current)); requestArcadeFullscreen()
   }
-  const drop = () => { const g = game.current; if (g && !pausedRef.current && fireDrop(g)) { setHud(hudOf(g)); if (navigator.vibrate && !reduced) navigator.vibrate(40) } }
+  const drop = () => { const g = game.current; if (g && !pausedRef.current && fireDrop(g)) { setHud(hudOf(g)); buzz(reduced ? 40 : [12, DROP_HOLD * 1000 - 12, 70]); if (!knowsDrop) { setKnowsDrop(true); save(KNOWS_DROP, '1') } } }
   const quit = () => { setQuitArmed(false); setPaused(false); setHud(null); if (game.current) bank(game.current); game.current = null }
-  const toLobby = () => { setHud(null); setRecap(null); game.current = null }
+  const toLobby = () => { setShop(false); setHud(null); setRecap(null); game.current = null }
   // One step per press: shop, pause, and only then the menu (the money is already in the fund).
-  useBackStep(hud !== null, () => { if (shop) setShop(false); else if (result) toLobby(); else if (paused) quit(); else setPaused(true) })
-  const pick = (id: UpgradeId) => { const g = game.current; if (!g) return; choose(g, id); setHud(hudOf(g)) }
+  useBackStep(hud !== null || shop, () => { if (shop) setShop(false); else if (result) toLobby(); else if (paused) { if (quitArmed) quit(); else setQuitArmed(true) } else setPaused(true) })
+  const pick = (id: UpgradeId) => { const g = game.current; if (!g) return; choose(g, id); levelAt.current = performance.now(); setHud(hudOf(g)) }
 
+  const letGo = (e: React.PointerEvent) => { if (touch.current?.id === e.pointerId) release() }
   // Floating joystick: touch anywhere on the street, drag to move, let go to stop.
   const stickHandlers = {
     onPointerDown: (e: React.PointerEvent) => {
+      skip.current = true
       if (!running || paused || touch.current || hud?.phase !== 'playing') return
       e.preventDefault()
       try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) } catch { /* Synthetic or finished pointer. */ }
@@ -226,19 +309,31 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     },
     onPointerMove: (e: React.PointerEvent) => {
       const t = touch.current; if (!t || t.id !== e.pointerId) return
-      const dx = e.clientX - t.x, dy = e.clientY - t.y
+      const len = Math.hypot(e.clientX - t.x, e.clientY - t.y)
+      // The stick follows a thumb that strays, so turning back answers at once.
+      if (len > STICK_REACH) { const k = 1 - STICK_REACH / len; t.x += (e.clientX - t.x) * k; t.y += (e.clientY - t.y) * k }
+      const dx = e.clientX - t.x, dy = e.clientY - t.y, box = stage.current!.getBoundingClientRect()
       touchVec.current = joystickVector(dx, dy)
-      const len = Math.hypot(dx, dy), k = len > STICK_REACH ? STICK_REACH / len : 1
-      setStick(s => s && { ...s, dx: dx * k, dy: dy * k })
+      if (!moved && len > 10) setMoved(true)
+      setStick({ x: t.x - box.left, y: t.y - box.top, dx, dy })
     },
-    onPointerUp: release, onPointerCancel: release, onLostPointerCapture: release,
+    // Only the thumb on the stick lets go of it: the other one is free for the DROP.
+    onPointerUp: letGo, onPointerCancel: letGo, onLostPointerCapture: letGo,
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   }
 
   const result = hud && (hud.phase === 'won' || hud.phase === 'lost') ? hud : null
   const next = result?.phase === 'won' ? CITIES.find(c => c.number === city.number + 1) : undefined
 
-  return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-look={flat ? 'retro' : 'diorama'} data-city={cityId} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
+  const goal = nextUpgrade(fund), team = game.current
+  const goalLine = !goal ? 'Lo tienes todo comprado.' : goal.missing ? `Te faltan ${goal.missing} € para «${PERKS[goal.id].name}».` : `Ya puedes comprar «${PERKS[goal.id].name}».`
+  const controls = <>
+    <button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>
+    {canBuzz && <button type="button" className="outline-btn" aria-pressed={buzzes} onClick={() => setBuzzes(!buzzes)}>{buzzes ? 'VIBRACIÓN: ENCENDIDA' : 'VIBRACIÓN: APAGADA'}</button>}
+    <button type="button" className="outline-btn" onClick={() => setLeft(!left)}>{left ? 'BOTÓN DROP: IZQUIERDA' : 'BOTÓN DROP: DERECHA'}</button>
+  </>
+
+  return <section className="mike-game" aria-label={`MIKE&MONEY, ${city.name}`} data-phase={hud?.phase ?? 'menu'} data-look={flat ? 'retro' : 'diorama'} data-city={cityId} data-drop-side={left ? 'izquierda' : undefined} data-time={hud ? Math.floor(hud.time) : 0} data-level={hud?.level ?? 1}>
     <header className="mike-top">
       <button type="button" onClick={() => running ? setPaused(true) : onBack()} aria-label="Pausar y ver opciones"><i aria-hidden="true">←</i><b> MENÚ</b></button>
       <div><strong>MIKE<em>&amp;</em>MONEY</strong><span>{city.number} · {city.name}</span></div>
@@ -246,7 +341,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     </header>
     {hud && <div className="mike-hud">
       <div className="mike-hud-row">
-        <div className="mike-face" aria-hidden="true"><img src={`/arcade/mike-money/face-${flat ? 'v1' : 'v2'}.webp`} alt="" decoding="async"/><b>{hud.level}</b></div>
+        <div className="mike-face" aria-hidden="true"><img src={`/arcade/mike-money/face-${flat ? 'v1' : 'v3'}.webp`} alt="" decoding="async"/><b>{hud.level}</b></div>
         <div className="mike-hud-bars">
           <div className={`mike-bar is-hp${hud.hp / hud.maxHp < 0.3 ? ' is-low' : ''}`} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}><i style={{ width: `${(hud.hp / hud.maxHp) * 100}%` }}/></div>
           <div className="mike-bar is-xp" aria-hidden="true"><i style={{ width: `${(hud.xp / hud.xpNext) * 100}%` }}/></div>
@@ -263,10 +358,12 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     <div className="mike-stage" ref={stage} {...stickHandlers}>
       {/* A canvas keeps its first kind of context for life, so each look gets its own. */}
       <canvas key={flat ? 'retro' : 'diorama'} ref={canvasRef} className="mike-canvas" aria-hidden="true"/>
-      {loading && running && <p className="mike-hint" role="status">Montando la ciudad…</p>}
+      {loading && running && <div className="mike-hint" role="status">{slow ? 'La ciudad en 3D tarda en llegar.' : 'Montando la ciudad…'}{slow && <span className="mike-wait"><button type="button" onClick={() => setNo3d(true)}>JUGAR SIN 3D</button><button type="button" onClick={quit}>VOLVER</button></span>}</div>}
+      {running && no3d && look === 'diorama' && moved && hud && hud.time < 8 && <p className="mike-hint" role="status">Esta partida va sin 3D: la ciudad no ha cargado.</p>}
       {stick && <div className="mike-stick" style={{ left: stick.x, top: stick.y }} aria-hidden="true"><i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }}/></div>}
-      {running && !loading && !stick && hud?.phase === 'playing' && hud.time < 6 && <p className="mike-hint">Toca y arrastra para moverte. Mike dispara solo.</p>}
-      {running && <button type="button" className="mike-drop" disabled={(hud?.drop ?? 0) < 100 || paused} onPointerDown={e => e.stopPropagation()} onClick={drop} style={{ ['--fill' as string]: (hud?.drop ?? 0) / 100 }} aria-label={`DROP, ${hud?.drop ?? 0} por ciento`}>DROP<small>{(hud?.drop ?? 0) >= 100 ? 'LO COMPRO TODO' : `${hud?.drop ?? 0}%`}</small></button>}
+      {running && !loading && !stick && !moved && hud?.phase === 'playing' && (knowsDrop || hud.drop < 100) && <p className="mike-hint">Toca y arrastra para moverte. Mike dispara solo.</p>}
+      {running && <button type="button" className="mike-drop" disabled={(hud?.drop ?? 0) < 100 || paused} onPointerDown={e => { e.stopPropagation(); drop() }} onClick={e => { if (e.detail === 0) drop() }} style={{ ['--fill' as string]: (hud?.drop ?? 0) / 100 }} aria-label={`DROP, ${hud?.drop ?? 0} por ciento`}><b>DROP</b></button>}
+      {running && !knowsDrop && !paused && hud?.phase === 'playing' && hud.drop >= 100 && <p className="mike-tip" role="status"><b>¡Púlsalo!</b> Barre la pantalla.</p>}
     </div>
     <p className="mike-sr" role="status" aria-live="polite">{hud?.boss ? `Jefe: ${hud.boss.name}` : ''}</p>
 
@@ -282,20 +379,27 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       <div className="mike-card">
         <span className="mike-kicker">NIVEL {hud.level} · ELIGE UNA MEJORA</span>
         <div className="mike-choices">
-          {hud.choices.map(id => { const g = game.current, lv = g ? levelOf(g, id) : 0, fused = g ? fusionReady(g, id) : false, info = fused ? FUSIONS[id as keyof typeof WEAPONS] : upgradeInfo(id), tier = tierOf(lv, fused), hint = fused ? null : fusionHint(g, id); return <button key={id} type="button" className="mike-choice" data-tier={tier} onClick={() => { if (performance.now() - levelAt.current > 350) pick(id) }}>
-            <UpgradeIcon id={id}/><small>{fused ? 'FUSIÓN' : lv ? `NIVEL ${lv + 1}` : 'NUEVO'} · {id in WEAPONS ? 'ARMA' : 'EXTRA'} · <i>{TIERS[tier]}</i></small><strong>{info.name}</strong><span>{info.text}</span>{hint && <span className="mike-fusion">{hint}</span>}
+          {hud.choices.map(id => { const g = game.current, lv = g ? levelOf(g, id) : 0, fused = g ? fusionReady(g, id) : false, info = fused ? FUSIONS[id as keyof typeof WEAPONS] : upgradeInfo(id), hint = fused ? null : fusionHint(g, id), gains = g ? gainsOf(g, id) : []; return <button key={id} type="button" className="mike-choice" data-tier={fused ? 'especial' : lv ? 'sube' : 'nueva'} onClick={() => { if (performance.now() - levelAt.current > 350) pick(id) }}>
+            <UpgradeIcon id={id}/><small>{fused ? 'FUSIÓN' : lv ? `NIVEL ${lv} → ${lv + 1}` : id in WEAPONS ? 'ARMA NUEVA' : 'EXTRA NUEVO'}</small><strong>{info.name}</strong>
+            {(fused || (!lv && id in WEAPONS)) && <span>{info.text}</span>}
+            {gains.length > 0 && <span className="mike-gains">{gains.map(x => <b key={x.label}>{x.label} {x.from !== undefined && <><s>{x.from}</s> → </>}<em>{x.to}</em></b>)}</span>}{hint && <span className="mike-fusion">{hint}</span>}
           </button> })}
         </div>
+        {team && <Team g={team}/>}
       </div>
     </div>}
 
-    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v4.webp" accent="#ffd23f"
+    {hud === null && shop && <div className="mike-overlay is-solid" role="dialog" aria-label="El fondo de Mike"><div className="mike-card">
+      <MikeFund fund={fund} onBuy={spend}/>
+      <button type="button" className="mike-play" autoFocus onClick={() => setShop(false)}>VOLVER</button>
+    </div></div>}
+    {!running && !paused && !result && !shop && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v6.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, locked: isOpen(progress, c.id) ? undefined : `Limpia ${CITIES[CITIES.indexOf(c) - 1]?.name} y se abre`, image: `/arcade/modos/mike-${c.id}.webp`, note: `Jefe: ${BOSS_INFO[c.boss].name}`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
       summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
-      event={<p className="mike-fund-chip">💰 Fondo de Mike: {fund.money} €{PERK_IDS.some(id => canBuy(fund, id)) ? ' · puedes mejorar' : ''}</p>}
-      settings={<><MikeFund fund={fund} onBuy={spend}/><button type="button" className="outline-btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button><button type="button" className="outline-btn" aria-pressed={look === 'retro'} onClick={() => setLook(look === 'retro' ? 'diorama' : 'retro')}>{look === 'retro' ? 'ASPECTO: ARCADE RETRO' : 'ASPECTO: DIORAMA 3D'}</button></>}
+      event={<button type="button" className="mike-fund-chip" data-ready={goal && !goal.missing ? '' : undefined} onClick={() => setShop(true)}><b>FONDO DE MIKE</b><em>{fund.money.toLocaleString('es-ES')} €</em><span>{goal && !goal.missing ? 'MEJORAR' : 'VER'}</span></button>}
+      settings={<>{controls}<button type="button" className="outline-btn" aria-pressed={look === 'retro'} onClick={() => setLook(look === 'retro' ? 'diorama' : 'retro')}>{look === 'retro' ? 'ASPECTO: ARCADE RETRO' : 'ASPECTO: DIORAMA 3D'}</button></>}
       help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><p>Un arma al nivel 5, con el extra que le va, se convierte en su versión especial. Y el dinero de cada partida paga mejoras permanentes en el Fondo de Mike.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
       action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}
     {(paused || result) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">
@@ -303,29 +407,38 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
         <span className="mike-kicker">{city.name} · {clock(hud?.time ?? 0)}{hud ? ` · NIVEL ${hud.level}` : ''}</span>
         {paused && running ? <>
           <h1>EN PAUSA.</h1>
-          <p>Los zombis esperan. Mike también.</p>
-          <button type="button" className="mike-play" onClick={() => setPaused(false)}>SEGUIR</button>
-          <button type="button" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? 'SONIDO: APAGADO' : 'SONIDO: ENCENDIDO'}</button>
+          <p role="status">{away ? 'El móvil ha parado la imagen. Un momento, que vuelve.' : 'Los zombis esperan. Mike también.'}</p>
+          <button type="button" className="mike-play" disabled={away} onClick={() => setPaused(false)}>SEGUIR</button>
+          {team && <Team g={team}/>}
+          <div className="mike-controls">{controls}</div>
           <button type="button" className={quitArmed ? 'is-danger' : undefined} onClick={() => { if (!quitArmed) { setQuitArmed(true); return } quit() }}>{quitArmed ? '¿SEGURO? TOCA OTRA VEZ PARA SALIR' : 'SALIR AL MENÚ'}</button>
+          <small className="mike-look">{lookLine(canvasRef.current, flat)}</small>
         </> : result && shop ? <>
           <MikeFund fund={fund} onBuy={spend}/>
-          <button type="button" className="mike-play" onClick={() => setShop(false)}>VOLVER</button>
+          <button type="button" className="mike-play" onClick={() => start(next ? next.id : cityId)}>{next ? `IR A ${next.name}` : 'OTRA VEZ'}</button>
+          <button type="button" onClick={() => setShop(false)}>VOLVER</button>
         </> : result && <>
           <h1>{result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.'}</h1>
           {recap && <p className="mike-line">{recap.line}</p>}
-          {result.phase === 'lost' && result.time < city.duration && <p className="mike-close">Te faltaban {clock(city.duration - result.time)} para el jefe.</p>}
+          {result.phase === 'lost' && (result.boss ? <p className="mike-close">{result.boss.name} aguantaba con un {Math.max(1, Math.round(result.boss.hp * 100))} % de vida.</p> : result.time < city.duration && <p className="mike-close">Te faltaban {clock(city.duration - result.time)} para el jefe.</p>)}
           {recap?.record && <span className="mike-record">{recap.record === 'new' ? '¡NUEVO RÉCORD!' : 'PRIMER RÉCORD'}{recap.record === 'new' && recap.prev !== undefined ? ` · antes ${clock(recap.prev)}` : ''}</span>}
           <div className="mike-recap-stats">
             <div><strong>{clock(result.time)}</strong><small>{result.phase === 'won' ? 'TIEMPO' : 'AGUANTANDO'}</small></div>
             <div><strong>{result.level}</strong><small>NIVEL</small></div>
             <div><strong>{result.kills}</strong><small>ZOMBIS</small></div>
-            <div><strong>{result.money} €</strong><small>AL FONDO</small></div>
+            <div><strong>{result.money} €</strong><small>GANADO</small></div>
           </div>
-          {recap && recap.weapons.length > 0 && <div className="mike-used" aria-label="Armas usadas">{recap.weapons.map(id => <span key={id} title={upgradeInfo(id).name}><UpgradeIcon id={id}/></span>)}</div>}
-          <button type="button" className="mike-play" onClick={() => start(next ? next.id : cityId)}>{next ? `IR A ${next.name}` : 'OTRA VEZ'}</button>
-          <button type="button" className={PERK_IDS.some(id => canBuy(fund, id)) ? 'mike-can-buy' : undefined} onClick={() => setShop(true)}>FONDO DE MIKE · {fund.money} €{PERK_IDS.some(id => canBuy(fund, id)) ? ' · MEJORAR' : ''}</button>
+          <button type="button" className="mike-goal" data-ready={goal && !goal.missing ? '' : undefined} aria-label={`Fondo de Mike: ${fund.money} euros. ${goalLine}`} onClick={() => setShop(true)}>
+            <strong>FONDO DE MIKE</strong><em><Counted from={Math.max(0, fund.money - result.money)} to={fund.money}/></em>
+            {goal && <i aria-hidden="true"><u style={{ width: `${Math.min(100, fund.money / goal.cost * 100)}%` }}/></i>}
+            <span>{goalLine}</span>
+          </button>
+          {next && goal && !goal.missing ? <><button type="button" className="mike-play" onClick={() => setShop(true)}>MEJORAR Y SEGUIR</button><button type="button" onClick={() => start(next.id)}>IR A {next.name}</button></>
+            : <button type="button" className="mike-play" onClick={() => start(next ? next.id : cityId)}>{next ? `IR A ${next.name}` : 'OTRA VEZ'}</button>}
+          {team && <Team g={team} title="CON LO QUE HAS JUGADO" bare/>}
           {next && <button type="button" onClick={() => start(cityId)}>REPETIR {city.name}</button>}
           <button type="button" onClick={toLobby}>SALIR AL MENÚ</button>
+          {!flat && <small className="mike-look">{lookLine(canvasRef.current, flat)}</small>}
         </>}
       </div>
     </div>}

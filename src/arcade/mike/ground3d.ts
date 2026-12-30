@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { inPark, MAP, PARKS, ROADS, ROAD_HALF, WALK, type City } from './cities.ts'
+import { inPark, MAP, PARKS, ROADS, ROAD_HALF, WALK, type City, type Obstacle } from './cities.ts'
 import { seeded } from './engine.ts'
 
 /** How far the asphalt sits below the pavement, in game units. */
@@ -15,13 +15,54 @@ const TILES = ['adoquin', 'acera', 'asfalto', 'losa', 'ladrillo', 'cesped', 'alb
 type Tile = typeof TILES[number]
 /** Tint each paving is pulled towards, how much of its own contrast it keeps, and the size of one repeat. */
 const LOOK: Record<'madrid' | 'pekin', Partial<Record<Tile, [string, number, number]>>> = {
-  madrid: { adoquin: ['#cfb696', .36, 104], acera: ['#e4d3b8', .4, 104], asfalto: ['#5d5866', .5, 190], ladrillo: ['#c98a63', .5, 110], cesped: ['#6fae55', .55, 170], albero: ['#e8c78c', .5, 150] },
-  pekin: { losa: ['#a39aa8', .42, 110], ladrillo: ['#b4604c', .4, 96], acera: ['#c3b6b4', .5, 120], asfalto: ['#4c495a', .5, 190], cesped: ['#5c9a5a', .55, 170], albero: ['#d9b98c', .5, 150] },
+  madrid: { adoquin: ['#b69a88', .3, 104], acera: ['#dcb896', .34, 104], asfalto: ['#443f58', .5, 190], ladrillo: ['#b8694f', .5, 110], cesped: ['#5c9a4a', .55, 170], albero: ['#e0b070', .5, 150] },
+  pekin: { losa: ['#6c6f96', .4, 110], ladrillo: ['#a04a4a', .4, 96], acera: ['#9a93ac', .5, 120], asfalto: ['#34365a', .5, 190], cesped: ['#4a7a6a', .55, 170], albero: ['#a08a90', .5, 150] },
+}
+/** The floor of the main square: a compass of coloured stone for Kilometre Zero, a red and gold medallion for Beijing. */
+function drawPlaza(g: CanvasRenderingContext2D, madrid: boolean) {
+  const [base, mid, dark, line, hot] = madrid ? ['#e2b48c', '#a8503f', '#5e2f45', '#f7dcae', '#f2a03c'] : ['#8c2c38', '#b83a35', '#4a1630', '#e8b04a', '#ffd23f'], disc = (r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(512, 512, r, 0, 7); g.fill() }, ring = (r: number, w: number, c: string) => { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(512, 512, r, 0, 7); g.stroke() }
+  g.clearRect(0, 0, 1024, 1024); g.textAlign = 'center'; g.textBaseline = 'middle'; disc(506, dark); disc(488, base)
+  for (let i = 0; i < 48; i++) { g.fillStyle = i % 2 ? mid : line; g.beginPath(); g.arc(512, 512, 484, i * Math.PI / 24, (i + 1) * Math.PI / 24); g.arc(512, 512, 436, (i + 1) * Math.PI / 24, i * Math.PI / 24, true); g.fill() }
+  disc(432, dark); disc(422, base)
+  for (const [n, out, inn, a, b] of [[16, 416, 210, mid, dark], [8, 400, 170, line, hot]] as const) for (let i = 0; i < n; i++) { g.save(); g.translate(512, 512); g.rotate((i + (n === 16 ? .5 : 0)) / n * Math.PI * 2); for (const s of [-1, 1]) { g.fillStyle = s < 0 ? a : b; g.beginPath(); g.moveTo(0, -out); g.lineTo(s * inn * Math.sin(Math.PI / n), -inn * Math.cos(Math.PI / n)); g.lineTo(0, 0); g.fill() } g.restore() }
+  disc(196, dark); ring(182, 8, line)
+  if (madrid) { disc(172, '#f3d6a8'); g.fillStyle = '#5e2f45'; g.font = "400 116px 'MM Display',Impact,sans-serif"; g.fillText('KM 0', 512, 520) }
+  else { disc(172, '#c23330'); g.fillStyle = '#ffd23f'; g.font = '900 220px sans-serif'; g.fillText('福', 512, 522) }
+  // Worn joints, so it looks laid by hand.
+  g.globalAlpha = .13; for (let r = 60; r < 500; r += 26) ring(r, 2, '#1a0a1a'); g.globalAlpha = 1
+}
+/** Verbena bulbs or red lanterns strung across the avenues, from lamp to lamp. */
+function strings(city: City, obstacles: Obstacle[], group: THREE.Group, keep: <T extends { dispose: () => void }>(o: T) => T) {
+  const madrid = city.id === 'madrid', off = ROAD_HALF + WALK - 10, posts = new Set(obstacles.filter(o => o.look === (madrid ? 'farola' : 'farolillo')).map(o => `${Math.round((o as { x: number }).x)},${Math.round((o as { y: number }).y)}`)), at: [number, number, number, number][] = [], wire: number[] = []
+  const span = (x0: number, y0: number, x1: number, y1: number, n: number) => {
+    const top = madrid ? 158 : 150, sag = 34, p = (k: number) => [x0 + (x1 - x0) * k, top - sag * 4 * k * (1 - k), y0 + (y1 - y0) * k] as const
+    for (let i = 0; i < 12; i++) wire.push(...p(i / 12), ...p((i + 1) / 12)); for (let i = 1; i < n; i++) { const [x, h, y] = p(i / n); at.push([x, h - (madrid ? 5 : 10), y, i]) }
+  }
+  const n = madrid ? 10 : 6, has = (x: number, y: number) => posts.has(`${Math.round(x)},${Math.round(y)}`)
+  for (const r of ROADS) for (let t = 120, i = 0; t < MAP; t += 240, i++) {
+    if (has(t, r - off) && has(t, r + off)) span(t, r - off, t, r + off, n); if (has(r - off, t) && has(r + off, t)) span(r - off, t, r + off, t, n)
+    if (i % 2) for (const s of [-1, 1]) { if (has(t, r + s * off) && has(t + 240, r + s * off)) span(t, r + s * off, t + 240, r + s * off, n + 2); if (has(r + s * off, t) && has(r + s * off, t + 240)) span(r + s * off, t, r + s * off, t + 240, n + 2) }
+  }
+  if (!at.length) return
+  const line = keep(new THREE.BufferGeometry()); line.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); group.add(new THREE.LineSegments(line, keep(new THREE.LineBasicMaterial({ color: '#1c1028' }))))
+  const bulbs = keep(new THREE.InstancedMesh(keep(new THREE.SphereGeometry(1, 10, 7)), keep(new THREE.MeshBasicMaterial()), at.length)), m = new THREE.Matrix4(), tones = (madrid ? ['#ffc23a', '#ff4d6a', '#4ab8ff', '#ff8a2a', '#c58aff'] : ['#ff3a22', '#ff5a2a']).map(c => new THREE.Color(c).multiplyScalar(madrid ? 1.5 : 1.35))
+  at.forEach(([x, h, y, i], k) => { bulbs.setMatrixAt(k, m.makeScale(madrid ? 3.6 : 7.5, madrid ? 4.4 : 8.5, madrid ? 3.6 : 7.5).setPosition(x, h, y)); bulbs.setColorAt(k, tones[i % tones.length]) }); group.add(bulbs)
 }
 export type Ground = { group: THREE.Group; ready: Promise<void>; dispose: () => void }
 
+/** How much snow each paving keeps in Beijing: little where people and wheels pass. */
+const SNOW: Partial<Record<Tile, number>> = { losa: .56, ladrillo: .3, acera: .4, asfalto: .16, cesped: .95, albero: .45 }
+/** Large stone patterns drawn over the small paving, so the squares read as designed places and not as wallpaper. */
+const PAVING = {
+  madrid: `vec2 cell = floor(vGround / 168.), q = abs(fract(vGround / 168.) - .5) * 168.; float line = max(q.x, q.y), odd = mod(cell.x + cell.y, 2.);
+    diffuseColor.rgb *= mix(vec3(1.06, .98, .94), vec3(.8, .72, .8), odd * step(line, 72.));
+    float star = max(max(q.x, q.y), (q.x + q.y) * .71); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(1.5, 1.36, 1.2), vec3(.62, .5, .56), 1. - odd), smoothstep(34., 33., star) - smoothstep(24., 23., star) * .8);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6, .47, .4) * (.8 + .4 * wide), smoothstep(72., 73., line) * .8); diffuseColor.rgb *= 1. - .35 * (smoothstep(70.5, 71.5, line) - smoothstep(72.5, 73.5, line));`,
+  pekin: `vec2 cell = floor(vGround / 220.), q = abs(fract(vGround / 220.) - .5) * 220.; float line = max(q.x, q.y);
+    diffuseColor.rgb *= .86 + .3 * hash2(cell); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .1, .17), smoothstep(101., 102., line) * .75);`,
+}
 /** The streets of a city as real geometry: raised blocks, sunk avenues with kerbs, parks and the central plaza. */
-export function buildGround(city: City, anisotropy: number): Ground {
+export function buildGround(city: City, obstacles: Obstacle[], anisotropy: number): Ground {
   const madrid = city.id === 'madrid', group = new THREE.Group(), trash: { dispose: () => void }[] = [], C = MAP / 2, OUT = 900
   const keep = <T extends { dispose: () => void }>(o: T) => { trash.push(o); return o }
   const maps = {} as Record<Tile, { material: THREE.MeshLambertMaterial; repeat: number }>
@@ -37,9 +78,17 @@ export function buildGround(city: City, anisotropy: number): Ground {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vGround;
         float hash2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
         float soft2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash2(i), hash2(i + vec2(1., 0.)), f.x), mix(hash2(i + vec2(0., 1.)), hash2(i + 1.), f.x), f.y); }`)
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .84 + .3 * (soft2(vGround / 260.) * .65 + soft2(vGround / 70.) * .35);')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float wide = soft2(vGround / 260.) * .65 + soft2(vGround / 70.) * .35; diffuseColor.rgb *= .8 + .36 * wide;
+          ${name === 'adoquin' ? PAVING.madrid : name === 'losa' ? PAVING.pekin : ''}
+          float wet = ${madrid ? (name === 'cesped' || name === 'albero' ? '0.' : name === 'asfalto' ? '.45' : '.5') : name === 'asfalto' ? '.7' : '.25'} * smoothstep(.5, .72, soft2(vGround / 150. + 7.) * .7 + soft2(vGround / 34.) * .3);
+          diffuseColor.rgb *= 1. - wet * .45;
+          float snow = ${madrid ? '0.' : (SNOW[name] ?? 0).toFixed(2)}, pile = soft2(vGround / 120. + 3.) * .6 + soft2(vGround / 38.) * .28 + soft2(vGround / 11.) * .12;
+          snow = smoothstep(1. - snow, 1.06 - snow, pile + .1); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .56, .78) * (.86 + .2 * pile), snow * .9);`)
+        // The wet stone gives the sky back.
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(${madrid ? '.5, .17, .16' : '.1, .13, .34'}) * wet;`)
     }
-    material.customProgramCacheKey = () => 'mm-ground'
+    material.customProgramCacheKey = () => `mm-ground-${city.id}-${name}`
     maps[name] = { material, repeat: look[2] }; canvases[name] = { c, t }
   }
   const plain = (color: string) => keep(new THREE.MeshLambertMaterial({ color })), paintMat = (color: string, opacity: number) => keep(new THREE.MeshLambertMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }))
@@ -87,13 +136,13 @@ export function buildGround(city: City, anisotropy: number): Ground {
     for (const x of [x0, x1]) for (const [a, b] of [[y0, my - 46], [my + 46, y1]]) block(hedge, x, (a + b) / 2, 14, b - a, 13)
   }
 
-  // The central plaza, with a stone rim and its emblem.
+  // The central plaza: one large inlaid floor.
   round(walk, C, C, 236, .5, 0)
-  for (const [r, w, color] of [[236, 8, madrid ? '#efe6d6' : '#d23a2c'], [200, 3, madrid ? '#a97a55' : '#ffd23f'], [120, 3, madrid ? '#a97a55' : '#ffd23f']] as const) { const o = new THREE.Mesh(keep(new THREE.RingGeometry(r - w / 2, r + w / 2, 72).rotateX(-Math.PI / 2)), plain(color)); o.position.set(C, .9, C); o.receiveShadow = true; group.add(o) }
-  decal(label(256, 256, g => {
-    if (madrid) { g.fillStyle = '#f3e8d2'; g.beginPath(); g.roundRect(18, 70, 220, 116, 22); g.fill(); g.lineWidth = 8; g.strokeStyle = '#8a5a3a'; g.stroke(); g.fillStyle = '#5a3a28'; g.font = "400 70px 'MM Display',Impact,sans-serif"; g.fillText('KM 0', 128, 132) }
-    else { g.fillStyle = '#d2392c'; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.fill(); g.lineWidth = 9; g.strokeStyle = '#ffd23f'; g.stroke(); g.fillStyle = '#ffd23f'; g.font = '900 130px sans-serif'; g.fillText('福', 128, 134) }
-  }), C, C + 54, 92, 92, 1.2)
+  const rose = document.createElement('canvas'); rose.width = rose.height = 1024
+  const roseMap = keep(new THREE.CanvasTexture(rose)); roseMap.colorSpace = THREE.SRGBColorSpace; roseMap.anisotropy = anisotropy
+  const inlay = () => { drawPlaza(rose.getContext('2d')!, madrid); roseMap.needsUpdate = true }; inlay(); void document.fonts?.load("40px 'MM Display'").then(inlay).catch(() => undefined)
+  decal(roseMap, C, C, 500, 500, 1)
+  strings(city, obstacles, group, keep)
 
   // Small things on the floor: manholes, puddles, fallen leaves and paper lotus marks.
   const rnd = seeded(madrid ? 1983 : 2008), kinds: Record<string, [THREE.Texture, [number, number, number, number, number][]]> = {

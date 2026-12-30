@@ -1517,6 +1517,92 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pruebas:** build, `npm test` 555/555 (ya con el último `main`), Playwright de MIKE&MONEY y `/test` 15/15, pruebas sin conexión 16/16 (el service worker acepta ahora el archivo `.bin` de los modelos), capturas de las dos ciudades y sus jefes. Código por fotograma: 2–2,5 ms en este servidor. **Los fps no se han podido medir** (aquí no hay tarjeta gráfica) y no se ha probado en un móvil físico.
 - **Revertir:** deshacer el commit de MM50, o elegir ARCADE RETRO en Ajustes.
 
+### MM51 · MIKE&MONEY · fallos, claridad y gran DROP (28/12/2026)
+- **Petición:** presentar el juego a expertos simulados por separado; de su informe, el propietario eligió «Fallos, claridad y gran DROP».
+- **Antes:** el DROP no salía con un pulgar en el mando; el jefe podía quedarse atascado lejos y la partida no acababa; había golpes sin aviso rojo; la música de victoria y derrota se cortaba; Mike apenas hablaba; el dinero viejo del suelo desaparecía; cerrar la app a mitad perdía lo ganado; Mike se perdía detrás de casas, taxi y dragón.
+- **Cambio:**
+  - Fallos: el DROP responde al tocarlo aunque el otro pulgar mueva a Mike; un jefe a pie que pasa más de 3 s lejos vuelve por el borde de la pantalla; los billetes sobrantes se juntan sin perder valor; el dinero de una partida interrumpida se cobra al volver; las músicas finales suenan enteras.
+  - Claridad: silueta violeta de Mike cuando algo lo tapa; todo lo que hace daño va en rojo y el carril del Tapón mide lo que golpea; los billetes solo brillan cerca de Mike; el bocadillo lo sigue.
+  - Gran DROP: una oleada dorada sale de Mike en medio segundo, con ocho escoltas, un gesto propio, silencio, subida y vuelta de la música con más fuerza. Mike no recibe daño mientras pasa. Al llenarse la barra suena un aviso.
+  - `diorama-v2.bin` (969 KB) sustituye a `diorama-v1.bin`.
+- **No hecho:** el resto del informe (equilibrio de Pekín, precios del Fondo, avisos de ráfaga de los jefes, música por ciudad, contenido nuevo).
+- **Riesgos:** más objetos en pantalla durante el DROP. El dinero que deja una partida larga es menor, porque ya no se alarga con el jefe atascado.
+- **Pruebas:** build, `npm test` 922/922 y Playwright de Mike en ordenador, tableta y móvil simulados, con una prueba nueva del DROP con dos dedos. Simulación con robots (14 partidas por caso): en Madrid ya no queda ninguna sin acabar; Pekín sin mejoras sigue igual de dura que antes (0/14 ganadas). Sonido medido, no escuchado: la vuelta del DROP sube unos 9 dB en la banda de un móvil. Sin prueba en móvil físico ni medida de fluidez.
+- **Revertir:** deshacer el commit de MM51. No hay migraciones; la clave local `danz-mike-money-pendiente-v1` se puede quedar.
+
+### MM52 · MIKE&MONEY · equilibrio (28/12/2026)
+- **Petición:** «Sigamos», leído como seguir con el punto 4 del informe de expertos simulados (equilibrio).
+- **Antes:** los jefes soltaban sus ráfagas sin avisar y el del taichí daba su salto de golpe; Pekín era un muro sin mejoras; las cartas salían todas con la misma probabilidad; el Fondo se completaba en pocas partidas.
+- **Cambio:**
+  - Avisos: 0,6 s antes de cada ráfaga se cierra un anillo rojo sobre el jefe y suena un aviso; el abanico del guía va hacia donde estaba Mike al avisar. El taichí se para 0,45 s y marca su carril antes de saltar.
+  - Pekín: menos vida, velocidad, daño y cantidad de zombis. Sigue siendo más dura que Madrid. Los zombis de Madrid tienen algo más de vida para compensar las cartas.
+  - Cartas: el arma que ya llevas pesa el doble y la mejora que la fusiona, 1,7. La carta dice qué fusión desbloquea.
+  - Fondo: los primeros niveles cuestan casi lo mismo y los últimos bastante más. Lo ya comprado se conserva.
+- **Riesgos:** completar el Fondo cuesta unas tres veces más dinero. El equilibrio está medido con robots, no con personas.
+- **Pruebas:** `npm test` 925/925, build y Playwright de Mike en móvil simulado; tres pruebas nuevas (aviso antes de cada ráfaga, taichí y cartas). Robots, 24 partidas por caso: el medio sin mejoras pasa en Pekín de 0/24 a 3/24, y en Madrid gana 18/24. Con una versión de Pekín casi igual y el Fondo completo, 22/24. Completar el Fondo lleva 11-12 partidas de robot. Capturas de los avisos en 3D; en ARCADE RETRO están programados y sin mirar. Sin prueba en móvil físico.
+- **Revertir:** deshacer el commit de MM52. No hay migraciones.
+
+### MM53 · MIKE&MONEY · mejora gráfica (28/12/2026)
+- **Petición:** «Yo gráficamente lo veo idéntico […] como no has mejorado nada».
+- **Antes:** luz plana, un solo adoquín repetido por toda la calle, casas con ventanas oscuras iguales, árboles de una pieza y zombis apagados.
+- **Cambio:**
+  - Madrid pasa a un atardecer de verbena y Pekín a una noche nevada con farolillos. Cada ciudad tiene su tratamiento de color, y las luces brillan (`post3d.ts`).
+  - Suelo con dibujo grande de piedra, zonas mojadas, nieve y un rosetón nuevo en la plaza central.
+  - Casas rehechas: ventanas encendidas, balcones, rótulos, tejados y colores distintos. Árboles por capas, bombillas y farolillos colgados sobre las avenidas.
+  - Zombis más claros, con ojos que brillan y contorno del color de cada pieza.
+  - Los carteles de Madrid y Pekín del menú nuevo (PR 198) enseñan el aspecto nuevo.
+- **Riesgos:** más trabajo para la gráfica del móvil. El juego baja solo de calidad si no llega; en el nivel más bajo no hay brillos ni tratamiento de color.
+- **Pruebas:** `npm test` 937/937, build y Playwright de Mike en ordenador, tableta y móvil simulados (13 pasan, 2 no aplican). Capturas de las dos ciudades, jefes, avisos rojos, DROP y nivel bajo. Fluidez en móvil real sin medir.
+- **Revertir:** deshacer el commit de MM53. No hay migraciones.
+
+### MM54 · MIKE&MONEY · ahora sí se ve (30/12/2026)
+
+- **Petición:** comité de expertos (simulados) sobre gráficos, dinámicas y desarrollo; en la tarjeta se eligió «Gráficos: ahora sí se ve».
+- **Antes:** la calidad gráfica solo bajaba (dos segundos lentos bastaban), por debajo de 20 imágenes por segundo saltaba sola a ARCADE RETRO y la mínima perdía contorno, sombras y nitidez. Mike se perdía entre la gente y el decorado. La portada era anterior a MM53.
+- **Ahora:** `quality.ts` decide entre cuatro niveles con reglas probadas: baja tras dos tramos lentos seguidos, vuelve a subir, reconoce el móvil limitado a 30 y nunca sale del 3D; recuerda el nivel en `danz-mike-money-calidad-v1`. Si el móvil quita la imagen, la partida se pausa y se recupera; solo pasa a RETRO si no vuelve en 6 segundos. En pausa y cartas se deja de dibujar. La pausa dice la calidad y las imágenes por segundo, sin enviar nada.
+- **Aspecto:** Mike un 16 % más grande, más claro y con borde crema propio (su zona de golpe no cambia); su silueta se ve también tras las mochilas; el prestamista deja el morado y el dorado; las casas se hunden y los árboles encogen si van a taparlo; menos brillo en Pekín; portada y carteles nuevos sacados de los modelos del juego.
+- **Riesgos:** aquí no hay tarjeta gráfica, así que la fluidez en un móvil real está sin medir. Un móvil justo puede notar un tirón breve cuando prueba a subir de nivel; cada vez lo intenta menos.
+- **Pendiente:** cartas y golpes, música por ciudad y sucesos en Madrid (siguientes entregas del informe).
+- **Revertir:** deshacer el commit de MM54. La clave local se puede quedar.
+
+### MM55 · Mike rehecho: «De calle» (30/12/2026)
+
+- **Petición:** «El personaje sigue sin convencerme» y, tras ver tres versiones, «De calle, mola más no sé si del todo, pero mola más. Vuelve a presentárselo ahora a los expertos a ver que dicen».
+- **Antes:** Mike era un muñeco genérico con rizos y gafas que no se parecía al Mike real.
+- **Ahora:** cara de Mike de Letra pequeña, tupé ladeado, camiseta ancha con ribete morado, riñonera cruzada a la espalda, cadena con medalla, zapatillas moradas y abanico de billetes con algo de luz. Lanza en tres tiempos (carga, latigazo, recogida) y, corriendo, solo de cintura para arriba. Boca abierta al ganar y en el DROP.
+- **Expertos simulados** (personajes, modelado, animación, estilismo): 6,5 de media la primera versión; 7,5 y 7,8 las intermedias; 8,1 la final (8,1 · 8,4 · 7,9 · 8,1).
+- **Archivos:** `scripts/mike-money-3d/hero.py` (nuevo generador), `diorama-v3.bin` (1,17 MB, sustituye a la v2; límite de la prueba, de 1,1 a 1,2 MB), `lobby-madrid-v6.webp`, `face-v3.webp`, carteles y miniatura.
+- **Queda mejorable:** al correr, visto desde arriba, el pantalón asoma un poco por la camiseta; el abanico se ve pequeño en partida; la coronilla, algo amasada.
+- **Sin comprobar:** fluidez con mucha gente en un móvil real y el lanzamiento en movimiento a ojo de una persona.
+- **Riesgo:** 76 KB más de descarga. Reglas, daño y dificultad no cambian.
+- **Revertir:** revertir el commit de MM55; `export_diorama.py --mike viejo` genera el Mike anterior.
+
+### MM56 · MIKE&MONEY: cartas y golpes (30/12/2026)
+
+- **Petición:** tras el plan «el camino al 10», el propietario eligió por tarjeta «Cartas y golpes» (12:09). Sin publicar.
+- **Antes:** las cartas repetían el mismo texto a cualquier nivel y llevaban «COMÚN / RARA / ÉPICA», que solo era el nivel; el equipo no se veía; todos los zombis caían igual; el DROP salía antes que el gesto de Mike; al perder saltaba el panel; el Fondo estaba dentro de Ajustes; el medidor usaba el fotograma central y no veía los tirones.
+- **Cambio en cartas:** cada una dice qué cambia («Billetes 1 → 2», «Daño 14 → 16») con las mismas tablas del motor (`STATS`, `gainsOf`). Tu equipo sale en cartas, pausa y resultado, y brilla la pareja que se fusiona. 0,6 s sin daño tras elegir.
+- **Cambio en golpes:** pausa breve con la mochila, con el maletín que tumba a cinco o más y con los jefes, una cada 0,4 s como mucho; tres caídas (vuela, sale lanzado desde la explosión, se desploma); quien te toca embiste; fuera el temblor cada 10 bajas; vibración al recibir daño y al caer un jefe, con interruptor.
+- **Cambio en DROP y derrota:** botón con anillo y centro oscuro, a derecha o izquierda, explicado la primera vez; Mike mira a cámara y la ola sale cuando se abre. Al perder cae sentado (gesto nuevo `fall`) 1,25 s antes del panel; el dinero ya está guardado.
+- **Fondo y resultado:** botón propio en la portada, y el resultado dice cuánto falta para la próxima mejora.
+- **Medidor:** media real, lo peor (5 % de fotogramas) y tirones, en la pausa y al acabar; no se envía nada. Si los tirones se repiten baja la calidad, nunca por debajo de «ligera». En pantallas de 120 Hz se dibuja a 60.
+- **Otros:** la vida es violeta y solo se pone roja al final; borde crema en los avisos rojos; no se abren cartas con el jefe final caído; si la ciudad tarda 12 s se puede jugar sin 3D; textos de los menús de 12 px o más.
+- **Riesgos:** pausas, vibración y fluidez no están probadas en un teléfono real, y el sonido nuevo no se ha oído. No cambian los daños ni la vida de los zombis.
+- **Pruebas:** build, 1027 pruebas automáticas y 22 de navegador de MIKE&MONEY (2 no aplican fuera del móvil).
+- **Revertir:** deshacer el commit de MM56; el fichero `diorama-v3.bin` vuelve con él.
+
+### MM57 · MIKE&MONEY: fluido y sin fallos (30/12/2026)
+
+- **Petición:** «Vuelve a presentárselo ahora a los expertos […] Que necesitamos para que se acerque al 10 de 10 lo máximo posible?» (12:33). Siete expertos simulados: media 6,7. Claude empieza por el bloque recomendado, «Fluido y sin fallos»; el propietario no lo ha elegido todavía. Sin publicar.
+- **Antes:** a 90 Hz una imagen de cada tres se repetía y la cámara lenta se movía 21 veces por segundo; el medidor usaba el fotograma central y descartaba los parones de más de 0,4 s; al ganar saltaba el panel sin ver a Mike; atrás dos veces salía de la partida sin preguntar.
+- **Movimiento:** `tween.ts` dibuja todo a medio camino entre dos pasos del motor y lo devuelve a su sitio; las reglas no cambian. Efectos listos antes de empezar.
+- **Medidor y 3D:** media sin el peor 10 %, los parones largos cuentan como tirón, el 3D se reintenta hasta dos veces por visita y, si el dibujo falla cinco veces seguidas, la partida sigue en RETRO.
+- **Finales:** Mike baila 3,4 s al ganar (un toque lo salta) con el récord y el dinero ya guardados; la cámara se acerca al ganar y al perder; los jefes a pie se tambalean y se desploman; al perder contra un jefe se dice con cuánta vida aguantaba.
+- **Fallos:** el sonido y la vibración del DROP salen con la ola, que va al reloj del juego; las bicis de Pekín se marchan en vez de salir volando; el aro del culpable se limpia; las piernas paran en las pausas; el temblor se apaga poco a poco; el DROP sin cargar deja pasar el dedo; atrás en la pausa pide confirmación.
+- **Riesgos:** un móvil que pierda muchos fotogramas bajará ahora de calidad, cuando antes se quedaba en la completa. Las bicis pueden durar más de 10 s, hasta salir de pantalla. Sin probar en un teléfono real y sin oír el sonido.
+- **Pruebas:** build, pruebas automáticas y navegador de MIKE&MONEY (25 pasan, 2 no aplican fuera del móvil).
+- **Revertir:** deshacer el commit de MM57.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.
@@ -2243,3 +2329,36 @@ Estado: en rama `futbolin-backstage`, **sin publicar**. El propietario pidió la
 - **Menú:** propio, no el común de `portada.js`.
 - **Pruebas:** `tests/e2e/futbolin.spec.ts` y una partida entre dos páginas con servidor de encuentros local. Sin probar: móvil real, redes móviles y el servidor público de PeerJS.
 - **Revertir:** quitar la carpeta, `src/arcade/futbolin/` y sus entradas en `App.tsx`, `ArcadeChooser.tsx`, `TestLab.tsx`, `invite.ts` e `InviteWaiting.tsx`.
+
+## LA MALETA, camino al 10 (30/12/2026)
+
+El propietario pidió que un comité revisara el juego (media 6,2 de 9 expertos simulados) y después: «Haz que lo que se pueda subir al 10 suba al 10». Se hacen las cuatro entregas del plan.
+
+| ID | Pedido | Estado | Falta |
+|---|---|---|---|
+| LM10 | Cuatro entregas del comité de LA MALETA | En código, en la rama | Que el propietario la pruebe y dé su sí para publicar |
+
+- **Nada se pierde:** la partida a medias se guarda por modo en `danz-maleta-seguir-v1` y se retoma en pausa. Si el móvil pierde el dibujo se vuelve a pintar solo. LA DE HOY conserva su día aunque pase la medianoche. Un solo dedo, y soltar sobre un panel cancela.
+- **Reglas:** MENEO cada 14 uniones, tres golpes y hasta tres piezas pequeñas fuera; puntos 1, 3, 7, 15, 32, 70 y 150; EL BRAZO ya no aplasta; bolos y niveles reajustados con jugadores simulados. Multiplicador máximo ×3.
+- **Sitios:** diez ambientes. Cada zona de LA BOLA y cada bolo tiene el suyo; LIBRE cambia cada 20 piezas y CON OBSTÁCULOS con cada obstáculo.
+- **LA BOLA:** bola de hierro, bola partida y caja dorada; una pegatina por zona (dorada con sus 30 estrellas) y dos maletas nuevas con 60 y 120 estrellas.
+- **Momentos y sonido:** Yeppo con foco y guiño, cierre, música que crece y cambia de tono, tres opciones de sonido y foto para enviar. Nada sale del móvil si la persona no la envía.
+- **Fuera de LA MALETA:** «Retos de hoy» tiene siete juegos; una marca hecha sin cuenta se conserva una hora solo si se pulsa «ENTRAR EN MI CUENTA».
+- **Sin probar:** móvil real, iPhone, sonido de oído, fluidez y dificultad con personas.
+- **Revertir:** revertir el PR. Los récords y estrellas guardados no cambian de formato.
+
+### Segunda ronda del comité (30/12/2026)
+
+El propietario pidió volver a presentárselo a los expertos y saber qué falta para acercarse al 10. Nueve expertos simulados, media de 6,2 a 7,2; techo 8,3 solo con programación y 9,1 con móviles, personas, música y material de DANZ. Informe: https://claude.ai/artifact/V2j8CiPQWnVec3gB6oufM2
+
+- **Arreglado en la rama:** música y alarma mudas tras una pausa; memoria que crecía al cambiar de sitio; un bolo o nivel a medias se borraba al mirar otro (ahora cada uno guarda el suyo, los ocho últimos); salir de LIBRE o LA DE HOY ya ofrece la marca a la clasificación; LA DE HOY se puede acabar al día siguiente; dos pestañas no se pisan las estrellas; alarma con SOLO EFECTOS; efectos en el tono de cada sitio; guardados dañados; carteles y medidor en pantallas pequeñas; MENEO oculto donde no se puede cargar.
+- **Decisión del propietario (30/12, tarjeta): «Todo lo que puedo hacer yo».** Los siete puntos, en el mismo PR 215. Hechos y probados en la rama, SIN publicar:
+  - LA BOLA: veinte niveles con encargo distinto (varias a la vez, seguidas o en la dorada), diez tableros rehechos, trampolines con forma de estrella y mapa con la silueta de cada nivel.
+  - La maleta se cierra de verdad al ganar, y hay un final completo («TODO DENTRO») con quince bolos y sesenta niveles.
+  - Volver: calendario de LA DE HOY sin rachas (`days.ts`), veinte bolos de la semana desde el lunes 28/12/2026 que se quedan abiertos (`weeks.ts`), nueve pegatinas (`feats.ts`), «te faltan N estrellas» y puente a LA DE HOY.
+  - Reto: enlace corto `/maleta?r=…` con modo, marca y las mismas piezas (`dare.ts`), imagen propia en la vista previa (`public/maleta/`), foto con la hora y la dirección.
+  - Dificultad: el combo es la reacción en cadena de una pieza, LIBRE se estrecha desde la 100 y seis bolos reajustados con jugadores simulados (`scripts/maleta/`).
+  - Música: segunda melodía, corte y bajada con Yeppo y al ganar, más volumen, golpes y vibración variados, aviso del interruptor del iPhone.
+  - Siete sitios nuevos en LA GIRA, frase propia al perder, Yeppo mira, salta y se duerme, ayuda con dibujos, maletas en Ajustes. El móvil descansa en pausa y al acabar.
+- **Sin probar:** móvil real, iPhone, sonido oído por una persona, fluidez y vista previa en WhatsApp. Al acabarse los veinte bolos (mayo de 2027) hay que escribir más.
+- **Siguiente:** que el propietario lo pruebe y dé su sí para publicar.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
-import { bosses, choose, createGame, fireDrop, MAX_SLOTS, step, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
+import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
+import { bosses, BURST_WARN, CARD_BREATH, choose, createGame, fireDrop, FUSION_LEVEL, gainsOf, MAX_LEVEL, MAX_PICKUPS, MAX_SLOTS, step, TAICHI_WARN, upgradeOptions, WEAPONS, type Game, type WeaponId } from '../src/arcade/mike/engine.ts'
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
   const end = g.time + seconds
@@ -101,8 +101,54 @@ test('Mike can lose, and the DROP clears the screen', () => {
   assert.equal(fireDrop(d), false, 'needs a full bar')
   d.drop = 100
   assert.equal(fireDrop(d), true)
+  // The wave takes about half a second to cross the screen, and Mike is safe meanwhile.
+  assert.ok(d.wave && d.mike.invuln > 0.3)
   step(d)
-  assert.ok(d.enemies.filter(e => e.kind !== 'boss').length < before / 2)
+  const kills = d.kills
+  run(d, 1)
+  assert.equal(d.wave, null)
+  assert.ok(d.kills - kills > before / 2, 'the wave sweeps the screen')
+})
+
+test('the DROP hits a boss once, and wipes the zombi shots it passes', () => {
+  const g = createGame('madrid', 3); immortal(g)
+  while (!bosses(g).length && g.time < 400) run(g, 1)
+  const b = bosses(g)[0]
+  assert.ok(b)
+  g.weapons = []; g.shots = []
+  b.x = g.mike.x + 120; b.y = g.mike.y; b.hp = b.maxHp
+  g.drop = 100; fireDrop(g)
+  run(g, 1)
+  assert.equal(g.wave, null)
+  // Once is 12 %; the rest is whatever Mike's own weapons add in that second.
+  assert.ok(b.hp / b.maxHp <= 0.881 && b.hp / b.maxHp > 0.8, `boss at ${b.hp / b.maxHp}`)
+})
+
+test('a boss left behind comes back to the fight', () => {
+  const g = createGame('madrid', 3); immortal(g)
+  while (!bosses(g).length && g.time < 400) run(g, 1)
+  const b = bosses(g)[0]
+  b.hp = b.maxHp = 1e9; b.state = 'chase'
+  b.x = g.mike.x > MAP / 2 ? 60 : MAP - 60; b.y = g.mike.y > MAP / 2 ? 60 : MAP - 60
+  const far = Math.hypot(b.x - g.mike.x, b.y - g.mike.y)
+  let said = false
+  run(g, 5, q => { said ||= q.events.some(e => e.text?.startsWith('¡VUELVE')) })
+  assert.ok(said)
+  assert.ok(Math.hypot(b.x - g.mike.x, b.y - g.mike.y) < far / 2)
+})
+
+test('too many bills pile up without losing money, safes or water', () => {
+  const g = createGame('madrid', 4); immortal(g); g.weapons = []
+  const far = g.mike.x > MAP / 2 ? 100 : MAP - 300
+  const put = (kind: 'billete' | 'caja' | 'agua', value: number, i: number) => g.pickups.push({ id: 1e6 + i, kind, x: far + (i % 20) * 8, y: 100 + Math.floor(i / 20) * 8, value } as (typeof g.pickups)[number])
+  put('caja', 25, 0); put('agua', 20, 1)
+  for (let i = 2; i < MAX_PICKUPS + 100; i++) put('billete', 1, i)
+  const mine = () => g.pickups.filter(p => p.id >= 1e6)
+  const total = () => mine().filter(p => p.kind === 'billete').reduce((n, p) => n + p.value, 0), before = total()
+  step(g)
+  assert.ok(g.pickups.length <= MAX_PICKUPS)
+  assert.equal(total(), before)
+  assert.deepEqual(mine().filter(p => p.kind !== 'billete').map(p => p.kind), ['caja', 'agua'])
 })
 
 test('upgrades respect six slots and level five', () => {
@@ -238,10 +284,10 @@ test('a boss far away from Mike is never dropped, so the city stays winnable', (
 test('the 3D models of the diorama are complete and light enough for a phone', async () => {
   const { readFileSync } = await import('node:fs')
   const { parseModels, MAX_BONES } = await import('../src/arcade/mike/models3d.ts')
-  const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v1.bin', import.meta.url))
-  assert.ok(file.length < 1.1e6, `${file.length} bytes`)
+  const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v3.bin', import.meta.url))
+  assert.ok(file.length < 1.2e6, `${file.length} bytes`)
   const models = parseModels(new Uint8Array(file))
-  for (const clip of ['idle', 'walk', 'throw', 'win']) assert.ok(models.get('mike')?.clips[clip], `Mike can ${clip}`)
+  for (const clip of ['idle', 'walk', 'throw', 'win', 'drop', 'fall']) assert.ok(models.get('mike')?.clips[clip], `Mike can ${clip}`)
   for (const [name, m] of models) {
     assert.ok(m.tris > 0 && m.height > 0 && m.height < 700, `${name} has a sane size`)
     assert.ok(m.bones <= MAX_BONES, `${name} fits in the bone texture`)
@@ -249,4 +295,113 @@ test('the 3D models of the diorama are complete and light enough for a phone', a
   }
   // Everything a city can put on the street has a model.
   for (const c of CITIES) for (const o of createGame(c.id, 7).obstacles) assert.ok(models.has(o.look), `${c.id}: ${o.look}`)
+})
+
+test('every boss burst is announced before it leaves', () => {
+  for (const [city, id] of [['madrid', 'turista'], ['pekin', 'banderin']] as const) {
+    const g = createGame(city, 3); immortal(g)
+    while (!bosses(g).length && g.time < 400) run(g, 1)
+    const b = bosses(g)[0]
+    assert.equal(b.boss, id)
+    b.hp = b.maxHp = 1e9; g.shots = []
+    let warned = -1, seen = 0
+    run(g, 12, q => {
+      if (q.events.some(e => e.type === 'windup')) warned = q.time
+      q.events.length = 0
+      const fresh = q.shots.filter(s => s.from === 'zombi' && s.kind === (id === 'turista' ? 'mapa' : 'banderin'))
+      if (fresh.length && !seen) { seen = q.time - warned; assert.ok(warned >= 0, `${id} fired without a warning`) }
+    })
+    assert.ok(seen >= BURST_WARN - 0.05, `${id} warned ${seen} s before`)
+  }
+})
+
+test('the taichi stops and points before stepping, and steps where he pointed', () => {
+  const g = createGame('pekin', 5); immortal(g)
+  let t: Game['enemies'][number] | undefined
+  while (!t && g.time < 200) { run(g, 1); t = g.enemies.find(e => e.kind === 'taichi') }
+  assert.ok(t)
+  g.weapons = []; t.hp = 1e9; t.x = g.mike.x + 160; t.y = g.mike.y; t.state = 'go'; t.cd = 0
+  step(g)
+  assert.equal(t.state, 'aim')
+  const from = g.time, target = [t.aimX, t.aimY]
+  while (t.state === 'aim' && g.phase === 'playing') step(g)
+  assert.ok(g.time - from >= TAICHI_WARN - 0.05)
+  assert.deepEqual([t.aimX, t.aimY], target)
+})
+
+test('the cards favour what Mike already carries', () => {
+  let owned = 0
+  const rounds = 400
+  for (let i = 0; i < rounds; i++) {
+    const g = createGame('madrid', i + 1)
+    g.mike.xp = g.mike.xpNext; step(g)
+    assert.equal(new Set(g.choices).size, 3)
+    if (g.choices.includes(g.weapons[0].id)) owned++
+  }
+  // Three plain cards out of the whole deck would show it about one time in four.
+  assert.ok(owned / rounds > 0.33 && owned / rounds < 0.65, `${owned / rounds}`)
+})
+
+test('the cards say what really changes, with the numbers of the run', () => {
+  const g = createGame('madrid', 3)
+  g.weapons[0].level = 2
+  assert.deepEqual(gainsOf(g, 'fajo'), [{ label: 'Billetes', from: '1', to: '2' }, { label: 'Daño', from: '14', to: '16' }])
+  g.passives.push({ id: 'inversion', level: 1 })
+  assert.deepEqual(gainsOf(g, 'fajo')[1], { label: 'Daño', from: '16', to: '18' }, 'what Mike carries counts')
+  assert.deepEqual(gainsOf(g, 'inversion'), [{ label: 'Daño de todo', from: '+12 %', to: '+24 %' }])
+  // The next shots are the ones that were promised.
+  g.weapons[0].level = 3; g.enemies.length = 0; g.weapons[0].cd = 0
+  g.enemies.push({ id: 900, kind: 'pesado', x: g.mike.x + 200, y: g.mike.y, vx: 0, vy: 0, r: 13, hp: 999, maxHp: 999, speed: 0, dmg: 0, age: 0, cd: 9, state: 'go', timer: 0, hits: {}, value: 1, flash: 0 })
+  step(g)
+  const bills = g.shots.filter(s => s.kind === 'billete'); assert.equal(bills.length, 2); assert.equal(Math.round(bills[0].dmg), 18)
+  for (const id of Object.keys(WEAPONS) as WeaponId[]) for (let level = 0; level < FUSION_LEVEL; level++) {
+    const x = createGame('madrid', 4); x.weapons = level ? [{ id, level, cd: 1 }] : []
+    const gains = gainsOf(x, id); assert.ok(gains.length > 0 && gains.length <= 2, `${id} ${level}`)
+    for (const n of gains) assert.notEqual(n.from, n.to, `${id} ${level} ${n.label}`)
+    if (level === MAX_LEVEL) assert.ok(gains.every(n => n.from !== undefined))
+  }
+})
+
+test('a blow says who fell and where it came from, and a briefcase counts its victims', () => {
+  const g = createGame('madrid', 5); immortal(g); g.enemies.length = 0; g.spawnAcc = -999; g.weapons = []
+  const x = g.mike.x + 200, y = g.mike.y
+  for (let i = 0; i < 6; i++) g.enemies.push({ id: 900 + i, kind: i ? 'pesado' : 'mochila', x: x + i * 6, y, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, speed: 0, dmg: 0, age: 0, cd: 9, state: 'go', timer: 0, hits: {}, value: 1, flash: 0 })
+  g.shots.push({ id: 800, from: 'mike', kind: 'maletin', x, y, vx: 0, vy: 0, r: 10, dmg: 50, life: 1, pierce: 99, bounces: 0, hit: [], tx: x, ty: y, t: 0.64, total: 0.65, radius: 80 })
+  g.events.length = 0; for (let i = 0; i < 3; i++) step(g)
+  const kills = g.events.filter(e => e.type === 'kill')
+  assert.equal(kills.length, 6); assert.ok(kills.every(k => k.blast && Math.hypot(k.fromX! - x, k.fromY! - y) < 2)); assert.equal(kills.find(k => k.id === 900)?.kind, 'mochila')
+  assert.equal(g.events.find(e => e.type === 'boom')?.n, 6)
+})
+
+test('after a card Mike has a breath, and no card opens once the last boss is down', () => {
+  const g = createGame('madrid', 6); g.mike.xp = g.mike.xpNext; step(g); assert.equal(g.phase, 'levelup')
+  choose(g, g.choices[0]); assert.equal(g.phase, 'playing'); assert.ok(g.mike.invuln >= CARD_BREATH)
+  g.winAt = g.time + 0.5; g.mike.xp = g.mike.xpNext; step(g); assert.equal(g.phase, 'playing')
+  run(g, 1); assert.equal(g.phase, 'won')
+})
+
+test('between two steps everything is shown on the way, at any screen speed, and the game never notices', async () => {
+  const { createTween } = await import('../src/arcade/mike/tween.ts'), { STEP } = await import('../src/arcade/mike/engine.ts')
+  for (const [hz, pace] of [[60, 1], [90, 1], [90, .35], [60, .35]] as const) {
+    const g = createGame('madrid', 5), t = createTween(); g.input = { x: 1, y: 0 }; g.enemies = []; g.obstacles = []; g.spawnAcc = -999
+    let acc = 0, still = 0, back = 0, last = g.mike.x
+    for (let i = 0; i < hz * 2; i++) {
+      acc += pace / hz; while (acc >= STEP - 1e-9) { t.before(g); step(g); acc -= STEP }
+      const real = g.mike.x; let shown = 0; t.show(g, Math.max(0, acc / STEP), () => { shown = g.mike.x })
+      assert.equal(g.mike.x, real, 'the game keeps its own place'); if (i > 4) { if (shown === last) still++; if (shown < last) back++ } last = shown
+    }
+    assert.equal(still, 0, `${hz} Hz at ${pace}: repeated pictures`); assert.equal(back, 0, `${hz} Hz at ${pace}: it goes back`)
+  }
+  // A jump (a boss that comes back) is shown where it lands, and a picture that fails leaves the game as it was.
+  const g = createGame('madrid', 5), t = createTween(), e = g.enemies[0]; t.before(g); const x = e.x += 500
+  t.show(g, .5, () => assert.equal(e.x, x)); g.mike.x += 10; const mx = g.mike.x
+  assert.throws(() => t.show(g, .5, () => { throw new Error('no picture') })); assert.equal(g.mike.x, mx)
+})
+
+test('the bell bikes of Beijing leave the screen before they go', () => {
+  const g = createGame('pekin', 3); g.view = { w: 390, h: 844 }; g.obstacles = []; g.mike.hp = g.mike.maxHp = 1e9
+  const bike = { ...g.enemies[0], id: 9001, kind: 'timbre' as const, x: g.mike.x + 120, y: g.mike.y, speed: 205, hp: 1e9, maxHp: 1e9, hits: {}, state: 'cw' as const, age: 0 }; g.enemies = [bike]
+  let last = bike; for (let i = 0; i < 60 * 30 && g.enemies.some(e => e.id === 9001); i++) { g.patternsDone = 99; g.spawnAcc = -999; while (g.phase === 'levelup') choose(g, g.choices[0]); step(g); last = bike }
+  assert.ok(!g.enemies.some(e => e.id === 9001), 'it leaves'); assert.ok(last.age > 10)
+  assert.ok(Math.abs(last.x - g.mike.x) > g.view.w / 2 || Math.abs(last.y - g.mike.y) > g.view.h / 2, 'nobody sees it go')
 })

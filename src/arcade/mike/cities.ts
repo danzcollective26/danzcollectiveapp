@@ -40,7 +40,7 @@ export type City = {
 export const CITIES: City[] = [
   {
     id: 'madrid', number: 1, name: 'MADRID', country: 'España', tagline: 'Plazas, terrazas y un atasco que no se mueve.',
-    duration: 300, hp: 1.1, speed: 1, dmg: 0.65, spawnBase: 1.5, spawnRamp: 0.7, cap: 200,
+    duration: 300, hp: 1.2, speed: 1, dmg: 0.65, spawnBase: 1.5, spawnRamp: 0.7, cap: 200,
     waves: [
       { at: 0, kind: 'pesado', weight: 10 }, { at: 35, kind: 'prestame', weight: 4 }, { at: 75, kind: 'selfi', weight: 3 },
       { at: 105, kind: 'foto', weight: 3 }, { at: 170, kind: 'patinete', weight: 3 }, { at: 200, kind: 'mochila', weight: 2 },
@@ -80,7 +80,7 @@ export const CITIES: City[] = [
   },
   {
     id: 'pekin', number: 2, name: 'PEKÍN', country: 'China', tagline: 'La muralla, las bicis y un dragón de papel con muy malas pulgas.',
-    duration: 360, hp: 1.45, speed: 1.1, dmg: 0.85, spawnBase: 1.8, spawnRamp: 0.85, cap: 240,
+    duration: 360, hp: 1.25, speed: 1.04, dmg: 0.66, spawnBase: 1.55, spawnRamp: 0.72, cap: 240,
     waves: [
       { at: 0, kind: 'pesado', weight: 10 }, { at: 20, kind: 'timbre', weight: 4 }, { at: 50, kind: 'selfi', weight: 3 },
       { at: 80, kind: 'prestame', weight: 3 }, { at: 120, kind: 'taichi', weight: 4 }, { at: 160, kind: 'mochila', weight: 2 },
@@ -124,7 +124,7 @@ export const cityById = (id: CityId) => CITIES.find(c => c.id === id)!
 /** Short, silly lines. Zombies here annoy, they never scare. */
 export const QUIPS: Record<EnemyKind | BossId, string[]> = {
   pesado: ['Oye, una cosa…', '¿Tú no eras…?', 'Te cuento mi vida', 'Escúchame un segundo'],
-  prestame: ['¿Me prestas 5 €?', 'Te lo devuelvo el lunes', 'Invítame, anda', 'Bizum y olvidamos'],
+  prestame: ['¿Me prestas 5 €?', 'Te lo devuelvo el lunes', 'Invítame, anda', 'Hazme un ingreso y olvidamos'],
   selfi: ['¡Sonríe!', '¡Dale like!', 'Uno más, que salí mal', '¡Directo!'],
   patinete: ['¡Paso, paso!', '¡Sin frenos!', '¡Por la acera!'],
   guia: ['¡Seguidme!', '¡Por aquí, grupo!'],
