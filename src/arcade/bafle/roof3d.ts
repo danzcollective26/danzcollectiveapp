@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Body } from '../clash/cast3d'
 import { floors, pane, sceneKit } from './kit3d'
 import { ROOF_PARTS as P, type Level } from './level'
-import type { Lamps } from './paint3d'
+import { CLUB, type Lamps } from './paint3d'
 import { drawPlatform, type Scenery } from './street3d'
 
 type Part = { to: number; floor: string; joint: string; wall: string; trim: string; low: string }
@@ -35,7 +35,7 @@ function stack(s: Body, x: number, z: number, c: string, h: number) { s.box(c, 9
 
 function details(s: Body, glow: Body, level: Level) {
   const z = -210
-  for (const [x, h, c] of [[420, 190, '#d89a6a'], [2560, 230, '#d89a6a'], [3650, 170, '#c8a07a'], [6480, 180, '#a8bcc4'], [10150, 200, '#3f9aa8'], [11650, 210, '#a85a50'], [13280, 180, '#a85a50']] as const) stack(s, x, z, c, h)
+  for (const [x, h, c] of [[420, 190, '#8d93a6'], [2560, 230, '#8d93a6'], [3650, 170, '#9298a4'], [6480, 180, '#a8bcc4'], [10150, 200, '#3f9aa8'], [11650, 210, '#6f6a86'], [13280, 180, '#6f6a86']] as const) stack(s, x, z, c, h)
   for (const [x, h] of [[1500, 330], [3480, 420], [5480, 300], [10920, 460], [11300, 360], [12250, 520], [12620, 400], [13220, 460], [14150, 380]] as const) aerial(s, x, z - 20, h, hash(x))
   for (const [x, r] of [[680, 44], [1960, 36], [6750, 40], [11050, 60], [12980, 52], [14600, 46]] as const) dish(s, x, z, r)
   line(s, 4050, 4560, z + 30, 3); line(s, 5000, 5520, z + 10, 8); line(s, 5900, 6420, z + 30, 14); line(s, 1010, 1420, z + 10, 20); line(s, 10980, 11480, z + 30, 27)
@@ -48,7 +48,7 @@ function details(s: Body, glow: Body, level: Level) {
   const pad = 16150; s.add(new THREE.CylinderGeometry(560, 560, 3, 44), '#5f6278', pad, 1, -100, 0, 0, 0, 1, 1, .37).add(new THREE.TorusGeometry(510, 13, 4, 50), '#f0b52c', pad, 3, -100, Math.PI / 2, 0, 0, 1, .37); for (const d of [-90, 90]) s.box('#f4f0e8', 36, 3, 230, pad + d, 3, -100, 0); s.box('#f4f0e8', 180, 3, 44, pad, 3, -100, 0)
   for (let x = 14500; x < 17400; x += 240) { s.tube('#2a2c38', 12, 10, 24, x, 12, z + 6); glow.ball(x / 240 % 2 < 1 ? '#ff5a4a' : '#ffd070', 10, x, 30, z + 6) }
   // The bafles, all of them, stacked behind the helipad: what this was about.
-  for (let i = 0; i < 12; i++) { const x = 15000 + (i % 6) * 420 + (i > 5 ? 90 : 0), y = i > 5 ? 226 : 0; if (i > 5 && i % 2) continue; s.box('#5a3a28', 160, 224, 110, x, y + 112, z - 60, 5).box('#3a251a', 166, 10, 116, x, y + 220, z - 60, 1); for (const [q, r] of [[74, 56], [170, 30]] as const) s.add(new THREE.CylinderGeometry(r, r, 8, 22), '#17131a', x, y + q, z - 4, Math.PI / 2).add(new THREE.TorusGeometry(r, 5, 6, 24), '#d8d2c4', x, y + q, z).ball('#d8202c', r * .7, x, y + q, z - 2, 1, 1, .3).ball('#17131a', r * .26, x, y + q, z + 10) }
+  for (let i = 0; i < 12; i++) { const x = 15000 + (i % 6) * 420 + (i > 5 ? 90 : 0), y = i > 5 ? 226 : 0; if (i > 5 && i % 2) continue; s.box('#5a3a28', 160, 224, 110, x, y + 112, z - 60, 5).box('#3a251a', 166, 10, 116, x, y + 220, z - 60, 1); for (const [q, r] of [[74, 56], [170, 30]] as const) s.add(new THREE.CylinderGeometry(r, r, 8, 22), '#17131a', x, y + q, z - 4, Math.PI / 2).add(new THREE.TorusGeometry(r, 5, 6, 24), '#d8d2c4', x, y + q, z).ball('#6a3a52', r * .7, x, y + q, z - 2, 1, 1, .3).ball('#17131a', r * .26, x, y + q, z + 10) }
   for (const v of level.vents) s.box('#5a6070', 90, 26, 90, v.x * 100, 0, 0, 3).box('#2a2c38', 70, 28, 70, v.x * 100, 0, 0, 1)
 }
 /** Buildings around, further and lower: their windows are the equaliser. */
@@ -90,6 +90,14 @@ export function buildRoof(level: Level, steps: THREE.Texture, ink: THREE.Materia
   const skyG = kit.keep(new THREE.PlaneGeometry(190, 60, 1, 3)), paint = new THREE.BufferAttribute(new Float32Array(skyG.attributes.position.count * 3), 3); skyG.setAttribute('color', paint)
   const dome = new THREE.Mesh(skyG, kit.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false }))); dome.position.set(0, 14, -52); dome.renderOrder = -2; kit.group.add(dome)
   const disc = kit.keep(new THREE.MeshBasicMaterial({ color: '#fff6d8', fog: false })), sun = new THREE.Mesh(kit.keep(new THREE.CircleGeometry(2.6, 34)), disc); kit.group.add(sun)
+  // Up here there is no wall to light: the club's lamps cut the sky from behind the skyline, more of them the later it gets.
+  const power = { value: 0 }, beamsG = kit.keep(new THREE.InstancedBufferGeometry()); { const p = new THREE.PlaneGeometry(1, 1); beamsG.index = p.index; beamsG.setAttribute('position', p.attributes.position); beamsG.setAttribute('uv', p.attributes.uv); beamsG.instanceCount = 5; beamsG.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array([-13, 0, -6.5, 1, 0, 2, 6.5, 3, 13, 4]), 2)) }
+  const beams = new THREE.Mesh(beamsG, kit.keep(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { club: CLUB, power }, vertexShader: `attribute vec2 seat; uniform vec3 club; varying vec2 u; varying float n;
+void main(){ u = uv; n = seat.y; float a = sin(club.y * .3927 + seat.y * 1.9) * .34 - seat.x * .012, l = uv.y * 34.; vec2 p = vec2(position.x * mix(.7, 7., uv.y), l); p = vec2(p.x * cos(a) + p.y * sin(a), p.y * cos(a) - p.x * sin(a)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p + vec2(seat.x, -3.), 0., 1.); }`, fragmentShader: `uniform vec3 club; uniform float power; varying vec2 u; varying float n;
+void main(){ vec3 c = n < .5 || n > 2.5 && n < 3.5 ? vec3(1., .16, .5) : n < 1.5 || n > 3.5 ? vec3(.12, .72, 1.) : vec3(1., .62, .12); float edge = smoothstep(0., .16, u.x) * smoothstep(1., .84, u.x), hit = 1. - .35 * club.z * fract(club.y);
+gl_FragColor = vec4(c, edge * (1. - u.y) * power * hit * step(n, power * 9.)); 
+#include <colorspace_fragment>
+}` }))); beams.frustumCulled = false; beams.renderOrder = -1; beams.position.z = -34; kit.group.add(beams)
   const now = { sky: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color(), fog: new THREE.Color() }, band = new THREE.Color(), other = new THREE.Color(), noon = new THREE.Color('#fff6d8'), red = new THREE.Color('#ff6a3c')
   return {
     group: kit.group, listen: kit.eq.listen, dispose: kit.dispose,
@@ -97,7 +105,7 @@ export function buildRoof(level: Level, steps: THREE.Texture, ink: THREE.Materia
       const i = HOURS.findIndex(h => cam < h.x), b = HOURS[i < 0 ? HOURS.length - 1 : i], a = HOURS[i < 0 ? HOURS.length - 1 : Math.max(0, i - 1)], t = a === b ? 0 : (cam - a.x) / (b.x - a.x), late = Math.max(0, Math.min(1, (cam - 80) / 76))
       for (const k of ['sky', 'ground', 'sun', 'fog'] as const) now[k].set(a[k]).lerp(other.set(b[k]), t)
       ;(['top', 'mid', 'low', 'low'] as const).forEach((k, row) => { band.set(a[k]).lerp(other.set(b[k]), t); for (const c of [0, 1]) paint.setXYZ(row * 2 + c, band.r, band.g, band.b) }); paint.needsUpdate = true
-      far.position.x = cam * .86; clouds.position.x = cam * .93; dome.position.x = cam; sun.position.set(cam + 11 - late * 8, 15 - late * 11.5, -47); sun.scale.setScalar(1 + late * .9); disc.color.copy(noon).lerp(red, late); lamps.power.value = late * .8
+      far.position.x = cam * .86; clouds.position.x = cam * .93; dome.position.x = beams.position.x = cam; power.value = .3 + late * .35; sun.position.set(cam + 11 - late * 8, 15 - late * 11.5, -47); sun.scale.setScalar(1 + late * .9); disc.color.copy(noon).lerp(red, late); lamps.power.value = late * .8
       return now
     },
   }

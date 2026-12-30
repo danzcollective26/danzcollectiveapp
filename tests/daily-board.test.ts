@@ -6,6 +6,7 @@ import { dailyChallenge, saveDailyBest } from '../src/arcade/kart/daily.ts'
 import { dailyDay, recordDaily } from '../src/arcade/seis/progress.ts'
 import { DAILY_KEY as CLASH_KEY, dailyResult, dayKey, parseDaily } from '../src/arcade/clash/daily.ts'
 import { daySeed, emptyRecords } from '../src/arcade/butano/engine.ts'
+import { dayOf as bafleDay } from '../src/arcade/bafle/orden.ts'
 import { dayKey as collectaDay } from '../src/arcade/arena/collectaSession.ts'
 import { record as recordMaleta, createGame as createMaleta, daySeed as maletaDay, parseRecords } from '../src/arcade/maleta/engine.ts'
 
@@ -15,8 +16,8 @@ Object.defineProperty(globalThis, 'localStorage', { value: fake, configurable: t
 beforeEach(() => store.clear())
 const of = (id: string) => dailyBoard().find(e => e.id === id)!
 
-test('a fresh browser has seven pending challenges', () => {
-  assert.equal(dailyBoard().length, 7)
+test('a fresh browser has eight pending challenges', () => {
+  assert.equal(dailyBoard().length, 8)
   assert.ok(dailyBoard().every(e => !e.done && e.status === 'Pendiente'))
 })
 
@@ -31,7 +32,10 @@ test('it understands what every game saves today', () => {
   localStorage.setItem('danz-butano-records-v1', JSON.stringify({ ...emptyRecords(), daily: { day: daySeed(now), best: 4500 } }))
   localStorage.setItem('danz-collecta-daily-v1', JSON.stringify({ day: collectaDay(now), won: true, seconds: 41.6, stars: 2, tries: 3 }))
   const packed = createMaleta(1); packed.score = 2100; localStorage.setItem('danz-maleta-v1', JSON.stringify(recordMaleta(parseRecords(null), packed, maletaDay(now))))
-  assert.deepEqual(dailyBoard().map(e => e.status), ['1230 puntos', 'Ganado en 14 turnos', '1:23,4', 'Ganado en 42 s', '2 estrellas', '4500 puntos', '2100 puntos'])
+  localStorage.setItem('danz-bafle-v3', JSON.stringify({ daily: { day: bafleDay(now), best: 0, tries: 1 } }))
+  assert.equal(of('bafle').status, 'Empezado')
+  localStorage.setItem('danz-bafle-v3', JSON.stringify({ daily: { day: bafleDay(now), best: 7200, tries: 2 } }))
+  assert.deepEqual(dailyBoard().map(e => e.status), ['1230 puntos', 'Ganado en 14 turnos', '1:23,4', 'Ganado en 42 s', '2 estrellas', '4500 puntos', '2100 puntos', '7200 puntos'])
   assert.ok(dailyBoard().every(e => e.done))
 })
 
