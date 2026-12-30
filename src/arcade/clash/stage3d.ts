@@ -82,7 +82,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     // A DROP bathes the rival in the attacker's colour; a clean hit warms the body for the freeze frame.
     const bathed = other.state === 'attack' && other.move === 'super'
     const white = show.white[i] > 0; if (white) show.white[i] -= k
-    figure.glow.set(white ? 0xd8cfc4 : f.state === 'hitstun' && state.hitstop > 0 ? 0x8a4a30 : f.state === 'attack' && f.move === 'super' ? 0x22160a : bathed ? defOf(other).color : 0); if (bathed && !white) figure.glow.multiplyScalar(0.14)
+    figure.glow.set(white ? 0xd8cfc4 : f.state === 'hitstun' && state.hitstop > 0 ? 0x8a4a30 : f.state === 'attack' && f.move === 'super' ? 0x0b0912 : bathed ? defOf(other).color : 0); if (bathed && !white) figure.glow.multiplyScalar(0.08)
     const X = sx(f.x), Y = sy(f.y)
     if (!reduced) show.swing(pen, f, X, Y, zoom, reduced)
     moveFx(pen, f, sx, sy, zoom, reduced, true); show.status(pen, f, state, X, Y, zoom)
@@ -105,6 +105,9 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
 
     // Always a thin veil between the place and the fighters, so they stand out; thicker during a DROP.
     dim.position.set(lensX, 300, -30); dim.material.opacity = Math.max(VEIL[hooks.stage ?? 'pista'], Math.min(0.62, show.superDim / 34)); if (show.superDim > 0) show.superDim -= k
+    // The first instant of a K.O. is two inks: the winner's colour and the bodies.
+    const blow = !reduced && show.ko && show.ko.winner !== null && show.ko.age < 9 ? show.ko : null
+    dim.material.color.set(blow ? (show.ko!.age < 4 ? 0xfff4e0 : blow.color) : 0x07040c); if (blow) dim.material.opacity = 1
     const order: PlayerId[] = a.state === 'attack' || (b.state !== 'attack' && a.state === 'win') ? [1, 0] : [0, 1]
     order.forEach((i, n) => drawFighter(state, i, n === 1, k, view))
     const time = state.frame / 60 * 1000

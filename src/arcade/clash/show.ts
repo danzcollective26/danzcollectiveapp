@@ -28,6 +28,8 @@ export const STEP = 1000 / 60
 export const VIEW_H = 600
 /** World height of a standing fighter (feet to top of the head). */
 export const ART_H = 300
+/** How far past the wall the lens can go, so a body thrown against it stays in the picture. */
+const WALL = 170
 export const RIM = [0xff5c8d, 0x55d6ff] as const
 export const hex = (color: string) => Number.parseInt(color.slice(1), 16)
 
@@ -57,6 +59,9 @@ export class Show {
   /** Frames left of the white flash of a heavy hit, per fighter. */
   white = [0, 0]
   camX = STAGE.width / 2
+  /** The blow that ends a round: where, how long ago and whose. */
+  ko: { x: number; y: number; age: number; color: number; last: boolean; winner: PlayerId | null } | null = null
+  private lift = 0
   zoom = 1
   punch = 0
   shake = 0
@@ -135,19 +140,24 @@ export class Show {
     const reduced = this.hooks.reducedMotion, [a, b] = state.fighters
     const gap = Math.abs(a.x - b.x)
     const near = 1.1 - 0.1 * Math.min(1, Math.max(0, (gap - 220) / 420))
-    const target = Math.min(H / VIEW_H * near, W / (gap + 330))
+    // After a K.O. the lens stays with both until the body lands, then closes on the winner.
+    const ended = !reduced && (state.phase === 'ko' || state.phase === 'over') ? this.ko : null, hero = ended && ended.winner !== null && ended.age > 70 ? state.fighters[ended.winner] : null
+    const target = hero ? Math.min(H / VIEW_H * 1.42, W / 420) : Math.min(H / VIEW_H * near * (ended ? 1.12 : 1), W / (gap + 330))
     if (!this.framed) { this.framed = true; this.zoom = target / H }
-    this.zoom += (target / H - this.zoom) * (reduced ? 1 : Math.min(1, 0.09 * k))
+    this.zoom += (target / H - this.zoom) * (reduced ? 1 : Math.min(1, (hero ? 0.05 : 0.09) * k))
     this.punch = Math.max(0, this.punch - 0.006 * k)
     const zoom = this.zoom * H * (1 + this.punch)
-    const half = W / zoom / 2, middle = (a.x + b.x) / 2
-    const goal = half * 2 >= STAGE.width ? STAGE.width / 2 : Math.max(half - 40, Math.min(STAGE.width - half + 40, middle))
-    this.camX += (goal - this.camX) * (reduced ? 1 : Math.min(1, 0.16 * k))
+    const half = W / zoom / 2, middle = hero ? hero.x : (a.x + b.x) / 2
+    const goal = half * 2 >= STAGE.width ? STAGE.width / 2 : Math.max(half - WALL, Math.min(STAGE.width - half + WALL, middle))
+    this.camX += (goal - this.camX) * (reduced ? 1 : Math.min(1, (hero ? 0.07 : 0.16) * k))
+    // Whoever jumps high keeps the head in the picture.
+    const over = Math.max(0, Math.max(a.y, b.y) + ART_H + 24 - (H * 0.87 - 78 * (H / VIEW_H)) / zoom)
+    this.lift += (Math.min(170, over) - this.lift) * (reduced ? 1 : Math.min(1, 0.2 * k))
     this.shake = Math.max(0, this.shake - 0.9 * k)
     this.ticks += k
     // Starts in the direction of the hit, then rattles.
     const shakeX = Math.cos(this.ticks * 2.1) * this.push * this.shake * zoom * 0.7, shakeY = Math.sin(this.ticks * 2.7) * this.shake * zoom * 0.4
-    const ground = H - 78 * (H / VIEW_H) + shakeY, camX = this.camX
+    const ground = H - 78 * (H / VIEW_H) + this.lift * zoom + shakeY, camX = this.camX
     const pulse = reduced ? 0.4 : Math.max(0, 1 - (state.frame % BEAT_FRAMES) / BEAT_FRAMES * 2.4)
     return { zoom, ground, pulse, shakeX, sx: x => (x - camX) * zoom + W / 2 + shakeX, sy: y => ground - y * zoom }
   }
@@ -210,10 +220,19 @@ export class Show {
         case 'buy': this.burst('ring', e.x, e.y, 130, 0xffd23f, dir); this.say('buy', e.player, e.x, e.y + 90); break
         case 'back': this.burst('ring', e.x, e.y, 50, 0x8fe07a, dir); break
         case 'clash': this.burst('hit', e.x, e.y, 70, 0xc8ff3f, dir); break
-        case 'super': this.superDim = 70; if (!reduced) { this.flash = 6; this.punch = 0.12 } break
+        case 'super': this.superDim = 70; if (!reduced) { this.flash = 3; this.punch = 0.12 } break
+        case 'round': this.ko = null; break
+        case 'fall': {
+          jolt(e.value ? 12 : 7); if (reduced) break
+          for (let i = 0; i < 12; i++) this.shards.push({ x: e.x + (i - 5.5) * 13, y: 4, vx: (i - 5.5) * 0.9, vy: 1.2 + (i % 4) * 0.8, age: 0, life: 26 + (i % 3) * 5, color: 0xd8c4dc, size: 13 })
+          break
+        }
         case 'ko': {
           const last = state.fighters.some(f => f.rounds >= ROUNDS_TO_WIN)
-          this.slow = reduced ? 0 : 80; if (!reduced) this.flash = 10
+          const winner = e.value === -1 ? null : e.player, down = state.fighters[winner === 0 ? 1 : 0], hue = hex(defOf(by).color)
+          this.slow = reduced ? 0 : 80; this.ko = { x: down.x - dir * 20, y: down.y + 175, age: 0, color: hue, last, winner }
+          // Whatever the last blow was, a jab or the first hit of a DROP, a K.O. looks like one.
+          if (winner !== null) { this.burst('hit', this.ko.x, this.ko.y, last ? 175 : 140, hue, dir, last ? 40 : 30); for (const [size, color] of [[last ? 620 : 460, 0xffffff], [last ? 430 : 320, hue]]) this.burst('ring', this.ko.x, this.ko.y, size, color, dir, 34) }
           zoomIn(last ? 0.22 : 0.16); jolt(18, dir); break
         }
         case 'land': case 'dash': {
@@ -225,8 +244,8 @@ export class Show {
     }
   }
 
-  burst(kind: Burst['kind'], x: number, y: number, power: number, color: number, dir: number) {
-    this.bursts.push({ kind, x, y, age: 0, life: kind === 'ring' ? 18 : 13, size: power, color, dir, turn: (this.seen++ * 1.7) % 6.28 })
+  burst(kind: Burst['kind'], x: number, y: number, power: number, color: number, dir: number, life = kind === 'ring' ? 18 : 13) {
+    this.bursts.push({ kind, x, y, age: 0, life, size: power, color, dir, turn: (this.seen++ * 1.7) % 6.28 })
     if (this.hooks.reducedMotion || kind === 'ring') return
     const n = Math.round(5 + power / 9)
     for (let i = 0; i < n; i++) {
@@ -251,6 +270,7 @@ export class Show {
 
   particles(pen: Pen, sx: (x: number) => number, sy: (y: number) => number, zoom: number, k: number) {
     const g = pen
+    if (this.ko) this.ko.age += k
     for (const s of this.shards) {
       s.age += k; s.x += s.vx * k; s.y += s.vy * k
       const left = Math.max(0, 1 - s.age / s.life)

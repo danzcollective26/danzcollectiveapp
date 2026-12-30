@@ -286,6 +286,23 @@ test('mashing one button loses against the hard CPU', () => {
   }
 })
 
+test('backing away and mashing one special from afar loses against the hard CPU', () => {
+  // A charge arrives from far beyond a punch: BAULDOZER won nine out of ten like this.
+  for (const p1 of FIGHTER_IDS) for (const x of [0, 1]) {
+    let wins = 0, games = 0
+    for (const p2 of FIGHTER_IDS) for (const seed of [977, 1954]) {
+      if (p1 === p2) continue
+      const s = createClash({ p1, p2 }), cpu = createCpu(1, 'dificil', seed)
+      for (let frame = 0; frame < 20000 && s.phase !== 'over'; frame++) {
+        const [me, rival] = s.fighters, toward = rival.x > me.x ? 1 : -1, near = Math.abs(rival.x - me.x) < 330
+        stepClash(s, [near ? input({ x: -toward as -1 | 1 }) : input({ x: (x * toward) as -1 | 0 | 1, b: frame % 12 < 3 }), cpuInput(cpu, s)])
+      }
+      games++; if (s.winner === 0) wins++
+    }
+    assert.ok(wins / games <= 0.35, `${p1} ${x} wins ${wins} of ${games}`)
+  }
+})
+
 test('balance: no playable fighter wins under 40% or over 60% of CPU-vs-CPU matches', () => {
   // Fixed seeds, so this is deterministic. Every ordered pairing, both sides, at two
   // CPU levels. It is a proxy for real play, but it catches a fighter that falls off.

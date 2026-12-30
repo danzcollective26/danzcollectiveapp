@@ -98,6 +98,9 @@ function go(cpu: Cpu, ...steps: Plan[]) { cpu.plan = steps[0]; cpu.queue = steps
 
 const reachOf = (state: ClashState, player: PlayerId, slot: MoveSlot) => { const m = defOf(state.fighters[player]).moves[slot]; return m.box[0] + m.box[2] + 40 + (m.advance ?? 0) * m.startup }
 
+/** How far away a move can still hit, from where it starts: a charge arrives from much further than a punch. */
+const threatOf = (state: ClashState, player: PlayerId, slot: MoveSlot) => { const m = defOf(state.fighters[player]).moves[slot]; return m.box[0] + m.box[2] + 60 + (m.advance ?? 0) * (m.startup + m.active) }
+
 /** Strongest answer that reaches the rival before they are free again. */
 function punish(cpu: Cpu, state: ClashState, dist: number, window: number, toward: Axis): Plan | null {
   const self = state.fighters[cpu.player], moves = defOf(self).moves
@@ -149,7 +152,7 @@ function decide(cpu: Cpu, state: ClashState, view: View) {
   }
   if (cpu.hops >= 2.4 && !view.oppAir && dist < 300 && random(cpu) < p.read * cpu.hops * 0.35) return go(cpu, step(back, 0, null, 18, true))
   // Waiting for the move the rival always does: guard it at the right height, then answer.
-  if (cpu.streak >= 2 && cpu.habit && cpu.habit !== 'air' && dist < 260 && random(cpu) < p.read * Math.min(1, 0.45 + cpu.streak * 0.15)) {
+  if (cpu.streak >= 2 && cpu.habit && cpu.habit !== 'air' && dist < Math.max(260, threatOf(state, cpu.player === 0 ? 1 : 0, cpu.habit)) && random(cpu) < p.read * Math.min(1, 0.45 + cpu.streak * 0.15)) {
     const level = defOf(state.fighters[cpu.player === 0 ? 1 : 0]).moves[cpu.habit].level
     if (level === 'throw') return dist < 170 && random(cpu) < 0.6 ? go(cpu, step(0, 0, 'a', 4)) : go(cpu, step(back, 0, null, 3), step(0, 0, null, 2), step(back, 0, null, 3))
     return go(cpu, step(back, level === 'low' ? 1 : 0, null, 20, true))
@@ -188,7 +191,7 @@ function pick(cpu: Cpu, taste: Partial<Record<Taste, number>>, ideas: [Taste, nu
 }
 
 /** One look per attack seen: remember it and, if it can arrive, raise the guard. */
-function react(cpu: Cpu, view: View, x: number) {
+function react(cpu: Cpu, state: ClashState, view: View, x: number) {
   if (!view.oppMove || view.oppAttack <= cpu.seen) return
   cpu.seen = view.oppAttack
   cpu.streak = view.oppMove === cpu.habit ? cpu.streak + 1 : 1
@@ -196,7 +199,7 @@ function react(cpu: Cpu, view: View, x: number) {
   cpu.shots = view.oppShot ? cpu.shots + 1 : 0
   cpu.hops = Math.max(0, Math.min(4, cpu.hops + (view.oppMove === 'air' ? 1 : -0.4)))
   const p = cpu.profile
-  if (!view.oppActive || view.oppLevel === 'throw' || Math.abs(view.oppX - x) > 330) return
+  if (!view.oppActive || view.oppLevel === 'throw' || Math.abs(view.oppX - x) > Math.max(330, threatOf(state, cpu.player === 0 ? 1 : 0, view.oppMove))) return
   if (random(cpu) < p.block) go(cpu, step((view.oppX >= x ? -1 : 1) as Axis, view.oppLevel === 'low' ? 1 : 0, null, 16, true))
 }
 
@@ -215,7 +218,7 @@ export function cpuInput(cpu: Cpu, state: ClashState): ClashInput {
   const view = cpu.views[Math.max(0, cpu.views.length - 1 - cpu.lag)]
   const self = state.fighters[cpu.player]
   const toward = (view.oppX >= self.x ? 1 : -1) as Axis
-  react(cpu, view, self.x)
+  react(cpu, state, view, self.x)
   if (self.state === 'knockdown') return getUp(cpu, self.frame, toward)
   cpu.wake = null
 

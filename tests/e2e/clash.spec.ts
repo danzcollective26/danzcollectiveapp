@@ -196,7 +196,8 @@ test('the stick comes up under the thumb, leans every way and lets go', async ({
   await startMode(page, 'APRENDE')
   await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
   await expect(page.locator('.clash-stage canvas').first()).toBeVisible()
-  await page.locator('.clash-intro').click(); await expect(page.locator('.clash-intro')).toBeHidden()
+  // The entrance also ends by itself: on a slow machine it may be gone before the click lands.
+  await page.locator('.clash-intro').click({ timeout: 4000 }).catch(() => {}); await expect(page.locator('.clash-intro')).toBeHidden()
   const stick = page.getByRole('button', { name: 'P1 Joystick' }), box = (await stick.boundingBox())!, way = () => stick.getAttribute('data-dir')
   // Well outside the drawing: the base moves there and nothing happens until the thumb leans it.
   const x = box.x + box.width + 40, y = box.y + 20

@@ -36,7 +36,7 @@ function ArrowPad({ player, active, onChange }: { player: 0 | 1; active: boolean
 }
 
 /** Travel of the stick, and how far the thumb can go before the base comes along, in drawing units. */
-const REACH = 38, LEASH = REACH * 1.6
+const REACH = 38, LEASH = REACH * 1.36
 /**
  * A real stick: it comes up under the thumb wherever it lands, leans as far as the thumb does and, if
  * the thumb wanders off, the base follows it. Walking, jumping and crouching blend by angle; pushing it
@@ -61,19 +61,22 @@ function Stick({ player, active, onChange }: { player: 0 | 1; active: boolean; o
     if (owner.current !== e.pointerId) return
     e.preventDefault()
     const p = point(e), c = centre.current, far = Math.hypot(p.x - c.x, p.y - c.y)
-    if (far > LEASH) { const k = 1 - LEASH / far; c.x += (p.x - c.x) * k; c.y += (p.y - c.y) * k }
+    // Once it has run there is nothing further out: the base stays close, so turning back to block is a short trip.
+    const leash = out.current ? REACH : LEASH
+    if (far > leash) { const k = 1 - leash / far; c.x += (p.x - c.x) * k; c.y += (p.y - c.y) * k }
     const dx = (p.x - c.x) / REACH, dy = (p.y - c.y) / REACH, v = stickWay(dx, dy, way.current), past = Math.hypot(dx, dy) >= STICK_RUN
     const run = past && !out.current && v.x !== 0 && v.y === 0
-    if (past) out.current = true; else if (Math.hypot(dx, dy) < 1) out.current = false
+    if (past) out.current = true; else if (Math.hypot(dx, dy) < 0.7) out.current = false
     put(dx * REACH, dy * REACH)
     if (run || v.x !== way.current.x || v.y !== way.current.y) tell(run ? { ...v, run } : v)
   }
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     if (!active || owner.current !== null || (e.pointerType === 'mouse' && e.button !== 0)) return
     e.preventDefault(); owner.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId)
-    // Off the drawing, the base jumps under the thumb; on it, it only gives a little, so touching one side already goes there.
-    const p = point(e), off = Math.hypot(p.x, p.y), give = off > 60 ? 1 : Math.min(1, 22 / Math.max(1, off))
-    centre.current = { x: p.x * give, y: p.y * give }; e.currentTarget.setAttribute('data-engaged', 'true'); move(e)
+    // The base comes up under the thumb, so landing high or low never jumps or crouches. Sideways, on the drawing, it only
+    // gives a little: tapping one side still takes a step, and tapping it twice dashes.
+    const p = point(e), side = Math.abs(p.x), give = Math.hypot(p.x, p.y) > 60 ? 1 : Math.min(1, 22 / Math.max(1, side))
+    centre.current = { x: p.x * give, y: p.y }; e.currentTarget.setAttribute('data-engaged', 'true'); move(e)
   }
   const up = (e: PointerEvent<HTMLButtonElement>) => { if (owner.current === e.pointerId) reset() }
   return <div className="clash-stick"><button ref={box} type="button" className="clash-lever" disabled={!active} data-engaged="false" data-dir="0,0" aria-label={`P${player + 1} Joystick`}

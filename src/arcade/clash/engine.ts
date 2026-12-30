@@ -127,7 +127,7 @@ export interface Fighter {
   prev: ClashInput
 }
 export interface Projectile { owner: PlayerId; x: number; y: number; vx: number; w: number; h: number; life: number; onBeat: boolean; rep: number; /** Strength of the hit: less on the way back. */ power: number }
-export type ClashEventType = 'round' | 'fight' | 'beat' | 'hit' | 'block' | 'armor' | 'throw' | 'super' | 'projectile' | 'clash' | 'swing' | 'ko' | 'timeup' | 'over' | 'jump' | 'land' | 'cut' | 'break' | 'tech' | 'dash' | 'buy' | 'back'
+export type ClashEventType = 'round' | 'fight' | 'beat' | 'hit' | 'block' | 'armor' | 'throw' | 'super' | 'projectile' | 'clash' | 'swing' | 'ko' | 'timeup' | 'over' | 'jump' | 'land' | 'cut' | 'break' | 'tech' | 'dash' | 'buy' | 'back' | 'fall'
 export interface ClashEvent { type: ClashEventType; counter?: boolean; stale?: boolean; /** Last hit of a DROP. */ final?: boolean; /** Attack behind a swing, a hit or a block, and whose it is. */ slot?: MoveSlot; by?: FighterDef['id']; player: PlayerId; x: number; y: number; value?: number; onBeat?: boolean; move?: string }
 export interface ClashOptions { p1: FighterDef['id']; p2: FighterDef['id']; training?: boolean }
 export interface ClashState {
@@ -401,7 +401,7 @@ function physics(state: ClashState, player: PlayerId) {
   if (f.y > 0 || f.vy > 0) { f.y += f.vy; f.vy -= GRAVITY }
   if (f.y <= 0 && wasAir) {
     f.y = 0; f.vy = 0
-    if (f.state === 'hitstun' || (f.state === 'ko')) { if (f.state === 'hitstun') { f.state = 'knockdown'; f.frame = 0; f.wake = 0 } f.vx = 0 }
+    if (f.state === 'hitstun' || (f.state === 'ko')) { state.events.push({ type: 'fall', player, x: f.x, y: 0, value: f.state === 'ko' ? 1 : 0 }); if (f.state === 'hitstun') { f.state = 'knockdown'; f.frame = 0; f.wake = 0 } f.vx = 0 }
     else if (f.state === 'jump' || (f.state === 'attack' && (f.move === 'air' || f.move === 'antiair'))) {
       if (f.state === 'attack' && f.move === 'antiair' && f.frame <= moveLength(moveOf(f)!) + f.extra) { f.vx = 0 }
       else { f.stun = f.state === 'attack' && !f.contact ? LANDING * 2 : LANDING; f.state = 'land'; f.frame = 0; f.move = null; f.vx = 0 }

@@ -544,3 +544,9 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - SEIS online: el servidor reparte y valida cada jugada; hace falta cuenta.
 - Cola de entrada (`src/arcade/turno.ts`, `danz_live_turn`): el plan gratuito da 100 mensajes por segundo; se reparten como mucho 96. Quien juega conserva el sitio aunque lleguen otros; un móvil que desaparece lo suelta a los 50 segundos. Migración aplicada el 28/12.
 - Salas en Cloudflare (`cloudflare/salas`, `src/arcade/directo.ts`): TEKNO K.O., Merendola, Letra pequeña y Rey del Caño. El hotel, SEIS y las cuentas siguen en Supabase. Plan gratuito: 100.000 peticiones al día (20 mensajes entrantes = 1) y 13.000 GB-s (unas 28 horas de sala). El portero abre hasta 20 salas a la vez y deja de abrir al 70 % del día, para que las que están en marcha acaben; las siguientes van por Supabase con cola. `GET /estado` dice el gasto. Prueba en local: `wrangler dev` en esa carpeta y `DANZ_DIRECTO_URL=ws://127.0.0.1:8799 npx playwright test --grep "two phones"`.
+
+## TEKNO K.O. · Hacia el 10, bloque 1 (30/12/2026)
+
+- **Fallos:** alejarse y repetir el ESPECIAL ya no gana a DIFÍCIL (la CPU mide hasta dónde llega cada golpe y lo bloquea); un tercero con otra versión no corta un duelo; apoyar el pulgar en la palanca no hace saltar; si la sala no carga, reintenta, prueba el decorado dibujado y, si tampoco, ofrece REINTENTAR.
+- **Momentos grandes:** el K.O. tiene fondo a dos tintas, estrella propia y cámara al ganador; las caídas suenan, levantan polvo y vibran; en los DROP nada tapa las caras y la cámara enseña a los dos también en la pared; el resultado lleva al ganador a gran tamaño con su color.
+- Implementado y probado en el PR 203, **sin publicar**. Sin probar en un teléfono físico. Quedan los bloques 2 a 5 del informe de expertos.

@@ -15,6 +15,7 @@ export function feelOf(events: ClashEvent[], me: PlayerId | null): { pattern: nu
       case 'cut': if (mine) feel(6, 10, 20, 30); break
       // The event names the attacker: feeling a block means it was yours.
       case 'block': if (me === null || !mine) feel(2, 8); break
+      case 'fall': feel(e.value ? 7 : 4, e.value ? 45 : 20); break
       case 'super': if (mine) feel(4, 20); break
     }
   }

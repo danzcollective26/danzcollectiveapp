@@ -404,3 +404,18 @@
 @media (prefers-reduced-motion:reduce){.clash-night-call,.clash-night-join{animation:none!important}}
 .clash-night-out{position:absolute!important;left:3vw;top:4vh;z-index:6;min-height:44px;padding:0 16px;opacity:.75}
 @media (orientation:landscape) and (max-height:500px){.clash-ending .clash-ending-text h2{font-size:38px}}
+
+/* Who has won fills the screen, in their colour; the first button is the one that keeps you playing. */
+.clash-overlay button{font:400 16px/1.1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;letter-spacing:.05em}
+.clash-overlay .clash-setting button{letter-spacing:.02em}
+.clash-overlay.clash-result{overflow:hidden auto;background:radial-gradient(circle at 50% 24%,color-mix(in srgb,var(--c) 70%,transparent),transparent 46%),linear-gradient(#0b0b0fb0,#0b0b0ff2 48%)}
+.clash-champ{position:absolute;z-index:-1;left:50%;top:2%;height:58%;width:auto;translate:-50% 0;filter:drop-shadow(6px 6px 0 #0b0b0f);-webkit-mask:linear-gradient(#000 62%,#0000 96%);mask:linear-gradient(#000 62%,#0000 96%);animation:clash-champ .45s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes clash-champ{from{opacity:0;transform:translateX(-60px) scale(.9)}}
+.clash-result:has(.clash-champ){align-content:end;padding-top:44vh}
+.clash-overlay .clash-said{font-size:18px;font-weight:700;color:#fff;text-shadow:0 2px 6px #000}
+@media (orientation:landscape){
+  .clash-overlay.clash-result:has(.clash-champ){align-content:center;padding:14px 20px 14px 40%;background:radial-gradient(circle at 20% 42%,color-mix(in srgb,var(--c) 75%,transparent),transparent 44%),linear-gradient(90deg,#0b0b0f90,#0b0b0ff0 44%)}
+  .clash-champ{left:20%;top:3%;height:135%;-webkit-mask:none;mask:none}
+}
+@media (orientation:landscape) and (max-height:500px){.clash-overlay.clash-result button{min-width:150px;padding:0 12px}.clash-overlay .clash-go{flex:0 1 auto;min-width:230px}.clash-overlay .clash-said{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.clash-champ{animation:none}}

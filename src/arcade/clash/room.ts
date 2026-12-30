@@ -100,12 +100,14 @@ export class ClashRoom {
     const bye = m as { t?: string; id?: string }
     if (bye?.t === 'adios') { if (this.rival && bye.id === this.rival && this.view.status !== 'over') this.lose(); else if (this.rival && bye.id === this.rival) this.set({ status: 'left' }); return }
     if (!isHello(m) || m.id === this.id || m.host === this.host) return
+    // Whoever opens the link late, with this version or an old one, does not touch a fight between two.
+    if (this.rival && m.id !== this.rival) return
     if (m.v !== VERSION) { this.set({ status: 'old' }); return }
     if (!this.rival) {
       if (m.to && m.to !== this.id) { if (!this.host) this.set({ status: 'full' }); return }
       if (['full', 'old', 'left', 'broken'].includes(this.view.status)) return
       this.rival = m.id; this.alive(); this.set({ status: 'room' }); this.hello()
-    } else if (m.id !== this.rival) return
+    }
     this.alive()
     const fighters = [...this.view.fighters] as RoomView['fighters'], playing = this.view.status === 'fight'
     if (!playing) fighters[this.other] = m.f

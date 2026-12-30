@@ -131,6 +131,7 @@ export function createClashAudio(): ClashAudio {
           case 'tech': tone(520, 780, 0.1, 0.22, 'square'); burst(0.05, 0.6, 1800); break
           case 'dash': burst(0.09, 0.35, 1200); break
           case 'land': tone(150, 70, 0.07, 0.24, 'sine', 0, 'sfx', true); burst(0.05, 0.3, 800); break
+          case 'fall': tone(120, 42, 0.2, e.value ? 0.62 : 0.45, 'sine', 0, 'sfx', true); burst(0.12, e.value ? 0.9 : 0.6, 500, 0, 'sfx', 'lowpass', 140); burst(0.05, 0.35, 1900, 0.01); break
           case 'block': duck(0.7, 0.05); burst(0.05, 0.9, 2600 * vary()); tone(720, 520, 0.05, 0.18, 'square'); break
           case 'armor': tone(180, 110, 0.2, 0.4, 'sawtooth', 0, 'sfx', true); burst(0.06, 0.7, 900); break
           case 'throw': duck(0.4, 0.2); burst(0.1, 0.6, 1100); burst(0.16, 1.3, 700, 0.12); tone(220, 70, 0.2, 0.55, 'sine', 0.12, 'sfx', true); break

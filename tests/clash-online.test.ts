@@ -94,6 +94,13 @@ test('a third person is told the room is full and does not disturb', async t => 
   assert.equal(third.view.status, 'full'); assert.equal(host.view.status, 'room')
 })
 
+test('somebody with an old version opening the link does not stop a fight in progress', async t => {
+  const { open, host, guest } = await pair(t); host.ready(); guest.ready(); assert.equal(host.view.status, 'fight')
+  let hello: unknown; const ear = open('clash-ABCDE', m => { if ((m as { t?: string }).t === 'h') hello = m }, () => {}); guest.beat(); assert.ok(hello)
+  ear.manda({ ...(hello as object), id: 'LATECOMER1', v: 1, to: '' })
+  assert.deepEqual([host.view.status, guest.view.status], ['fight', 'fight']); ear.cierra()
+})
+
 test('leaving, silence and a wrong code say so', async t => {
   const a = await pair(t); a.host.ready(); a.guest.ready(); a.clock.t += GONE + 1; a.host.beat(); assert.equal(a.host.view.status, 'fight', 'the other phone may still be loading'); a.clock.t += 30000; a.host.beat(); assert.deepEqual([a.host.view.status, a.guest.view.status], ['left', 'left'])
   const b = await pair(t); b.guest.close(); assert.equal(b.host.view.status, 'waiting')

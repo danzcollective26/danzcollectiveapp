@@ -135,6 +135,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const [screen, setScreen] = useState<'lobby' | 'menu' | 'fight' | 'night'>(() => wantsNight() ? 'night' : setup.mode === 'online' ? 'menu' : 'lobby')
   const [picking, setPicking] = useState<PlayerId>(0)
   const [paused, setPaused] = useState(false)
+  const [broken, setBroken] = useState(false)
   const [result, setResult] = useState<{ winner: PlayerId | 'draw'; text: string; tip: string } | null>(null)
   const [record, setRecord] = useState(readRecord)
   const [arcade, setArcade] = useState(readArcade)
@@ -345,17 +346,27 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     entry.current = cfg.film || mode === 'online' ? 'done' : 'card'; opened.current = performance.now()
     pausedRef.current = false; settled.current = Boolean(cfg.film); tally.current = newTally(); setPaused(false); setPanel(null); setResult(null); stopCount(); releaseAll()
     let destroy: (() => void) | null = null, cancelled = false
+    setBroken(false)
     const open = async (look: Setup['look'] | 'plain') => {
       let handle: ClashStage | null = null
       // Signs and labels are painted once, so the lettering has to be there first; a slow network does not hold the fight.
       await Promise.race([document.fonts?.load('40px "Clash Anton"').catch(() => undefined), new Promise(done => setTimeout(done, 900))])
       if (cancelled || !stage.current) return
-      const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, boxes: mode === 'training' && !cfg.film, stage: cfg.stage, lost: () => { destroy?.(); destroy = null; void open('plain') } }
+      const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, reducedMotion: reduced, boxes: mode === 'training' && !cfg.film, stage: cfg.stage, lost: () => { destroy?.(); destroy = null; void raise('plain') } }
       if (look === '3d') { const [{ createStage3d }] = await Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts(state.current!.fighters.map(f => f.def)))]); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
       if (!handle) { const { createClashStage } = await import('./render'); if (cancelled || !stage.current) return; handle = createClashStage(stage.current, hooks, look === 'retro') }
       destroy = handle.destroy
     }
-    void open(cfg.look)
+    // A cut in the network while the stage downloads: try again, then the drawn stage, and if nothing arrives say so.
+    const raise = async (look: Setup['look'] | 'plain') => {
+      for (const [n, what] of [look, look, 'plain' as const].entries()) {
+        if (n) await new Promise(done => setTimeout(done, 1200))
+        if (cancelled) return
+        try { await open(what); return } catch { /* Next attempt. */ }
+      }
+      if (!cancelled) setBroken(true)
+    }
+    void raise(cfg.look)
     return () => { cancelled = true; destroy?.(); state.current = null; hudWriter.current = null; releaseAll() }
   }, [screen, matchId, reduced, releaseAll])
 
@@ -657,6 +668,11 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     {paused && !result && panel === 'settings' && <ClashSettings pad={setup.pad} control={setup.controls[0]} muted={setup.muted} vibration={canVibrate()} onPad={pad => { update({ pad }); if (pad.vibrate && !setup.pad.vibrate) navigator.vibrate?.(25) }} onControl={k => pickControl(0, k)} onMuted={muted => update({ muted })} onDone={() => setPanel(null)} />}
     {paused && !result && panel === 'moves' && <ClashMoves fighter={bout.fighters[0]} onDone={() => setPanel(null)} />}
     {together && !gone && !result && online?.quiet && <p className="clash-wait" role="status">SIN SEÑAL DE TU RIVAL. ESPERANDO…</p>}
+    {broken && !gone && <div className="clash-overlay" role="dialog" aria-label="No ha cargado">
+      <h2>NO HA CARGADO</h2><p>Se ha cortado la conexión mientras se montaba la sala.</p>
+      {!together && <button type="button" className="clash-go" onClick={() => setMatchId(id => id + 1)}>REINTENTAR</button>}
+      <button type="button" className={together ? 'clash-go' : undefined} onClick={toMenu}>SALIR AL MENÚ</button>
+    </div>}
     {gone && <div className="clash-overlay" role="dialog" aria-label="Combate cortado">
       <h2>{online?.status === 'left' ? 'TU RIVAL SE HA IDO' : 'COMBATE CORTADO'}</h2>
       <p>{online?.status === 'left' ? 'Ha salido o se ha quedado sin conexión.' : 'Los dos móviles han dejado de ver lo mismo. Abrid otra sala.'} Este combate no cuenta.</p>
@@ -670,7 +686,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     </div>}
     {!together && paused && !result && !panel && <div className="clash-overlay" role="dialog" aria-label="Pausa">
       <h2>PAUSA</h2>
-      <button type="button" onClick={resume}>CONTINUAR</button>
+      <button type="button" className="clash-go" onClick={resume}>CONTINUAR</button>
       <button type="button" onClick={() => { giveUp(); setMatchId(id => id + 1) }}>{watching ? 'VER DESDE EL PRINCIPIO' : 'REINICIAR'}</button>
       <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
       {!watching && <button type="button" onClick={() => setPanel('moves')}>GOLPES</button>}
@@ -683,9 +699,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       <button type="button" onClick={() => setMatchId(id => id + 1)}>VER OTRA VEZ</button>
       <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
-    {result && !watching && !gone && <div className="clash-overlay" role="dialog" aria-label="Fin del combate">
+    {result && !watching && !gone && <div className="clash-overlay clash-result" role="dialog" aria-label="Fin del combate" style={{ '--c': FIGHTERS[bout.fighters[result.winner === 1 ? 1 : 0]].color } as CSSProperties}>
+      {result.winner !== 'draw' && <img key={bout.fighters[result.winner]} className="clash-champ" src={fighterArt(bout.fighters[result.winner])} alt="" width={262} height={560} decoding="async" />}
       <h2>{champion ? '¡CAMPEÓN DE LA PISTA!' : result.winner === 'draw' ? 'EMPATE' : together ? (won ? '¡GANAS!' : 'GANA TU RIVAL') : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : `TE GANA ${names[1]}`)}</h2>
-      <p>{result.text}</p>
+      <p className="clash-said">{result.text}</p>
       {result.tip && <p className="clash-tip"><b>CONSEJO</b> {result.tip}</p>}
       {setup.mode === 'cpu' && <small>Récord local: {record.wins} G · {record.losses} P</small>}
       {together && online && <><small>En esta sala: tú {online.wins[side]}, tu rival {online.wins[side === 0 ? 1 : 0]}</small>
@@ -694,7 +711,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       {bout.daily && <DailyCard daily={bout.daily} view={dailyView(daily, bout.daily.day)} />}
       {champion && <button type="button" className="clash-go" onClick={() => setEnding(bout.fighters[0])}>VER EL FINAL</button>}
       {stuck && <button type="button" className="clash-softer" onClick={softer}>{bout.rung ? 'QUE AFLOJE UN POCO' : `BAJAR A ${setup.difficulty === 'dificil' ? 'NORMAL' : 'FÁCIL'}`}</button>}
-      {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : !together && <button type="button" onClick={() => { if (bout.daily && bout.daily.day !== dayKey(new Date())) toMenu(); else setMatchId(id => id + 1) }}>{bout.daily ? 'OTRO INTENTO' : 'REVANCHA'}</button>}
+      {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : !together && <button type="button" className="clash-go" onClick={() => { if (bout.daily && bout.daily.day !== dayKey(new Date())) toMenu(); else setMatchId(id => id + 1) }}>{bout.daily ? 'OTRO INTENTO' : 'REVANCHA'}</button>}
       {job && <button type="button" onClick={() => void share.send()}>COMPARTIR</button>}
       {last && !together && <button type="button" onClick={rewatch}>VER EL K.O.</button>}
       <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
