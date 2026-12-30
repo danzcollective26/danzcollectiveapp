@@ -2237,3 +2237,20 @@ Estado: en rama `futbolin-backstage`, **sin publicar**. El propietario pidió la
 - **Menú:** propio, no el común de `portada.js`.
 - **Pruebas:** `tests/e2e/futbolin.spec.ts` y una partida entre dos páginas con servidor de encuentros local. Sin probar: móvil real, redes móviles y el servidor público de PeerJS.
 - **Revertir:** quitar la carpeta, `src/arcade/futbolin/` y sus entradas en `App.tsx`, `ArcadeChooser.tsx`, `TestLab.tsx`, `invite.ts` e `InviteWaiting.tsx`.
+
+## LA MALETA, camino al 10 (30/12/2026)
+
+El propietario pidió que un comité revisara el juego (media 6,2 de 9 expertos simulados) y después: «Haz que lo que se pueda subir al 10 suba al 10». Se hacen las cuatro entregas del plan.
+
+| ID | Pedido | Estado | Falta |
+|---|---|---|---|
+| LM10 | Cuatro entregas del comité de LA MALETA | En código, en la rama | Que el propietario la pruebe y dé su sí para publicar |
+
+- **Nada se pierde:** la partida a medias se guarda por modo en `danz-maleta-seguir-v1` y se retoma en pausa. Si el móvil pierde el dibujo se vuelve a pintar solo. LA DE HOY conserva su día aunque pase la medianoche. Un solo dedo, y soltar sobre un panel cancela.
+- **Reglas:** MENEO cada 14 uniones, tres golpes y hasta tres piezas pequeñas fuera; puntos 1, 3, 7, 15, 32, 70 y 150; EL BRAZO ya no aplasta; bolos y niveles reajustados con jugadores simulados. Multiplicador máximo ×3.
+- **Sitios:** diez ambientes. Cada zona de LA BOLA y cada bolo tiene el suyo; LIBRE cambia cada 20 piezas y CON OBSTÁCULOS con cada obstáculo.
+- **LA BOLA:** bola de hierro, bola partida y caja dorada; una pegatina por zona (dorada con sus 30 estrellas) y dos maletas nuevas con 60 y 120 estrellas.
+- **Momentos y sonido:** Yeppo con foco y guiño, cierre, música que crece y cambia de tono, tres opciones de sonido y foto para enviar. Nada sale del móvil si la persona no la envía.
+- **Fuera de LA MALETA:** «Retos de hoy» tiene siete juegos; una marca hecha sin cuenta se conserva una hora solo si se pulsa «ENTRAR EN MI CUENTA».
+- **Sin probar:** móvil real, iPhone, sonido de oído, fluidez y dificultad con personas.
+- **Revertir:** revertir el PR. Los récords y estrellas guardados no cambian de formato.
