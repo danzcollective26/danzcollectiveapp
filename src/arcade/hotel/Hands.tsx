@@ -1,6 +1,8 @@
 import { useEffect, useReducer, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { haptic } from '../../ui/haptics.ts'
 import type { Act } from './engine.ts'
-import { BOXES, COINS, GESTURES, layerAt, LAYERS, lift, press, shown, signal, subject, TAKES, tune, watching, type Play } from './gestures.ts'
+import type { Sound } from './sound.ts'
+import { COINS, GESTURES, layerAt, LAYERS, lift, press, shown, signal, subject, TAKES, tune, watching, type Play } from './gestures.ts'
 
 /** The little game of each room: a paper card with one thing to do with one finger. It only draws and passes touches on. */
 const INK = '#121214', PAPER = '#f3f0e8', LIME = '#d9ff6b', RED = '#ff5b4a'
@@ -15,7 +17,7 @@ const Cup = ({ on }: { on: boolean }) => <svg viewBox="0 0 48 48" width="70" hei
 function Art({ p }: { p: Play }) {
   switch (p.id) {
     case 'recepcion': return <div className="ha-pair"><figure><Shape s={p.data[0]} c={p.data[1]} /><figcaption>Hoy</figcaption></figure><figure className="is-pass"><Shape s={p.data[2]} c={p.data[3]} /><figcaption>Su pase</figcaption></figure></div>
-    case 'envios': return <div className="ha-row"><Cup on={p.data[Math.min(p.n, BOXES - 1)] === 0} /><ol className="ha-dots">{p.data.map((_, i) => <li key={i} className={i < p.n ? 'is-on' : ''} />)}</ol></div>
+    case 'envios': return <div className="ha-row"><Cup on={p.data[Math.min(p.n, p.data.length - 1)] === 0} /><ol className="ha-dots">{p.data.map((_, i) => <li key={i} className={i < p.n ? 'is-on' : ''} />)}</ol></div>
     case 'musica': return <svg viewBox="0 0 300 74" className="ha-art" aria-hidden="true"><path d="M0 37h300" stroke="#4a4a50" strokeWidth="3" /><path d="M62 6v62" stroke={LIME} strokeWidth="6" />{p.data.map((t, i) => { const x = 62 + (t - p.t) * 132; return i >= p.n && x > -20 && x < 330 ? <circle key={i} cx={x} cy="37" r={Math.abs(t - p.t) < 0.12 ? 19 : 15} fill="#ba9efa" stroke={INK} strokeWidth="3" /> : null })}</svg>
     case 'moda': { const r = Math.min(1, p.n) * 5; return <div className="ha-row"><span className="ha-think"><Garment k={p.data[r]} size={58} /></span><b>{GARMENT[p.data[r] >> 2].name} {SHADES[p.data[r] & 3].name}</b></div> }
     case 'video': { const x = 150 + subject(p) * 128, y = 44 - Math.max(0, 1 - Math.abs(subject(p)) * 1.6) * 22, near = Math.abs(subject(p)) < 0.17; return <svg viewBox="0 0 300 74" className="ha-art" aria-hidden="true"><path d="M0 70h300" stroke="#4a4a50" strokeWidth="4" /><g transform={`translate(${x} ${y})`} stroke={PAPER} strokeWidth="6" strokeLinecap="round" fill="none"><circle cx="0" cy="-22" r="8" fill={PAPER} stroke="none" /><path d={near ? 'M0-12V6M-16-22 0-8l16-14M0 6l-12 12M0 6l12 12' : 'M0-12V6M-10 0 0-8l10 8M0 6l-7 17M0 6l7 17'} /></g><path d="M112 22V6h16M172 6h16v16M188 54v16h-16M128 70h-16V54" fill="none" stroke={near ? LIME : RED} strokeWidth="5" />{Array.from({ length: TAKES }, (_, i) => <circle key={i} cx={274 + i * 14} cy="12" r="5" fill={i < p.n ? RED : '#4a4a50'} />)}</svg> }
@@ -39,13 +41,21 @@ function Sign({ p, onPress }: { p: Play; onPress: (k: number) => void }) {
 }
 const verdict = (s: number) => s >= 0.92 ? '¡Bordado!' : s >= 0.6 ? '¡Bien!' : s >= 0.3 ? 'Pasable' : 'Otra vez será'
 
-export function Hands({ act, streak, onTouch }: { act: Act; streak: number; onTouch: () => void }) {
+export function Hands({ act, streak, sound }: { act: Act; streak: number; sound: Sound | null }) {
   const p = act.play, [, draw] = useReducer((n: number) => n + 1, 0), info = GESTURES[p.id]
-  useEffect(() => { let id = 0; const loop = () => { draw(); id = requestAnimationFrame(loop) }; id = requestAnimationFrame(loop); return () => cancelAnimationFrame(id) }, [])
-  const hit = (k = 0) => { if (p.score !== null) return; press(p, k); onTouch(); navigator.vibrate?.(8); draw() }
+  useEffect(() => { let id = 0; let heard = -1; const loop = () => { const k = shown(act.play); if (k !== heard) { heard = k; if (k >= 0) sound?.key(k) } if (act.play.id === 'radio') sound?.tuning(act.play.score === null ? signal(act.play) : null); draw(); id = requestAnimationFrame(loop) }; id = requestAnimationFrame(loop); return () => { cancelAnimationFrame(id); sound?.tuning(null) } }, [act, sound])
+  const hit = (k = 0) => { if (p.score !== null) return; const cold = !p.on; sound?.wake(); if (!watching(p)) haptic('selection')
+    press(p, k)
+    // The beats of the card start on the next beat of the song.
+    if (p.id === 'musica' && cold) p.t = -(sound?.toBeat() ?? 0)
+    if (p.id === 'sala') { if (!cold && !watching(p)) sound?.key(k) } else if (cold && info.starts) sound?.tap(); else sound?.hit(p.good !== false)
+    draw()
+  }
   useEffect(() => {
     const mine = (e: KeyboardEvent) => !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement)
-    const down = (e: KeyboardEvent) => { if (e.repeat || !mine(e)) return; const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (n) hit(Number(n[1]) - 1); else if (e.code === 'Space') { e.preventDefault(); hit(p.id === 'sello' ? p.n : 0) } }, up = (e: KeyboardEvent) => { if (e.code === 'Space' && mine(e)) lift(p) }
+    // A key of the game counts even with a button focused, which only wants the space bar.
+    const free = (e: KeyboardEvent) => !(e.target instanceof HTMLInputElement)
+    const down = (e: KeyboardEvent) => { if (e.repeat || !free(e)) return; const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (n) hit(Number(n[1]) - 1); else if (e.code === 'Space' && mine(e)) { e.preventDefault(); hit(p.id === 'sello' ? p.n : 0) } }, up = (e: KeyboardEvent) => { if (e.code === 'Space' && mine(e)) lift(p) }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
   })
   /** Fingers answer on touch; keyboards and screen readers, on click. */

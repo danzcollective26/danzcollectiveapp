@@ -596,7 +596,7 @@ export default function App() {
         {page === 'arcade' && arcadeGame === 'idle' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Idle Studio…</p>}><DanzIdleStudio onExit={() => go('arcade')} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'hotel' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo HOTEL DANZ…</p>}><HotelDanz onBack={() => go('arcade')} onAccount={() => go('cuenta')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'edificio' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Idle Studio…</p>}><Edificio onExit={() => go('arcade')} /></Suspense>}
-        {page === 'arcade' && arcadeGame === 'local' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Idle Studio…</p>}><IdleLocal onExit={() => go('arcade')} /></Suspense>}
+        {page === 'arcade' && arcadeGame === 'local' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo EL LOCAL…</p>}><IdleLocal onExit={() => go('arcade')} /></Suspense>}
         {page === 'arcade' && arcadeGame === 'butano' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo el juego…</p>}><ButanoGame onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'merendola' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo Merendola Blindada…</p>}><MerendolaGame onBack={() => go('arcade')}/></Suspense>}
         {page === 'arcade' && arcadeGame === 'bafle' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo el juego…</p>}><BafleGame onBack={() => go('arcade')}/></Suspense>}
