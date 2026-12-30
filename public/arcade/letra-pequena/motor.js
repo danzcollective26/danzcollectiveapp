@@ -57,7 +57,8 @@ const coste = G => G.suceso === 'rebajas' ? 1 : PRICE, mult = G => G.suceso === 
 const ST = () => ({ cuela: 0, pica: 0, pilla: 0, cazado: 0, falsa: 0, farol: 0, celda: 0, robo: 0, tumba: 0, malo: 0 }); // lo que ha hecho cada cual, para premios y títulos
 const alive = G => G.P.flatMap((q, i) => q.out ? [] : [i]);
 const mine = (G, p) => G.S.flatMap((s, i) => s.o === p ? [i] : []);
-const total = (G, p) => G.P[p].out ? 0 : G.P[p].cash + mine(G, p).reduce((a, i) => a + PRICE + (G.S[i].f - 1) * FLOOR, 0);
+const valor = (G, i) => PRICE + (G.S[i].f - 1) * FLOOR;
+const total = (G, p) => G.P[p].out ? 0 : G.P[p].cash + mine(G, p).reduce((a, i) => a + valor(G, i), 0);
 const vale = (G, i) => G.S[i].f; // las tiendas se comparan por pisos: el precio cambia en cada visita
 const mejor = (G, p) => mine(G, p).sort((a, b) => vale(G, b) - vale(G, a))[0];
 const peor = (G, p) => mine(G, p).sort((a, b) => vale(G, a) - vale(G, b))[0];
@@ -90,16 +91,18 @@ function create(me, seed, tuto, largo = ROUNDS) { // `me`: un personaje, o la li
 }
 
 // ---------- rivales: nunca miran contratos ni cartas ajenas ----------
-const fama = (G, o, base, k = 3) => (base * k + G.rec[o].lied) / (k + G.rec[o].seen);
+// La fama: cada mentira que se acaba sabiendo pesa el triple que una verdad. Quien empieza limpio cuela mucho; quien abusa, nada.
+const fama = (G, o, base, k = 3) => (base * k + 3 * G.rec[o].lied) / (k + G.rec[o].seen + 2 * G.rec[o].lied);
+const SOBRA = 2, PROPINA = 1; // dudar de quien dice la verdad cuesta 2 más; una mentira que cuela da 1 de la banca
 function botPrecio(G, o, i) {
-  const { t } = G.S[i]; if (t === 3 || rnd(G) > CHARS[G.P[o].ch].lie * (G.P[o].cash < 3 ? .5 : 1)) return t;
+  const { t } = G.S[i]; if (t === 3 || rnd(G) > CHARS[G.P[o].ch].lie * (G.P[o].cash < 3 ? .5 : 1) * (fama(G, o, .24) > .5 ? .4 : 1)) return t; // con mala fama se corta un poco
   return t === 2 || rnd(G) < .5 ? 3 : 2;
 }
 // el corrillo: quien mira opina si la historia cuela; con ojeriza al que paga, aconseja mal a propósito
 const opina = (G, v, p, o, i, c, tic) => botDuda(G, v, o, i, c, tic) !== G.man[v][p] >= 2.5;
 const consejo = (G, p, votos) => votos.reduce((a, { v, t }) => a + (t ? .07 : -.07) * (G.man[p][v] >= 2.5 ? -.5 : 1), 0);
 function botDuda(G, p, o, i, c, tic, votos = []) {
-  let q = fama(G, o, c === 3 ? .42 : .3) + (tic ? .1 : 0) + (rnd(G) - .5) * .44 + consejo(G, p, votos); q += Math.min(.14, G.man[p][o] * .035); if (G.P[p].cash < c * G.S[i].f * mult(G) * 2) q -= .1; return q > .4;
+  let q = fama(G, o, c === 3 ? .28 : .2) + (tic ? .1 : 0) + (rnd(G) - .5) * .44 + consejo(G, p, votos); q += Math.min(.14, G.man[p][o] * .035); if (G.P[p].cash < c * G.S[i].f * mult(G) * 2) q -= .1; return q > .4;
 }
 // cuantas más jugarretas suelta alguien sin enseñar la carta, menos cuelan; sobre todo si repite la misma
 const pesado = (G, o, c) => G.hab?.[o]?.[c] || 0;
@@ -110,14 +113,14 @@ function agrado(G, p, i) { // lo bien que le viene caer en la casilla i
   if (s.o < 0) return q.cash >= coste(G) + 1 ? 3 : 0; if (s.o === p) return s.f < MAXF && q.cash >= coste(G) + 2 ? 3 : .5; return -2 * s.f;
 }
 function sospecha(G, o, i, tic, v) { // v = quien mira
-  return .015 + (agrado(G, o, i) >= 3 ? .055 : 0) + Math.max(0, fama(G, o, .25) - .25) * .5 + (tic ? .12 : 0) + Math.min(.03, G.man[v][o] * .008) + (G.P[v].cash < MULTA ? -.1 : 0);
+  return .008 + (agrado(G, o, i) >= 3 ? .03 : 0) + Math.max(0, fama(G, o, .25) - .25) * .5 + (tic ? .12 : 0) + Math.min(.03, G.man[v][o] * .008) + (G.P[v].cash < MULTA ? -.1 : 0);
 }
 const distPoli = (G, p) => (G.P[p].pos - G.poli + N) % N; // casillas que le faltan al poli para alcanzarle
 function botJugada(G, p) {
   const q = G.P[p], C = CHARS[q.ch], L = [];
-  if (rnd(G) > .62) return null;
+  if (rnd(G) > .85) return null;
   for (const c in CARTAS) {
-    const tengo = q.mano.includes(c); if (!tengo && rnd(G) > C.lie * .6) continue;
+    const tengo = q.mano.includes(c); if (!tengo && rnd(G) > C.lie * .25) continue;
     for (const r of c === 'cascara' ? [null] : alive(G).filter(x => x !== p)) {
       if (!puede(G, p, c, r)) continue; let v = 0; const rico = r == null ? 0 : total(G, r) / 12;
       if (c === 'mangar') v = Math.min(ROBO, G.P[r].cash) + rico - (distPoli(G, p) < 7 ? 2 : .8);
@@ -125,7 +128,7 @@ function botJugada(G, p) {
       if (c === 'marron') v = (q.bus ? 4 : 0) + (distPoli(G, r) < 7 ? 2.6 : 1) + rico * .6;
       if (c === 'liar') { const s = G.S[mejor(G, p)]; v = Math.min(s.f * 2.2, G.P[r].cash + 3) + rico * .5; }
       if (c === 'cambiazo') v = (G.S[alta(G, r)].f - G.S[peor(G, p)].f) * 3.5 + rico * .5;
-      if (r != null) v += G.man[p][r] * .5; L.push({ c, q: r, v: v + rnd(G) * 2.5 - (tengo ? 0 : 1.2) });
+      if (r != null) v += G.man[p][r] * .5 + (total(G, r) >= Math.max(...alive(G).map(x => total(G, x))) ? 1.4 : 0); L.push({ c, q: r, v: v + rnd(G) * 2.5 - (tengo ? 0 : 1.2) });
     }
   }
   const b = L.sort((x, y) => y.v - x.v)[0]; return b && b.v > 2.2 ? b : null;
@@ -142,9 +145,13 @@ async function run(G, io) {
   }
   const da = async (p, to, n) => { const c = Math.min(n, P[p].cash); P[p].cash -= c; if (to != null) P[to].cash += c; if (c) await io.money(p, to, c); return c; };
   async function pay(p, n, to) {
-    if (await da(p, to, n) === n) return;
-    const L = mine(G, p).sort((a, b) => vale(G, a) - vale(G, b)); // lo que falta se salda con una tienda
-    if (L.length) { S[L[0]].o = to; S[L[0]].c = 0; await io.give(p, to, L[0]); return; }
+    let falta = n - await da(p, to, n);
+    while (falta > 0) { // lo que falta se salda con tiendas, por lo que costaron; si sobra, devuelven el cambio
+      const L = mine(G, p).sort((a, b) => valor(G, a) - valor(G, b)); if (!L.length) break;
+      const i = L.find(i => valor(G, i) >= falta) ?? L.at(-1), sobra = Math.max(0, valor(G, i) - falta); falta -= valor(G, i);
+      S[i].o = to; S[i].c = 0; await io.give(p, to, i, Math.min(sobra, P[to].cash)); if (sobra) await da(to, p, sobra);
+    }
+    if (falta <= 0) return;
     P[p].out = true; P[p].bus = P[p].preso = false; await io.out(p, to);
   }
   async function celda(p, por) { P[p].pos = CELDA; P[p].preso = true; P[p].bus = false; st[p].celda++; await io.celda(p, por); }
@@ -168,10 +175,10 @@ async function run(G, io) {
       votos.sort((a, b) => a.v - b.v); if (votos.length) await io.votos(p, o, votos);
     }
     const no = c > 1 && G.suceso !== 'sinceridad' && (P[p].bot ? lesson !== 2 && botDuda(G, p, o, i, c, tic, votos) : await io.ask('doubt', { p, o, i, n, tic, lesson, votos }));
-    if (!no) { if (lie) { st[o].cuela++; st[p].pica++; } await io.believe(p, o, i, n); await pay(p, n, o); }
+    if (!no) { if (lie) { st[o].cuela++; st[p].pica++; } await io.believe(p, o, i, n); await pay(p, n, o); if (c > 1) anota(o, lie); if (lie) { P[o].cash += PROPINA; await io.colada(p, o, i, PROPINA); } }
     else {
       anota(o, lie); if (lie) { st[p].pilla++; st[o].cazado++; } else st[p].falsa++; await io.reveal(p, o, i, { lie, claim: n, real: s.t * s.f * mult(G), t: s.t });
-      if (lie) await pay(o, n, p); else await pay(p, n * 2, o);
+      if (lie) await pay(o, n, p); else await pay(p, n + SOBRA, o);
     }
     if (no && votos.length) { // se destapó: quien acertó gana 1 y quien aconsejó mal la pierde
       for (const x of votos) P[x.v].cash = Math.max(0, P[x.v].cash + (x.t === lie ? 1 : -1));
@@ -302,5 +309,5 @@ async function run(G, io) {
   G.over = [0, 1, 2, 3].sort((a, b) => total(G, b) - total(G, a) || G.P[b].cash - G.P[a].cash); // en empate, quien tiene más monedas sueltas
   await io.over(G.over); return G;
 }
-globalThis.Motor = { ALMA, SUCESOS, coste, mult, SHOPS, ESP, CHARS, CARTAS, N, START, PRICE, FLOOR, PASS, ROUNDS, MAXF, MAXM, ROBO, MULTA, CELDA, pesado, create, run, name, alive, mine, total, puede, conVictima, mejor, peor, alta, paraCascara };
+globalThis.Motor = { SOBRA, PROPINA, valor, ALMA, SUCESOS, coste, mult, SHOPS, ESP, CHARS, CARTAS, N, START, PRICE, FLOOR, PASS, ROUNDS, MAXF, MAXM, ROBO, MULTA, CELDA, pesado, create, run, name, alive, mine, total, puede, conVictima, mejor, peor, alta, paraCascara };
 })();

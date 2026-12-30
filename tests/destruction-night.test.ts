@@ -8,7 +8,7 @@ const run = (g: Night, ms: number, view = PORTRAIT) => { const fx: Fx[] = []; fo
 /** A room with nobody in it, ready to place what each test needs. */
 const quiet = (room = 0) => { const g = createNight(7, room); while (g.phase === 'intro') advance(g, PORTRAIT); g.queue = [{ at: 1e9, kind: 'vinilo' }]; g.targets = []; g.fx = []; return g }
 const add = (g: Night, kind: EnemyKind, over: Partial<Target> = {}) => {
-  const e = ENEMIES[kind], t: Target = { id: g.ids++, kind, hp: e.hp, maxHp: e.hp, radius: e.radius, d: 12, x: 0, y: 0, u0: 0, v0: .5, u1: 0, v1: .5, age: 0, phase: 0, painted: 0, stunned: 0, flash: 0, twin: 0, down: 0, shoot: 9e9, hover: 0, ox: 0, oy: 0, charge: 0, hurt: 0, ...over }
+  const e = ENEMIES[kind], t: Target = { id: g.ids++, kind, hp: e.hp, maxHp: e.hp, radius: e.radius, d: 12, x: 0, y: 0, u0: 0, v0: .5, u1: 0, v1: .5, age: 0, phase: 0, painted: 0, stunned: 0, flash: 0, twin: 0, down: 0, shoot: 9e9, hover: 0, from: 26, side: 1, ox: 0, oy: 0, charge: 0, hurt: 0, ...over }
   g.targets.push(t); place(g, t, PORTRAIT); return t
 }
 const shoot = (g: Night, weapon: WeaponId, t: Target) => { choose(g, weapon); g.swap = 0; g.ready[weapon] = 0; place(g, t, PORTRAIT); assert.ok(fire(g, t.x, t.y, PORTRAIT)); return g.fx.splice(0) }
@@ -74,7 +74,7 @@ test('a maxi splits in two and the cannon pushes back', () => {
   assert.deepEqual(g.targets.map(t => t.kind), ['vinilo', 'vinilo'])
 })
 test('shots that hit nobody break the set; missing the set as well costs combo', () => {
-  const g = quiet(); g.combo = 10; const spot = g.props.find(p => p.kind === 'foco')!; const x = spot.fx * PORTRAIT.half / spot.d, y = (spot.y - 4.5) / spot.d
+  const g = quiet(4); choose(g, 'blaster'); g.swap = 0; g.combo = 10; const spot = g.props.find(p => p.kind === 'foco')!; const x = spot.fx * PORTRAIT.half / spot.d, y = (spot.y - 4.5) / spot.d
   assert.ok(fire(g, x, y, PORTRAIT)); assert.equal(spot.hp, 0); assert.equal(g.combo, 10); assert.equal(g.stats.props, 1)
   run(g, 400); fire(g, 0, -.45, PORTRAIT); assert.equal(g.combo, 7)
 })
@@ -109,4 +109,27 @@ test('medals grow, and only a night from the first room counts as the record', (
   const g = quiet(2); g.score = 5000; g.roomScore = 5000; g.medals[2] = 2; assert.equal(recordNight(clean, g).best, 0); g.startRoom = 0; assert.equal(recordNight(clean, g).best, 5000)
   const next = recordRoom(clean, g); assert.deepEqual([next.room, next.medals[2], next.rooms[2]], [3, 2, 5000])
   assert.ok(Object.values(BOSSES).every(b => b.stages.at(-1)!.some(p => p.kind === 'nucleo')))
+})
+
+test('every room hangs one trap that breaks what is on screen, once', () => {
+  for (let room = 0; room < ROOMS.length; room++) {
+    const g = quiet(room), traps = g.props.filter(p => p.kind === 'trampa'); assert.equal(traps.length, 1, ROOMS[room].name); assert.ok(ROOMS[room].trap)
+    const [trap] = traps, weak = add(g, 'vinilo', { u0: -.6, u1: -.6 }), tough = add(g, 'maxi', { u0: .6, u1: .6, hp: 30, maxHp: 30 }); trap.hp = 1; run(g, 20)
+    const aim = { x: trap.fx * PORTRAIT.half / trap.d, y: (trap.y - 4.5) / trap.d }; choose(g, 'blaster'); g.ready.blaster = 0; g.swap = 0; g.fx = []; assert.ok(fire(g, aim.x, aim.y, PORTRAIT)); run(g, 20)
+    assert.equal(trap.hp, 0, ROOMS[room].name); assert.ok(!g.targets.includes(weak)); assert.ok(tough.hp <= 24)
+    const left = tough.hp; run(g, 1000); g.fx = []; g.ready.blaster = 0; fire(g, aim.x, aim.y, PORTRAIT); assert.ok(!g.fx.some(f => f.type === 'trap')); assert.equal(tough.hp, left)
+  }
+})
+test('each room has its own moment, it comes once and it ends', () => {
+  assert.equal(new Set(ROOMS.map(r => r.event.id)).size, ROOMS.length)
+  for (let room = 0; room < ROOMS.length; room++) { const g = quiet(room), e = ROOMS[room].event; g.wave = e.wave; g.waveT = 0; let times = 0; for (let i = 0; i < 1600; i++) { g.lives = 4; g.targets = []; advance(g, PORTRAIT); times += g.fx.splice(0).filter(f => f.type === 'event').length } assert.equal(times, 1, ROOMS[room].name); assert.equal(g.event, null) }
+})
+test('three surprises a night, never in the first room, and they change with the night', () => {
+  const nights = Array.from({ length: 12 }, (_, i) => createNight(1000 + i * 977).twists)
+  for (const t of nights) { assert.equal(t.filter(Boolean).length, 3); assert.equal(t[0], null) }
+  assert.ok(new Set(nights.map(t => t.join())).size > 6)
+})
+test('four bosses, and enemies come from more places than the front', () => {
+  assert.deepEqual(ROOMS.filter(r => r.boss).map(r => r.boss), ['percha', 'gramola', 'sol', 'bucle'])
+  assert.deepEqual([...new Set(ROOMS.flatMap(r => r.waves.flat().map(g => g[4]).filter(Boolean)))].sort(), ['lado', 'publico', 'suelo', 'techo'])
 })

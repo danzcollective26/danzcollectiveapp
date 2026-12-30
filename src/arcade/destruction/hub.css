@@ -8,3 +8,8 @@
 .noche-rooms i{width:15px;height:15px;border-radius:50%;border:2px solid #ffffff40}
 .noche-rooms [data-medal='1'] i{background:#e39a5f;border-color:#fff}.noche-rooms [data-medal='2'] i{background:#dfe6f2;border-color:#fff}.noche-rooms [data-medal='3'] i{background:#ffd21f;border-color:#fff}
 .noche-rooms .lobby-note{grid-column:1/-1}
+/* The last rooms are never half hidden behind the button. */
+.arcade-lobby .lobby-sheet:has(.noche-rooms) .lobby-sheet-foot{background:#0f252e;box-shadow:0 -8px 10px #0f252e}
+@media (max-width:360px),(max-height:480px){.noche-rooms{gap:5px}.arcade-console-menu .noche-rooms button{min-height:44px;padding:4px 7px;gap:6px}}
+@media (max-width:340px){.arcade-console-menu .noche-rooms button{gap:5px;padding:4px 6px}.noche-rooms span{font-size:11px;letter-spacing:-.02em}.noche-rooms i{width:11px;height:11px}}
+@media (orientation:landscape) and (max-height:480px){.arcade-lobby .lobby-sheet:has(.noche-rooms){max-height:100%}}

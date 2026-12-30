@@ -28,15 +28,15 @@ function worker() {
     if (state.offline) throw new Error('Offline')
     const path = url.pathname
     if (state.canonicalIndex && path === '/index.html') throw new TypeError('Redirect rejected by redirect: error')
-    const html = path === '/' || path === '/index.html'
-    const body = state.gate ? '<html>Sign in with ChatGPT</html>' : html ? '<meta name="danz-shell" content="1"><div>DANZ</div>' : 'static asset'
+    const html = path === '/' || path.endsWith('.html')
+    const body = state.gate ? '<html>Sign in with ChatGPT</html>' : html ? `<meta name="danz-${path.startsWith('/arcade/') ? 'game' : 'shell'}" content="1"><div>DANZ</div>` : 'static asset'
     const mime = state.gate || html ? 'text/html' : path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : path.endsWith('.png') ? 'image/png' : path.endsWith('.jpg') ? 'image/jpeg' : path.endsWith('.webp') ? 'image/webp' : 'application/manifest+json'
     const response = new Response(body, { headers: { 'content-type': mime } })
     Object.defineProperty(response, 'url', { value: url.href })
     return response
   }
   runInNewContext(source, {
-    BUILD: { version: 'current', paths }, caches, fetch, URL, Response,
+    BUILD: { version: 'current', paths, games: { 'letra-pequena': ['/arcade/letra-pequena/index.html', '/arcade/letra-pequena/juego.js'] } }, caches, fetch, URL, Response,
     self: { location: { origin }, addEventListener: (name: string, fn: any) => handlers.set(name, fn), skipWaiting: async () => { state.skipped++ }, clients: { claim: async () => { state.claimed++ } } },
   })
   const lifetime = async (type: string, data?: any) => {
@@ -130,4 +130,19 @@ test('the installation identity is stable and every declared icon has its real P
     const file = await readFile(new URL(`../public${icon.src}`, import.meta.url))
     assert.equal(`${file.readUInt32BE(16)}x${file.readUInt32BE(20)}`, icon.sizes)
   }
+})
+
+test('a heavy game is saved only after it is played and then opens with no connection', async () => {
+  const w = worker(), game = '/arcade/letra-pequena/index.html', script = '/arcade/letra-pequena/juego.js', saved = () => w.buckets.get(prefix + 'current')!
+  await w.lifetime('install'); assert.ok(!saved().has(game))
+  w.state.offline = true; assert.match(await (await w.request(game, 'navigate')!).text(), /Juega una vez con Internet/)
+  await w.lifetime('message', { type: 'DANZ_KEEP_GAME', game: 'letra-pequena' }); assert.ok(!saved().has(script), 'nothing half saved')
+  w.state.offline = false; w.state.gate = true
+  await w.lifetime('message', { type: 'DANZ_KEEP_GAME', game: 'letra-pequena' }); assert.ok(!saved().has(game), 'a sign-in page is never saved')
+  w.state.gate = false
+  await w.lifetime('message', { type: 'DANZ_KEEP_GAME', game: 'constructor' })
+  await w.lifetime('message', { type: 'DANZ_KEEP_GAME', game: 'letra-pequena' }); assert.ok(saved().has(game) && saved().has(script))
+  w.state.offline = true
+  assert.match(await (await w.request(game, 'navigate')!).text(), /danz-game/); assert.equal(await (await w.request(script)!).text(), 'static asset')
+  assert.match(await (await w.request('/?seccion=arcade&juego=letra-pequena', 'navigate')!).text(), /danz-shell/)
 })

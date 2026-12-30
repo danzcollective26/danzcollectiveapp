@@ -12,22 +12,22 @@ globalThis.Musica = (() => {
     if (!ruido || ruido.sampleRate !== x.sampleRate) { ruido = x.createBuffer(1, x.sampleRate, x.sampleRate); const a = ruido.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
     const s = x.createBufferSource(), q = x.createBiquadFilter(); s.buffer = ruido; s.loop = true; q.type = tipo; q.frequency.value = f; s.connect(q).connect(sobre(x, d, t, l, v)); s.start(t, Math.random() * .5); s.stop(t + l + .02);
   };
-  const bombo = (x, d, t, v) => { const o = x.createOscillator(); o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(52, t + .11); o.connect(sobre(x, d, t, .24, v)); o.start(t); o.stop(t + .26); chas(x, d, t, .018, v * .25, 1800, 'bandpass'); };
+  const bombo = (x, d, t, v) => { const o = x.createOscillator(); o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(52, t + .11); o.connect(sobre(x, d, t, .24, v)); o.start(t); o.stop(t + .26); chas(x, d, t, .022, v * .7, 1500, 'bandpass'); }; // el chasquido es lo único del bombo que da el altavoz de un móvil
   // n: semicorchea; m: menu, calle o duelo; nivel: de 1 a 3, cuánta gente hay ya en la fiesta
   function paso(x, d, n, t, m, nivel = 1) {
     const j = n % 16, c = Math.floor(n / 16), [b, ...ac3] = RUEDA[c % RUEDA.length];
     if (m === 'duelo') { // latido, tictac y una nota que no resuelve
       if (j === 0 || j === 3) bombo(x, d, t, j ? .2 : .32); if (j % 4 === 2) chas(x, d, t, .03, .05, 7000);
-      if (j % 2 === 0) toca(x, d, hz(j === 14 ? 58 : 57), t, .14, 'sawtooth', .13, 1400); if (j === 8 && c % 2) toca(x, d, hz(77), t, .9, 'triangle', .035, 3000, .3); return;
+      if (j % 2 === 0) toca(x, d, hz(j === 14 ? 58 : 57), t, .14, 'sawtooth', .13, 2200); if (j === 8 && c % 2) toca(x, d, hz(77), t, .9, 'triangle', .06, 3000, .3); return;
     }
     const fiesta = m === 'calle', respira = fiesta && c % 16 === 15; // cada 16 compases se va el bombo y vuelve
-    if (j % 4 === 0 && !respira) bombo(x, d, t, fiesta ? .5 : .26);
-    if (j % 4 === 2) { chas(x, d, t, .07, fiesta ? .1 : .05, 7500); toca(x, d, hz(b), t, .2, 'sawtooth', fiesta ? .2 : .12, 900); toca(x, d, hz(b + 12), t, .16, 'square', fiesta ? .05 : .03, 1100); }
-    if (GOLPES.includes(j)) for (const f of ac3) toca(x, d, hz(f + 12), t, fiesta ? .17 : .3, 'sawtooth', fiesta ? .042 : .03, 1500 + 500 * nivel);
+    if (j % 4 === 0 && !respira) bombo(x, d, t, fiesta ? .42 : .24);
+    if (j % 4 === 2) { chas(x, d, t, .07, fiesta ? .1 : .05, 7500); toca(x, d, hz(b), t, .2, 'sawtooth', fiesta ? .15 : .09, 900); toca(x, d, hz(b + 12), t, .18, 'sawtooth', fiesta ? .15 : .09, 2400); toca(x, d, hz(b + 24), t, .12, 'square', fiesta ? .045 : .025, 2600); } // el bajo suena también una octava más arriba
+    if (GOLPES.includes(j)) for (const f of ac3) toca(x, d, hz(f + 12), t, fiesta ? .17 : .3, 'sawtooth', fiesta ? .072 : .055, 2000 + 500 * nivel);
     if (!fiesta) return;
     if (j % 8 === 4) { chas(x, d, t, .13, .2, 1700, 'bandpass'); chas(x, d, t + .012, .1, .1, 2600, 'bandpass'); }
-    if (nivel > 1) { if (j % 2) chas(x, d, t, .025, .04, 9000); if (c % 8 > 3) { const q = MEL[c % 4][j]; if (q !== '.') toca(x, d, hz(ESC[+q]), t, .22, 'square', .045, 2600); } }
-    if (nivel > 2) toca(x, d, hz(ac3[[0, 1, 2, 1][j % 4]] + 24), t, .09, 'sawtooth', .022, 4200);
+    if (nivel > 1) { if (j % 2) chas(x, d, t, .025, .04, 9000); if (c % 8 > 3) { const q = MEL[c % 4][j]; if (q !== '.') toca(x, d, hz(ESC[+q]), t, .22, 'square', .08, 3400); } }
+    if (nivel > 2) toca(x, d, hz(ac3[[0, 1, 2, 1][j % 4]] + 24), t, .09, 'sawtooth', .034, 4800);
     if (respira && j > 7) chas(x, d, t, .06, .03 + (j - 7) * .012, 3000);
   }
   const mueve = (v, s) => { if (sal) { sal.gain.cancelScheduledValues(ac.currentTime); sal.gain.setTargetAtTime(v, ac.currentTime, s); } };

@@ -32,6 +32,8 @@ export default function LetraGame({ onBack }: { onBack: () => void }) {
     letra.conecta(live?.open ?? null, () => back.current(), code => shareInvite('letra-pequena', code), invited.current, ask && ((size, on) => ask('letra-pequena', size, t => on(turnCode(t)))), turnText)
     invited.current = ''
     frame.current?.contentWindow?.focus()
+    // Once it has opened, the app keeps the game's files so that it also works with no connection.
+    navigator.serviceWorker?.controller?.postMessage({ type: 'DANZ_KEEP_GAME', game: 'letra-pequena' })
   }
   useBackStep(true, () => { if (!game()?.atras()) back.current() })
   useEffect(() => {

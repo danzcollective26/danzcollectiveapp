@@ -29,12 +29,17 @@ const paths = ['/index.html', '/manifest.webmanifest', '/icons/danz-flower-black
 // Sculpted bodies of TEKNO K.O. and their faces (scripts/tekno-sculpt).
 const bodies = (await readdir(resolve(root, 'arcade/tekno-ko/cuerpos'))).map(name => `/arcade/tekno-ko/cuerpos/${name}`)
 paths.push(...fighters, ...scenes, ...bodies); paths.sort()
+// Letra pequeña weighs almost 3 MB: saved for offline play the first time someone opens it, not on install.
+const letra = '/arcade/letra-pequena'
+const list = async (dir, keep) => (await readdir(resolve(root, `.${dir}`))).filter(name => keep.test(name)).map(name => `${dir}/${name}`).sort()
+const games = { 'letra-pequena': [`${letra}/index.html`, ...await list(letra, /\.(?:js|webp|woff2)$/), ...await list(`${letra}/gente`, /\.(?:bin|webp)$/), '/arcade/comun/portada.css', '/arcade/comun/portada.js', ...await list('/arcade/modos', /^letra-.*\.webp$/)] }
 const digest = createHash('sha256').update(runtime)
 for (const path of paths) {
   const bytes = await readFile(resolve(root, `.${path}`))
   if (path === '/index.html' && !bytes.toString().includes('name="danz-shell"')) throw new Error('Missing DANZ application shell marker')
   digest.update(path).update(bytes)
 }
+for (const path of Object.values(games).flat()) digest.update(path).update(await readFile(resolve(root, `.${path}`)))
 const version = digest.digest('hex').slice(0, 16)
-await writeFile(resolve(root, 'sw.js'), `const BUILD = ${JSON.stringify({ version, paths })};\n${runtime}`)
+await writeFile(resolve(root, 'sw.js'), `const BUILD = ${JSON.stringify({ version, paths, games })};\n${runtime}`)
 console.log(`DANZ offline shell: ${paths.length} static files, version ${version}`)
