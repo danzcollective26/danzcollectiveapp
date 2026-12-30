@@ -1577,6 +1577,20 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Riesgo:** 76 KB más de descarga. Reglas, daño y dificultad no cambian.
 - **Revertir:** revertir el commit de MM55; `export_diorama.py --mike viejo` genera el Mike anterior.
 
+### MM56 · MIKE&MONEY: cartas y golpes (30/12/2026)
+
+- **Petición:** tras el plan «el camino al 10», el propietario eligió por tarjeta «Cartas y golpes» (12:09). Sin publicar.
+- **Antes:** las cartas repetían el mismo texto a cualquier nivel y llevaban «COMÚN / RARA / ÉPICA», que solo era el nivel; el equipo no se veía; todos los zombis caían igual; el DROP salía antes que el gesto de Mike; al perder saltaba el panel; el Fondo estaba dentro de Ajustes; el medidor usaba el fotograma central y no veía los tirones.
+- **Cambio en cartas:** cada una dice qué cambia («Billetes 1 → 2», «Daño 14 → 16») con las mismas tablas del motor (`STATS`, `gainsOf`). Tu equipo sale en cartas, pausa y resultado, y brilla la pareja que se fusiona. 0,6 s sin daño tras elegir.
+- **Cambio en golpes:** pausa breve con la mochila, con el maletín que tumba a cinco o más y con los jefes, una cada 0,4 s como mucho; tres caídas (vuela, sale lanzado desde la explosión, se desploma); quien te toca embiste; fuera el temblor cada 10 bajas; vibración al recibir daño y al caer un jefe, con interruptor.
+- **Cambio en DROP y derrota:** botón con anillo y centro oscuro, a derecha o izquierda, explicado la primera vez; Mike mira a cámara y la ola sale cuando se abre. Al perder cae sentado (gesto nuevo `fall`) 1,25 s antes del panel; el dinero ya está guardado.
+- **Fondo y resultado:** botón propio en la portada, y el resultado dice cuánto falta para la próxima mejora.
+- **Medidor:** media real, lo peor (5 % de fotogramas) y tirones, en la pausa y al acabar; no se envía nada. Si los tirones se repiten baja la calidad, nunca por debajo de «ligera». En pantallas de 120 Hz se dibuja a 60.
+- **Otros:** la vida es violeta y solo se pone roja al final; borde crema en los avisos rojos; no se abren cartas con el jefe final caído; si la ciudad tarda 12 s se puede jugar sin 3D; textos de los menús de 12 px o más.
+- **Riesgos:** pausas, vibración y fluidez no están probadas en un teléfono real, y el sonido nuevo no se ha oído. No cambian los daños ni la vida de los zombis.
+- **Pruebas:** build, 1027 pruebas automáticas y 22 de navegador de MIKE&MONEY (2 no aplican fuera del móvil).
+- **Revertir:** deshacer el commit de MM56; el fichero `diorama-v3.bin` vuelve con él.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.
