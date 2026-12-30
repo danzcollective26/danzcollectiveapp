@@ -230,7 +230,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
   return {
     resize(width, height, next) {
       W = width; H = height; field = next; renderer.setSize(width, height, false); camera.aspect = width / height; camera.fov = 2 * Math.atan(next.h / 2 / EYE) * 180 / Math.PI; camera.updateProjectionMatrix()
-      const wide = next.w > next.h, floor = wide ? -6.1 : -9.6
+      const wide = next.w > next.h, floor = wide ? -5.8 : -9.6
       crowd.position.y = floor; wall.position.y = wide ? 2 : 4; emblem.position.y = wall.position.y; emblem.scale.setScalar(wide ? .8 : 1)
       for (const t of towers) { t.position.set((t.userData.side as number) * (wide ? next.w * .5 + 1.1 : next.w * .72 + .5), floor + 3.2, -12); t.rotation.y = -(t.userData.side as number) * .38 }
       beams.forEach((b, i) => { b.position.set((i - 1.5) * next.w * .75, next.h * 1.35, -32) })

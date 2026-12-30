@@ -7,6 +7,8 @@ import { parseCollective } from '../../content/collective'
 import { useMusicAccess } from '../../music/useMusicAccess'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { GrooveMusic, grooveSong } from '../grooveMusic'
+import GrooveSettings from '../GrooveSettings'
+import type { GroovePreferences } from '../groovePreferences'
 import { createNightAudio, type NightAudio } from './audio'
 import { advance, beginStroke, choose, createNight, dropping, DROP_MS, endStroke, fieldSize, keySlash, medalOf, MEDALS, multiplier, place, readNight, recordNight, resize, saveNight, strokeTo, TEMAS, TICK, trigger, UPGRADES, type Fx, type Kind, type Night, type NightRecord, type UpgradeId } from './engine'
 import { createStage, type Blade, type Stage } from './stage3d'
@@ -40,7 +42,8 @@ const stored = (key: string) => { try { return localStorage.getItem(key) } catch
 const store = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* Optional preference. */ } }
 const number = (n: number) => n.toLocaleString('es-ES')
 
-export default function GrooveNight({ music: musicId, latency = 0, calm: soft = false, onBack, onRetro }: { music: string; latency?: number; calm?: boolean; onBack: () => void; onRetro: () => void }) {
+export default function GrooveNight({ music: musicId, preferences, onPreferences, onBack, onRetro }: { music: string; preferences: GroovePreferences; onPreferences: (change: Partial<GroovePreferences>) => void; onBack: () => void; onRetro: () => void }) {
+  const soft = preferences.effects === 'lite', { latency, vibration } = preferences
   const root = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), media = useRef<HTMLAudioElement>(null)
   const song = grooveSong(musicId), access = useMusicAccess(song?.id)
   const size = () => fieldSize(root.current?.clientWidth || window.innerWidth, root.current?.clientHeight || window.innerHeight)
@@ -49,9 +52,9 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
   const stage = useRef<Stage | null>(null), audio = useRef<NightAudio | null>(null), track = useRef<GrooveMusic | null>(null)
   const blade = useRef<Blade & { id: number | null; trail: { x: number; y: number; at: number }[]; dist: number }>({ x: .6, y: .2, down: false, trail: [], id: null, dist: 0 })
   const [hud, setHud] = useState(() => hudOf(game.current)), [paused, setPaused] = useState(false), [count, setCount] = useState(0), [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0)
-  const [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<Banner | null>(null), [flash, setFlash] = useState(''), [notice, setNotice] = useState('')
+  const [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<Banner | null>(null), [flash, setFlash] = useState(''), [notice, setNotice] = useState(''), [tuning, setTuning] = useState(false)
   const [muted, setMuted] = useState(() => stored('danz-groove-muted') === 'true'), [result, setResult] = useState<{ before: NightRecord; after: NightRecord } | null>(null)
-  const reduced = useRef(soft), timers = useRef(new Set<number>()), ids = useRef(1), live = useRef({ paused, count, muted }); live.current = { paused, count, muted }
+  const reduced = useRef(soft), timers = useRef(new Set<number>()), ids = useRef(1), live = useRef({ paused, count, muted, vibration }); live.current = { paused, count, muted, vibration }
   const seen = useRef(new Set(readNight(musicId).seen)), taught = useRef(0)
 
   const drop = () => { blade.current.down = false; blade.current.id = null; endStroke(game.current) }
@@ -59,7 +62,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
   const later = (run: () => void, ms: number) => { const t = window.setTimeout(() => { timers.current.delete(t); run() }, ms); timers.current.add(t) }
   const say = useCallback((title: string, line: string | undefined, tone: Banner['tone'], ms = 1500, big = false) => { const id = ids.current++; setBanner({ id, title, line, tone, big }); later(() => setBanner(b => b?.id === id ? null : b), ms) }, [])
   const pop = (x: number, y: number, text: string, tone: string, sub?: string) => { const id = ids.current++; setPops(list => [...list.slice(-7), { id, x: Math.max(.16, Math.min(.84, (x + 1) / 2)), y: 1 - Math.max(.12, Math.min(.84, y)), text, sub, tone, tilt: (id % 5 - 2) * 4 }]); later(() => setPops(list => list.filter(p => p.id !== id)), 750) }
-  const buzz = (pattern: number | number[]) => { try { if (!reduced.current) navigator.vibrate?.(pattern) } catch { /* Not every browser allows it. */ } }
+  const buzz = (pattern: number | number[]) => { try { if (live.current.vibration) navigator.vibrate?.(pattern) } catch { /* Not every browser allows it. */ } }
   const blink = (name: string, ms: number) => { setFlash(name); later(() => setFlash(f => f === name ? '' : f), ms) }
 
   const react = (fx: Fx, g: Night) => {
@@ -75,6 +78,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
     else if (fx.type === 'miss') { s?.miss(); buzz([25, 30, 25]); pop(fx.x, .16, 'SE VA GENTE', 'ink'); blink('miss', 260) }
     else if (fx.type === 'acople') { s?.acople(fx.shield); buzz(fx.shield ? 30 : [90, 40, 90]); if (fx.shield) pop(fx.x, fx.y, 'CASCOS', 'cream', 'SIN DAÑO'); else { blink('acople', 480); say('¡PIIIIII!', 'HAS CORTADO UN ACOPLE', 'red', 1000) } }
     else if (fx.type === 'clank') { s?.clank(); buzz(12); pop(fx.x, fx.y, '¡CLANC!', 'cream', g.boss?.open ? 'SIGUE LA LÍNEA' : 'MIRA LA FLECHA') }
+    else if (fx.type === 'swish') s?.swing()
     else if (fx.type === 'ready') { s?.ready(); buzz([20, 30, 20]) }
     else if (fx.type === 'drop') { s?.drop(); buzz([60, 30, 120]); blink('drop', 500); say('¡DROP!', 'CÓRTALO TODO', 'gold', 1100, true) }
     else if (fx.type === 'cubata') { s?.drink(); say('CUBATA', 'TODO VA MÁS LENTO', 'ink', 900) }
@@ -96,6 +100,9 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
    */
   const songFrom = useRef(0), tune = useRef<{ state: 'off' | 'loading' | 'on' | 'retry'; since: number; tries: number }>({ state: 'off', since: 0, tries: 0 })
   const house = () => audio.current?.play(game.current.time, true)
+  /** Said on the spot, once: a silent change of music looks like a mistake. */
+  const told = useRef(false)
+  const noSong = () => { setNotice('El tema no ha sonado: sigues con la música de la casa.'); if (!told.current) { told.current = true; say('SIN TEMA DANZ', 'SUENA LA MÚSICA DE LA CASA', 'ink', 2400) } }
   const soundOn = () => {
     const g = game.current, t = tune.current; audio.current?.mute(live.current.muted)
     if (!song || !media.current || !access.owner || t.tries > 2) { house(); return }
@@ -104,7 +111,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
     track.current ??= new GrooveMusic(media.current, () => {}, () => {
       // The night can outlast the song: put it on again.
       if (media.current?.ended) { songFrom.current = game.current.time; if (!live.current.paused) soundRef.current(); return }
-      tune.current.state = 'retry'; tune.current.tries++; setNotice('El tema no ha sonado: sigues con la música de la casa.'); if (!live.current.paused) house()
+      tune.current.state = 'retry'; tune.current.tries++; noSong(); if (!live.current.paused) house()
     })
     audio.current?.play(g.time, false); t.state = 'loading'; t.since = performance.now()
     void track.current.start({ ...song, src }, g.time - songFrom.current, live.current.muted).then(ok => { if (ok) { t.state = 'on'; t.tries = 0; setNotice('') } })
@@ -116,6 +123,8 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
   useEffect(() => { if (song && access.status === 'ready' && tune.current.state === 'retry' && !live.current.paused && !live.current.count && !['over', 'win'].includes(game.current.phase)) soundRef.current() }, [access.status, access.src, song])
   const owner = useRef(access.owner)
   useEffect(() => { if (owner.current && access.owner !== owner.current) { track.current?.destroy(); track.current = null; tune.current.state = 'off'; pause() } owner.current = access.owner }, [access.owner])
+  useEffect(() => { if (song && ['signin', 'error'].includes(access.status) && tune.current.state !== 'on') noSong() }, [access.status, song])
+  useEffect(() => { game.current.latency = latency }, [latency])
   // One loop for everything: fixed 10 ms rules, then one picture per frame.
   useEffect(() => {
     if (failed || !host.current || !root.current) return
@@ -146,10 +155,10 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
     frame = requestAnimationFrame(tick)
     if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __night?: unknown }).__night = { get game() { return game.current }, advance, place, choose, beginStroke, strokeTo, endStroke, trigger, view, blade: blade.current }
     return () => { cancelAnimationFrame(frame); observer.disconnect(); view.dispose(); stage.current = null }
-  }, [attempt, failed])
+  }, [attempt, failed, soft])
   useEffect(() => { root.current?.focus({ preventScroll: true }); const pending = timers.current; return () => { audio.current?.dispose(); audio.current = null; track.current?.destroy(); track.current = null; pending.forEach(clearTimeout); pending.clear() } }, [])
 
-  const resume = () => { requestArcadeFullscreen(); audio.current?.unlock(); setPaused(false); if (['play', 'intro', 'clear'].includes(game.current.phase)) setCount(3); else soundOn() }
+  const resume = () => { requestArcadeFullscreen(); audio.current?.unlock(); setTuning(false); setPaused(false); if (['play', 'intro', 'clear'].includes(game.current.phase)) setCount(3); else soundOn() }
   useEffect(() => { if (paused) { audio.current?.stop(); track.current?.pause() } }, [paused])
   useEffect(() => { const hide = () => { if (document.hidden) pause() }; document.addEventListener('visibilitychange', hide); window.addEventListener('blur', pause); return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', pause) } }, [pause])
   useEffect(() => {
@@ -157,15 +166,15 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
       if (inRanking(e)) return
       const g = game.current, angle = ARROWS[e.key.length === 1 ? e.key.toLowerCase() : e.key], button = e.target instanceof HTMLButtonElement
       if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (live.current.paused) resume(); else pause() } }
-      else if (g.phase === 'shop' && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); take(Number(e.key) - 1) }
-      else if (e.code === 'Space' && !button) { e.preventDefault(); trigger(g) }
+      else if (g.phase === 'shop' && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); if (!live.current.paused) take(Number(e.key) - 1) }
+      else if (e.code === 'Space' && !button) { e.preventDefault(); fire() }
       else if (angle !== undefined && g.phase === 'play' && !live.current.paused && !live.current.count) { e.preventDefault(); if (!e.repeat) keySlash(g, angle) }
     }
     window.addEventListener('keydown', down, true); return () => window.removeEventListener('keydown', down, true)
   }, [])
   const point = (e: { clientX: number; clientY: number }) => { const r = root.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height } }
   const start = (e: PointerEvent) => {
-    if (blade.current.id !== null || (e.target as HTMLElement).closest('button') || (e.pointerType === 'mouse' && e.button)) return
+    if (blade.current.id !== null || (e.target as HTMLElement).closest('button,.gv-veil') || (e.pointerType === 'mouse' && e.button)) return
     audio.current?.unlock(); const p = point(e), b = blade.current; b.id = e.pointerId; b.down = true; b.x = p.x; b.y = p.y; b.dist = 0; b.trail = [{ ...p, at: performance.now() }]
     root.current?.setPointerCapture?.(e.pointerId); if (!paused && !count) beginStroke(game.current, p.x, p.y)
   }
@@ -182,9 +191,10 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
     if (blade.current.id !== e.pointerId) return
     drop(); if (tune.current.state === 'retry' && tune.current.tries === 1 && !paused && !count) soundOn() // Phones may want a touch before playing a song.
   }
+  const fire = () => { if (!live.current.paused && !live.current.count) trigger(game.current) }
   const take = (i: number) => { if (choose(game.current, i)) { audio.current?.pick(); buzz(20) } }
   useBackStep(true, () => { if (paused || ['over', 'win'].includes(game.current.phase)) onBack(); else pause() })
-  const restart = () => { game.current = fresh(); songFrom.current = 0; tune.current.tries = 0; track.current?.pause(); setResult(null); setBanner(null); setPops([]); setNotice(''); setPaused(false); setCount(0); requestArcadeFullscreen(); soundOn() }
+  const restart = () => { game.current = fresh(); songFrom.current = 0; tune.current.tries = 0; told.current = false; track.current?.pause(); setResult(null); setBanner(null); setPops([]); setNotice(''); setPaused(false); setCount(0); requestArcadeFullscreen(); soundOn() }
   const toggle = () => { const next = !muted; setMuted(next); audio.current?.mute(next); track.current?.mute(next); store('danz-groove-muted', String(next)) }
 
   if (failed) return <div className="gv gv-failed" role="alertdialog" aria-label="Vinyl Cut no disponible"><h2>ESTE NAVEGADOR NO PUEDE CON EL 3D</h2><p>Arcade Retro sí funciona aquí.</p><button className="gv-main" onClick={onRetro}>JUGAR ARCADE RETRO</button><button onClick={onBack}>VOLVER</button></div>
@@ -201,7 +211,7 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
       <div className="gv-floor" role="meter" aria-label="Gente en la pista" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.energy}><span>PISTA</span><i><b style={{ '--p': hud.energy / 100 } as CSSProperties} /></i>{hud.shield > 0 && <em title="Cascos">CASCOS {hud.shield}</em>}</div>
       <div className="gv-line" data-boss={hud.boss > 0} aria-hidden="true"><b style={{ '--p': hud.boss || hud.progress } as CSSProperties} />{hud.boss > 0 && <span>{tema.boss}</span>}</div>
     </div>
-    {hud.phase !== 'shop' && !result && <button type="button" className="gv-drop" data-ready={hud.flow >= 100} disabled={hud.flow < 100} aria-label={hud.flow >= 100 ? 'Soltar el DROP' : `DROP cargado al ${hud.flow} %`} style={{ '--p': hud.drop || hud.flow / 100 } as CSSProperties} onPointerDown={e => { e.stopPropagation(); trigger(game.current) }} onClick={() => trigger(game.current)}><b>DROP</b></button>}
+    {hud.phase !== 'shop' && !result && <button type="button" className="gv-drop" data-ready={hud.flow >= 100} disabled={hud.flow < 100} aria-label={hud.flow >= 100 ? 'Soltar el DROP' : `DROP cargado al ${hud.flow} %`} style={{ '--p': hud.drop || hud.flow / 100 } as CSSProperties} onPointerDown={e => { e.stopPropagation(); fire() }} onClick={fire}><b>DROP</b></button>}
     <div className="gv-pops" aria-hidden="true">{pops.map(p => <span key={p.id} data-tone={p.tone} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--tilt': `${p.tilt}deg` } as CSSProperties}><b>{p.text}</b>{p.sub && <small>{p.sub}</small>}</span>)}</div>
     <div aria-live="polite">{banner && !result && !paused && hud.phase !== 'shop' && <div key={banner.id} className="gv-banner" data-tone={banner.tone} data-big={banner.big}><strong>{banner.title}</strong>{banner.line && <span>{banner.line}</span>}</div>}</div>
     {count > 0 && !paused && <div key={`c${count}`} className="gv-banner gv-count" data-tone="gold" aria-hidden="true"><strong>{count}</strong></div>}
@@ -209,11 +219,14 @@ export default function GrooveNight({ music: musicId, latency = 0, calm: soft = 
       <h2>ELIGE UNA MEJORA</h2><p>Siguiente: {TEMAS[hud.tema + 1]?.name}</p>
       <div>{g.offer.map((id, i) => <button type="button" key={id} style={{ '--i': i } as CSSProperties} onClick={() => take(i)}><svg viewBox="0 0 52 52" aria-hidden="true"><path d={ICONS[id]} fillRule="evenodd" /></svg><span><b>{UPGRADES[id].name}{(g.upgrades[id] ?? 0) > 0 && ` ${(g.upgrades[id] ?? 0) + 1}`}</b><small>{UPGRADES[id].text}</small></span></button>)}</div>
     </section></div>}
-    {paused && !result && <div className="gv-veil"><section className="gv-card" role="dialog" aria-modal="true" aria-label="Pausa">
+    {paused && !result && tuning && <div className="gv-veil"><section className="gv-card gv-tuning" role="dialog" aria-modal="true" aria-label="Ajustes">
+      <h2>AJUSTES</h2><GrooveSettings preferences={preferences} onChange={onPreferences} />
+      <button autoFocus type="button" className="gv-main" onClick={() => setTuning(false)}>LISTO</button>
+    </section></div>}
+    {paused && !result && !tuning && <div className="gv-veil"><section className="gv-card" role="dialog" aria-modal="true" aria-label="Pausa">
       <h2>EN PAUSA</h2><p>Tema {hud.tema + 1} · {tema.name}</p>{notice && <p>{notice}</p>}
       <button autoFocus type="button" className="gv-main" onClick={resume}>SEGUIR</button>
-      <div><button type="button" aria-pressed={!muted} onClick={toggle}>SONIDO {muted ? 'OFF' : 'ON'}</button><button type="button" onClick={restart}>REINICIAR</button></div>
-      <button type="button" onClick={onBack}>SALIR AL MENÚ</button>
+      <div><button type="button" aria-pressed={!muted} onClick={toggle}>SONIDO {muted ? 'OFF' : 'ON'}</button><button type="button" onClick={() => setTuning(true)}>AJUSTES</button><button type="button" onClick={restart}>REINICIAR</button><button type="button" onClick={onBack}>SALIR AL MENÚ</button></div>
     </section></div>}
     {result && <div className="gv-veil"><section className="gv-card gv-over" role="dialog" aria-modal="true" aria-label="Fin de la noche" data-medal={medal ?? 'none'}>
       <img src="/arcade/groove-ninja-approved-mobile.webp" alt="" width="1086" height="1448" />

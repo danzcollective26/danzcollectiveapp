@@ -244,3 +244,21 @@
 .gn-top .gn-track-name{font-size:11px;color:#ffe3b1}
 .gn-immersive .gn-weapons button,.gn-immersive .gn-actions .outline-btn,.gn-immersive .gn-actions .primary-btn{font-size:11px}
 .gn-immersive .gn-message{color:#fff3dc}
+
+/* Bloque 1 (30/12): nada se tapa, nada por debajo de 11 px y todo botón mide 44 px o más. */
+.gn-settings{display:grid;gap:10px}
+.gn-options .gn-settings>button[aria-pressed]{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;font-size:13px}
+.gn-options .gn-settings>button[aria-pressed]::after{content:"NO";font-weight:900}.gn-options .gn-settings>button[aria-pressed=true]::after{content:"SÍ"}
+.gn-options .gn-settings summary{min-height:44px;display:flex;align-items:center;font:900 12px system-ui;cursor:pointer}
+.gn-settings .gn-calibration{margin-top:0}.gn-settings .gn-calibration h3{display:none}
+.gn-scratch-instruction.gn-scratch-instruction{display:flex;align-items:center;gap:8px;padding:0 0 0 10px;min-height:44px;overflow:hidden}
+.gn-panel.gn-immersive .gn-scratch-instruction{min-height:44px}
+.gn-scratch-instruction strong{flex:1;min-width:0;font-size:12px;line-height:1.15}
+.gn-scratch-instruction.gn-scratch-instruction small{display:none}
+.gn-scratch-instruction.gn-scratch-instruction button{position:static;transform:none;flex:none;min-height:44px;font-size:11px}
+.gn-panel.gn-immersive .gn-weapons button,.gn-panel.gn-immersive .gn-top .outline-btn,.gn-panel.gn-immersive .gn-actions button{min-height:44px;min-width:44px}
+.gn-panel.gn-immersive .gn-hud>span,.gn-panel.gn-immersive[data-status=playing] .gn-hud>span{font-size:11px;letter-spacing:0}
+.gn-panel.gn-immersive .gn-weapons button{font-size:11px}
+.gn-panel.gn-immersive .gn-weapons small,.gn-panel.gn-immersive .gn-top>span small:not(.gn-track-name){display:none}
+.gn-panel.gn-immersive .gn-top>span{line-height:1.1}
+.gn-panel.gn-immersive .gn-hud small,.gn-panel.gn-immersive .gn-message,.gn-panel.gn-immersive .gn-flow>span,.gn-panel.gn-immersive .gn-actions button{font-size:11px}

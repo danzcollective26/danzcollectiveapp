@@ -312,7 +312,7 @@ test('visual options pause the session, keep keyboard focus and persist softer e
   await page.clock.runFor(3000)
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-elapsed', elapsed!)
   await expect(dialog.getByRole('button', { name: /TRAZO CLUB/ })).toBeDisabled()
-  await dialog.getByRole('button', { name: /^SUAVES/ }).click()
+  await dialog.getByRole('button', { name: 'EFECTOS SUAVES' }).click()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-effects', 'lite')
   await expect(page.locator('.gn-hud-vinyl')).toHaveCSS('animation-name', 'none')
   // Focus stays inside the dialog: the next control is the audio-sync check added in block 4.
