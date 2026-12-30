@@ -8,8 +8,8 @@ import { LEVEL_NAME, nextLevel, type Volumes } from './volume'
 import './fuga.css'
 
 /** Classic, Maze and Retro with the pause button, the marker and the cards of LA FUGA. Competition keeps its own bar. */
-export default function JackHud({ game, level, record, retro, extras, volumes, onVolumes, buttons, onButtons, onPlay, onRestart, onExit, onTurn, onCompete, children }: {
-  game: Game; level: number; record: number; retro: boolean; extras: Extras; volumes: Volumes; onVolumes: (v: Volumes) => void; buttons: boolean; onButtons: () => void
+export default function JackHud({ game, level, goals, record, retro, extras, volumes, onVolumes, buttons, onButtons, onPlay, onRestart, onExit, onTurn, onCompete, children }: {
+  game: Game; level: number; goals: number; record: number; retro: boolean; extras: Extras; volumes: Volumes; onVolumes: (v: Volumes) => void; buttons: boolean; onButtons: () => void
   onPlay: () => void; onRestart: () => void; onExit: () => void; onTurn: (d: Direction) => void; onCompete: () => void; children?: ReactNode
 }) {
   const live = useRef({ game, onPlay, onTurn }); live.current = { game, onPlay, onTurn }
@@ -37,6 +37,7 @@ export default function JackHud({ game, level, record, retro, extras, volumes, o
       {extras.shield && <b className="jack-shield">CINTA</b>}
       <div className="fuga-score jack-record"><small>RÉCORD</small><strong>{record.toLocaleString('es-ES')}</strong></div>
     </div>
+    <div className="jack-ui fuga-devices jack-goal"><span data-lit={false} style={{ '--c': '#d9ff3d', '--p': goals / 5 } as React.CSSProperties}><b>{level >= (game.mode === 'maze' ? MAZE_STAGES.length : 10) ? 'ÚLTIMO NIVEL' : `HASTA EL NIVEL ${level + 1}`}</b><small>{goals}/5</small></span></div>
     {children}
     <div aria-live="polite">{sign && game.running && <div key={sign.n} className="jack-ui fuga-banner" data-tone="info"><strong>{EXTRA_NAME[sign.kind]}</strong></div>}</div>
     {!game.running && <div className="jack-ui fuga-veil"><section className="fuga-card" role="dialog" aria-modal="true" aria-label={game.over ? 'Fin de la partida' : 'Pausa'}>
