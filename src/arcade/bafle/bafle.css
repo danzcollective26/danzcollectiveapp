@@ -12,7 +12,11 @@
 .bafle-life i.is-on{opacity:1;background:radial-gradient(circle,#101016 0 12%,#c8323c 13% 42%,#101016 43%)}
 .bafle-life .is-van i{width:13px;height:9px;border-radius:2px}.bafle-life .is-van i.is-on{background:#ffc98a}
 .bafle-arms small{font-size:13px;color:#ffffffc7;white-space:nowrap}.bafle-arms{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:19px;color:#ff9a3c}.bafle-arms em{font-style:normal;color:#fff;font-size:23px}
-.bafle-load{display:flex;gap:4px;align-self:center}.bafle-load i{width:11px;height:19px;border:1px solid #ffffffb0;border-radius:2px;background:#101016;opacity:.55}.bafle-load i.is-on{opacity:1;background:#ffb03c}.bafle-load.is-full i{background:#fff3d8}
+.bafle-swap{min-height:44px;margin:-10px 0;padding:0 10px;border:1px solid #ffffff80;border-radius:4px;background:#101016a6;color:#ffffffe6;font-size:15px;white-space:nowrap}
+/* Noise swallowed: four arcs round the ball, where the thumb is about to go. */
+.bafle-buttons .is-ball:not(.is-full)::before{content:'';position:absolute;inset:-7px;border-radius:50%;pointer-events:none;background:conic-gradient(#ffb03c calc(var(--load)*25%),#ffffff2e 0);-webkit-mask:conic-gradient(#000 0 21%,#0000 0 25%,#000 0 46%,#0000 0 50%,#000 0 71%,#0000 0 75%,#000 0 96%,#0000 0),radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));-webkit-mask-composite:source-in;mask-composite:intersect}
+.bafle-beyond{position:absolute;top:44%;font-style:normal;font-size:28px;line-height:1;color:#ffe14a;-webkit-text-stroke:5px #101016;paint-order:stroke fill;pointer-events:none;animation:bafle-in .2s ease-out both}.bafle-beyond.is-left{left:6px}.bafle-beyond.is-right{right:6px}
+.bafle-toggles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bafle-over .bafle-toggles button{font-size:15px;padding:4px}.bafle-over .bafle-blame{color:#ffc98a}
 .bafle-score em{display:block;margin-top:5px;font-style:normal;font-size:20px;color:#ffc98a;animation:bafle-in .2s ease-out both}
 .bafle-score{text-align:right;line-height:1}.bafle-score b{display:block;font-size:27px;font-weight:400;font-variant-numeric:tabular-nums}.bafle-score small{font-size:13px;opacity:.95}
 .bafle-boss{position:absolute;z-index:1;padding:4px 10px 8px;border-radius:4px;background:#0c0c14b8;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,76%);text-align:center;font-size:16px;text-shadow:0 2px 0 #101016}
@@ -26,16 +30,16 @@
 .bafle-pops .is-say{padding:5px 10px;border-radius:3px;background:#101016e0;color:#f0ece2;font-size:16px;border:1px solid #ffffff40}
 .bafle-pops .is-warn{font-size:34px;line-height:1;color:#ffe14a;-webkit-text-stroke:6px #101016;paint-order:stroke fill;animation:bafle-warn .16s ease-out both}
 .bafle-pops .is-boom{font-size:38px;color:#ff9a3c;-webkit-text-stroke:6px #101016;paint-order:stroke fill;animation:bafle-boom .5s ease-out both}
-.bafle-pad{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));background:#101016;border-top:1px solid #ffffff2e}
+.bafle-pad{--u:min(1px,100vw/390);display:flex;justify-content:space-between;align-items:center;gap:calc(8*var(--u));padding:12px calc(16*var(--u) + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16*var(--u) + env(safe-area-inset-left));background:#101016;border-top:1px solid #ffffff2e}
 .bafle-zone{display:grid;place-items:center;flex:1;align-self:stretch;touch-action:none}.bafle-zone .bafle-stick{pointer-events:none}
-.bafle-stick{position:relative;width:152px;height:152px;flex:none;border-radius:50%;background:#ffffff0f;border:1px solid #ffffff4d;touch-action:none}
-.bafle-stick i{position:absolute;inset:calc(50% - 30px);border-radius:50%;background:#e8e4dc4d;border:1px solid #ffffffa6}
-.bafle-buttons{position:relative;width:196px;height:168px;flex:none}
+.bafle-stick{position:relative;width:calc(152*var(--u));height:calc(152*var(--u));flex:none;border-radius:50%;background:#ffffff0f;border:1px solid #ffffff4d;touch-action:none}
+.bafle-stick i{position:absolute;inset:calc(50% - 30*var(--u));border-radius:50%;background:#e8e4dc4d;border:1px solid #ffffffa6}
+.bafle-buttons{position:relative;width:calc(196*var(--u));height:calc(168*var(--u));flex:none}
 .bafle-buttons button{position:absolute;display:grid;place-content:center;border-radius:50%;border:1px solid #ffffff80;text-align:center;line-height:1;touch-action:none}.bafle-buttons button:active{filter:brightness(1.25);scale:.95}
-.bafle-buttons .is-fire{right:0;bottom:0;width:98px;height:98px;background:#a3262c;font-size:22px}
-.bafle-buttons .is-jump{left:0;bottom:4px;width:82px;height:82px;background:#2c3140;font-size:18px}
-.bafle-buttons .is-ball{left:62px;top:0;width:68px;height:68px;background:#2c3140;font-size:15px}.bafle-buttons small{font-size:18px}.bafle-buttons .is-full{background:#ffb03c;color:#101016;border:2px solid #fff3d8;font-size:20px}
-.bafle-over{position:absolute;inset:0;display:grid;place-items:center;background:#101016b0;padding:16px;overflow:auto;touch-action:auto}
+.bafle-buttons .is-fire{right:0;bottom:0;width:calc(98*var(--u));height:calc(98*var(--u));background:#a3262c;font-size:calc(22*var(--u))}
+.bafle-buttons .is-jump{left:0;bottom:4px;width:calc(82*var(--u));height:calc(82*var(--u));background:#2c3140;font-size:calc(18*var(--u))}
+.bafle-buttons .is-ball{left:calc(62*var(--u));top:0;width:calc(68*var(--u));height:calc(68*var(--u));background:#2c3140;font-size:calc(15*var(--u))}.bafle-buttons small{font-size:18px}.bafle-buttons .is-full{background:#ffb03c;color:#101016;border:2px solid #fff3d8;font-size:20px}
+.bafle-over{position:absolute;z-index:5;inset:0;display:grid;place-items:center;background:#101016b0;padding:16px;overflow:auto;touch-action:auto}
 .bafle-over>div{display:grid;gap:9px;width:min(400px,100%);padding:20px;border-radius:4px;background:#101016;border:1px solid #ff9a3c;text-align:center}
 .bafle-over h2{margin:0;font-weight:400;font-size:40px;line-height:1}.bafle-over small{font-size:16px;color:#ff9a3c}.bafle-over p{margin:0;font:15px/1.35 system-ui,sans-serif;letter-spacing:0}.bafle-over em{font-style:normal;color:#ffc98a;font-size:19px}
 .bafle-over button{min-height:48px;border-radius:4px;border:1px solid #ffffff66;background:none;font-size:18px}.bafle-over .is-main{background:#ff9a3c;color:#101016;border-color:#ff9a3c;font-size:20px}
@@ -43,14 +47,14 @@
 .bafle-count{font-weight:400;font-size:46px;line-height:1;color:#ff9a3c}
 .bafle-settings h4{margin:12px 0 6px}.bafle-settings [role=group]{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bafle-settings [role=group] button{min-height:54px;padding:8px 10px;border-radius:10px;border:2px solid #ffffff3d;background:#ffffff12;color:#fff;text-align:left}.bafle-settings [role=group] button[aria-pressed=true]{border-color:#ff9a3c;background:#ff9a3c2b}.bafle-settings b,.bafle-settings small{display:block}.bafle-settings label{display:flex;gap:10px;align-items:center;min-height:48px}
 @media (orientation:landscape){
-  .bafle-pad{position:absolute;inset:auto 0 0;background:none;border:0;pointer-events:none;align-items:flex-end}.bafle-pad>*{pointer-events:auto}
+  .bafle-pad{--u:1px;position:absolute;inset:auto 0 0;background:none;border:0;pointer-events:none;align-items:flex-end}.bafle-pad>*{pointer-events:auto}
   .bafle-pad{align-items:stretch;height:62%;padding-top:0}.bafle-zone{flex:0 0 42%;place-items:end start}.bafle-stick{width:120px;height:120px;background:#10101666;border-color:#ffffff8c}
   /* See-through at rest, so whoever comes from the right is seen under the thumb. */
   .bafle-buttons{align-self:flex-end;width:252px;height:100px}.bafle-buttons button{border-color:#ffffffd9;background-color:#10101673;text-shadow:0 1px 3px #000}.bafle-buttons .is-fire{background-color:#a3262c8c}.bafle-buttons button:active{background-color:#101016d9}.bafle-buttons .is-fire:active{background-color:#a3262cf2}
   .bafle-buttons .is-jump{left:72px;bottom:0;width:76px;height:76px}.bafle-buttons .is-ball{left:0;top:auto;bottom:0;width:62px;height:62px}.bafle-buttons .is-ball.is-full{background-color:#ffb03c;text-shadow:none}
-  .bafle-banner{top:calc(52px + env(safe-area-inset-top));padding-block:3px}.bafle-banner strong{display:inline;font-size:27px}.bafle-banner span{margin-left:12px;font-size:17px}.bafle-boss{top:calc(5px + env(safe-area-inset-top));left:54%;width:min(330px,38%);padding:2px 8px 6px;font-size:14px}.bafle-boss i{margin-top:2px}
+  .bafle-banner{top:calc(52px + env(safe-area-inset-top));padding-block:3px}.bafle-banner strong{display:inline;font-size:27px}.bafle-banner span{margin-left:12px;font-size:17px}.bafle-boss{top:calc(5px + env(safe-area-inset-top));left:auto;right:calc(110px + env(safe-area-inset-right));transform:none;width:clamp(130px,calc(100% - 500px),300px);padding:2px 8px 6px;font-size:14px}.bafle-boss i{margin-top:2px}
   .bafle-over{padding:8px;place-items:safe center}.bafle-over>div{padding:12px 20px;gap:6px}.bafle-over h2{font-size:30px}.bafle-over button{min-height:44px}
-  .bafle-over.is-win>div{width:min(620px,100%);grid-template-columns:repeat(6,1fr)}.bafle-over.is-win>div>*{grid-column:1/-1}.bafle-over.is-win>div>button{grid-column:span 2}.bafle-over.is-win.is-last>div>button{grid-column:span 3}.bafle-over.is-win br{display:none}.bafle-over.is-last .bafle-medal,.bafle-over.is-last .bafle-count{grid-column:span 3;align-self:center;font-size:30px}.bafle-over p{font-size:14px}
+  .bafle-over.is-win>div{width:min(700px,100%);grid-template-columns:1fr 1fr 210px;column-gap:16px}.bafle-over.is-win>div>*{grid-column:1/3}.bafle-over.is-win>div>h2,.bafle-over.is-win .bafle-count{grid-column:span 1;align-self:center;font-size:32px}.bafle-over.is-win.is-last>div>h2{grid-column:1/3;font-size:26px}.bafle-over.is-win .bafle-medal{grid-column:span 1;align-self:center;font-size:32px}.bafle-over.is-win br,.bafle-over.is-win .bafle-gold{display:none}.bafle-over.is-win .bafle-acts{grid-column:3;grid-row:1/span 14;align-content:center}.bafle-over p{font-size:14px}.bafle-over.is-win>div{padding-block:8px;gap:4px 16px}.bafle-over.is-win li b{font-size:20px}
 }
 @media (hover:hover) and (pointer:fine) and (orientation:landscape){.bafle-pad{opacity:.35}}
 @keyframes bafle-in{from{opacity:0;transform:scale(1.35)}}@keyframes bafle-rise{to{transform:translate(-50%,-220%);opacity:.2}}@keyframes bafle-boom{from{transform:translate(-50%,-60%) scale(.4) rotate(-9deg)}40%{transform:translate(-50%,-100%) scale(1.15) rotate(-5deg)}to{transform:translate(-50%,-110%) scale(1) rotate(-5deg);opacity:0}}
@@ -66,5 +70,17 @@
 .bafle-over .bafle-won{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font:13px 'Clash Anton',Impact,sans-serif;letter-spacing:.02em}.bafle-won span{padding:3px 8px;border:1px dashed #ffffff80;border-radius:3px;color:#ffffffb8}.bafle-won .is-won,.bafle-won .is-new{border:1px solid #ffc62e;color:#ffc62e}.bafle-won .is-new{background:#ffc62e;color:#101016;animation:bafle-in .3s ease-out both}
 .bafle-score .bafle-discs{display:block;color:#ffc62e}
 /* Left-handed: the stick goes to the right thumb. */
-.is-lefty .bafle-pad{flex-direction:row-reverse}.is-lefty .is-fire{right:auto;left:0}.is-lefty .is-jump{left:auto;right:0}.is-lefty .is-ball{left:auto;right:62px}
+.is-lefty .bafle-pad{flex-direction:row-reverse}.is-lefty .is-fire{right:auto;left:0}.is-lefty .is-jump{left:auto;right:0}.is-lefty .is-ball{left:auto;right:calc(62*var(--u))}
 @media (orientation:landscape){.is-lefty .bafle-zone{place-items:end}.is-lefty .bafle-buttons .is-jump{left:auto;right:72px}.is-lefty .bafle-buttons .is-ball{left:auto;right:0}}
+
+/* A friend's challenge: the notice of the lobby, the score to beat and the verdict. */
+.bafle-offer { display: grid; gap: 8px; padding: 10px 12px; border: 2px solid #ff9a3c; border-radius: 10px; background: #1a1220; color: #fff }
+.bafle-offer p { margin: 0 } .bafle-offer b { display: block; color: #ffb347 }
+.bafle-offer button { min-height: 44px; border: 0; border-radius: 8px; background: #ff9a3c; color: #1a1220; font-weight: 800; cursor: pointer }
+.bafle-rival.is-beaten { color: #7dffb0 }
+.bafle-verdict { font-weight: 800; color: #ffb9a0 } .bafle-verdict.is-good { color: #7dffb0 }
+.bafle-hurry { position: absolute; z-index: 6; right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); min-height: 44px; padding: 0 16px; border: 2px solid #ffffff80; border-radius: 10px; background: #100c18cc; color: #fff; font: inherit; cursor: pointer }
+.bafle-settings button:disabled { opacity: .45; cursor: default }
+.bafle.is-party .bafle-pad { visibility: hidden }
+.bafle-acts { display: grid; gap: 8px }
+.bafle-offer button { background: none; color: #fff; border: 1px solid #ffffff66; font-weight: 600 }
