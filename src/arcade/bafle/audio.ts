@@ -37,7 +37,7 @@ export function createAudio(on: boolean) {
         duck = ctx.createGain(); duck.connect(band); low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 500; low.Q.value = 4; low.connect(duck)
         hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
       }
-      window.clearTimeout(sleep); if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+      window.clearTimeout(sleep); if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
       return true
     } catch { return false }
   }
@@ -92,7 +92,7 @@ export function createAudio(on: boolean) {
   return {
     start() { if (!open()) return; quiet = false; ended = ''; since = 0; heavy = 0; if (!timer) { next = ctx!.currentTime + .05; n = 0; timer = window.setInterval(tick, 35) } },
     /** Paused, the sound card sleeps too. */
-    hush(v: boolean) { quiet = v; if (!ctx) return; window.clearTimeout(sleep); const c = ctx; if (v) sleep = window.setTimeout(() => { if (quiet && c.state === 'running') void c.suspend().catch(() => {}) }, 400); else if (c.state === 'suspended') void c.resume().catch(() => {}) },
+    hush(v: boolean) { quiet = v; if (!ctx) return; window.clearTimeout(sleep); const c = ctx; if (v) sleep = window.setTimeout(() => { if (quiet && c.state === 'running') void c.suspend().catch(() => {}) }, 400); else if (c.state !== 'running' && c.state !== 'closed') void c.resume().catch(() => {}) },
     setMusic(v: boolean) { music = v; if (ctx) band.gain.setTargetAtTime(v ? LOUD : 0, ctx.currentTime, .03) },
     /** Beats heard so far, so that the picture moves with the ear. */
     beats() { return ctx && ctx.state === 'running' && timer && !quiet ? Math.max(0, n / 4 - (next - ctx.currentTime) / (S16 * 4)) : undefined },

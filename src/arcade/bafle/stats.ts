@@ -12,7 +12,7 @@ const URL_EU = 'https://eu.i.posthog.com/i/v0/e/'
 /** Public key: it can only write events. */
 const KEY = 'phc_D2pg3shmFQkpTgNPMGDaKmg69qfbbAVEfvFDTK2DSqhC'
 
-export type What = 'empieza' | 'cae' | 'gana' | 'sale'
+export type What = 'empieza' | 'cae' | 'gana' | 'sale' | 'vuelve'
 type Facts = Record<string, string | number | boolean>
 export interface Tally { /** One picture drawn, in seconds: how smoothly it runs. */ frame(seconds: number): void; mark(what: What, g: Game, more?: Facts): void }
 

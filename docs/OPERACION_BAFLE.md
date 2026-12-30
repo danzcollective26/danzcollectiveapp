@@ -210,3 +210,16 @@ En rama, sin publicar.
 - **Final en la azotea:** quien hayas soltado entra a bailar con el protagonista, ocho segundos y con botón para saltarlo.
 - **Decisiones de Claude, sin aprobar:** nombres, frases y reglas del día, y los sellos que pide cada ropa.
 - **Sin comprobar:** sonido de oído, compartir desde un móvil real y dificultad de las reglas con personas (un jugador simulado termina las cuatro misiones con todas menos «una vida», que es la misión normal sin repetir).
+
+## Segunda vuelta del comité y fallos corregidos (30/12)
+
+Los mismos ocho expertos simulados sobre la versión con las tres tandas: media de 6,3 a 6,8. Informe: https://claude.ai/artifact/5ovQKqDzWMmBH54UmYV3rV. Corregido en rama, sin publicar:
+
+- La música calla siempre con la app oculta, también después de ganar, y vuelve al volver.
+- Panel de victoria en dos columnas tumbado, sin desplazamiento a 740×360, y por encima del marcador.
+- El acta recibida se guarda (`save.acta`) hasta ganarla o dejarla, y el botón grande de la portada la acepta. Al caer dice cuánto faltaba.
+- El reto del día se comparte con día y puntos (`&reto=hoy&acta=d-…`); si es de otro día, lo dice. La portada cambia de orden a medianoche.
+- La nitidez cambia antes de pintar (dejaba un fotograma negro). Un móvil fijo a 30 imágenes recupera la nitidez si quitarla no ayuda.
+- Un guardado con campos dañados ya no impide abrir el juego. E y Q no cambian de arma en pausa.
+
+Propuesto y sin decidir: rehacer golpe, baile y salida y separar fondos; vecinos que aprieten; sonido para altavoz de móvil; clasificación del reto diario.

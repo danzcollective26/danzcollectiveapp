@@ -328,6 +328,7 @@ test('the weapon in reserve comes to hand and goes back, and broken crates retur
 
 test('the challenge link carries mission, deal and score, and rejects whatever is not one', () => {
   for (const level of LEVELS) { const a = { level, seed: 987654321, score: 48250 }, code = packActa(a); assert.match(code, /^[0-9a-z-]+$/); assert.deepEqual(unpackActa(code), a) }
+  const o = ordenDelDia(new Date('2027-01-10T12:00:00Z')), daily = { level: o.level, seed: o.seed, score: 7100, day: o.day }; assert.deepEqual(unpackActa(packActa(daily)), daily); assert.equal(unpackActa('d-zz-1'), null)
   const good = packActa({ level: STREET, seed: 5, score: 900 })
   for (const bad of [null, '', 'hola', good.slice(0, -1) + '!', good.replace(/^1-1/, '1-2'), good.replace(/^1-1/, '1-9'), good.replace(/^1/, '2'), packActa({ level: STREET, seed: 5, score: 9_000_000 }), `${good}-x`]) assert.equal(unpackActa(bad), null, String(bad))
 })

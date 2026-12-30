@@ -164,6 +164,11 @@ test('OPERACIÓN BAFLE: pasar el acta, orden del día y ropa por sellos', async 
   await menu.getByRole('button', { name: 'JUGAR AHORA' }).click(); await ready(); await win(7777)
   const late = page.getByRole('button', { name: 'VER RESULTADO' }); await expect(late.or(won)).toBeVisible({ timeout: 15_000 }); if (await late.isVisible()) await late.click()
   await expect(won.getByText('TU MEJOR DE HOY')).toBeVisible({ timeout: 15_000 })
+  // The one of today is sent with its day and its score, and an old one says so.
+  await won.getByRole('button', { name: 'RETAR A ALGUIEN' }).click(); await expect.poll(() => page.evaluate(() => (window as unknown as { sent?: string }).sent)).toMatch(/reto=hoy&acta=d-[0-9a-z]{3}-/)
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('danz-bafle-v3')!)); expect(kept.daily).toMatchObject({ best: 7777, tries: 1 }); expect(kept.records.calle.score).toBe(5600); expect(kept.outfit).toBe('oro')
+  await page.goto('/?seccion=arcade&juego=operacion-bafle&reto=hoy&acta=d-fkg-5zc'); await expect(menu.getByText('ESE RETO YA HA CADUCADO')).toBeVisible(); await menu.getByRole('button', { name: 'VER LA DE HOY' }).click(); await expect(menu.getByRole('button', { name: 'JUGAR AHORA' })).toBeVisible()
+  // A damaged save never shuts the game.
+  await page.evaluate(() => localStorage.setItem('danz-bafle-v3', '{"records":null,"seals":null,"daily":null,"learned":null}')); await page.reload(); await expect(menu.getByRole('button', { name: 'JUGAR AHORA' })).toBeVisible()
   expect(errors).toEqual([])
 })

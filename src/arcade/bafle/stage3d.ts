@@ -38,7 +38,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   // Without a graphics card, fewer pixels and no shadows. ?bafle=full forces everything for screenshots.
   const lite = software && new URLSearchParams(location.search).get('bafle') !== 'full'
   // A phone starts in the middle: it earns the full sharpness if it holds, and gives it back if it does not.
-  const best = lite ? .5 : Math.min(2, window.devicePixelRatio || 1); let ratio = window.matchMedia?.('(pointer: coarse)').matches ? Math.min(1.5, best) : best, climbs = ratio < best, look = o.look, slow = 0, good = 0, leaving = false, frames = 0, spent = 0
+  const best = lite ? .5 : Math.min(2, window.devicePixelRatio || 1); let ratio = window.matchMedia?.('(pointer: coarse)').matches ? Math.min(1.5, best) : best, climbs = ratio < best, look = o.look, slow = 0, good = 0, leaving = false, frames = 0, spent = 0, refit = false, capped = false, tried: { ratio: number; each: number; held: boolean; wait: number } | null = null
   renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = THREE.PCFShadowMap
   const el = renderer.domElement; el.className = 'bafle-canvas'; el.setAttribute('aria-hidden', 'true'); host.prepend(el)
   const lost = (e: Event) => { e.preventDefault(); o.onLost() }; el.addEventListener('webglcontextlost', lost)
@@ -188,6 +188,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       return 0
     },
     render(g, dt, beats) {
+      if (refit) { refit = false; fit() }
       time += dt; dt_ = dt; blast = Math.max(0, blast - dt * .8); wide += ((g.boss ? 1 : 0) - wide) * Math.min(1, dt * 2.5); if (Math.abs(wide - framed) > .004 || (g.boss ? wide > .99 && framed !== 1 : false)) { if (g.boss && wide > .99) wide = 1; framed = wide; frame() }
       const count = o.reduced ? 0 : beats ?? time * 2.3, beat = o.reduced ? 0 : Math.exp(-4 * (count - Math.floor(count)))
       street.listen(g.boss ? g.phase === 'win' ? 999 : g.level.boss.from - 1 + 26 * (1 - g.boss.hp / g.boss.max) : g.hero.x, count, Math.max(blast, g.phase === 'win' ? 1 : 0)); kick = Math.max(0, kick - dt * 9); shake = Math.max(0, shake - dt * .9)
@@ -281,13 +282,15 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       if (aim.visible) { stripes.repeat.set(aim.scale.x / .8, aim.scale.y / .8); stripes.offset.x = o.reduced ? 0 : -time * .6; aim.material.opacity = o.reduced ? .32 : .3 + Math.sin(time * 6) * .05 }
       if (look === 'pixel') { renderer.setRenderTarget(small); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat) } else if (glowing) after!.draw(scene, camera); else renderer.render(scene, camera)
       if (look === '3d') sparks?.draw(camera, dt)
-      // A phone that cannot keep up gets fewer pixels first and no shadows later.
+      // A phone that cannot keep up gets fewer pixels first and no shadows later. The new size waits for the next picture:
+      // changing it now would wipe the one just painted. If fewer pixels change nothing, it is a phone held at 30: it gets them back.
       if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 60) {
-        const each = spent / frames; slow = each > 1 / 46 ? slow + 1 : 0; good = each < 1 / 57 ? good + 1 : 0; frames = 0; spent = 0
-        if (climbs && good >= 4 && look === '3d' && glowing && !dim) { climbs = false; ratio = best; fit(); remember() }
+        const each = spent / frames, held30 = each > 1 / 34 && each < 1 / 27; if (tried && --tried.wait <= 0) { if (held30 && tried.held && each > tried.each * .94) { capped = true; ratio = tried.ratio; refit = true; remember() } tried = null }
+        slow = each > 1 / 46 && !tried && !(capped && held30) ? slow + 1 : 0; good = each < 1 / 57 ? good + 1 : 0; frames = 0; spent = 0
+        if (climbs && good >= 4 && look === '3d' && glowing && !dim) { climbs = false; ratio = best; refit = true; remember() }
         else if (slow >= 2 && !leaving) {
           slow = 0; climbs = false
-          if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (!dim) shadeless()
+          if (look === '3d' && ratio > 1) { tried = { ratio, each, held: held30, wait: 2 }; ratio = Math.max(1, ratio - .5); refit = true } else if (!dim) shadeless()
           // Painting straight to the screen needs its own shaders: they are built on the side first, and nothing stops.
           else if (glowing && look === '3d') { leaving = true; void renderer.compileAsync(scene, camera).catch(() => {}).then(() => { leaving = false; glowing = false; remember() }) }
           remember()
