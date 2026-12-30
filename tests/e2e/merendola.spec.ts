@@ -239,3 +239,13 @@ test('a file that does not arrive says so and offers to try again', async ({ pag
   await page.locator('#load button').click()
   await expect(page.locator('#load')).toBeHidden({ timeout: 60_000 })
 })
+
+test('running out of time also opens the last dance, and one prize never becomes a hundred', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('merendola.mandos', 'true')); await alone(page)
+  const late = await page.evaluate(`(() => { merendola.start(); const s = merendola.s; s.score[0] = 60; s.score[1] = 40
+    for (let i = 0; i < 30 * 181 && !merendola.baile && merendola.s.state === 'play'; i++) { merendola.step(1 / 30); s.score[0] = 60; s.score[1] = 40 }
+    return [merendola.s.state, merendola.baile && merendola.baile.meta] })()`)
+  expect(late).toEqual(['play', 60])
+  await page.evaluate('merendola.start(EPIS.chichabass.m[0]); merendola.finish(true)')
+  expect(await page.locator('#eg .pr button').count()).toBeLessThan(8)
+})

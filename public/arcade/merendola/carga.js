@@ -13,5 +13,7 @@
   addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') falla(false); else if (e.target === window) falla(/webgl/i.test(e.message || '')); }, true);
   // Conexión muy lenta: se avisa, sin cortar la carga
   setTimeout(() => { if (!caja.hidden && !dicho) txt.textContent = 'Va lento, pero sigue cargando…'; }, 12000);
+  // Si pasado medio minuto sigue igual, algún archivo se ha quedado sin respuesta: se ofrece volver a pedirlo
+  setTimeout(() => { if (!caja.hidden && !dicho) { veces(1); falla(false); } }, 30000);
   addEventListener('load', () => { if (caja.hidden) veces(0); });
 })();
