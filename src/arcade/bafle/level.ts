@@ -7,7 +7,7 @@ import type { EnemyKind, WeaponId } from './engine'
 export type Mate = 'roncero' | 'leonidas' | 'bauldozer' | 'alpixel' | 'luismisil' | 'jokannon'
 export type Gift = WeaponId | 'corazon' | 'bolas'
 export interface Platform { x: number; w: number; y: number; look: 'toldo' | 'andamio' | 'balcon' | 'kiosco' | 'pasarela' | 'furgon' | 'conducto' | 'estante' | 'mesa' | 'caseta' | 'deposito' | 'tendedero' | 'colchon'; /** Throws whoever lands on it back up. */ spring?: true }
-export interface Spawn { at: number; kind: EnemyKind; x: number; y?: number; /** Bursts out of a door when you are next to it. */ door?: true }
+export interface Spawn { at: number; kind: EnemyKind; x: number; y?: number; /** Bursts out of a door when you are next to it. */ door?: true; /** Catches you up from behind when you go past x. */ back?: true }
 /** A gold record. `shut`: inside a loudspeaker on the wall, which has to be shot open. */
 export interface Secret { x: number; y: number; shut?: true }
 /** The seal each mission has of its own; the other two, the records and the conga, are for all. */
@@ -16,9 +16,10 @@ export interface Captive { x: number; y: number; who: Mate; gift: Gift; line: st
 export type CrateKind = 'caja' | 'contenedor' | 'torno'
 export interface Crate { x: number; y: number; kind: CrateKind; gift?: Gift }
 /** The camera stops here until the whole wave is dancing. */
-export interface Ambush { title: string; line: string; x: number; from: number; to: number; waves: { kind: EnemyKind; side: -1 | 1; y?: number }[][] }
+export type AmbushRule = 'cubos' | 'frenazo' | 'coches' | 'olas'
+export interface Ambush { title: string; line: string; /** What only happens in this one. */ rule?: AmbushRule; x: number; from: number; to: number; waves: { kind: EnemyKind; side: -1 | 1; y?: number }[][] }
 /** Something that crosses the picture from the right while the hero is in the stretch: a trolley on the rails, or what hangs and sticks out of a tunnel. */
-export type SweepKind = 'vagoneta' | 'senal' | 'tubo' | 'coche' | 'carrito' | 'sabana'
+export type SweepKind = 'vagoneta' | 'senal' | 'tubo' | 'coche' | 'carrito' | 'sabana' | 'ola'
 export interface SweepZone { from: number; to: number; kinds: readonly SweepKind[]; every: number }
 export type BossKind = 'barredora' | 'tuneladora' | 'fotocopiadora' | 'helicoptero'
 export type LevelId = 'calle' | 'metro' | 'garaje' | 'azotea'
@@ -49,6 +50,7 @@ export const STREET: Level = {
     { at: 55, kind: 'presidente', x: 59 }, { at: 58, kind: 'senora', x: 63.5, y: 4.5 }, { at: 60, kind: 'vecino', x: 65 }, { at: 63, kind: 'dron', x: 68, y: 4.8 }, { at: 67, kind: 'presidente', x: 73 },
     { at: 78, kind: 'vecino', x: 82 }, { at: 80, kind: 'escoba', x: 85 }, { at: 84, kind: 'megafono', x: 90 },
     
+    { at: 31, kind: 'escoba', x: 31, back: true }, { at: 82, kind: 'vecino', x: 82, back: true }, { at: 104, kind: 'escoba', x: 104, back: true },
     { at: 101, kind: 'vecino', x: 104 }, { at: 102, kind: 'senora', x: 108, y: 2.3 },
   ],
   captives: [
@@ -66,7 +68,7 @@ export const STREET: Level = {
   ambushes: [
     { title: '¡JUNTA DE VECINOS!', line: 'Punto uno: tú', x: 46, from: 36, to: 53.5, waves: [[{ kind: 'vecino', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'vecino', side: 1 }], [{ kind: 'presidente', side: 1 }, { kind: 'dron', side: -1, y: 4.6 }, { kind: 'escoba', side: 1 }]] },
     { title: '¡SEGUNDA CONVOCATORIA!', line: 'Ya hay quórum', x: 89, from: 80, to: 100.5, waves: [[{ kind: 'escoba', side: -1 }, { kind: 'escoba', side: 1 }, { kind: 'vecino', side: 1 }], [{ kind: 'presidente', side: 1 }, { kind: 'vecino', side: 1 }, { kind: 'dron', side: -1, y: 4.6 }]] },
-    { title: '¡RUEGOS Y PREGUNTAS!', line: 'Más bien ruegos', x: 108, from: 100, to: 116, waves: [[{ kind: 'escoba', side: -1 }, { kind: 'presidente', side: 1 }, { kind: 'vecino', side: -1 }], [{ kind: 'vecino', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'vecino', side: 1 }]] },
+    { title: '¡RUEGOS Y PREGUNTAS!', line: 'Caen cubos: sal de la marca', rule: 'cubos', x: 108, from: 100, to: 116, waves: [[{ kind: 'escoba', side: -1 }, { kind: 'presidente', side: 1 }, { kind: 'vecino', side: -1 }], [{ kind: 'vecino', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'vecino', side: 1 }], [{ kind: 'presidente', side: -1 }, { kind: 'escoba', side: 1 }, { kind: 'vecino', side: 1 }], [{ kind: 'escoba', side: 1 }, { kind: 'dron', side: 1, y: 4.6 }, { kind: 'escoba', side: -1 }]] },
   ],
   checkpoints: [2, 47, 74, 114],
   secrets: [{ x: 44, y: 5.6 }, { x: 62.4, y: 7.7 }, { x: 94, y: 4.4, shut: true }], seal: 'furgo',
@@ -78,7 +80,7 @@ export const STREET: Level = {
 /** Stretches of the metro: hall, platform, the line itself, the roof of a moving train and the depot. x is where each ends. */
 export const METRO_PARTS = { hall: 32, platform: 56, line: 79, train: 130 } as const
 export const METRO: Level = {
-  id: 'metro', title: 'EL METRO', attackers: 3, name: 'PRIMER METRO', brief: 'Los bafles van en el primer tren. Sin billete', length: 170,
+  id: 'metro', title: 'EL METRO', attackers: 2, name: 'PRIMER METRO', brief: 'Los bafles van en el primer tren. Sin billete', length: 170,
   holes: [[42.5, 44.6], [79.4, 81], [96, 98], [117, 119.2], [129.2, 131.2]],
   platforms: [
     { x: 13, w: 5, y: 2.3, look: 'kiosco' }, { x: 35, w: 5, y: 2.3, look: 'kiosco' }, { x: 41, w: 6, y: 4.3, look: 'pasarela' },
@@ -89,8 +91,8 @@ export const METRO: Level = {
     { at: 8, kind: 'revisor', x: 14 }, { at: 13, kind: 'tardon', x: 22 }, { at: 27, kind: 'paloma', x: 34, y: 4.4 }, { at: 17, kind: 'revisor', x: 25 }, { at: 21, kind: 'obrero', x: 30 },
     { at: 34, kind: 'paloma', x: 40, y: 4.4 }, { at: 36, kind: 'tardon', x: 47 }, { at: 40, kind: 'revisor', x: 44, y: 4.3 },
     { at: 52, kind: 'megafono', x: 55.5 }, { at: 57, kind: 'obrero', x: 62 }, { at: 62, kind: 'tardon', x: 72 }, { at: 60, kind: 'paloma', x: 67, y: 4.8 }, { at: 64, kind: 'revisor', x: 69, y: 2.3 }, { at: 68, kind: 'obrero', x: 75.5, y: 2.3 }, { at: 71, kind: 'paloma', x: 78, y: 4.6 },
-    { at: 82, kind: 'tardon', x: 91 }, { at: 84, kind: 'obrero', x: 93 }, { at: 86, kind: 'revisor', x: 94.8 }, { at: 91, kind: 'paloma', x: 98, y: 4.5 },
-    { at: 117, kind: 'paloma', x: 124, y: 4.5 }, { at: 119, kind: 'obrero', x: 126 }, { at: 120, kind: 'revisor', x: 127.8 }, { at: 122, kind: 'tardon', x: 131.6 }, { at: 132, kind: 'revisor', x: 138 }, { at: 133, kind: 'tardon', x: 142 },
+    { at: 86, kind: 'tardon', x: 95 }, { at: 84, kind: 'obrero', x: 93 }, { at: 86, kind: 'revisor', x: 94.8 }, { at: 91, kind: 'paloma', x: 98, y: 4.5 },
+    { at: 117, kind: 'paloma', x: 124, y: 4.5 }, { at: 119, kind: 'obrero', x: 126 }, { at: 120, kind: 'revisor', x: 127.8 }, { at: 122, kind: 'tardon', x: 131.6 }, { at: 30, kind: 'revisor', x: 30, back: true }, { at: 70, kind: 'tardon', x: 70, back: true }, { at: 90, kind: 'tardon', x: 90, back: true }, { at: 98, kind: 'revisor', x: 105 }, { at: 132, kind: 'revisor', x: 138 }, { at: 133, kind: 'tardon', x: 142 },
   ],
   captives: [
     { x: 15.5, y: 2.3, who: 'alpixel', gift: 'casete', line: 'Te vendo el billete de vuelta.' },
@@ -105,14 +107,14 @@ export const METRO: Level = {
   ],
   ambushes: [
     { title: '¡CONTROL DE BILLETES!', line: 'El bafle paga aparte', x: 50, from: 45, to: 57, waves: [[{ kind: 'tardon', side: 1 }, { kind: 'revisor', side: 1 }, { kind: 'paloma', side: -1, y: 4.5 }], [{ kind: 'obrero', side: 1 }, { kind: 'tardon', side: -1 }, { kind: 'paloma', side: 1, y: 4.5 }], [{ kind: 'revisor', side: -1 }, { kind: 'revisor', side: 1 }, { kind: 'tardon', side: 1 }, { kind: 'obrero', side: -1 }]] },
-    { title: '¡TREN COMPLETO!', line: 'Dejen salir antes de entrar', x: 104, from: 100.5, to: 113, waves: [[{ kind: 'paloma', side: 1, y: 4.5 }, { kind: 'tardon', side: -1 }, { kind: 'tardon', side: 1 }], [{ kind: 'obrero', side: 1 }, { kind: 'revisor', side: -1 }, { kind: 'tardon', side: 1 }], [{ kind: 'tardon', side: 1 }, { kind: 'paloma', side: -1, y: 4.5 }, { kind: 'revisor', side: 1 }, { kind: 'obrero', side: -1 }]] },
+    { title: '¡TREN COMPLETO!', line: 'El tren frena: agáchate', rule: 'frenazo', x: 104, from: 100.5, to: 113, waves: [[{ kind: 'paloma', side: 1, y: 4.5 }, { kind: 'tardon', side: -1 }, { kind: 'tardon', side: 1 }], [{ kind: 'obrero', side: 1 }, { kind: 'revisor', side: -1 }, { kind: 'tardon', side: 1 }], [{ kind: 'tardon', side: 1 }, { kind: 'paloma', side: -1, y: 4.5 }, { kind: 'revisor', side: 1 }, { kind: 'obrero', side: -1 }]] },
   ],
   checkpoints: [2, 34, 57.5, 82.5, 120, 133],
   van: -99, vanEnd: 0, buckets: [], vents: [{ x: 22.4, phase: 0 }, { x: 48.5, phase: .6 }, { x: 137, phase: 1 }],
   secrets: [{ x: 44.6, y: 7.5 }, { x: 97, y: 2.9 }, { x: 71.6, y: 4.6, shut: true }], seal: 'bate', winds: [{ from: 83, to: 93, push: -2, every: 5.4, train: true }],
-  sweeps: [{ from: 58, to: 78, kinds: ['vagoneta'], every: 5 }, { from: 83, to: 128, kinds: ['senal', 'tubo'], every: 4.2 }],
+  sweeps: [{ from: 58, to: 78, kinds: ['vagoneta'], every: 6.5 }, { from: 83, to: 128, kinds: ['senal', 'tubo'], every: 4.2 }],
   outro: 'Final de línea: el garaje de la comunidad.', bossOut: 'FIN DE TRAYECTO', bossTitle: 'LA TUNELADORA', bossName: 'LA TUNELADORA', bossTip: 'Si el suelo avisa, súbete o salta',
-  boss: { kind: 'tuneladora', hp: 180, gifts: ['cohete', 'vinilo'], x: 146, from: 141, to: 160 },
+  boss: { kind: 'tuneladora', hp: 144, gifts: ['cohete', 'vinilo'], x: 146, from: 141, to: 160 },
 }
 
 /** Floors of the car park: each one has a colour, like in every car park, and none helps to find the car. x is where each ends. */
@@ -128,6 +130,7 @@ export const GARAGE: Level = {
   ],
   spawns: [
     { at: 8, kind: 'portero', x: 14 }, { at: 12, kind: 'robot', x: 20 }, { at: 14, kind: 'vecino', x: 17.5, y: 2.1 }, { at: 20, kind: 'robot', x: 28 }, { at: 24, kind: 'portero', x: 31, y: 4.3 }, { at: 27, kind: 'escoba', x: 35 },
+    { at: 22, kind: 'escoba', x: 22, back: true }, { at: 68, kind: 'robot', x: 68, back: true }, { at: 100.5, kind: 'escoba', x: 98, back: true }, { at: 138, kind: 'portero', x: 138, back: true },
     { at: 38, kind: 'abogada', x: 42.5, y: 2.1 }, { at: 41, kind: 'robot', x: 45 }, { at: 47, kind: 'portero', x: 53 },
     { at: 60, kind: 'abogada', x: 66, y: 2.1 }, { at: 64, kind: 'portero', x: 71 }, { at: 73, kind: 'robot', x: 79 }, { at: 75, kind: 'abogada', x: 83, y: 4.5 }, { at: 78, kind: 'presidente', x: 86 }, { at: 80, kind: 'vecino', x: 84.7, door: true }, { at: 90, kind: 'escoba', x: 94.6, door: true }, { at: 86, kind: 'portero', x: 95, y: 2.3 }, { at: 90, kind: 'robot', x: 97 },
     { at: 112, kind: 'abogada', x: 119 }, { at: 116, kind: 'robot', x: 121 }, { at: 119, kind: 'portero', x: 124, y: 2.3 }, { at: 124, kind: 'presidente', x: 131 }, { at: 128, kind: 'abogada', x: 135 }, { at: 132, kind: 'robot', x: 139 }, { at: 134, kind: 'robot', x: 141 },
@@ -145,12 +148,11 @@ export const GARAGE: Level = {
   ],
   ambushes: [
     { title: '¡DERRAMA!', line: 'Tocas a doce mil', x: 58, from: 52, to: 64, waves: [[{ kind: 'robot', side: 1 }, { kind: 'robot', side: -1 }, { kind: 'escoba', side: 1 }], [{ kind: 'portero', side: 1 }, { kind: 'abogada', side: 1 }, { kind: 'vecino', side: -1 }], [{ kind: 'presidente', side: 1 }, { kind: 'robot', side: -1 }, { kind: 'escoba', side: 1 }, { kind: 'abogada', side: -1 }]] },
-    { title: '¡OTRA DERRAMA!', line: 'La anterior no llegó', x: 104, from: 99, to: 111, waves: [[{ kind: 'portero', side: 1 }, { kind: 'portero', side: -1 }, { kind: 'vecino', side: 1 }], [{ kind: 'robot', side: 1 }, { kind: 'robot', side: 1 }, { kind: 'abogada', side: -1 }], [{ kind: 'presidente', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'robot', side: 1 }, { kind: 'portero', side: -1 }]] },
+    { title: '¡OTRA DERRAMA!', line: 'Pasan coches: salta', rule: 'coches', x: 104, from: 99, to: 111, waves: [[{ kind: 'portero', side: 1 }, { kind: 'portero', side: -1 }, { kind: 'vecino', side: 1 }], [{ kind: 'robot', side: 1 }, { kind: 'robot', side: 1 }, { kind: 'abogada', side: -1 }], [{ kind: 'presidente', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'robot', side: 1 }, { kind: 'portero', side: -1 }], [{ kind: 'robot', side: -1 }, { kind: 'abogada', side: 1 }, { kind: 'vecino', side: 1 }]] },
   ],
   checkpoints: [2, 35, 66, 92, 126, 146],
-  van: -99, vanEnd: 0, buckets: [], vents: [{ x: 98.8, phase: 0 }], sweeps: [{ from: 34, to: 51, kinds: ['coche', 'carrito'], every: 5 }, { from: 64, to: 72, kinds: ['coche', 'carrito'], every: 4.6 }, { from: 126, to: 142, kinds: ['carrito', 'coche'], every: 4.4 }],
+  van: -99, vanEnd: 0, buckets: [], vents: [], sweeps: [{ from: 126, to: 142, kinds: ['carrito', 'coche'], every: 4.4 }],
   secrets: [{ x: 31, y: 7.4 }, { x: 114.2, y: 2.9 }, { x: 70.6, y: 4.6, shut: true }], seal: 'drop', gates: [{ x: 13, phase: 0 }, { x: 31.6, phase: 1.7 }], blackout: [GARAGE_PARTS.one, GARAGE_PARTS.two], flood: [GARAGE_PARTS.store, GARAGE_PARTS.three],
-  slicks: [[33, 37.5], [104, 109], [129, 134]],
   outro: 'Consta en acta: están en la azotea.', bossOut: 'SIN TÓNER', bossTitle: 'LA FOTOCOPIADORA', bossName: 'LA FOTOCOPIADORA', bossTip: 'Salta la luz. Si te subes, te busca arriba',
   boss: { kind: 'fotocopiadora', hp: 260, gifts: ['laser', 'graves'], x: 154, from: 149, to: 169 },
 }
@@ -168,6 +170,7 @@ export const ROOF: Level = {
   ],
   spawns: [
     { at: 7, kind: 'paraguas', x: 13, y: 7 }, { at: 11, kind: 'socorrista', x: 18 }, { at: 25, kind: 'yogui', x: 31, y: 3.4 }, { at: 27, kind: 'paraguas', x: 33, y: 7 }, { at: 31, kind: 'escoba', x: 37 },
+    { at: 35, kind: 'dron', x: 35, y: 4.7, back: true }, { at: 62, kind: 'paloma', x: 62, y: 4.6, back: true }, { at: 110, kind: 'paloma', x: 110, y: 4.6, back: true }, { at: 125, kind: 'dron', x: 125, y: 4.7, back: true }, { at: 108, kind: 'escoba', x: 117 }, { at: 124, kind: 'escoba', x: 132.5 },
     { at: 41, kind: 'yogui', x: 46, y: 2.6 }, { at: 45, kind: 'socorrista', x: 52, y: 2.3 }, { at: 48, kind: 'dron', x: 55, y: 4.7 }, { at: 58, kind: 'senora', x: 63, y: 2.3 }, { at: 61, kind: 'paraguas', x: 67, y: 7 }, { at: 63, kind: 'paraguas', x: 69, y: 8.5 },
     { at: 72, kind: 'socorrista', x: 77, y: 2.3 }, { at: 91, kind: 'paloma', x: 97, y: 4.6 }, { at: 95, kind: 'yogui', x: 101, y: 3.4 }, { at: 97, kind: 'portero', x: 103.5 },
     { at: 107, kind: 'paraguas', x: 113, y: 7 }, { at: 110, kind: 'abogada', x: 116 }, { at: 113, kind: 'dron', x: 119, y: 4.7 }, { at: 121, kind: 'socorrista', x: 127, y: 2.3 }, { at: 124, kind: 'paraguas', x: 130, y: 7.5 }, { at: 127, kind: 'yogui', x: 133, y: 2.8 },
@@ -185,7 +188,7 @@ export const ROOF: Level = {
     { x: 97, y: 0, kind: 'caja', gift: 'laser' }, { x: 109, y: 0, kind: 'caja', gift: 'bolas' }, { x: 123, y: 0, kind: 'caja', gift: 'cohete' }, { x: 149, y: 0, kind: 'caja', gift: 'corazon' }, { x: 153.6, y: 0, kind: 'caja', gift: 'cohete' },
   ],
   ambushes: [
-    { title: '¡HORARIO DE PISCINA!', line: 'Hoy, nunca', x: 81, from: 73.5, to: 91, waves: [[{ kind: 'socorrista', side: 1 }, { kind: 'paraguas', side: -1, y: 7 }, { kind: 'escoba', side: 1 }], [{ kind: 'yogui', side: 1, y: 2.8 }, { kind: 'socorrista', side: -1 }, { kind: 'paraguas', side: 1, y: 7 }], [{ kind: 'presidente', side: 1 }, { kind: 'dron', side: -1, y: 4.7 }, { kind: 'escoba', side: -1 }, { kind: 'paraguas', side: 1, y: 7 }]] },
+    { title: '¡HORARIO DE PISCINA!', line: 'Vienen olas: salta', rule: 'olas', x: 81, from: 73.5, to: 91, waves: [[{ kind: 'socorrista', side: 1 }, { kind: 'paraguas', side: -1, y: 7 }, { kind: 'escoba', side: 1 }], [{ kind: 'yogui', side: 1, y: 2.8 }, { kind: 'socorrista', side: -1 }, { kind: 'paraguas', side: 1, y: 7 }], [{ kind: 'presidente', side: 1 }, { kind: 'dron', side: -1, y: 4.7 }, { kind: 'escoba', side: -1 }, { kind: 'paraguas', side: 1, y: 7 }], [{ kind: 'socorrista', side: 1 }, { kind: 'escoba', side: -1 }, { kind: 'paraguas', side: 1, y: 7 }]] },
     { title: '¡ÚLTIMO PUNTO!', line: 'Se levanta la azotea', x: 144.5, from: 137.5, to: 152, waves: [[{ kind: 'paraguas', side: 1, y: 7 }, { kind: 'paraguas', side: -1, y: 7 }, { kind: 'escoba', side: 1 }], [{ kind: 'abogada', side: 1 }, { kind: 'robot', side: -1 }, { kind: 'socorrista', side: 1 }, { kind: 'dron', side: -1, y: 4.7 }], [{ kind: 'yogui', side: 1, y: 3 }, { kind: 'presidente', side: -1 }, { kind: 'portero', side: 1 }, { kind: 'paraguas', side: -1, y: 7 }]] },
   ],
   checkpoints: [2, 41, 73.5, 95.5, 122, 146.5],
@@ -193,6 +196,6 @@ export const ROOF: Level = {
   secrets: [{ x: 48.6, y: 8 }, { x: 120.2, y: 2.9 }, { x: 103.4, y: 4.4, shut: true }], seal: 'limpio',
   slicks: [[78, 85]], winds: [{ from: 57, to: 70, push: -2.1, every: 4.6 }, { from: 106, to: 135, push: -2.3, every: 4.8 }],
   outro: 'La comunidad ha votado: una más y a casa.', bossOut: 'ME BAJO YA', bossTitle: 'EL MOSCARDÓN', bossName: 'EL MOSCARDÓN', bossTip: 'Apunta arriba. Cuando baje, agáchate',
-  boss: { kind: 'helicoptero', hp: 210, gifts: ['cohete', 'casete'], x: 156, from: 151.5, to: 171.5 },
+  boss: { kind: 'helicoptero', hp: 168, gifts: ['cohete', 'casete'], x: 156, from: 151.5, to: 171.5 },
 }
 export const LEVELS: readonly Level[] = [STREET, METRO, GARAGE, ROOF]

@@ -18,7 +18,7 @@ import { createSparks, type Sparks } from '../effekseer'
 export type LookId = '3d' | 'pixel'
 export interface Stage { /** Units of street that fit across. */ view: number; resize(w: number, h: number): void; /** `beats`: music played, in beats; without it the stage keeps its own time. */ render(g: Game, dt: number, beats?: number): void; effect(fx: Fx): void; /** Builds one of the bodies this mission needs and says how many are left; the last step compiles what has not been drawn yet. */ warm(g: Game): number; project(x: number, y: number): { x: number; y: number }; setLook(look: LookId): void; /** Less movement: no shaking, no sweeping, nothing in time. */ calm(on: boolean): void; dispose(): void }
 const SCENERY: Record<LevelId, typeof buildStreet> = { calle: buildStreet, metro: buildMetro, garaje: buildGarage, azotea: buildRoof }
-const SWEEPS: Record<SweepKind, () => THREE.BufferGeometry> = { vagoneta: T.trolleyGeometry, senal: T.signalGeometry, tubo: T.pipeGeometry, coche: T.carGeometry, carrito: T.cartGeometry, sabana: T.sheetGeometry }
+const SWEEPS: Record<SweepKind, () => THREE.BufferGeometry> = { vagoneta: T.trolleyGeometry, senal: T.signalGeometry, tubo: T.pipeGeometry, coche: T.carGeometry, carrito: T.cartGeometry, sabana: T.sheetGeometry, ola: T.waveGeometry }
 /** Drawn as objects, not as people. */
 type ThingKind = 'dron' | 'megafono' | 'robot'
 const THINGS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['dron', 'megafono', 'robot'])
@@ -76,7 +76,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const aim = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: stripes, transparent: true, opacity: .3, depthWrite: false }))); scene.add(aim)
   const pailG = keep(T.bucketGeometry()), pails = o.game.level.buckets.map(() => { const p = solid(pailG); p.scale.setScalar(1.05); scene.add(p); return p })
   // What crosses, and the bosses of the other missions.
-  const sweeps = new Map([...new Set(o.game.level.sweeps.flatMap(z => z.kinds))].map(k => { const t = solid(SWEEPS[k]()); t.visible = false; scene.add(t); return [k, t] as const }))
+  const sweeps = new Map([...new Set<SweepKind>([...o.game.level.sweeps.flatMap(z => z.kinds), ...o.game.level.ambushes.flatMap(a => a.rule === 'coches' ? ['coche' as const] : a.rule === 'olas' ? ['ola' as const] : [])])].map(k => { const t = solid(SWEEPS[k]()); t.visible = false; scene.add(t); return [k, t] as const }))
   const digger = new THREE.Group(), cutter = new THREE.Group(), bit = new THREE.Group(), copier = new THREE.Group(), copter = new THREE.Group(), blades = new THREE.Group(); digger.visible = bit.visible = copier.visible = copter.visible = false
   if (chief === 'tuneladora') { const mill = solid(T.cutterGeometry()); cutter.add(mill); cutter.position.set(-1.05, 2.15, 0); digger.add(solid(T.diggerGeometry()), cutter); digger.rotation.y = .5; bit.add(solid(T.drillGeometry())); scene.add(digger, bit) }
   else if (chief === 'fotocopiadora') { copier.add(solid(T.copierGeometry())); scene.add(copier) }
@@ -174,7 +174,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
         case 'hurt': case 'vanhurt': shake = Math.max(shake, .24); pop(fx.x, fx.y, 8, ['#ff3b4c', '#ffffff'], 5); break
         case 'rescue': case 'win': case 'checkpoint': pop(fx.x, fx.y, fx.type === 'win' ? 26 : 9, FLOAT_COLORS, fx.type === 'win' ? 7 : 3.4, true); break
         case 'absorb': ring(fx.x, fx.y, 1.5, .25, .22, '#ffc04a', 0, .9); pop(fx.x, fx.y, 3, ['#ffc04a', '#ffffff'], 2.6, true); break
-        case 'drop': blast = 1; flare(fx.x, fx.y, 5.5); shake = .5; for (let i = 0; i < 4; i++) ring(fx.x, fx.y, .4, 6.4 - i * .8, .5, i % 2 ? '#fff3d8' : '#ffa53c', i * .07, .9 - i * .1); pop(fx.x, fx.y, 14, FLOAT_COLORS, 9, true); break
+        case 'drop': blast = 1; flare(fx.x, fx.y, 5.5); shake = .5; for (let i = 0; i < 4; i++) ring(fx.x, fx.y, .4, 8.4 - i * .9, .5, i % 2 ? '#fff3d8' : '#ffa53c', i * .07, .9 - i * .1); pop(fx.x, fx.y, 14, FLOAT_COLORS, 9, true); break
         case 'homer': flare(fx.x, fx.y, 1.7); shake = Math.max(shake, .26); ring(fx.x, fx.y, .1, 1.7, .26, '#ffffff', 0, .9); pop(fx.x, fx.y, 9, ['#ffffff', '#ffd23f'], 8); break
         case 'spring': ring(fx.x, fx.y + .1, .3, 1.3, .25, '#7ae0ff'); pop(fx.x, fx.y + .2, 3, FLOAT_COLORS, 3, true); break
         case 'secret': ring(fx.x, fx.y, .2, 2.2, .4, '#ffd23f'); ring(fx.x, fx.y, .1, 1.4, .34, '#fff3b0', .08); pop(fx.x, fx.y, 16, ['#ffd23f', '#fff3b0', '#ffffff'], 5, true); break
@@ -267,7 +267,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       })
       ;(g.level.gates ?? []).forEach((v, i) => { const b = bars[i], k = barrier(g, v), t = (g.time + v.phase) % 3.6; b.visible = Math.abs(v.x - g.cam) < api.view / 2 + 1.5; b.position.y = 3.3 - 2.25 * k; b.rotation.z = t < .9 && !o.reduced ? Math.sin(time * 40) * .02 : 0; paint(b, t < .9 && Math.floor(t * 5) % 2 === 0) })
       if (wading(g) && Math.abs(h.vx) > 1 && dt > 0 && Math.random() < .5) dust.push({ x: h.x, y: .15, z: .3, vx: -h.vx * .3 + rnd(1), vy: 2.4 + Math.random(), vz: rnd(1), s: .1, age: 0, life: .35, color: '#c8f4e0' })
-      if (other) { const w = windAt(g), t = w ? w.t - GUST.warn : -1; other.visible = !g.boss && t > -.35 && t < GUST.blow + .4; other.position.set(g.cam + api.view / 2 + 26 - (t + .35) * 36, 0, -2.5) }
+      if (other) { const w = windAt(g), t = w ? w.t - GUST.warn : -1; other.visible = Boolean(w?.z.train) && !g.boss && t > -.35 && t < GUST.blow + .4; other.position.set(g.cam + api.view / 2 + 26 - (t + .35) * 36, 0, -2.5) }
       const night = dark(g); hemi.intensity = 1.7 * (1 - night * .74); sun.intensity = 2.6 * (1 - night * .82); (scene.fog as THREE.Fog).color.multiplyScalar(1 - night * .7)
       const v = g.van; van.visible = !v.gone && Math.abs(v.x - g.cam) < api.view / 2 + 3
       if (van.visible) { const drive = h.inVan ? 1 : 0, bump = Math.sin(time * 26) * .018 * drive + Math.abs(Math.sin(time * 6.6)) * .05; van.position.set(v.x, v.y + bump, -.1); van.rotation.z = -v.vx * .006 + (v.ground ? 0 : v.vy * .012); van.scale.set(1, 1 + Math.abs(Math.sin(time * 6.6)) * .018, 1); cannon.rotation.set(0, h.face < 0 && drive ? Math.PI : 0, drive ? v.aim : .25); cannon.scale.setScalar(1 + v.recoil * .13); paint(van, v.hurt > 0); shade(v.x, 0, 0, 3.8) }
@@ -391,16 +391,17 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const crossing = (g: Game, dt: number) => {
     for (const v of g.level.vents) if (Math.abs(v.x - g.cam) < api.view / 2 + 1 && dt > 0) { const t = (g.time + v.phase) % VENT.every; if (blowing(g, v)) smoke.push({ x: v.x + rnd(.14), y: .15, z: rnd(.2), vx: rnd(.4), vy: 7.5, r: .3, age: 0, life: .42, color: Math.random() < .5 ? '#ffffff' : '#dfe8ee' }); else if (t < VENT.warn && Math.random() < .35) smoke.push({ x: v.x + rnd(.2), y: .1, z: .1, vx: rnd(.3), vy: 1.4, r: .11, age: 0, life: .4, color: '#ffffff' }) }
     for (const t of sweeps.values()) t.visible = false
-    for (const s of g.sweeps) { const t = sweeps.get(s.kind); if (!t || s.wait > 0) continue; t.visible = true; t.position.set(s.x, s.kind === 'vagoneta' || s.kind === 'coche' ? Math.abs(Math.sin(time * 30)) * .02 : 0, 0); if (s.kind === 'sabana') t.rotation.z = Math.sin(time * 9) * .1; else if (s.kind === 'carrito') { t.rotation.z = Math.sin(time * 40) * .03; shade(s.x, 0, 0, 1.2) } else if (s.kind === 'vagoneta' || s.kind === 'coche') { place(blobs, s.x, .03, 0, -Math.PI / 2, 0, 0, 3.4, 1.6, 1); if (Math.random() < .6) dust.push({ x: s.x + 1, y: .1, z: .7, vx: 4, vy: 2, vz: 0, s: .08, age: 0, life: .3, color: s.kind === 'coche' ? '#8a8590' : '#ffd23f' }) } }
+    for (const s of g.sweeps) { const t = sweeps.get(s.kind); if (!t || s.wait > 0) continue; t.visible = true; t.rotation.y = s.dir === 1 ? Math.PI : 0; t.position.set(s.x, s.kind === 'vagoneta' || s.kind === 'coche' ? Math.abs(Math.sin(time * 30)) * .02 : 0, 0); if (s.kind === 'sabana') t.rotation.z = Math.sin(time * 9) * .1; else if (s.kind === 'ola') { t.scale.y = 1 + Math.sin(time * 11) * .07; place(blobs, s.x, .03, 0, -Math.PI / 2, 0, 0, 2, 1.7, 1); if (dt > 0 && Math.random() < .7) dust.push({ x: s.x, y: .7, z: rnd(.7), vx: (s.dir ?? -1) * 5, vy: 3 + Math.random() * 2, vz: 0, s: .11, age: 0, life: .4, color: Math.random() < .5 ? '#ffffff' : '#8fe4ff' }) } else if (s.kind === 'carrito') { t.rotation.z = Math.sin(time * 40) * .03; shade(s.x, 0, 0, 1.2) } else if (s.kind === 'vagoneta' || s.kind === 'coche') { place(blobs, s.x, .03, 0, -Math.PI / 2, 0, 0, 3.4, 1.6, 1); if (Math.random() < .6) dust.push({ x: s.x - (s.dir ?? -1), y: .1, z: .7, vx: (s.dir ?? -1) * -4, vy: 2, vz: 0, s: .08, age: 0, life: .3, color: s.kind === 'coche' ? '#8a8590' : '#ffd23f' }) } }
     const warned = g.sweeps.find(s => s.wait > 0); if (warned) { const S = SWEEP[warned.kind]; aim.visible = true; aim.position.set(g.cam, (S.y0 + S.y1) / 2, .3); aim.scale.set(api.view, S.y1 - S.y0, 1) } else if (!g.boss) aim.visible = false
     marks = marks.filter(m => { m.age += dt; if (m.age > 1.05) return false; place(blobs, m.x, .05, 0, -Math.PI / 2, 0, 0, .7 + m.age, .5 + m.age * .5, 1); place(hush, m.x, .08, 0, -Math.PI / 2, 0, 0, .75, .5, .4, Math.floor(m.age * 10) % 2 ? '#ff3b4c' : '#ffd08a'); return true })
   }
   /** Gusts: loose papers first, then lines that cross the picture while it pushes. */
   const drawWind = (g: Game, dt: number) => {
     const w = windAt(g), push = gust(g), warn = Boolean(w && !g.boss && w.t < GUST.warn) || g.boss?.move === 'rafaga' && g.boss.t < .8; if (!push && !warn) return
-    const right = g.cam + api.view / 2
-    if (dt > 0 && Math.random() < (push ? .7 : .3)) dust.push({ x: right, y: .6 + Math.random() * 5, z: rnd(.8), vx: push ? -13 : -8, vy: 2 + Math.random() * 3, vz: 0, s: .15, age: 0, life: 1, color: ['#f4ead0', '#8fbf6a', '#ffffff'][Math.floor(Math.random() * 3)] })
-    if (push) for (let i = 0; i < 9; i++) place(beam, right - (time * 17 + i * 4.3) % api.view, .5 + (i * 2.7) % 5.4, .9, 0, 0, 0, 1 + (i % 3) * .5, .32, .3, '#ffffff')
+    // From the right, or from the left when the train brakes the other way.
+    const d = push > 0 || !push && w && w.z.push > 0 ? -1 : 1, right = g.cam + d * api.view / 2
+    if (dt > 0 && Math.random() < (push ? .7 : .3)) dust.push({ x: right, y: .6 + Math.random() * 5, z: rnd(.8), vx: (push ? -13 : -8) * d, vy: 2 + Math.random() * 3, vz: 0, s: .15, age: 0, life: 1, color: ['#f4ead0', '#8fbf6a', '#ffffff'][Math.floor(Math.random() * 3)] })
+    if (push) for (let i = 0; i < 9; i++) place(beam, right - d * (time * 17 + i * 4.3) % api.view, .5 + (i * 2.7) % 5.4, .9, 0, 0, 0, 1 + (i % 3) * .5, .32, .3, '#ffffff')
   }
   const drawCopier = (g: Game) => {
     const b = g.boss; copier.visible = Boolean(b); if (!b) return
