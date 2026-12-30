@@ -239,7 +239,7 @@ Elegido por el propietario en tarjeta: «Seguir con lo visual». Publicado el 30
 
 ## Vecinos que aprietan (30/12)
 
-Elegido por el propietario en tarjeta: «Publicar y seguir». En rama, sin publicar. «Con calma» conserva los vecinos de antes y las reglas de emboscada van más despacio.
+Elegido por el propietario en tarjeta: «Publicar y seguir». Publicado el 30/12 en el PR 218. «Con calma» conserva los vecinos de antes y las reglas de emboscada van más despacio.
 
 - **Ritmo:** la siguiente oleada entra con dos vecinos en pie (antes uno) y en fila más junta; escoba, tardón, paraguas y obrero aguantan más; la escoba embiste desde más lejos. Entre dos y cuatro vecinos por misión alcanzan por la espalda (`back` en `level.ts`), con flecha en el borde.
 - **Emboscadas con regla propia** (`rule` en `level.ts`, `RULE_EVERY` en `engine.ts`), una por misión: cubos de agua con marca en el suelo (calle), frenazos del tren que empujan a un lado y a otro (metro), coches por los dos lados (garaje) y olas de la piscina (azotea). El cartel dice qué hacer. Cubos, coches y olas también se llevan a los vecinos.
