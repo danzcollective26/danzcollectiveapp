@@ -81,6 +81,8 @@ for (const [id, groups] of [['merendola', 3], ['rey-del-cano', 0], ['letra-peque
   await expect(game.locator('.p-ya')).toBeInViewport({ ratio: 1, timeout: 60_000 })
   await game.locator('.p-cambiar').click()
   explain(await game.locator('.p-cartel').evaluateAll(posters))
+  // A newcomer sees three modes and «Más modos», which opens the full list
+  if (groups) { await expect(game.locator('.p-cartel')).toHaveCount(4); await game.locator('[data-m=mas]').click(); explain(await game.locator('.p-cartel').evaluateAll(posters)) }
   if (groups) { await game.locator('[data-m=batallas]').click(); explain(await game.locator('.p-cartel').evaluateAll(posters)); await page.goBack(); await expect(game.locator('[data-m=batallas]')).toBeVisible() }
   await page.goBack(); await expect(game.locator('.p-ya')).toBeVisible()
   await page.waitForTimeout(500); await page.goBack(); await expect(library(page)).toBeVisible()

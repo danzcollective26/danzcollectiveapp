@@ -144,3 +144,23 @@
 .lo-root .ha-card{pointer-events:none}.lo-root .ha-card :is(button,input,.ha-sign){pointer-events:auto}
 /* The approved cover while the place is being built, always whole. */
 .lo-root .lo-cover{gap:12px;background:#0d0c14}.lo-root .lo-cover img{width:min(100vw,calc((100dvh - 64px)*.75));height:auto;animation:none}
+/* Filling DROP: dark letters on the pink part would vanish on the grey one, so the letters carry their own ground. */
+.lo-root .ed-drop:not(.is-full) b,.lo-root .ed-drop:not(.is-full) span{text-shadow:0 0 3px var(--ink),0 0 3px var(--ink),0 1px 0 var(--ink),1px 0 0 var(--ink),-1px 0 0 var(--ink),0 -1px 0 var(--ink)}
+.lo-root .ed-drop:not(.is-full){background:linear-gradient(0deg,#b8335f calc(var(--fill)*100%),var(--line) 0)!important}
+/* Panels: extra pages, sound and today's night. */
+.lo-panel:focus{outline:none}
+.lo-root .lo-pair button[aria-pressed=true]{background:var(--lime);color:var(--ink)}
+.lo-how{display:grid;gap:12px;margin:0}.lo-how dt{font:400 20px/1.15 'Edificio Anton',Impact,sans-serif;color:var(--lime)}.lo-how dd{margin:2px 0 0;font-size:14.5px;line-height:1.35}
+.lo-photo canvas{display:block;width:100%;height:auto}
+.lo-root .lo-today{border-left-width:8px}
+.lo-event{max-width:100%;text-align:center}
+.lo-stopped{z-index:5}
+.lo-panel .hs-report{display:grid;gap:10px}.lo-panel .hs-report p{margin:0;font-size:15px}.lo-panel .hs-buymode{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lo-root .hs-report button{min-height:46px;padding:0 12px;background:var(--line);color:var(--cream)}.lo-root .hs-report .is-on,.lo-root .hs-report .hs-buy{background:var(--lime);color:var(--ink)}.lo-root .hs-report button:disabled{opacity:.5}
+.lo-panel .hs-report textarea{width:100%;padding:10px;border:0;background:var(--cream);color:var(--ink);font:inherit;font-size:16px;-webkit-user-select:text;user-select:text}
+/* Sheets always fit and always leave the cross at hand. */
+.lo-root .ed-sheet{max-height:calc(100dvh - var(--safe-t) - 8px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.lo-root .ed-sheet>.ed-close,.lo-root .ed-panel>.ed-close{position:sticky;top:0;right:auto;z-index:2;justify-self:end;margin-bottom:-54px}
+@media(max-width:350px){.lo-root .lo-today{grid-template-columns:1fr}.lo-root .ed-round.lo-back{padding:0 8px;font-size:15px!important}.lo-root .ed-money strong{font-size:29px}.lo-root .ed-top{grid-template-columns:auto 1fr 46px;column-gap:6px}.lo-root .lo-tabs button{font-size:12.5px}.lo-choose{max-height:34vh}}
+@media(max-width:820px) and (min-height:481px) and (max-height:620px){.ha-card{bottom:calc(var(--safe-b) + 4px);width:min(300px,calc(100% - 20px))}.lo-choose{max-height:32vh}.lo-root:has(.ha-card) .lo-bar{visibility:hidden}}
+@media(max-height:480px){.ha-card{left:auto;right:var(--safe-x);width:300px;transform:none}.lo-root:has(.ha-card) .ed-drop{visibility:hidden}.lo-root .ed-banner{top:8px;left:62%}}

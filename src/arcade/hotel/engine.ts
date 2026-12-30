@@ -4,7 +4,7 @@
  */
 import { createPlay, stepPlay, type Play } from './gestures.ts'
 import { cleanLook, cleanPaint, FIRST_LOOK, type Look, type Paint } from './looks.ts'
-import { CITIES, DECOR, DISC_BONUS, DISCS, HAPPENS, LEON, LUISMI, NIGHT_BONUS, NIGHT_SECONDS, NIGHT_WAIT, NIGHTS, PRIZES, TOUR_BONUS, type Count, type DecorId, type Kind, type NightId } from './more.ts'
+import { CITIES, dailyNight, DECOR, DISC_BONUS, DISCS, HAPPENS, LEON, LUISMI, NIGHT_BONUS, NIGHT_SECONDS, NIGHT_WAIT, NIGHTS, PRIZES, TOUR_BONUS, type Count, type DecorId, type Kind, type NightId, type Twist } from './more.ts'
 import { AWAY, TRAITS } from './team.ts'
 import { cashOf, CENTER, COUNT, DOOR, FIRST, inside, openPadOf, padOf, PLACES, QUEUE, queueLine as line, queueSpot, ROW, SLOTS, slotsAt, stackOf, TOP_LEVEL, walkable, type Point } from './local.ts'
 
@@ -19,7 +19,7 @@ export type Happening = Point & { kind: Kind; left: number; place: number; hold:
 /** What the player is doing with their hands: optional, and only while standing on the mark. */
 export type Act = { place: number; client: number; play: Play; paid: boolean; /** Seconds on the screen. */ age: number }
 /** `need` of something before the time is up; `noise` only counts with the neighbours. */
-export type Night = { id: NightId; left: number; count: number; need: number; noise: number }
+export type Night = { id: NightId; left: number; count: number; need: number; noise: number; twist: Twist | null; /** Date of the night of the day, or null. */ day: string | null }
 export type OrderKind = 'serve' | 'mine' | 'boxes' | 'tips' | 'cash' | 'vip' | 'drop' | 'hands'
 export type Order = { kind: OrderKind; place: number; need: number; from: number; reward: number; disc: boolean }
 export type Local = {
@@ -33,11 +33,12 @@ export type Local = {
   night: Night | null; nightIn: number; wins: Record<NightId, number>
   look: Look; paint: Paint[]; spots: Partial<Record<DecorId, Point>>; /** Scenery in the arms of the player. */ holding: DecorId | null
   /** People still to come out of the train, in Tokyo. */ train: number
+  /** Last night of the day that was won, and how many. */ today: string; dailies: number
 }
 export type Event =
   | { type: 'checkin' | 'start' | 'vip' | 'angry'; client: Client } | { type: 'paid'; client: Client; place: number; amount: number; tip: boolean }
-  | { type: 'cash'; place: number; amount: number } | { type: 'pick' } | { type: 'deliver' | 'open' | 'tired' | 'awake'; place: number } | { type: 'goal'; index: number; reward: number } | { type: 'drop-end' }
-  | { type: 'happen' | 'missed'; kind: Kind; text: string } | { type: 'hands'; place: number; score: number; amount: number; streak: number } | { type: 'night'; id: NightId; won: boolean; first: boolean; amount: number; noisy: boolean }
+  | { type: 'cash'; place: number; amount: number } | { type: 'pick' } | { type: 'deliver' | 'open' | 'tired' | 'awake'; place: number } | { type: 'goal'; index: number; reward: number; /** How many at once. */ met: number } | { type: 'drop-end' }
+  | { type: 'happen' | 'missed'; kind: Kind; text: string } | { type: 'hands'; place: number; score: number; amount: number; streak: number } | { type: 'night'; id: NightId; won: boolean; first: boolean; amount: number; noisy: boolean; disc: string | null }
   | { type: 'solved'; kind: Kind; amount: number; disc: string | null; at: Point } | { type: 'short' }
 export type Input = { x: number; z: number }
 
@@ -47,23 +48,28 @@ export function createLocal(seed = 1): Local {
     time: 0, loops: 0, earned: 0, rating: 3, hype: 0, drop: 0, goal: 0, seed, rooms: PLACES.map((_, i) => room(i <= FIRST ? 1 : 0)), me: { x: -0.4, z: 1.2, ry: 0, walking: false, carry: 0, legs: 0, arms: 0, magnet: 0 }, courier: { ...inside(1, -0.6, -0.5), ry: 0, walking: false, carry: 0, to: -1, path: [] },
     clients: [], opening: 0, arrival: 0.4, vipIn: 70, desk: 0, boxes: 4, nextBox: 0, nextId: 1, hand: 0, done: { checkins: 0, picked: 0, delivered: 0, mine: 0, served: 0, collected: 0, vips: 0, drops: 0, lost: 0, woken: 0, tips: 0, solved: 0, rats: 0, orders: 0, feats: 0, tours: 0, tries: 0, hands: 0, nights: 0 },
     event: null, eventIn: 55, orders: [], discs: [], decor: [], prizes: [], city: 0,
-    posts: PLACES.map((_, i) => i), act: null, rest: 0, keen: 0, streak: 0, sortIn: 0, ignored: 0, night: null, nightIn: 0, wins: Object.fromEntries(NIGHTS.map(n => [n.id, 0])) as Record<NightId, number>, look: { ...FIRST_LOOK }, paint: PLACES.map(() => ({ wall: 0, floor: 0 })), spots: {}, holding: null, train: 0,
+    posts: PLACES.map((_, i) => i), act: null, rest: 0, keen: 0, streak: 0, sortIn: 0, ignored: 0, night: null, nightIn: 0, wins: Object.fromEntries(NIGHTS.map(n => [n.id, 0])) as Record<NightId, number>, look: { ...FIRST_LOOK }, paint: PLACES.map(() => ({ wall: 0, floor: 0 })), spots: {}, holding: null, train: 0, today: '', dailies: 0,
   }
 }
 const roll = (g: Local) => { g.seed = (g.seed * 1664525 + 1013904223) >>> 0; return g.seed / 4294967296 }
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 
 /* ---------- numbers ---------- */
-export const priceAt = (i: number, level: number) => Math.round(PLACES[i].price * 1.24 ** (level - 1))
-export const stationCost = (g: Local, i: number) => Math.round(PLACES[i].cost * 1.62 ** (g.rooms[i].level - 1))
+/** Prices go up with every city as what is paid there does, so none of them is over in a few minutes. */
+export const cityCost = (g: Local) => (g.city ? (1 + g.city * TOUR_BONUS) * (0.42 + Math.min(12, g.city) * 0.05) : 1)
+export const openCost = (g: Local, i: number) => Math.round(PLACES[i].open * cityCost(g))
+/** What a level adds to the price and to the next cost: getting better has to beat saving for the next room. */
+export const GROWTH = 1.34, STEP = 1.5
+export const priceAt = (i: number, level: number) => Math.round(PLACES[i].price * GROWTH ** (level - 1))
+export const stationCost = (g: Local, i: number) => Math.round(PLACES[i].cost * STEP ** (g.rooms[i].level - 1) * cityCost(g))
 /** What a person costs goes with the person, wherever they work. */
-export const staffCost = (g: Local, i: number) => Math.round(PLACES[g.posts[i]].hire * (g.rooms[i].staff ? 0.9 * 1.62 ** g.rooms[i].staff : 1))
+export const staffCost = (g: Local, i: number) => Math.round(PLACES[g.posts[i]].hire * (g.rooms[i].staff ? 0.62 * STEP ** g.rooms[i].staff : 1) * cityCost(g))
 /** Seconds a person needs for one job, and jobs before a rest. */
 export const staffTime = (i: number, staff: number) => (i === 0 ? 3 : 6.2) / (1 + 0.13 * (staff - 1))
 export const staffEnergy = (staff: number) => 5 + staff * 2
 export const traitAt = (g: Local, i: number) => TRAITS[g.posts[i]]
 /** How fast whoever is in a room goes, with their gift, their catch and the music of Tomy. */
-export const paceAt = (g: Local, i: number) => (traitAt(g, i).speed ?? 1) * (g.posts[i] === i ? 1 : AWAY) * g.rooms.reduce((n, r, k) => k !== i && r.staff && r.energy > 0 ? n * (traitAt(g, k).lifts ?? 1) : n, 1)
+export const paceAt = (g: Local, i: number) => (g.night?.twist === 'resaca' ? 0.6 : 1) * (traitAt(g, i).speed ?? 1) * (g.posts[i] === i ? 1 : AWAY) * g.rooms.reduce((n, r, k) => k !== i && r.staff && r.energy > 0 ? n * (traitAt(g, k).lifts ?? 1) : n, 1)
 export const energyAt = (g: Local, i: number) => Math.max(2, Math.round(staffEnergy(g.rooms[i].staff) * (traitAt(g, i).energy ?? 1)))
 const wakeAll = (g: Local) => g.rooms.forEach((r, i) => { if (r.staff) r.energy = energyAt(g, i) })
 export const TIRED = 0.3
@@ -75,19 +81,23 @@ export const cityOf = (g: Local) => CITIES[g.city % CITIES.length]
 /** Records, scenery and cities make everything pay more. */
 export const payTimes = (g: Local) => (1 + g.discs.length * DISC_BONUS) * (1 + (g.decor.includes('flor') ? 0.05 : 0) + (g.decor.includes('laser') ? 0.1 : 0)) * (1 + g.city * TOUR_BONUS) * (1 + NIGHTS.filter(n => g.wins[n.id]).length * NIGHT_BONUS)
 export const calmTimes = (g: Local) => 1 + has(g, 'calm') * 0.12
+/** Fame brings more people, more VIPs and better nights, and people who wait less: stars have to be kept. */
+export const patienceTimes = (g: Local) => (1.15 - Math.max(0, g.rating - 3) * 0.3) * (g.night?.twist === 'prisa' ? 0.65 : 1)
+export const starVips = (g: Local) => g.rating >= 4.5 ? 1.8 : g.rating >= 4 ? 1.3 : g.rating < 2.5 ? 0.5 : 1
+export const starNights = (g: Local) => g.rating >= 4.5 ? 1.5 : g.rating >= 4 ? 1.2 : 1
 export const hypeTimes = (g: Local) => (1 + has(g, 'hype') * 0.2) * cityOf(g).hype * (g.night?.id === 'festival' ? 3 : 1)
 /** What a client pays today. */
 export const payAt = (g: Local, i: number, level = g.rooms[i].level) => Math.round(priceAt(i, level) * payTimes(g))
 export const cashRoom = (g: Local, i: number) => payAt(g, i) * 16
-export const arrivalTime = (g: Local) => { const open = g.rooms.slice(FIRST).filter(r => r.level > 0).length; return 7.4 / (0.75 + 0.42 * open) / (1 + 0.07 * (g.rooms[0].level - 1)) / (0.55 + g.rating * 0.15) / cityOf(g).crowd / (g.night?.id === 'inauguracion' ? 1.6 : 1) }
+export const arrivalTime = (g: Local) => { const open = g.rooms.slice(FIRST).filter(r => r.level > 0).length; return 7.4 / (0.75 + 0.42 * open) / (1 + 0.07 * (g.rooms[0].level - 1)) / (0.55 + g.rating * 0.15) / cityOf(g).crowd / (g.night?.id === 'inauguracion' ? 1.6 : 1) / (g.night?.twist === 'gentio' ? 1.5 : 1) }
 /** In Ibiza the sun is on one side of the place, and then on the other. */
 export const SUN = 40
 export const sunSide = (g: Local) => cityOf(g).id !== 'ibiza' ? 0 : Math.floor(g.time / SUN) % 2 ? -1 : 1
 export const dropTime = (g: Local) => cityOf(g).id === 'berlin' ? 20 : DROP_SECONDS
 export type Gift = 'legs' | 'arms' | 'magnet'
 export const GIFT_TOP = 5
-export const giftCost = (g: Local, k: Gift) => Math.round(({ legs: 60, arms: 90, magnet: 75 })[k] * 3.6 ** g.me[k])
-export const speedOf = (me: Me) => 3.4 + me.legs * 0.36
+export const giftCost = (g: Local, k: Gift) => Math.round(({ legs: 60, arms: 90, magnet: 75 })[k] * 3.6 ** g.me[k] * cityCost(g))
+export const speedOf = (me: Me) => 3.75 + me.legs * 0.4
 export const carryOf = (me: Me) => 2 + me.arms
 export const reachOf = (me: Me) => 0.95 + me.magnet * 0.32
 export const nextPlace = (g: Local) => { const i = g.rooms.findIndex(r => r.level === 0); return i < 0 ? null : i }
@@ -118,22 +128,28 @@ export function orderText(o: Order): string {
 function newOrder(g: Local): Order {
   const open = g.rooms.flatMap((r, i) => i >= FIRST && r.level ? [i] : []), kinds = (['serve', 'serve', 'mine', 'boxes', 'tips', 'cash', 'vip', 'drop', ...(g.done.hands ? ['hands', 'hands'] : [])] as OrderKind[]).filter(k => !g.orders.some(o => o.kind === k)), kind = kinds[Math.floor(roll(g) * kinds.length)], place = open[Math.floor(roll(g) * open.length)], w = worth(g), hard = 1 + Math.min(1, g.done.orders / 20)
   const need = kind === 'serve' ? Math.round((8 + roll(g) * 6) * hard) : kind === 'mine' ? Math.round(8 * hard) : kind === 'boxes' ? Math.round(10 * hard) : kind === 'tips' ? Math.round(7 * hard) : kind === 'cash' ? Math.round(w * 22 * hard) : kind === 'hands' ? Math.round(4 * hard) : 1
-  return { kind, place, need, from: countOf(g, { kind, place }), reward: Math.round(w * (kind === 'serve' ? 6 + place / 2 : 8) * hard), disc: (g.done.orders + g.orders.length) % 4 === 3 }
+  return { kind, place, need, from: countOf(g, { kind, place }), reward: Math.round(w * (kind === 'serve' ? 4 + place / 3 : 5) * hard), disc: (g.done.orders + g.orders.length) % 4 === 3 }
 }
 /** Next record that is missing, or null with the whole collection. */
-function newDisc(g: Local): string | null { const left = DISCS.filter(d => !g.discs.includes(d.id)); if (!left.length) return null; const d = left[Math.floor(roll(g) * left.length)]; g.discs.push(d.id); return d.id }
+function newDisc(g: Local): string | null { const left = DISCS.filter(d => !d.city && !g.discs.includes(d.id)); if (!left.length) return null; const d = left[Math.floor(roll(g) * left.length)]; g.discs.push(d.id); return d.id }
+/** Record of the city one is leaving; each is given once. */
+export const cityDisc = (g: Local) => DISCS.find(d => d.city === cityOf(g).id)?.id ?? null
 const earn = (g: Local, n: number) => { g.loops += n; g.earned += n }
 export function handOrder(g: Local, k: number): { reward: number; disc: string | null } | null { const o = g.orders[k]; if (!o || orderShare(g, o) < 1) return null; g.orders.splice(k, 1); earn(g, o.reward); g.done.orders++; const disc = o.disc ? newDisc(g) : null; g.orders.splice(k, 0, newOrder(g)); return { reward: o.reward, disc } }
-export function buyDecor(g: Local, id: DecorId) { const d = DECOR.find(d => d.id === id); if (!d || g.decor.includes(id) || !decorFits(g, id) || !spend(g, d.cost)) return false; g.decor.push(id); return true }
+export function buyDecor(g: Local, id: DecorId) { const d = DECOR.find(d => d.id === id); if (!d || g.decor.includes(id) || !decorFits(g, id) || !spend(g, d.cost)) return false; if (!decorOk(g, id, d.at)) { const spot = freeSpot(g, id); if (spot) g.spots[id] = spot } g.decor.push(id); return true }
+/** Something else can already be standing in its place. */
+function freeSpot(g: Local, id: DecorId): Point | null { for (let row = 0; row < rowsOf(g); row++) for (const x of [-4.9, 4.9, -4, 4, -3, 3, -2, 2]) for (const z of [1.7, 1.2]) { const p = { x, z: z - row * ROW - (row ? 0.4 : 0) }; if (decorOk(g, id, p)) return p } return null }
 /** Scenery goes in front of rooms that can be seen already. */
 export const decorFits = (g: Local, id: DecorId) => { const d = DECOR.find(d => d.id === id)!; return -Math.round((d.at.z - 1.3) / ROW) < rowsOf(g) }
 export const prizeCount = (g: Local, k: number) => { const { of } = PRIZES[k]; return of === 'discs' ? g.discs.length : of === 'decor' ? g.decor.length : of === 'rooms' ? g.done.tours ? COUNT : g.rooms.filter(r => r.level).length : g.done[of] }
-export const prizeReward = (g: Local, k: number) => Math.round(PRIZES[k].pays * worth(g))
+export const prizeReward = (g: Local, k: number) => Math.round(PRIZES[k].pays * worth(g) * 0.6)
 export const prizeReady = (g: Local, k: number) => !g.prizes.includes(PRIZES[k].id) && prizeCount(g, k) >= PRIZES[k].need
 export function takePrize(g: Local, k: number) { if (!prizeReady(g, k)) return 0; const n = prizeReward(g, k); g.prizes.push(PRIZES[k].id); earn(g, n); return n }
-export const canTour = (g: Local) => nextPlace(g) === null
+/** Everything open and the last room put to work: nobody leaves without having heard Tomy. */
+export const TOUR_SERVED = 10
+export const canTour = (g: Local) => nextPlace(g) === null && g.rooms[COUNT - 1].served >= TOUR_SERVED
 /** The place closes and opens in the next city. Records, prizes and what was learnt go along. */
-export function goOnTour(g: Local) { if (!canTour(g)) return false; const { discs, prizes, done, seed, time, wins, look, paint } = g, city = g.city + 1; Object.assign(g, createLocal(seed), { discs, prizes, done, time, wins, look, paint, city, goal: TOUR_GOAL, loops: 60 }); done.tours++; return true }
+export function goOnTour(g: Local) { if (!canTour(g)) return false; const { prizes, done, seed, time, wins, look, paint, today, dailies } = g, city = g.city + 1, disc = cityDisc(g), discs = disc && !g.discs.includes(disc) ? [...g.discs, disc] : g.discs; Object.assign(g, createLocal(seed), { today, dailies, discs, prizes, done, time, wins, look, paint, city, goal: TOUR_GOAL }); g.loops = Math.round(60 * cityCost(g)); done.tours++; return true }
 
 /* ---------- moving the scenery ---------- */
 export const decorAt = (g: Local, id: DecorId): Point => g.spots[id] ?? DECOR.find(d => d.id === id)!.at
@@ -155,8 +171,12 @@ export function nightNeed(g: Local, id: NightId) {
   const hard = 1 + Math.min(5, g.wins[id]) * (id === 'manos' ? 0.08 : 0.18), rooms = g.rooms.slice(FIRST).filter(r => r.level).length
   return Math.round(hard * ({ inauguracion: 11 + rooms * 2.2, vecinos: 8 + rooms * 1.7, manos: 6, festival: 3, plomos: 7 + rooms * 0.3, alfombra: 6 + Math.min(4, rooms) * 0.5 })[id])
 }
-export const nightPrize = (g: Local, id: NightId) => Math.round(worth(g) * 24 * (1 + g.wins[id] * 0.25))
-export function startNight(g: Local, id: NightId) { if (!canNight(g)) return false; g.night = { id, left: NIGHT_SECONDS, count: 0, need: nightNeed(g, id), noise: 20 }; g.event = null; if (id === 'alfombra') g.vipIn = 2; return true }
+export const nightPrize = (g: Local, id: NightId) => Math.round(worth(g) * 20 * (1 + Math.min(5, g.wins[id]) * 0.18) * starNights(g))
+/** The night of the day: the same for everybody, once a day, and nothing is lost by not coming. */
+export const DAILY_TIMES = 2, DAILY_DISC = 3
+export const canDaily = (g: Local, day: string) => !g.night && g.goal >= ORDERS_FROM && g.rooms[FIRST + 1].level > 0 && g.today !== day
+export function startDaily(g: Local, day: string) { if (!canDaily(g, day)) return false; const { night, twist } = dailyNight(day), wait = g.nightIn; g.nightIn = 0; if (!startNight(g, night)) { g.nightIn = wait; return false } Object.assign(g.night!, { twist, day }); return true }
+export function startNight(g: Local, id: NightId) { if (!canNight(g)) return false; g.night = { id, left: NIGHT_SECONDS, count: 0, need: nightNeed(g, id), noise: 20, twist: null, day: null }; g.event = null; if (id === 'alfombra') g.vipIn = 2; return true }
 
 /* ---------- walking ---------- */
 const lane = (to: Point, from: Point) => to.z < from.z ? 0.38 : -0.38
@@ -175,9 +195,9 @@ function walk(w: Walker, speed: number, dt: number) {
 
 /* ---------- goals ---------- */
 export type Goal = { text: string; share(g: Local): number; at(g: Local): Point | null; reward: number }
-const buyRoom = (i: number, reward: number): Goal => ({ text: `Abre ${PLACES[i].name}`, share: g => g.rooms[i].level ? 1 : Math.min(0.99, (g.opening + g.loops) / PLACES[i].open), at: g => g.loops + g.opening >= PLACES[i].open ? openPadOf(i) : null, reward })
-const hire = (i: number, reward: number): Goal => ({ text: `Toca ${PLACES[i].name} y contrata a ${PLACES[i].worker}`, share: g => g.rooms[i].staff ? 1 : Math.min(0.99, g.loops / PLACES[i].hire), at: () => null, reward })
-const raise = (i: number, level: number, reward: number): Goal => ({ text: `Toca ${PLACES[i].name} y sube el puesto al ${level}`, share: g => Math.min(1, g.rooms[i].level / level), at: () => null, reward })
+const buyRoom = (i: number, reward: number): Goal => ({ text: `Abre ${PLACES[i].name}`, share: g => g.rooms[i].level ? 1 : Math.min(0.99, (g.opening + g.loops) / openCost(g, i)), at: g => g.loops + g.opening >= openCost(g, i) ? openPadOf(i) : null, reward })
+const hire = (i: number, reward: number): Goal => ({ text: `Toca ${PLACES[i].name} y contrata a ${PLACES[i].worker}`, share: g => g.rooms[i].staff ? 1 : Math.min(0.99, g.loops / staffCost(g, i)), at: g => g.loops >= staffCost(g, i) ? padOf(i) : null, reward })
+const raise = (i: number, level: number, reward: number): Goal => ({ text: `Toca ${PLACES[i].name} y sube el puesto al ${level}`, share: g => Math.min(1, g.rooms[i].level / level), at: g => g.loops >= stationCost(g, i) ? padOf(i) : null, reward })
 /** After a tour the first lessons are skipped. */
 const TOUR_GOAL = 5
 export const GOALS: readonly Goal[] = [
@@ -189,19 +209,20 @@ export const GOALS: readonly Goal[] = [
   raise(2, 2, 15), hire(2, 25),
   { text: 'En la marca de Música, clava el ritmo', share: g => g.rooms[3].level ? 1 : Math.min(1, g.done.tries), at: () => padOf(2), reward: 25 },
   buyRoom(3, 40),
-  { text: 'Atiende tú a 5 clientes en Moda o Música', share: g => Math.min(1, g.done.mine / 6), at: () => null, reward: 60 },
+  { text: 'Atiende tú a 6 clientes en total', share: g => Math.min(1, g.done.mine / 6), at: () => null, reward: 60 },
   raise(2, 3, 60), hire(0, 80), hire(3, 120),
   { text: 'Llena el DROP y suéltalo', share: g => g.done.drops ? 1 : Math.min(0.99, g.hype / 100), at: () => null, reward: 150 },
   hire(1, 200), buyRoom(4, 300),
   { text: 'Atiende tú a un VIP', share: g => Math.min(1, g.done.vips), at: g => { const c = g.clients.find(c => c.vip && c.state === 'wait'); return c ? padOf(c.place) : null }, reward: 400 },
   hire(4, 400), raise(3, 6, 700), buyRoom(5, 1200), hire(5, 1500), raise(4, 6, 2500), buyRoom(6, 5000), hire(6, 6000),
-  { text: 'Llega a 5 estrellas', share: g => Math.min(1, g.rating / 4.95), at: () => null, reward: 8000 },
+  { text: 'Llega casi a 5 estrellas', share: g => g.rating >= 4.8 ? 1 : g.rating / 4.8, at: () => null, reward: 8000 },
   { text: 'Entrega un encargo del Tablón', share: g => Math.min(1, g.done.orders), at: () => null, reward: 9000 },
   buyRoom(7, 20000), hire(7, 25000), raise(2, 10, 30000), buyRoom(8, 60000), hire(8, 80000), buyRoom(9, 200000), hire(9, 250000),
   { text: 'Consigue 8 discos', share: g => Math.min(1, g.discs.length / 8), at: () => null, reward: 300000 },
   { text: 'Supera una noche especial', share: g => Math.min(1, g.done.nights), at: () => null, reward: 400000 },
   buyRoom(10, 700000), hire(10, 800000), buyRoom(11, 2000000), hire(11, 2500000),
   { text: 'Todas las salas al nivel 10', share: g => g.rooms.reduce((n, r) => n + r.level, 0) / (COUNT * TOP_LEVEL), at: () => null, reward: 1_000_000 },
+  { text: 'Todo el equipo al nivel 10', share: g => g.rooms.reduce((n, r) => n + r.staff, 0) / (COUNT * TOP_LEVEL), at: () => null, reward: 5_000_000 },
 ]
 export const goalOf = (g: Local) => GOALS[g.goal] ?? null
 
@@ -212,12 +233,14 @@ export function happenNow(g: Local, kind: Kind): string {
     // Never on top of the player: one has to go and find them.
     away = Array.from({ length: rows }, (_, row) => row).filter(row => Math.abs(spot(row) - g.me.z) > 2.5), row = away[Math.floor(roll(g) * away.length)] ?? 0, side = roll(g) < 0.5 ? -1 : 1
   const at = kind === 'apagon' ? padOf(place) : kind === 'paquete' ? { x: 0.45, z: 2.5 } : kind === 'cola' ? DOOR : kind === 'rata' ? { x: 0, z: -(rows - 1) * ROW - 0.4 } : { x: side * 0.5, z: spot(row) }
-  const text = kind === 'paquete' ? `Está en ${LUISMI[Math.floor(roll(g) * LUISMI.length)]}. Recógelo en la entrada` : kind === 'apagon' ? `${PLACES[place].name} a oscuras: sube el diferencial` : HAPPENS[kind].line
+  const text = kind === 'paquete' ? `Está en ${LUISMI[Math.floor(roll(g) * LUISMI.length)]}. Recógelo en la entrada` : kind === 'apagon' ? `${PLACES[place].name} a oscuras: sube el diferencial` : kind === 'alpi' ? `Todas las cajas por ${short(worth(g) * 2)}. No preguntes` : HAPPENS[kind].line
   g.event = { kind, ...at, left: HAPPENS[kind].seconds, place, hold: 0, n: 0, started: false, ry: side < 0 ? 0.6 : -0.6, walking: false, path: [], text }; return text
 }
 
 /** The first round is learnt without anything else on the screen. */
 export const HANDS_FROM = 5
+/** The little games get harder, and pay better, with the level of the room. */
+export const hardAt = (level: number) => level >= 8 ? 2 : level >= 4 ? 1 : 0
 /** Seconds to read the card before everything goes on without it. Whoever ignores it three times is not made to wait again until they touch one. */
 export const LOOK_AT_IT = 4
 const handed = (g: Local) => !!g.act && (g.act.play.on || g.act.age < (g.ignored < 3 ? LOOK_AT_IT : 0))
@@ -234,7 +257,7 @@ export function step(g: Local, input: Input, dt: number): Event[] {
     if (walkable(me.x + dx, me.z + dz, rows)) { me.x += dx; me.z += dz } else if (walkable(me.x + dx, me.z, rows)) me.x += dx; else if (walkable(me.x, me.z + dz, rows)) me.z += dz
   }
   g.rest = me.walking ? 0 : g.rest + dt; if (g.act) { stepPlay(g.act.play, dt); g.act.age += dt }
-  const on = (i: number) => far(me, padOf(i)) < 0.95, calm = calmTimes(g), city = cityOf(g), dark = g.event?.kind === 'apagon' ? g.event.place : -1
+  const on = (i: number) => far(me, padOf(i)) < 0.95, calm = calmTimes(g) * patienceTimes(g), city = cityOf(g), dark = g.event?.kind === 'apagon' ? g.event.place : -1
 
   // People arrive while there is room in the queue.
   // Until the first client is served nobody gets tired: the player is still learning where things are.
@@ -248,7 +271,7 @@ export function step(g: Local, input: Input, dt: number): Event[] {
   const free = (i: number) => { for (let s = 0; s < slotsAt(g.rooms[i].level); s++) if (!g.clients.some(c => c.place === i && c.slot === s && (c.state === 'go' || c.state === 'wait'))) return s; return -1 }
   const send = (c: Client, i: number, slot: number) => { c.state = 'go'; c.place = i; c.slot = slot; c.patience = 1; c.path = route(c, inside(i, ...SLOTS[slot] as [number, number])) }
   // Now and then somebody important, who only trusts the player.
-  const red = g.night?.id === 'alfombra'; if (open.length > 1) g.vipIn -= dt * (red ? 1 : city.vips)
+  const red = g.night?.id === 'alfombra'; if (open.length > 1) g.vipIn -= dt * (red ? 1 : city.vips * starVips(g))
   if (g.vipIn <= 0) { const spots = open.filter(i => free(i) >= 0), i = spots[Math.floor(roll(g) * spots.length)]; if (i !== undefined) { g.vipIn = red ? 9 : 60 + roll(g) * 30; const c: Client = { id: g.nextId++, look: 0, vip: true, state: 'go', place: i, slot: free(i), ...DOOR, ry: Math.PI, walking: true, path: [], patience: 1, progress: 0, paid: false, mood: 'ok' }; g.clients.push(c); send(c, i, c.slot); out.push({ type: 'vip', client: c }) } }
 
   // Reception: the first of the queue goes to a free place.
@@ -259,7 +282,7 @@ export function step(g: Local, input: Input, dt: number): Event[] {
     const asked = g.act?.client === first.id && handed(g); if (asked) g.desk = g.act!.play.score === null ? Math.min(0.9, g.desk) : 1; else if (on(0) && g.keen <= 0) g.desk += dt / 0.9; if (desk.staff && !asked) g.desk += dt / staffTime(0, desk.staff) * paceAt(g, 0) * (tired(desk) ? TIRED : 1)
     if (g.desk >= 1) {
       g.desk = 0; g.done.checkins++; const guard = desk.staff > 0 && !on(0); if (guard) useUp(desk, 0)
-      if (guard && scares(0)) { leave(first, 'angry'); out.push({ type: 'angry', client: first }) } else {
+      if (guard && scares(0)) { g.rating = Math.max(1, g.rating - 0.06); leave(first, 'angry'); out.push({ type: 'angry', client: first }) } else {
       // Dearer rooms are asked for more often.
       let ticket = roll(g) * places.reduce((n, i) => n + i, 0), to = places[0]; for (const i of places) { ticket -= i; if (ticket <= 0) { to = i; break } }
       send(first, to, free(to)); out.push({ type: 'checkin', client: first }) }
@@ -284,8 +307,8 @@ export function step(g: Local, input: Input, dt: number): Event[] {
     const trait = traitAt(g, i), begin = (c: Client, free = false) => { if (!r.stock) return false; if (!free) r.stock--; c.paid = true; out.push({ type: 'start', client: c }); return true }
     const finish = (c: Client, mine: boolean, score = -1) => {
       const w = mine ? {} as typeof trait : trait, tip = c.patience > 0.6 && !w.noTips && !(score >= 0 && score < 0.3), star = !!w.jackpot && !c.vip && roll(g) < 1 / w.jackpot, kind = city.id === 'mexico' ? 1.8 : 1.25
-      const base = payAt(g, i) * times, extra = score >= 0.3 ? Math.round(base * score * 1.6 * (1 + Math.min(5, g.streak) * 0.1) * (c.vip ? 3 : 1)) : 0, amountPaid = Math.round(base * (c.vip ? VIP_TIMES : 1) * (w.pay ?? 1) * (star ? 5 : 1) * (tip ? kind : 1)) + extra
-      r.cash += amountPaid; g.done.served++; r.served++; if (tip) g.done.tips++; if (mine) g.done.mine++; if (c.vip) g.done.vips++; g.rating = Math.min(5, g.rating + (tip ? 0.05 : 0.02) * (w.stars ?? 1) * (5.4 - g.rating)); if (!g.drop) g.hype = Math.min(100, g.hype + (c.vip ? 25 : mine ? 5 + Math.max(0, score) * 6 : 1.5 * (w.hype ?? 1)) * hypeTimes(g))
+      const base = payAt(g, i) * times, extra = score >= 0.3 ? Math.round(base * score * (1.8 + 0.2 * hardAt(g.rooms[i].level)) * (1 + Math.min(5, g.streak) * 0.1) * (c.vip ? 3 : 1)) : 0, amountPaid = Math.round(base * (c.vip ? VIP_TIMES : 1) * (w.pay ?? 1) * (star ? 5 : 1) * (tip ? kind : 1)) + extra
+      r.cash += amountPaid; g.done.served++; r.served++; if (tip) g.done.tips++; if (mine) g.done.mine++; if (c.vip) g.done.vips++; g.rating = Math.max(1, Math.min(5, g.rating + (c.patience < 0.35 ? -0.05 : (tip ? 0.024 : 0.004) * (w.stars ?? 1) * (5.3 - g.rating)))); if (!g.drop) g.hype = Math.min(100, g.hype + (c.vip ? 25 : mine ? 5 + Math.max(0, score) * 6 : 1.5 * (w.hype ?? 1)) * hypeTimes(g))
       if (g.night && (g.night.id === 'inauguracion' || g.night.id === 'vecinos')) g.night.count++; if (g.night?.id === 'alfombra' && c.vip) g.night.count++; if (g.night) g.night.noise += (mine ? 3 : 4) * Math.min(1, 3.4 / open.length)
       if (!mine) useUp(r, i)
       if (!mine && scares(i)) { g.rating = Math.max(1, g.rating - 0.12); leave(c, 'angry'); out.push({ type: 'angry', client: c }) } else leave(c, 'happy')
@@ -304,7 +327,8 @@ export function step(g: Local, input: Input, dt: number): Event[] {
     }
     const mine = held ? undefined : on(i) ? here.find(c => c.vip) ?? here.find(c => c.paid) ?? here[0] : undefined
     if (on(i) && !held && mine && !full && (mine.paid || r.stock)) served = { client: mine, place: i }
-    if (r.staff) work(here.find(c => !c.vip && c !== mine && c !== held && c.paid) ?? here.find(c => !c.vip && c !== mine && c !== held) ?? (mine?.vip ? undefined : mine), dt / staffTime(i, r.staff) * paceAt(g, i) * (tired(r) ? TIRED : 1), false)
+    if (r.staff) work(here.find(c => !c.vip && c !== mine && c !== held && c.paid) ?? here.find(c => !c.vip && c !== mine && c !== held) ?? undefined, dt / staffTime(i, r.staff) * paceAt(g, i) * (tired(r) ? TIRED : 1), false)
+    // Whoever the player looks after is theirs: nobody finishes that client first.
     if (mine?.state === 'wait' && g.keen <= 0) work(mine, dt / 2.1, true)
   }
   // Waiting tires, being served does not.
@@ -312,7 +336,7 @@ export function step(g: Local, input: Input, dt: number): Event[] {
     if (c.state === 'wait' && !learning && !(g.act?.client === c.id && handed(g))) {
       const r = g.rooms[c.place], sun = sunSide(g); c.patience -= dt / calm / (c.vip ? 32 : 48) * (c.paid ? 0.3 : 1) / (r.staff && !tired(r) ? traitAt(g, c.place).calm ?? 1 : 1) * (sun ? sun === PLACES[c.place].side ? 1.8 : 0.8 : 1)
     }
-    if ((c.state === 'wait' || c.state === 'queue') && c.patience <= 0) { g.rating = Math.max(1, g.rating - (c.state === 'queue' ? 0.12 : 0.22)); g.done.lost++; leave(c, 'angry'); out.push({ type: 'angry', client: c }) }
+    if ((c.state === 'wait' || c.state === 'queue') && c.patience <= 0) { g.rating = Math.max(1, g.rating - (c.state === 'queue' ? 0.18 : 0.3)); g.done.lost++; leave(c, 'angry'); out.push({ type: 'angry', client: c }) }
   }
   g.clients = g.clients.filter(c => c.state !== 'leave' || c.path.length)
 
@@ -355,11 +379,11 @@ export function step(g: Local, input: Input, dt: number): Event[] {
     if (g.keen > 0) g.keen = me.walking ? 0 : g.keen - dt
     if (g.rest < 0.15 || g.goal < HANDS_FROM || g.holding) return
     const at = served && g.clients.includes(served.client) && served.client.state === 'wait' ? { place: served.place, client: served.client.id } : on(0) && first?.state === 'queue' && !first.walking && places.length ? { place: 0, client: first.id } : on(1) && g.sortIn <= 0 && g.rest > 0.8 && (!g.boxes || me.carry >= carryOf(me)) ? { place: 1, client: -1 } : null
-    if (at) g.act = { ...at, play: createPlay(PLACES[at.place].id, () => roll(g)), paid: false, age: 0 }
+    if (at) g.act = { ...at, play: createPlay(PLACES[at.place].id, () => roll(g), hardAt(g.rooms[at.place].level)), paid: false, age: 0 }
   }
   /** Three minutes with their own rule. Nothing is lost if it does not work out. */
   function nightly(n: Night) {
-    n.left -= dt; const over = (won: boolean, noisy = false) => { const first = won && !g.wins[n.id], amount = won ? nightPrize(g, n.id) : 0; if (won) { earn(g, amount); g.wins[n.id]++; g.done.nights++ } g.night = null; g.event = null; g.nightIn = won ? NIGHT_WAIT : 30; g.eventIn = Math.max(g.eventIn, 25); g.vipIn = Math.max(g.vipIn, 40); out.push({ type: 'night', id: n.id, won, first, amount, noisy }) }
+    n.left -= dt; const over = (won: boolean, noisy = false) => { const first = won && !g.wins[n.id], amount = won ? nightPrize(g, n.id) * (n.day ? DAILY_TIMES : 1) : 0; let disc: string | null = null; if (won) { if (n.day) { g.today = n.day; g.dailies++; if (g.dailies % DAILY_DISC === 0) disc = newDisc(g) } earn(g, amount); g.wins[n.id]++; g.done.nights++ } g.night = null; g.event = null; g.nightIn = won ? NIGHT_WAIT : 30; g.eventIn = Math.max(g.eventIn, 25); g.vipIn = Math.max(g.vipIn, 40); out.push({ type: 'night', id: n.id, won, first, amount, noisy, disc }) }
     if (n.id === 'plomos') { if (!g.event) { g.eventIn = Math.min(g.eventIn, 2.5) - dt; if (g.eventIn <= 0) { g.eventIn = 2.5; out.push({ type: 'happen', kind: 'apagon', text: happenNow(g, 'apagon') }) } } else { g.event.hold = far(me, g.event) < 0.95 ? g.event.hold + dt : 0; if (g.event.hold > 1) { n.count++; out.push({ type: 'solved', kind: 'apagon', amount: 0, disc: null, at: { x: g.event.x, z: g.event.z } }); g.event = null; g.eventIn = 2.5 } } }
     if (n.id === 'vecinos') {
       n.noise = Math.max(0, n.noise + dt * (g.drop > 0 ? 5 : 1.1)); if (!g.event) { g.eventIn = Math.min(g.eventIn, 7) - dt; if (g.eventIn <= 0) { g.eventIn = 7; out.push({ type: 'happen', kind: 'vecino', text: happenNow(g, 'vecino') }) } } else if (far(me, g.event) < 0.95) { n.noise = Math.max(0, n.noise - 38); out.push({ type: 'solved', kind: 'vecino', amount: 0, disc: null, at: { x: g.event.x, z: g.event.z } }); g.event = null; g.eventIn = 7 }
@@ -396,28 +420,31 @@ export function step(g: Local, input: Input, dt: number): Event[] {
   // Standing on the sign of the next room pays for it little by little.
   const next = nextPlace(g)
   if (next !== null && g.loops > 0 && !me.walking && far(me, openPadOf(next)) < 0.95) {
-    const total = PLACES[next].open, put = Math.min(g.loops, total - g.opening, Math.max(1, Math.ceil(total * dt / 1.6))); g.loops -= put; g.opening += put
+    const total = openCost(g, next), put = Math.min(g.loops, total - g.opening, Math.max(1, Math.ceil(total * dt / 1.6))); g.loops -= put; g.opening += put
     if (g.opening >= total) { g.opening = 0; g.rooms[next].level = 1; g.rooms[next].stock = 2; out.push({ type: 'open', place: next }) }
   }
-  const goal = goalOf(g); if (goal && goal.share(g) >= 1) { g.loops += goal.reward; g.earned += goal.reward; out.push({ type: 'goal', index: g.goal, reward: goal.reward }); g.goal++ }
+  // What was already done counts at once: one sign with everything, not one after another.
+  let reward = 0, met = 0; for (let goal = goalOf(g); goal && goal.share(g) >= 1; goal = goalOf(g)) { reward += goal.reward; met++; g.goal++ }
+  if (met) { g.loops += reward; g.earned += reward; out.push({ type: 'goal', index: g.goal - 1, reward, met }) }
   return out
 }
 
 /* ---------- save ---------- */
 /** Only what was bought and what is lying around: whoever was inside has gone home, and nothing is earned while away. */
-export const serialize = (g: Local) => JSON.stringify({ v: 1, loops: g.loops, earned: g.earned, rating: g.rating, hype: g.hype, goal: g.goal, time: g.time, opening: g.opening, orders: g.orders, discs: g.discs, decor: g.decor, prizes: g.prizes, city: g.city, posts: g.posts, wins: g.wins, nightIn: g.nightIn, look: g.look, paint: g.paint, spots: g.spots, rooms: g.rooms, me: { legs: g.me.legs, arms: g.me.arms, magnet: g.me.magnet }, done: g.done })
+export const serialize = (g: Local) => JSON.stringify({ v: 1, drop: g.drop, night: g.night, today: g.today, dailies: g.dailies, loops: g.loops, earned: g.earned, rating: g.rating, hype: g.hype, goal: g.goal, time: g.time, opening: g.opening, orders: g.orders, discs: g.discs, decor: g.decor, prizes: g.prizes, city: g.city, posts: g.posts, wins: g.wins, nightIn: g.nightIn, look: g.look, paint: g.paint, spots: g.spots, rooms: g.rooms, me: { legs: g.me.legs, arms: g.me.arms, magnet: g.me.magnet }, done: g.done })
 export function parse(raw: string | null): Local | null {
   try {
     const d = JSON.parse(raw ?? '') as Record<string, unknown>; if (d.v !== 1 || !Array.isArray(d.rooms)) return null
     const num = (v: unknown, low: number, high: number, or: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : or, whole = (v: unknown, low: number, high: number, or: number) => Math.floor(num(v, low, high, or))
     const g = createLocal(Math.floor(num(d.time, 0, 1e9, 1) * 1000) + 1), rec = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, me = rec(d.me), done = rec(d.done)
     g.loops = num(d.loops, 0, 1e15, 0); g.earned = num(d.earned, 0, 1e15, 0); g.rating = num(d.rating, 1, 5, 3); g.hype = num(d.hype, 0, 100, 0); g.goal = whole(d.goal, 0, GOALS.length, 0); g.time = num(d.time, 0, 1e9, 0)
+    g.drop = num(d.drop, 0, 20, 0); { const n = d.night as Night | null | undefined, info = NIGHTS.find(x => x.id === n?.id); if (n && info) g.night = { id: info.id, left: num(n.left, 1, NIGHT_SECONDS, 1), count: num(n.count, 0, 1e4, 0), need: num(n.need, 1, 1e4, 1), noise: num(n.noise, 0, 99, 20), twist: n.twist === 'prisa' || n.twist === 'gentio' || n.twist === 'resaca' ? n.twist : null, day: typeof n.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(n.day) ? n.day : null } } g.today = typeof d.today === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.today) ? d.today : ''; g.dailies = whole(d.dailies, 0, 1e5, 0)
     let shut = false
     g.rooms = PLACES.map((_, i) => { const r = rec((d.rooms as unknown[])[i]), level = shut ? 0 : whole(r.level, i <= FIRST ? 1 : 0, TOP_LEVEL, i <= FIRST ? 1 : 0); if (!level) { shut = true; return room() } const staff = whole(r.staff, 0, TOP_LEVEL, 0); return { level, staff, stock: whole(r.stock, 0, 20, 0), cash: i >= FIRST ? num(r.cash, 0, 1e13, 0) : 0, energy: staff ? whole(r.energy, 0, 60, 60) : 0, served: whole(r.served, 0, 1e9, 0) } })
     // Only people already working can be in the room of another.
     const posts = Array.isArray(d.posts) ? d.posts : []; if (posts.length === COUNT && new Set(posts).size === COUNT && posts.every((k, i) => Number.isInteger(k) && k >= 0 && k < COUNT && (k === i || (i >= FIRST && k >= FIRST && g.rooms[i].staff > 0 && g.rooms[k].staff > 0)))) g.posts = [...posts] as number[]
     g.rooms.forEach((r, i) => { if (r.staff) r.energy = Math.min(r.energy, energyAt(g, i)) })
-    const next = nextPlace(g); g.opening = next === null ? 0 : num(d.opening, 0, Math.max(0, PLACES[next].open - 1), 0)
+    const next = nextPlace(g); g.opening = next === null ? 0 : num(d.opening, 0, Math.max(0, openCost(g, next) - 1), 0)
     for (const k of ['legs', 'arms', 'magnet'] as const) g.me[k] = whole(me[k], 0, GIFT_TOP, 0)
     for (const k of Object.keys(g.done) as (keyof Local['done'])[]) g.done[k] = whole(done[k], 0, 1e9, 0)
     const some = <T extends string>(v: unknown, ids: readonly T[]) => Array.isArray(v) ? ids.filter(id => v.includes(id)) : []

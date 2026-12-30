@@ -1,5 +1,5 @@
 /** Plays EL LOCAL like a person: goes where it is needed, buys what it can. Used by the tests and to tune prices. */
-import { buyDecor, decorFits, handOrder, ORDERS, prizeReady, takePrize, worth, boxTime, carryOf, goalOf, isTired, nextPlace, route, staffCost, startDrop, stationCost, step, stockRoom, upgradeMe, upgradeStaff, upgradeStation, giftCost, GIFT_TOP, type Event, type Local } from '../src/arcade/hotel/engine.ts'
+import { buyDecor, decorFits, handOrder, ORDERS, prizeReady, takePrize, worth, boxTime, carryOf, goalOf, isTired, nextPlace, openCost, route, staffCost, startDrop, stationCost, step, stockRoom, upgradeMe, upgradeStaff, upgradeStation, giftCost, GIFT_TOP, type Event, type Local } from '../src/arcade/hotel/engine.ts'
 import { canNight, nightNeed, startNight } from '../src/arcade/hotel/engine.ts'
 import { COINS, layerAt, lift, press, subject, tune, watching, type Play } from '../src/arcade/hotel/gestures.ts'
 import { DECOR, NIGHTS, PRIZES } from '../src/arcade/hotel/more.ts'
@@ -25,19 +25,22 @@ export function gesture(p: Play, clock: number, skill = 1, luck: () => number = 
     case 'sala': if (!p.on) press(p); else if (!watching(p) && pause()) press(p, ok ? p.data[p.n] : (p.data[p.n] + 1) % 4); return
   }
 }
+/** How it spends: like most people, or keeping everything for the next room. */
+let mode: 'normal' | 'some' | 'save' = 'normal'
+export const setMode = (m: typeof mode) => { mode = m }
 export function buy(g: Local) {
   if (startDrop(g)) return
   for (let k = 0; k < ORDERS; k++) handOrder(g, k); PRIZES.forEach((_, k) => { if (prizeReady(g, k)) takePrize(g, k) })
   if (canNight(g) && nightNeed(g, 'manos')) startNight(g, NIGHTS[g.done.nights % NIGHTS.length].id)
-  const next = nextPlace(g), save = next !== null ? PLACES[next].open - g.opening : Infinity, options: [number, () => void][] = []
+  const next = nextPlace(g), save = next !== null ? openCost(g, next) - g.opening : Infinity, options: [number, () => void][] = []
   g.rooms.forEach((r, i) => { if (!r.level) return; if (r.level < TOP_LEVEL) options.push([stationCost(g, i) * (i < FIRST ? 1.6 : 1), () => upgradeStation(g, i)]); if (r.staff < TOP_LEVEL) options.push([staffCost(g, i) * (r.staff ? 1.3 : 0.6), () => upgradeStaff(g, i)]) })
   for (const k of ['legs', 'arms', 'magnet'] as const) if (g.me[k] < GIFT_TOP) options.push([giftCost(g, k) * 1.2, () => upgradeMe(g, k)])
   for (const d of DECOR) if (!g.decor.includes(d.id) && decorFits(g, d.id)) options.push([d.cost * 1.4, () => buyDecor(g, d.id)])
-  options.sort((a, b) => a[0] - b[0]); if (options[0] && options[0][0] < save * 0.6) options[0][1]()
+  options.sort((a, b) => a[0] - b[0]); if (options[0] && options[0][0] < save * { normal: 0.6, some: 0.15, save: 0 }[mode]) options[0][1]()
 }
 export function target(g: Local): Point {
   const next = nextPlace(g), open = g.rooms.flatMap((r, i) => i >= FIRST && r.level ? [i] : []), wish: [number, Point][] = []
-  if (next !== null && g.loops + g.opening >= PLACES[next].open) wish.push([60, openPadOf(next)])
+  if (next !== null && g.loops + g.opening >= openCost(g, next)) wish.push([60, openPadOf(next)])
   const at = goalOf(g)?.at(g); if (at && g.goal < 5) wish.push([80, at])
   const e = g.event; if (e && !(e.kind === 'leon' && e.started) && e.kind !== 'cola' && (e.kind !== 'alpi' || g.loops > worth(g) * 8)) wish.push([e.kind === 'apagon' ? 45 : 32, e])
   const space = open.some(i => g.clients.filter(c => c.place === i && (c.state === 'go' || c.state === 'wait')).length < slotsAt(g.rooms[i].level))

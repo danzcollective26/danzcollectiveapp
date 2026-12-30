@@ -30,3 +30,13 @@ export const TRAITS: readonly Trait[] = [
 /** Out of their own room everybody is a bit slower. */
 export const AWAY = 0.85
 export const nameOf = (who: number) => PLACES[who].worker
+
+/** What each one says when hired and when falling asleep, in the order of the rooms. */
+export const SAYS: readonly { hello: string; sleepy: string }[] = [
+  { hello: 'No ladro. Muerdo', sleepy: 'Un ojo cerrado, el otro en la puerta' }, { hello: 'Si yo ya estaba aquí', sleepy: 'La última y sigo' },
+  { hello: 'Grabamos otra, por si acaso', sleepy: 'Esa era la buena…' }, { hello: 'Paz, amor y talla única', sleepy: 'No duermo, medito' },
+  { hello: 'Yo grabo. La copa también', sleepy: 'Corten' }, { hello: 'Eso te lo imprimo', sleepy: 'Quedan cuatro horas de impresión' },
+  { hello: '¿Imposible? Para ayer', sleepy: 'Imposible seguir despierto' }, { hello: '¿Quién quiere fiesta?', sleepy: 'Cinco minutos y subo la música' },
+  { hello: 'Te hago precio, amigo', sleepy: 'La siesta también la cobro' }, { hello: 'Esta es mi cara de ilusión', sleepy: 'Esta es mi cara de sueño. Es la misma' },
+  { hello: '¿Echamos una?', sleepy: 'Pausa' }, { hello: 'A esto le falta música', sleepy: 'Un silencio de redonda' },
+]
