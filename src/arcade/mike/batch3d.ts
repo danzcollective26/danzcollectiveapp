@@ -41,7 +41,7 @@ export function modelMaterials(shared: Shared, bones: THREE.Texture | null, hole
     Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
       .replace('#include <beginnormal_vertex>', `${boneOf}vec3 objectNormal = normal;\n#ifdef BONES\nobjectNormal = mat3(bone) * objectNormal;\n#endif`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz;\n#endif\nvec3 paint = aCol.a > .3 && aCol.a < .7 ? aTint * (.35 + aCol.g * 1.25) : aCol.rgb; vCol = vec4(pow(paint, vec3(2.2)), step(.9, aCol.a)); vFlash = aAnim.w; vUp = normalize(mat3(instanceMatrix) * objectNormal).y;`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position;\n#ifdef BONES\ntransformed = (bone * vec4(transformed, 1.)).xyz;\n#endif\nvec3 paint = aCol.a > .3 && aCol.a < .7 ? aTint * (.35 + aCol.g * 1.25) : aCol.rgb; vCol = vec4(pow(paint, vec3(2.2)), smoothstep(.7, 1., aCol.a)); vFlash = aAnim.w; vUp = normalize(mat3(instanceMatrix) * objectNormal).y;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCol; varying float vFlash; varying float vUp; uniform vec4 uHole; uniform vec3 uRim; uniform float uSnow, uLift;')
       .replace('#include <color_fragment>', `diffuseColor.rgb = vCol.rgb;\n#ifdef HOLE\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .68, .9), uSnow * smoothstep(.45, .7, vUp) * (1. - vCol.a));\n#endif\n${HOLE}`)
       .replace('#include <opaque_fragment>', /* glsl */`

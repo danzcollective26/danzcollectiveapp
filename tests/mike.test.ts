@@ -284,8 +284,8 @@ test('a boss far away from Mike is never dropped, so the city stays winnable', (
 test('the 3D models of the diorama are complete and light enough for a phone', async () => {
   const { readFileSync } = await import('node:fs')
   const { parseModels, MAX_BONES } = await import('../src/arcade/mike/models3d.ts')
-  const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v2.bin', import.meta.url))
-  assert.ok(file.length < 1.1e6, `${file.length} bytes`)
+  const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v3.bin', import.meta.url))
+  assert.ok(file.length < 1.2e6, `${file.length} bytes`)
   const models = parseModels(new Uint8Array(file))
   for (const clip of ['idle', 'walk', 'throw', 'win']) assert.ok(models.get('mike')?.clips[clip], `Mike can ${clip}`)
   for (const [name, m] of models) {

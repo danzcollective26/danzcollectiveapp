@@ -22,7 +22,7 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   // Provisional art made with the fighters already in the game: the painted cover is still pending approval.
   { id: 'clash', name: 'TEKNO K.O.', detail: 'Lucha, 12 del estudio', art: <span className="arcade-clash-art">{cover('/arcade/tekno-ko/juanfranela.webp', 262, 560, 'clash-a-180')}{cover('/arcade/tekno-ko/chicharro.webp', 253, 560, 'clash-b-180')}</span> },
   // Provisional art: the game's own lobby scene. It has no approved cover yet.
-  { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v5.webp', 780, 1688, 'mike-180') },
+  { id: 'mike', name: 'MIKE&MONEY', detail: 'Zombis molestos, Mike lo paga todo', art: cover('/arcade/mike-money/lobby-madrid-v6.webp', 780, 1688, 'mike-180') },
   { id: 'butano', name: GAME_TITLE, detail: 'WiTzMi sin llaves, 12 niveles', art: cover('/arcade/butano/portada-y-las-llaves-v1.webp', 900, 1350, 'butano-180') },
   // Painted by the owner with the crew as medals. Approved 27/12/2026.
   { id: 'merendola', name: 'Merendola Blindada', detail: 'Tanques de juguete, historia y en directo', art: cover('/arcade/merendola/portada-v7.webp', 900, 1200, 'merendola-180') },

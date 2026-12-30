@@ -61,7 +61,7 @@ test('the 3D city is the normal look and ARCADE RETRO brings the sprites back', 
 
 test('without the 3D models the game still starts, with the sprites', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
-  await page.route('**/diorama-v2.bin', route => route.abort())
+  await page.route('**/diorama-v3.bin', route => route.abort())
   await page.goto('/?seccion=arcade&juego=mike-money')
   await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
   await expect(page.locator('.mike-game')).toHaveAttribute('data-look', 'retro')
@@ -71,7 +71,7 @@ test('without the 3D models the game still starts, with the sprites', async ({ p
 test('the DROP goes off with one thumb on the stick, and the stick keeps going', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'two thumbs need a phone')
   await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
-  await page.route('**/diorama-v2.bin', route => route.abort())
+  await page.route('**/diorama-v3.bin', route => route.abort())
   // Start with the bar full instead of playing a minute to fill it.
   await page.route('**/arcade/mike/engine.ts*', async route => { const r = await route.fetch(), body = (await r.text()).replace(/\bdrop: 0\b/, 'drop: 100'); await route.fulfill({ response: r, body }) })
   await page.goto('/?seccion=arcade&juego=mike-money')

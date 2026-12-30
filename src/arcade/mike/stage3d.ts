@@ -57,7 +57,7 @@ const TAU = Math.PI * 2
 /** Bodies big enough to hide Mike, like the buildings and the cars: his silhouette shows through them. */
 const COVERS = new Set(['mochila', 'tapon', 'tapon-rojo', 'dragon', 'seg-a', 'seg-b'])
 /** Mike's drawn size. It changes nothing in the rules: he is hit where he always was. */
-const MIKE = 1.18
+const MIKE = 1.1
 /** The DROP's bodyguards: how many run out, how far and for how long. */
 const RUNNERS = 8, RUN = 430, RUN_TIME = .75, SHOUT = .8
 
@@ -222,22 +222,28 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     }
   }
 
-  const stride = hero.bones * 12, mixRow = (to: Float32Array, row: number, k: number) => { const s = row * stride; for (let i = 0; i < stride; i++) to[i] += hero.rows[s + i] * k }
-  const heroRow = new Float32Array(MAX_BONES * 12)
+  const stride = hero.bones * 12, mixRow = (to: Float32Array, row: number, k: number, hips = k) => { const s = row * stride; for (let i = 0; i < stride; i++) to[i] += hero.rows[s + i] * (i < LEGS ? hips : k) }
+  // His first five bones are hips, thighs and shins: on the move he throws from the waist up and the legs keep running.
+  const LEGS = 5 * 12, heroRow = new Float32Array(MAX_BONES * 12)
   function mike(g: Game, now: number, dt: number) {
     const m = g.mike, moving = Math.hypot(g.input.x, g.input.y) > .1 && g.phase === 'playing' && m.rooted <= 0, won = now - winAt < 4000, fresh = now - throwAt
-    pace += ((moving ? 1 : 0) - pace) * ease(14, dt); throwK += ((fresh < 130 ? 1 : 0) - throwK) * ease(fresh < 130 ? 40 : 11, dt)
+    pace += ((moving ? 1 : 0) - pace) * ease(14, dt); 
+    // Wind up just before the next bill (the wad knows when it is due), whip on release, follow through.
+    const due = g.weapons.find(w => w.id === 'fajo')?.cd ?? 1, winding = fresh > 200 && fresh < 900 && due < .07, busy = fresh < 170 || winding
+    throwK += ((busy ? 1 : 0) - throwK) * ease(busy ? 45 : 12, dt)
     // He looks where he walks; standing still, at whoever gets the next bill; after a win, at you.
     const want = won ? 0 : moving ? Math.atan2(g.input.x, g.input.y) : fresh < 1400 ? Math.atan2(Math.cos(throwA), Math.sin(throwA)) : yawMike
     const before = yawMike; yawMike = turn(yawMike, want, ease(15, dt)); if (dt) lastTurn += (Math.max(-1, Math.min(1, (yawMike - before) / dt / 9)) - lastTurn) * ease(10, dt)
     if (moving) walk += dt * m.speed / 105; heroRow.fill(0)
-    const blend = (clip: Clip, t: number, k: number) => { if (k < .002) return; const f = at(clip, t); mixRow(heroRow, f.a, k * (1 - f.mix)); mixRow(heroRow, f.b, k * f.mix) }
+    const blend = (clip: Clip, t: number, k: number, hips = k) => { if (k < .002 && hips < .002) return; const f = at(clip, t); mixRow(heroRow, f.a, k * (1 - f.mix), hips * (1 - f.mix)); mixRow(heroRow, f.b, k * f.mix, hips * f.mix) }
     // The DROP takes over his whole body: he crouches, bursts open and holds it, once.
     const shout = (now - dropAt) / 1000 / SHOUT, d = shout < 1 && !won ? Math.min(1, shout * 9, (1 - shout) * 6) : 0
     const c = hero.clips, w = Math.max(won ? 1 : 0, d), upper = throwK * (1 - w)
     if (d) { const [row, n] = c.drop, f = Math.min(n - 1.001, shout * n), i = Math.floor(f); mixRow(heroRow, row + i, d * (1 - f + i)); mixRow(heroRow, row + i + 1, d * (f - i)) }
     else blend(c.win, now / 760, w)
-     blend(c.walk, walk, (1 - w) * pace * (1 - upper * .75)); blend(c.idle, reduced ? 0 : now / 1500, (1 - w) * (1 - pace) * (1 - upper * .85)); blend(c.throw, 0, (1 - w) * upper * (pace * .75 + (1 - pace) * .85))
+     blend(c.walk, walk, (1 - w) * pace * (1 - upper * .75), (1 - w) * pace); blend(c.idle, reduced ? 0 : now / 1500, (1 - w) * (1 - pace) * (1 - upper * .85)); 
+    const arm = (1 - w) * upper * (pace * .75 + (1 - pace) * .85), lunge = (1 - w) * upper * (1 - pace) * .85, follow = winding ? 0 : Math.max(0, Math.min(1, (fresh - 50) / 90)), first = c.throw[0]
+    if (winding) mixRow(heroRow, first, arm, lunge); else { mixRow(heroRow, first + 1, arm * (1 - follow), lunge * (1 - follow)); mixRow(heroRow, first + 2, arm * follow, lunge * follow) }
     // Packed as three texels per bone.
     heroData.set(heroRow); heroTexture.needsUpdate = true
     const hurt = Math.max(0, 1 - (now - hurtAt) / 250), ox = Math.cos(hurtA) * 9 * hurt, oy = Math.sin(hurtA) * 9 * hurt, blink = m.invuln > 0 && !g.wave && !reduced && Math.floor(now / 70) % 2 === 0, x = m.x + ox, y = m.y + oy, h = groundAt(x, y)

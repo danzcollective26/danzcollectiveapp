@@ -6,7 +6,7 @@ import { unzlibSync } from 'three/addons/libs/fflate.module.js'
  * One compressed file holds every building, zombi and prop: vertices with baked ambient occlusion and,
  * for the characters, one matrix per bone and frame that the vertex shader blends.
  */
-export const DIORAMA_URL = '/arcade/mike-money/diorama-v2.bin'
+export const DIORAMA_URL = '/arcade/mike-money/diorama-v3.bin'
 /** Bones per row of the matrix texture (three RGBA texels each). */
 export const MAX_BONES = 12
 export type Clip = [first: number, frames: number]

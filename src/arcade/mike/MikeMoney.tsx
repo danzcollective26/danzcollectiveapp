@@ -276,7 +276,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     </header>
     {hud && <div className="mike-hud">
       <div className="mike-hud-row">
-        <div className="mike-face" aria-hidden="true"><img src={`/arcade/mike-money/face-${flat ? 'v1' : 'v2'}.webp`} alt="" decoding="async"/><b>{hud.level}</b></div>
+        <div className="mike-face" aria-hidden="true"><img src={`/arcade/mike-money/face-${flat ? 'v1' : 'v3'}.webp`} alt="" decoding="async"/><b>{hud.level}</b></div>
         <div className="mike-hud-bars">
           <div className={`mike-bar is-hp${hud.hp / hud.maxHp < 0.3 ? ' is-low' : ''}`} role="meter" aria-label="Vida" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}><i style={{ width: `${(hud.hp / hud.maxHp) * 100}%` }}/></div>
           <div className="mike-bar is-xp" aria-hidden="true"><i style={{ width: `${(hud.xp / hud.xpNext) * 100}%` }}/></div>
@@ -319,7 +319,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       </div>
     </div>}
 
-    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v5.webp" accent="#ffd23f"
+    {!running && !paused && !result && <ArcadeLobby title="MIKE&MONEY" art="/arcade/mike-money/lobby-madrid-v6.webp" accent="#ffd23f"
       modesLabel="Ciudad" modeName={city.name} onBack={onBack}
       modes={CITIES.map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, locked: isOpen(progress, c.id) ? undefined : `Limpia ${CITIES[CITIES.indexOf(c) - 1]?.name} y se abre`, image: `/arcade/modos/mike-${c.id}.webp`, note: `Jefe: ${BOSS_INFO[c.boss].name}`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}

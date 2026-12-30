@@ -1565,6 +1565,18 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pendiente:** cartas y golpes, música por ciudad y sucesos en Madrid (siguientes entregas del informe).
 - **Revertir:** deshacer el commit de MM54. La clave local se puede quedar.
 
+### MM55 · Mike rehecho: «De calle» (30/12/2026)
+
+- **Petición:** «El personaje sigue sin convencerme» y, tras ver tres versiones, «De calle, mola más no sé si del todo, pero mola más. Vuelve a presentárselo ahora a los expertos a ver que dicen».
+- **Antes:** Mike era un muñeco genérico con rizos y gafas que no se parecía al Mike real.
+- **Ahora:** cara de Mike de Letra pequeña, tupé ladeado, camiseta ancha con ribete morado, riñonera cruzada a la espalda, cadena con medalla, zapatillas moradas y abanico de billetes con algo de luz. Lanza en tres tiempos (carga, latigazo, recogida) y, corriendo, solo de cintura para arriba. Boca abierta al ganar y en el DROP.
+- **Expertos simulados** (personajes, modelado, animación, estilismo): 6,5 de media la primera versión; 7,5 y 7,8 las intermedias; 8,1 la final (8,1 · 8,4 · 7,9 · 8,1).
+- **Archivos:** `scripts/mike-money-3d/hero.py` (nuevo generador), `diorama-v3.bin` (1,17 MB, sustituye a la v2; límite de la prueba, de 1,1 a 1,2 MB), `lobby-madrid-v6.webp`, `face-v3.webp`, carteles y miniatura.
+- **Queda mejorable:** al correr, visto desde arriba, el pantalón asoma un poco por la camiseta; el abanico se ve pequeño en partida; la coronilla, algo amasada.
+- **Sin comprobar:** fluidez con mucha gente en un móvil real y el lanzamiento en movimiento a ojo de una persona.
+- **Riesgo:** 76 KB más de descarga. Reglas, daño y dificultad no cambian.
+- **Revertir:** revertir el commit de MM55; `export_diorama.py --mike viejo` genera el Mike anterior.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.
