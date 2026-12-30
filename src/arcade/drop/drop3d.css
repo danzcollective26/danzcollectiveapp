@@ -117,7 +117,7 @@
 .is-3d .drop-top .drop-hud b.is-low{color:#ff6b7f}
 .drop-game .drop-mike:disabled,.drop-game.is-3d .drop-mike:disabled{background:linear-gradient(90deg,#1f6f7c var(--full,0%),#150e29 var(--full,0%));color:#fff8e6}
 .drop-game.is-3d .drop-next:disabled{color:#c9bff0}
-.drop-picker button span,.is-3d .drop-picker button span{font-size:13px}
+.drop-picker button span,.is-3d .drop-picker button span{font:400 13px/1.08 'Drop Anton',Impact,'Arial Narrow',Arial,sans-serif;letter-spacing:.02em}.drop-picker small{font:800 13px/1.2 Inter,system-ui,sans-serif}
 /* The sheet says what each upgrade is and what it costs; the figures come out when they are asked for. */
 .drop-sheet{gap:7px}
 .drop-sheet header{align-items:center;justify-content:flex-start;gap:10px}
