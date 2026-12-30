@@ -131,7 +131,7 @@ test('the 3D board of the classic modes also comes back after losing the context
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('danz-jack-fuga-v1') ?? '{"best":0}').best as number)
 test('leaving or restarting from the pause keeps the record', async ({ page }) => {
   await open(page); await calm(page)
-  const score = (n: number) => page.evaluate(n => { (window as unknown as Hook).__jackFuga.game.score = n }, n)
+  const score = (n: number) => page.evaluate(n => { (window as unknown as Hook).__jackFuga.game.score = n; (window as unknown as Hook).__jackFuga.game.clock = 9000 }, n)
   await score(900); await page.getByRole('button', { name: 'Pausar', exact: true }).click(); await page.getByRole('button', { name: 'REINICIAR', exact: true }).click()
   await expect(fuga(page)).toHaveAttribute('data-score', '0'); expect(await saved(page)).toBe(900)
   await expect(fuga(page)).toHaveAttribute('data-phase', 'play'); await calm(page)

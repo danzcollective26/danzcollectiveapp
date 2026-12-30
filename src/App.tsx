@@ -685,7 +685,7 @@ export default function App() {
                 <SnakeCells game={game} artwork={collective.snake}/>
                 {!game.running && !hud && <div className="game-overlay" data-over={game.over && !game.won}><span className="game-overlay-title">{game.won ? '¡COMPLETADO!' : game.over ? 'PARTY OVER' : game.levelUp ? `NIVEL ${game.stage}` : game.steps ? 'EN PAUSA' : GAME_TITLE}</span><small>{game.over ? 'OTRA PARTIDA?' : game.levelUp ? MAZE_STAGES[game.stage - 1].toUpperCase() : game.steps ? 'REANUDA CUANDO QUIERAS' : 'PULSA JUGAR'}</small></div>}
               </div></div>
-              {!hud && <div className="game-actions">
+              {!hud && !fugaOpen && <div className="game-actions">
                 <button className="primary-btn" disabled={competition.busy||(game.seed!==undefined&&['saving','error'].includes(competition.run?.status??''))} onClick={play}>{game.seed!==undefined&&['saved','expired'].includes(competition.run?.status??'')?'VOLVER A COMPETIR':game.running ? 'PAUSAR' : game.over ? 'VOLVER A JUGAR' : game.levelUp ? 'CONTINUAR NIVEL' : 'JUGAR'} <span>→</span></button>
                 <button className="outline-btn" onClick={() => {competition.clear();dispatch({ type: 'reset' })}}>REINICIAR</button>
                 {competition.run?.status==='active'&&Boolean(game.replay)&&!game.over&&<button className="outline-btn ranked-finish" onClick={()=>void competition.save()}>TERMINAR Y GUARDAR</button>}
