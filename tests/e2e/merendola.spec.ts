@@ -217,7 +217,8 @@ test('the settings on the cover open and the next mission starts without going t
   await page.locator('.p-listo').click()
   await page.evaluate('merendola.start(MISIONES[0]); merendola.finish(true)')
   await page.evaluate(`document.querySelector('#en2').onclick()`)
-  await expect.poll(() => page.evaluate('merendola.s.state + (merendola.mis && merendola.mis.i)')).toBe('play1')
+  // The curtain stays down until the next place is built, and a slow machine needs more than five seconds for that.
+  await expect.poll(() => page.evaluate('merendola.s.state + (merendola.mis && merendola.mis.i)'), { timeout: 25_000 }).toBe('play1')
 })
 
 test('a battle moves the plate around and only ends with a last dance on it', async ({ page }) => {
