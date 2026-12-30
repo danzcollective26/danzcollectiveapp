@@ -1,12 +1,16 @@
 /** TEKNO K.O. — one 3D fighter on stage: skinned body, ink, player outline, reflection and afterimages. */
 import * as THREE from 'three'
-import { BONES, SIZE, buildCast, type Bone, type Cast, type FighterId } from './cast3d'
+import { BONES, SIZE, castOf, type Bone, type Cast, type FighterId } from './cast3d'
 import type { Fighter } from './engine'
 import type { Motion } from './motion'
-import { RIGS, blend, copyRig, reach, rigName, settle, speed } from './rig3d'
-import { RIM } from './show'
+import { DYES, type Wear } from './club'
+import { FACE, STYLE, WIN2, type Memory, type Rig, Steps, blend, caught, copyRig, faceOf, hurtOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
+import { SculptPose, faceCell, sculptMaterial, sculptOf, shareOf, type Sculpt } from './sculpt3d'
+import { RIM, hex } from './show'
 
 type V = [number, number, number]
+/** Heads are drawn a little big so the face reads on a phone, but not a mask. */
+const SKULL = 0.86
 const RAD = Math.PI / 180, INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), local = new THREE.Matrix4(), scaled = new THREE.Matrix4(), IDENTITY = new THREE.Matrix4()
 
@@ -20,7 +24,7 @@ export const softwareGl = (r: THREE.WebGLRenderer) => {
 export const toonSteps = () => { const t = new THREE.DataTexture(new Uint8Array([120, 176, 226, 255]), 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t }
 
 /** Skeleton whose matrices are written by hand each frame. */
-const freeSkeleton = () => { const s = new THREE.Skeleton(BONES.map(() => new THREE.Bone())); s.update = () => {}; s.computeBoneTexture(); return s }
+const freeSkeleton = (bones: number) => { const s = new THREE.Skeleton(Array.from({ length: bones }, () => new THREE.Bone())); s.update = () => {}; s.computeBoneTexture(); return s }
 /** The fighters always draw over the place, but hide each other and themselves by depth. */
 export const slice = (mesh: THREE.Mesh, near: number, far: number) => {
   mesh.onBeforeRender = r => r.getContext().depthRange(near, far)
@@ -38,45 +42,74 @@ export const inkMaterial = (size: number) => { const m = new THREE.MeshBasicMate
 export interface FigureLight { left: number; right: number; steps: THREE.Texture }
 export class Figure {
   private group = new THREE.Group()
-  private cast: Cast
-  private skeleton = freeSkeleton()
+  private cast: Cast | null = null
+  /** A sculpted body, when this fighter has one and it has arrived. */
+  private sculpt: Sculpt | null
+  private body: SculptPose | null = null
+  /** What outlines, shadow, reflection and afterimages draw. */
+  private shape: THREE.BufferGeometry
+  private cell = { value: new THREE.Vector2() }
+  private size: { scale: number; broad: number }
+  private bones: number
+  private skeleton: THREE.Skeleton
   private still: { skeleton: THREE.Skeleton; mesh: THREE.SkinnedMesh; material: THREE.MeshBasicMaterial }[] = []
   private meshes: THREE.SkinnedMesh[] = []
   private trash: { dispose(): void }[] = []
-  private base = copyRig(RIGS.guard)
+  private base: Rig
+  private face = { ...FACE.calm }
   private tail = [0, 0, 0]
   private lastX = 0
   private trail: Float32Array[] = []
+  private memory: Memory = { hurt: 'light', down: 0 }
+  private combo = 0
+  private steps = new Steps()
+  /** Held by the rival: how far the hands have taken the body from its place. */
+  private held = { x: 0, y: 0 }
   private root = new THREE.Matrix4()
   private add = { value: new THREE.Color(0) }
-  constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean) {
-    const cast = this.cast = buildCast(id), keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
-    keep(cast.geometry); keep(this.skeleton)
+  constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean, /** Without a graphics card: the body made of pieces, ten times lighter. */ lite = false, /** Colour and pose earned on the club card. */ wear: Wear | null = null) {
+    const sculpt = this.sculpt = lite ? null : sculptOf(id), cast = this.cast = sculpt ? null : castOf(id), geometry = sculpt ? shareOf(sculpt) : cast!.geometry; this.base = copyRig(STYLE[id].guard)
+    this.size = sculpt ? { scale: sculpt.scale, broad: 1 } : cast!; this.bones = sculpt?.bones.length ?? BONES.length; this.skeleton = freeSkeleton(this.bones)
+    if (sculpt) this.body = new SculptPose(sculpt, (bone, matrix) => { scaled.multiplyMatrices(this.root, matrix).toArray(this.skeleton.boneMatrices!, bone * 16) })
+    const keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o }
+    if (wear?.pose) this.memory.win = WIN2[id]
+    const tint = wear && DYES[wear.dye].color, rgb = tint ? hex(tint) : 0, dye = { value: new THREE.Vector4((rgb >> 16) / 255, (rgb >> 8 & 255) / 255, (rgb & 255) / 255, tint ? 0.86 : 0) }
+    keep(geometry); keep(this.skeleton); const shape = this.shape = sculpt ? keep(shareOf(sculpt)) : geometry; if (sculpt) keep(sculpt.face)
     const left = { value: new THREE.Color(light.left) }, right = { value: new THREE.Color(light.right) }
-    const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false }))
-    toon.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uLeft: left, uRight: right, uAdd: this.add })
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft; uniform vec3 uRight; uniform vec3 uAdd;')
+    const plain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false })
+    plain.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHead;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHead = step(1.5, skinIndex.x) * step(skinIndex.x, 6.5);')
+      Object.assign(s.uniforms, { uLeft: left, uRight: right, uAdd: this.add, uDye: dye })
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft; uniform vec3 uRight; uniform vec3 uAdd; uniform vec4 uDye; varying float vHead;')
+        // This body does not say what is cloth: the head, and what has the warm colours of skin and wood, are left alone.
+        .replace('#include <color_fragment>', `#include <color_fragment>
+if (uDye.a > 0.) { vec3 own = pow(diffuseColor.rgb, vec3(1. / 2.2)); float warm = step(own.g, own.r) * step(own.b, own.g) * step(.14, own.r - own.b) * step(own.r - own.b, .56) * step(.3, own.r);
+  diffuseColor.rgb = mix(diffuseColor.rgb, pow(uDye.rgb * (.3 + dot(own, vec3(.3, .59, .11)) * 1.1), vec3(2.2)), uDye.a * (1. - warm) * (1. - vHead)); }`)
         .replace('#include <opaque_fragment>', `float edge = smoothstep(.45, .62, 1. - abs(normal.z));
 outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.35, .6, normal.x)) * edge * .36 + uAdd;
 #include <opaque_fragment>`)
     }
-    toon.customProgramCacheKey = () => 'tekno-figure'
+    plain.customProgramCacheKey = () => 'tekno-figure'
+    const toon = keep(sculpt ? sculptMaterial(sculpt.face, { uLeft: left, uRight: right, uAdd: this.add, uCell: this.cell, uDye: dye }) : plain)
     const ink = keep(inkMaterial(2.1))
     const rim = keep(new THREE.MeshBasicMaterial({ color: RIM[player], side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); swell(rim, 5.2, true)
     for (const material of [rim, ink, toon]) {
-      const m = new THREE.SkinnedMesh(cast.geometry, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
+      const m = new THREE.SkinnedMesh(material === toon ? geometry : shape, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
     }
-    this.meshes[2].castShadow = shadow
+    this.meshes[1].castShadow = shadow
     // Reflection on the floor first, then two afterimages; the stencil paints each pixel of those once.
     for (let i = 0; i < 3; i++) {
-      const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide }))
-      const skeleton = keep(freeSkeleton()), mesh = new THREE.SkinnedMesh(cast.geometry, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
+      const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide, forceSinglePass: true }))
+      const skeleton = keep(freeSkeleton(this.bones)), mesh = new THREE.SkinnedMesh(shape, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
     }
     scene.add(this.group)
   }
   /** For a device that struggles: no reflection and no afterimages. */
   plain = false
+  /** The rival: grabs, falls and hits taken depend on what they are doing. */
+  foe: Fighter | null = null
+  /** What the rear hand holds is flying around the stage. */
+  bare = false
   /** Colour poured over the whole body this frame. */
   get glow() { return this.add.value }
 
@@ -89,28 +122,53 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
   }
 
   /** `k` is how many 60 Hz frames have passed; 0 while the fight is frozen. `gap` is the distance to the rival. */
-  pose(f: Fighter, m: Motion, x: number, y: number, k: number, order: number, fast: boolean, reduced: boolean, time: number, gap = Infinity) {
-    const target = RIGS[rigName(f, m)], dead = f.state === 'ko' || f.state === 'knockdown'
+  pose(f: Fighter, raw: Motion, x: number, y: number, k: number, order: number, fast: boolean, reduced: boolean, time: number, gap = Infinity) {
+    const hurting = f.state === 'hitstun' || f.state === 'ko', { memory, foe, held } = this
+    if (hurting && f.combo !== this.combo) memory.hurt = hurtOf(f, foe)
+    this.combo = f.combo
+    const dead = f.state === 'ko' || f.state === 'knockdown'; memory.down = dead && f.y <= 0 ? memory.down + k : 0
+    const m = react(f, raw, foe, memory), target = rigFor(f, m, foe, memory)
+    // Whoever is grabbed hangs from the hands, at arm's length, and goes back to their own flight when let go.
+    if (foe && f.state === 'hitstun' && caught(foe)) { const t = 1 - 0.74 ** k; held.x += ((foe.x + foe.facing * 112 - f.x) - held.x) * t; held.y += (Math.max(0, 40 - f.y) - held.y) * t }
+    else { const t = 0.86 ** k; held.x *= t; held.y *= t }
+    x += held.x; y += held.y
     blend(this.base, target, k ? 1 - (1 - speed(f)) ** k : 0)
-    const r = settle(this.base, m), { scale, broad } = this.cast
+    const r = settle(this.base, m, f), { scale, broad } = this.size
     // Fists and feet stop on the rival's body instead of going through it.
     if (f.state === 'attack' && gap < 400) { const skin = gap / scale - 24; r.px = Math.min(r.px, Math.max(52, skin)); r.qx = Math.min(r.qx, Math.max(52, skin)); if (r.ax > 100) r.ax = Math.max(66, Math.min(r.ax, skin + 12)) }
+    const rooted = f.y <= 0 && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch' || f.state === 'blockstun')
+    if (rooted && !reduced) {
+      const own = f.state === 'walk' ? this.base : r, from = x + m.dx * 1.2 * f.facing, to = f.facing * scale
+      const { at, up } = this.steps.move([from + own.ax * to, from + own.bx * to], f.state === 'walk' ? f.vx : 0, k), high = 15 * STYLE[f.def].lift
+      r.ax = (at[0] - from) / to; r.bx = (at[1] - from) / to; r.ay = this.base.ay + up[0] * high - m.dy * 1.2 / scale; r.by = this.base.by + up[1] * high - m.dy * 1.2 / scale
+    } else this.steps.release()
     // Whole body: falls turn around the hips and end lying on the floor.
-    const turn = -m.rot * RAD, lie = Math.abs(Math.sin(turn)), pivot = r.hy * (1 - lie * 0.8)
+    const turn = -m.rot * RAD, lie = Math.abs(Math.sin(turn)) * (hurting && f.y > 0 && memory.hurt === 'thrown' ? Math.max(0, 1 - f.y / 45) : 1), pivot = r.hy * (1 - lie * 0.8)
     // Knocked off their feet next to the rival: the legs go back too, not through them.
     if (gap < 230 && f.state !== 'attack') x -= f.facing * (230 - gap) * 0.62 * lie
     this.root.makeScale(f.facing * scale, scale, scale).setPosition(x + m.dx * 1.2 * f.facing, y + m.dy * 1.2, 0)
     if (m.rot) this.root.multiply(local.makeTranslation(0, pivot, 0)).multiply(local.makeRotationZ(turn)).multiply(local.makeTranslation(0, -r.hy, 0))
     for (const mesh of [...this.meshes, ...this.still.map(s => s.mesh)]) mesh.scale.x = f.facing
 
+    if (this.body) {
+      const cell = faceCell(f, !reduced && time % 190 < 6); this.cell.value.set(cell % 4, 1 - Math.floor(cell / 4))
+      this.body.bare = this.bare
+      this.body.write(r, f, rigName(f, m, memory), k, { ahead: k ? (x - this.lastX) / k * f.facing : 0, up: f.vy, time, still: reduced, lying: dead && m.rot < -60 }); if (k) this.lastX = x
+      const { sculpt } = this, hands = this.body.open ? 'open' : 'shut'; this.meshes[2].geometry.setDrawRange(...sculpt![hands]); this.shape.setDrawRange(...sculpt!.far[hands])
+      this.finish(k, order, fast); return
+    }
     const lean = -r.lean * RAD, chest = new THREE.Matrix4().makeRotationZ(lean).multiply(local.makeRotationY(r.yaw * RAD)).setPosition(r.hx, r.hy + 8, 0)
     this.set('chest', chest)
     this.set('hips', new THREE.Matrix4().makeRotationZ(lean * 0.3).multiply(local.makeRotationY((r.yaw * 0.7 + 10) * RAD)).setPosition(r.hx, r.hy, 0))
-    const neck = v1.set(0, SIZE.neck, 0).applyMatrix4(chest), head = new THREE.Matrix4().makeRotationZ(lean * 0.45).multiply(local.makeRotationY(r.look * RAD)).multiply(local.makeRotationX(r.nod * RAD)).setPosition(neck)
+    const neck = v1.set(0, SIZE.neck, 0).applyMatrix4(chest), head = new THREE.Matrix4().makeRotationZ(lean * 0.45).multiply(local.makeRotationY(r.look * RAD)).multiply(local.makeRotationX(r.nod * RAD)).scale(v2.setScalar(SKULL)).setPosition(neck)
     this.set('head', head)
-    const shut = f.state === 'hitstun' || dead || f.state === 'dizzy' ? 0.16 : !reduced && time % 190 < 6 ? 0.12 : 1, shout = f.state === 'win' || (f.state === 'attack' && f.move !== 'jab') ? 2.2 : f.state === 'hitstun' ? 2.8 : 1
-    this.set('eyes', new THREE.Matrix4().multiplyMatrices(head, local.makeScale(1, shut, 1).setPosition(0, 36.5, 27)))
-    this.set('mouth', new THREE.Matrix4().multiplyMatrices(head, local.makeScale(shout > 1 ? 0.85 : 1, shout, 1).setPosition(0, 12.5, 28.6)))
+    // Four faces, one flowing into the next; only the blink is instant.
+    const goal = FACE[faceOf(f)], ease = k ? 1 - 0.55 ** k : 0
+    for (const key of ['eyes', 'mouth', 'wide', 'brow', 'tilt'] as const) this.face[key] += (goal[key] - this.face[key]) * ease
+    const { eyes, mouth, wide, brow, tilt } = this.face, blink = !reduced && time % 190 < 6 ? 0.12 : 1
+    this.set('eyes', new THREE.Matrix4().multiplyMatrices(head, local.makeScale(1, eyes * blink, 1).setPosition(0, 36.5, 27)))
+    this.set('mouth', new THREE.Matrix4().multiplyMatrices(head, local.makeScale(wide, mouth, 1).setPosition(0, 12.5, 28.6)))
+    for (const side of [-1, 1]) this.set(side < 0 ? 'browL' : 'browR', new THREE.Matrix4().multiplyMatrices(head, local.makeRotationZ(side * tilt).setPosition(side * 13, 47.5 + brow, 27.5)))
 
     const fists = f.state === 'attack' && ['jab', 'cross', 'upper'].includes(m.pose)
     for (const side of ['L', 'R'] as const) {
@@ -119,6 +177,14 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       this.limb(`arm${side}`, shoulder, arm.joint, [0.6, 0.2, 0.8])
       // The striking fist swells a little, like a drawn smear.
       this.limb(`fore${side}`, arm.joint, arm.end, [0.35, 0.5, 0.8], fists && (m.pose === 'jab') === lead ? 1.16 : 1)
+      if (!lead) {
+        // An axe rests over the shoulder and points ahead when it falls.
+        const swing = f.state === 'attack' && !this.bare, reach = SIZE.fore + 6, l = SIZE.fore
+        v2.set(...(swing ? [0.92, 0.34, 0.12] : [-0.5, 0.82, 0.3]) as V).normalize(); v1.set(...(swing ? [-0.2, 1, 0] : [1, 0.5, 0]) as V)
+        v3.crossVectors(v1, v2).normalize(); v1.crossVectors(v2, v3)
+        const at = (i: number) => arm.joint[i] + (arm.end[i] - arm.joint[i]) * reach / l
+        this.set('item', local.makeBasis(v3, v1, v2).scale(v1.setScalar(this.bare ? 0.001 : 1)).setPosition(at(0), at(1), at(2)))
+      }
       const hip: V = [r.hx + (lead ? 6 : -6), r.hy - 6, lead ? -SIZE.hip : SIZE.hip], foot: V = lead ? [r.ax, r.ay + SIZE.ankle, r.az] : [r.bx, r.by + SIZE.ankle, r.bz], toes = lead ? r.at : r.bt
       if (toes > 0) foot[1] += toes * 0.3
       const leg = reach(hip, foot, SIZE.thigh, SIZE.shin, [1, 0.1, lead ? 0.1 : 0.45])
@@ -127,7 +193,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     }
 
     // Cloth and hair hang by weight and drag behind the movement.
-    if (this.cast.tail !== 'none') {
+    if (this.cast && this.cast.tail !== 'none') {
       const speedX = k ? (x - this.lastX) / k * f.facing : 0, cape = this.cast.tail === 'cape', back = v1.set(0, 0, -1).transformDirection(cape ? chest : head).toArray() as V
       let from = v1.set(0, cape ? 78 : 50, cape ? -25 : -30).applyMatrix4(cape ? chest : head).toArray() as V
       for (let i = 0; i < 3; i++) {
@@ -139,6 +205,10 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       }
     }
     if (k) this.lastX = x
+    this.finish(k, order, fast)
+  }
+  /** Reflection and afterimages follow the bones just written. */
+  private finish(k: number, order: number, fast: boolean) {
     this.skeleton.boneTexture!.needsUpdate = true
 
     const now = this.skeleton.boneMatrices!
@@ -149,7 +219,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
       if (!s.mesh.visible) return
       s.mesh.renderOrder = i ? order - 1 : 3; if (i) s.material.opacity = 0.1 + i * 0.1
       if (i) s.skeleton.boneMatrices!.set(old!)
-      else for (let b = 0; b < BONES.length; b++) { local.fromArray(now, b * 16); scaled.makeScale(1, -0.6, 1).setPosition(0, -3, 0).multiply(local).toArray(s.skeleton.boneMatrices!, b * 16) }
+      else for (let b = 0; b < this.bones; b++) { local.fromArray(now, b * 16); scaled.makeScale(1, -0.6, 1).setPosition(0, -3, 0).multiply(local).toArray(s.skeleton.boneMatrices!, b * 16) }
       s.skeleton.boneTexture!.needsUpdate = true
     })
   }

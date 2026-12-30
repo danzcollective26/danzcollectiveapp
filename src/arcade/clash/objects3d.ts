@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three'
 import { STAGE, defOf, moveOf, type ClashState, type Fighter } from './engine'
+import type { MoveSlot } from './fighters'
 import { inkMaterial, slice } from './figure3d'
 import { PROPS } from './fx'
 import { Sculpt } from './venue3d'
@@ -65,6 +66,7 @@ const MODEL: Record<Kind, (s: Sculpt) => Sculpt> = {
   flake: s => s.box('#ffffff', 12, 16, 2, 0, 0, 0, 0),
 }
 const MAX = 32
+// The giant fist and the gold record are as wide as both fighters: they land behind them, never over a face.
 interface Pool { body: THREE.InstancedMesh; ink: THREE.InstancedMesh; used: number }
 
 export class Objects {
@@ -85,7 +87,7 @@ export class Objects {
     const geometry = MODEL[kind](new Sculpt()).build()
     geometry.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(1), 1))
     const [ink, body] = [this.ink, this.toon].map((material, i) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, MAX); mesh.frustumCulled = false; mesh.renderOrder = 15 + i * 0.1; slice(mesh, 0, 0.1); this.scene.add(mesh); return mesh
+      const mesh = new THREE.InstancedMesh(geometry, material, MAX); mesh.frustumCulled = false; const rear = kind === 'fist' || kind === 'gold'; mesh.renderOrder = (rear ? 9 : 15) + i * 0.1; slice(mesh, rear ? 0.3 : 0, rear ? 0.4 : 0.1); this.scene.add(mesh); return mesh
     })
     body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3); body.castShadow = this.shadow
     ink.instanceMatrix = body.instanceMatrix
@@ -98,6 +100,21 @@ export class Objects {
     if (Math.min(Math.abs(this.size.x), Math.abs(this.size.y)) < 0.02) return
     p.body.setMatrixAt(p.used, this.m.compose(this.at.set(x - STAGE.width / 2, y, z), this.q.setFromEuler(this.e.set(rx, ry, rz)), this.size))
     p.body.setColorAt(p.used++, this.tint.set(color ?? '#ffffff'))
+  }
+
+  /** Models everything these two can throw, so nothing is built in the middle of the fight. */
+  warm(state: ClashState) {
+    const [a, b] = state.fighters
+    for (const [f, rival] of [[a, b], [b, a]]) {
+      const def = defOf(f), shot = def.moves.special.projectile
+      if (shot) this.shot({ owner: 0, x: 0, y: shot.y, vx: 1, w: shot.w, h: shot.h, life: 1, onBeat: false, rep: 0, power: 1 }, def, 0)
+      for (const move of Object.keys(def.moves) as MoveSlot[]) {
+        const m = def.moves[move], fake = { ...f, state: 'attack' as const, move }
+        if (move === 'super') for (const t of [0.2, 0.5, 0.85, 1]) this.drop({ ...fake, frame: (m.startup + m.active) * t }, rival, 0)
+        else this.prop({ ...fake, frame: m.startup + 2 })
+      }
+    }
+    for (const p of this.pools.values()) { p.used = 0; p.body.visible = p.ink.visible = false }
   }
 
   frame(state: ClashState, time: number) {
@@ -152,9 +169,9 @@ export class Objects {
         if (t > 0.55) this.put('yarn', x, fall(900, y + 230, 0.86), 50, 1.25, s * 3, 0, s * 4); break
       }
       case 'chicharro': for (const side of [-1, 1]) { const beat = 1 + Math.abs(Math.sin(s * 12.57)) * 0.12; this.put('amp', x + side * 135, fall(800, 0, 0.3), -20, [beat * 1.25, 1.35 * (2 - beat), 1.25], 0, -side * 0.5, 0) } break
-      case 'jokannon': this.put('fist', x, fall(820, y + 40, 0.6), 30, 1, 0, -0.25 * d, 0); break
+      case 'jokannon': { const after = Math.max(0, f.frame - move.startup - move.active - 6); if (after < 34) this.put('fist', x, fall(820, y + 40, 0.86) + after * after * 1.1, 30, 1, 0, -0.25 * d, 0); break }
       case 'luismisil': if (t < 0.6) { const k = t / 0.6; this.put('missile', x - d * (1 - k) * 260, y + 900 * (1 - k) + 130, 40, 3.2, s * 5, d < 0 ? P : 0, -1.25) } break
-      case 'roncero': this.put('umbrella', f.x + d * 40, f.y + 250 + Math.sin(s * 3) * 8, 40, 0.9, 0.2, s * 2, -d * 0.3); this.flakes(x, y, t, s); break
+      case 'roncero': this.put('umbrella', f.x + d * 34, f.y + 352 + Math.sin(s * 3) * 8, 40, 0.9, 0.2, s * 2, -d * 0.3); this.flakes(x, y, t, s); break
       case 'cosanostra':
         for (let i = 0; i < 6; i++) { const a = s * 2.4 + i * 1.047; this.put('film', x + Math.cos(a) * 190, y + 165 + Math.sin(a) * 26, Math.sin(a) * 150 + 20, 1, 0, -a + P / 2, 0) }
         if (t > 0.72) this.put('clapper', x, fall(760, y + 330, 0.86), 60, 1.15, 0, 0, t > 0.9 ? -0.06 : 0.06); break

@@ -218,8 +218,8 @@ export function superFx(fx: Pen, screen: { width: number; height: number }, f: F
         fx.fillStyle(0xe8213a, 1).fillTriangle(mx - 14 * z, my + 10 * z, mx + 14 * z, my + 10 * z, mx, my + 34 * z)
       } else {
         const k = (t - 0.6) / 0.4
-        fx.fillStyle(0xffd23f, 0.8 * (1 - k)).fillCircle(dx, dy - 120 * z, (80 + 220 * k) * z)
-        fx.fillStyle(0xff4fa8, 0.7 * (1 - k)).fillCircle(dx, dy - 120 * z, (40 + 140 * k) * z)
+        fx.fillStyle(0xffd23f, (solid ? 0.35 : 0.8) * (1 - k)).fillCircle(dx, dy - 120 * z, (80 + 220 * k) * z)
+        fx.fillStyle(0xff4fa8, (solid ? 0.3 : 0.7) * (1 - k)).fillCircle(dx, dy - 120 * z, (40 + 140 * k) * z)
       }
       break
     }

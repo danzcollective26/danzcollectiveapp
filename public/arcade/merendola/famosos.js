@@ -2,12 +2,12 @@
 'use strict';
 // Se ganan jugando: cada uno entra en el equipo al acabar su episodio, y con todas las estrellas sale su versión dorada
 const FAMOSOS = [
-  P('zanahorios', 'Zanahorios', 'blanca', { muni: 0, voz: 0, baile: 0 }, 'Soy inevitable. Y crujiente.', 'Chasquido y a la olla.', '¡Me han pelado!'),
+  P('zanahorios', 'Zanahorios', 'blanca', { muni: 0, voz: 0, baile: 0 }, 'Hoy no me apartas al borde.', '¡Y sin postre!', '¡Me han pelado!'),
   P('paraguas', 'Capitán Paraguas', 'gambin', { muni: 7, voz: 1, baile: 1 }, 'Puedo estar así todo el día.', 'Tápate, que llueve.', '¡Se me ha vuelto del revés!'),
   P('pantera', 'Pantera de Barrio', 'kiko', { muni: 14, voz: 0, baile: 2 }, '¡Barrio para siempre!', 'De aquí no pasa ni el bus.', '¿Quién tiene mis llaves?'),
-  P('troncoso', 'Troncoso', 'blanca', { muni: 6, voz: 0, baile: 3 }, 'Yo soy Troncoso.', 'Yo soy… Troncoso.', '¿Yo soy serrín?'),
+  P('troncoso', 'Troncoso', 'blanca', { muni: 6, voz: 0, baile: 3 }, 'Aquí todo esto era campo.', 'De tal palo, tal astilla.', '¡Que me quedo en serrín!'),
   P('mapachin', 'Mapachín Averías', 'kiko', { muni: 14, voz: 3, baile: 1 }, 'Son cincuenta por mirarlo.', 'Eso ya venía roto.', '¡Está en garantía!'),
-  P('extrarradio', 'Dr. Extrarradio', 'gambin', { muni: 7, voz: 1, baile: 1 }, 'He visto 14 atascos posibles.', 'Salida cerrada.', '¡Me pasé la rotonda!'),
+  P('extrarradio', 'Dr. Extrarradio', 'gambin', { muni: 7, voz: 1, baile: 1 }, 'Recalculando diagnóstico…', 'Reposo y dos rotondas.', '¡Me he pasado la salida!'),
   P('bocachancla', 'El Bocachancla', 'kiko', { muni: 11, voz: 0, baile: 2 }, 'Somos… muy de playa.', '¡Chanclazo!', '¡Se me ha roto la tira!'),
   P('pulpo', 'Dr. Pulpo a Feira', 'pura', { muni: 3, voz: 1, baile: 3 }, 'Ocho manos y una receta.', 'Con pimentón y al plato.', '¡Me habéis dejado duro!'),
   P('tutankamion', 'Tutankamión', 'blanca', { muni: 15, voz: 0, baile: 3 }, 'Vehículo largo y faraónico.', 'Descargado en el museo.', '¡Maldición de la ITV!'),
@@ -29,35 +29,35 @@ const FAMOSOS = [
 }
 // Episodios: tres misiones y la última siempre es un combate de los de toda la vida
 const EPI_FAMOSOS = {
-  zanahorios: ['El guante de cocina', `Seis gominolas de poder|Con seis gominolas en la manopla mando en la nevera. Ya tengo cinco. ¿O eran cuatro?|sigilo|c|1||5
-Media merienda|Prometí dejar la mesa a la mitad. Empiezo por las magdalenas.|magdalenas|p|2|troncoso,mapachin|14
-Soy inevitable|El Capitán Paraguas dice que él también. Solo cabe uno.|duelo|p|2|paraguas|3`],
+  zanahorios: ['La verdura apartada', `Operación pelador|Con el pelador en mi mano nadie me pela. Y ya que estoy, me llevo las cucharas.|sigilo|c|1||5
+Guerra al postre|Si no hay magdalenas, alguien me mirará a mí.|magdalenas|p|2|troncoso,mapachin|14
+El último del plato|El Capitán Paraguas me apartó al borde. Hoy repite ración.|duelo|p|2|paraguas|3`],
   paraguas: ['Alerta por lluvia', `Todos bajo techo|Caen chuzos. Aguanta el tipo y el paraguas.|aguanta|p|1|bocachancla,mapachin,pulpo|45
 Que no se moje la tarta|No se moja. No se toca. No se negocia.|defiende|c|2|zanahorios,troncoso,mapachin|60
 Podría estar así todo el día|Zanahorios lleva aquí desde el desayuno. Yo también.|duelo|j|2|zanahorios|3`],
   pantera: ['El rey del bloque', `Las llaves del barrio|Cinco juegos de llaves tirados por ahí. Sin despertar a la vecina.|sigilo|b|1||5
 Carrera de portales|Del chino a la plaza en doce aros. Yo salgo el último.|carrera|f|2|gengiscan,mapachin,guiri|12
 ¡Barrio para siempre!|El Bocachancla ha aparcado en mi sitio.|duelo|b|2|bocachancla|3`],
-  troncoso: ['Yo soy Troncoso', `Yo soy Troncoso|Yo soy Troncoso. (Traducción: hay que pintar el prado.)|pintar|p|1|zanahorios,cesar,juana
-Yo. Soy. Troncoso.|¡Yo soy Troncoso! (Traducción: han soltado un rodillo y soy de madera.)|huida|p|2
-¿Yo soy Troncoso?|Yo soy Troncoso. (Traducción: que vengan todos juntos.)|derribos|p|2|zanahorios,bonaparche,juana|8`],
+  troncoso: ['El árbol de la plaza', `Mi sombra es mía|Llevo aquí desde 1870 y ese prado siempre fue azul. Pintadlo.|pintar|p|1|zanahorios,cesar,juana
+¡Viene el rodillo!|El rodillo es primo mío, pero no atiende a razones. ¡Corred, que yo tengo raíces!|huida|f|2
+A garrotazos|En mis tiempos esto se arreglaba en la plaza. Que vengan todos juntos.|derribos|p|2|zanahorios,bonaparche,juana|8`],
   mapachin: ['Presupuesto sin compromiso', `Piezas de segunda mano|No es robar. Es reciclar sin avisar.|roba|j|1|cunado,becario,paraguas|2
 Entrega urgente|El motor va en el carro. Si se cae, ya venía así.|escolta|f|2|pantera,gengiscan,bocachancla
 La garantía|El Cuñado dice que él lo arregla por la mitad. Con cinta.|duelo|f|2|cunado|3`],
-  extrarradio: ['La cuarta salida', `Abrir portales|Doce rotondas flotantes. Cruza por el centro y no mires el mapa.|carrera|f|1|tutankamion,guiri,pantera|12
-Catorce atascos posibles|En trece nos comemos el rodillo. Buscaba el otro.|huida|j|2
-He visto el final|El Doctor Pulpo y yo discutimos quién es el médico.|duelo|e|2|pulpo|3`],
+  extrarradio: ['La cuarta salida', `Doce rotondas|Tengo una urgencia al otro lado de la M-40. Desde el martes.|carrera|f|1|tutankamion,guiri,pantera|12
+Operación salida|El navegador dice que siga recto. Detrás viene un rodillo.|huida|j|2
+Segunda opinión|El Doctor Pulpo receta pimentón. Yo, media vuelta donde sea posible.|duelo|e|2|pulpo|3`],
   bocachancla: ['Primera línea de playa', `Plantar la toalla|Toda la arena, de nuestro color. Madrugamos. Los dos.|pintar|p|1|guiri,paraguas,pulpo
-Hora punta en el chiringuito|Vienen en oleadas y todos quieren mesa.|oleadas|p|2||4
+Hora punta en el chiringuito|Vienen en oleadas y todos quieren mesa.|oleadas|b|2||4
 Ni un chanclazo más|Madre Zapatilla juega en mi terreno: el calzado.|duelo|p|3|zapatilla|3`],
   pulpo: ['Receta con ocho manos', `Punto de cocción|Tres sustos en agua hirviendo. No te quedes dentro.|aguanta|c|1|cleopatata,cesar,becario|45
-Que no se enfríe|El plato de madera va en el carro. Sin él no es a feira.|escolta|c|2|guiri,bocachancla,gengiscan
+Que no se enfríe|El plato de madera va en el carro. Sin él no es a feira.|escolta|f|2|guiri,bocachancla,gengiscan
 Doctor contra Doctor|Extrarradio no terminó la carrera. Se pasó la salida.|duelo|c|2|extrarradio|3`],
   tutankamion: ['Vehículo largo', `La pirámide en ruta|Llevo una pirámide desmontada. Faltan las instrucciones.|escolta|f|1|gengiscan,pantera,bonaparche
 Peaje maldito|Cañones a los lados y no llevo suelto. Adelante.|avanza|f|2
 Prioridad faraónica|Cleopatata dice que el Nilo es de sentido único.|duelo|p|2|cleopatata|3`],
   cleopatata: ['Reina de la freidora', `Baño de salsa|Yo me baño en salsa y el suelo también.|pintar|c|1|cesar,tutankamion,guiri
-La patata real|Es de la familia. Aun así, pásala.|patata|c|2|cesar,bonaparche,juana,tutankamion
+La patata real|Es de la familia. Aun así, pásala.|patata|b|2|cesar,bonaparche,juana,tutankamion
 Mi reino, mi ración|César quiere compartir el plato. Las reinas no compartimos.|duelo|c|2|cesar|3`],
   bonaparche: ['A ojo', `Puntería de un solo ojo|Diez dianas. Con dos ojos sería trampa.|dianas|j|1||10
 Paso de los Alpes|El suelo está helado y mi caballo se ha dado la vuelta.|carrera|j|2|gengiscan,cesar,juana|10|hielo
@@ -66,27 +66,27 @@ Esta la gano|Todos dicen Waterloo. Yo digo revancha.|puntos|f|3|cesar,gengiscan,
 Las legiones de la nevera|Cuatro oleadas de verdura. ¡En tortuga!|oleadas|c|2||4
 ¿Tú también, Becario?|Le pedí un café y me trajo una daga. De plástico, pero daga.|derribos|c|2|becario,bonaparche,cleopatata|8`],
   gengiscan: ['El imperio del hueso', `Marcar territorio|Todo lo que huelo es mío.|pintar|p|1|mapachin,pantera,troncoso
-¡La pelota!|¡LA PELOTA! ¡LA PELOTA! ¡LA PELOTA!|futbol|p|2|mapachin,pantera|3
+¡La pelota!|¡LA PELOTA! ¡LA PELOTA! ¡LA PELOTA!|futbol|j|2|mapachin,pantera|3
 La gran muralla de sofás|Bonaparche no me deja subir. Ya veremos.|duelo|j|2|bonaparche|3`],
-  juana: ['De dos en dos', `Suben los animales|El elefante viaja en el carro. La jirafa ya ha sacado la cabeza.|escolta|p|1|gengiscan,mapachin,bocachancla
+  juana: ['De dos en dos', `Suben los animales|El elefante viaja en el carro. La jirafa ya ha sacado la cabeza.|escolta|f|1|gengiscan,mapachin,bocachancla
 Cuarenta y cinco segundos de diluvio|Se ha ido la luz y sube el agua. Aguantad.|aguanta|j|2|paraguas,pulpo,bocachancla|45|noche
 Lista cerrada|Gengis Can se ha comido la lista de pasajeros.|duelo|p|2|gengiscan|3`],
   davinci: ['El pincho de Vitruvio', `Perspectiva con palillo|Doce dianas. La proporción áurea lleva aceituna.|dianas|e|1||12
-La última merienda|Trece a la mesa y una sola tarta. Defiéndela mientras la pinto.|defiende|e|2|mozarte,cunado,guiri|60
+La última merienda|Trece a la mesa y una sola tarta. Defiéndela mientras la pinto.|defiende|p|2|mozarte,cunado,guiri|60
 Duelo de genios|Mozarte cree que lo suyo es arte. Lo suyo es ruido.|duelo|e|2|mozarte|3`],
   mozarte: ['Sesión en re mayor', `Obertura|Dispara a compás. Mi peluca vibra a 128.|compas|b|1|davinci,extrarradio|6
-Minueto en el plato|Tres bailes en tres platos. Con reverencia.|bailes|b|2|cleopatata,davinci,bonaparche|3
+Minueto en el plato|Tres bailes en tres platos. Con reverencia.|bailes|e|2|cleopatata,davinci,bonaparche|3
 Cierre de sala|Todos piden otra. Que se la ganen.|puntos|b|2|davinci,extrarradio,cunado|60`],
   cunado: ['Trae, que yo sé', `Barbacoa controlada|Las brasas las llevo yo. Tú aplasta magdalenas.|magdalenas|p|1|becario,guiri|14
-Tiro al blanco de feria|Está trucada. Aun así te gano el peluche.|dianas|p|2||12
+Tiro al blanco de feria|Está trucada. Aun así te gano el peluche.|dianas|b|2||12
 Te lo dije|Mapachín cobra por mirar. Yo miro gratis.|duelo|p|2|mapachin|3`],
   zapatilla: ['Como vaya yo', `¿Y esa habitación?|Doce zapatillazos de precisión. Con efecto.|dianas|j|1||12
 A oscuras y sin cenar|He apagado la luz a las diez. El que siga despierto, cobra.|derribos|j|2|becario,cunado,bocachancla|6|noche
 La chancla y la zapatilla|El Bocachancla dice que lo suyo vuela más. Ay, hijo.|duelo|c|2|bocachancla|3`],
-  guiri: ['Sol y paella', `Ruta turística|Diez aros, diez fotos. En todas sale mi dedo.|carrera|p|1|cunado,pulpo,tutankamion|10
+  guiri: ['Sol y paella', `Ruta turística|Diez aros, diez fotos. En todas sale mi dedo.|carrera|f|1|cunado,pulpo,tutankamion|10
 Sin crema|Cuarenta y cinco segundos al sol del mediodía. Ya estoy hecho.|aguanta|p|2|bocachancla,cunado,pulpo|45
 La última tumbona|Todos la quieren y mi toalla llegó antes.|derribos|p|2|bocachancla,cunado,zapatilla|8`],
   becario: ['Contrato en prácticas', `Tres cafés y un sobre|Recoge cinco cucharas sin que te pidan otra cosa.|sigilo|e|1||5
-La patata caliente|El marrón es del departamento. De cualquiera menos el mío.|patata|e|2|cunado,cesar,mapachin,extrarradio
+La patata caliente|El marrón es del departamento. De cualquiera menos el mío.|patata|c|2|cunado,cesar,mapachin,extrarradio
 Reunión de cinco minutos|Lleva tres horas. De aquí se sale luchando.|derribos|e|2|cunado,cesar,extrarradio|8`]
 };

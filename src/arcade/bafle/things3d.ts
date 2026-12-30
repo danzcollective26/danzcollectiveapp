@@ -146,6 +146,15 @@ export const copierGeometry = () => thing(s => {
   for (const z of [78, -78]) for (const x of [-80, 48, 176]) s.ball('#17151d', 24, x, 20, z)
 })
 // --- Mission 4 --------------------------------------------------------------
+/** A wave out of the pool nobody may use: a curl of water with its foam. */
+export const waveGeometry = () => thing(s => {
+  // Seen from the side it is a comma: it climbs from the back, folds over in front and breaks.
+  const curl = (k: number) => { const c = new THREE.Shape(); c.moveTo(96, 0); c.bezierCurveTo(70, 12, 52, 62 * k, 8, 84 * k); c.bezierCurveTo(-28, 100 * k, -72, 84 * k, -74, 44 * k); c.bezierCurveTo(-60, 62 * k, -34, 58 * k, -30, 36 * k); c.bezierCurveTo(-28, 18, -40, 8, -58, 0); c.closePath(); return c }
+  const slab = (k: number, depth: number) => new THREE.ExtrudeGeometry(curl(k), { depth, bevelEnabled: false, curveSegments: 10 })
+  s.add(slab(.94, 110), '#2f9fd6', 0, 0, -55).add(slab(.72, 116), '#5cc4ee', 4, 0, -58)
+  for (const [z, r] of [[-44, 15], [-15, 18], [15, 16], [44, 19]] as const) s.ball('#ffffff', r, -68, 42, z, .9, .9, 1).ball('#ffffff', r * .7, -44, 80, z + 8, 1.2, .7, 1.2)
+  s.ball('#ffffff', 13, -58, 6, 50, 1.5, .6, 1).ball('#ffffff', 10, -30, 5, 56, 1.4, .6, 1)
+})
 export const sheetGeometry = () => thing(s => { for (let i = 0; i < 5; i++) s.box(i % 2 ? '#e4e8f4' : '#ffffff', 26, 150 - (i % 2) * 8, 5, -52 + i * 26, 200, Math.sin(i * 1.4) * 14, 1, 0, Math.cos(i * 1.4) * .5); s.box('#7ab0e0', 132, 10, 18, 0, 252, 0, 2).box('#f0a0b8', 132, 10, 18, 0, 236, 0, 2); for (const x of [-46, 0, 46]) s.box('#e0a860', 7, 20, 9, x, 278, 0, 1) })
 /** The helicopter, facing left, with its feet at 0. */
 export const helicopterGeometry = () => thing(s => {

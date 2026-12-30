@@ -79,7 +79,7 @@ const CON_PELO = { chichabass: 1, ron007: 1, monolito: 1, bauldozer: 1 };   // c
 // Cada cabeza y cada disfraz va en su archivo y se pide cuando hace falta. Hasta que llega sale un muñeco liso
 const MALLA = {}, pedidas = {}; let llegaCabeza = () => {};
 function pideCabeza(id, traje) {
-  const n = id + (traje ? '-traje' : ''); return pedidas[n] || (pedidas[n] = new Promise(ok => { const s = document.createElement('script'); s.src = 'gente/' + n + '.js?v=2'; s.async = true; s.onload = () => { ok(true); llegaCabeza(id); }; s.onerror = () => { s.remove(); delete pedidas[n]; ok(false); }; document.head.append(s); }));
+  const n = id + (traje ? '-traje' : ''); return pedidas[n] || (pedidas[n] = new Promise(ok => { const s = document.createElement('script'); s.src = 'gente/' + n + '.js?v=3'; s.async = true; s.onload = () => { ok(true); llegaCabeza(id); }; s.onerror = () => { s.remove(); delete pedidas[n]; ok(false); }; document.head.append(s); }));
 }
 const trajeDe = {}, viene = (id, l) => { MALLA[id] = l; if (trajeDe[id]) l.push(...trajeDe[id]); }, vieneTraje = (id, l) => { trajeDe[id] = l; if (MALLA[id]) MALLA[id].push(...l); };
 function escultura(p) {   // [piezas con contorno, piezas finas, ojos]

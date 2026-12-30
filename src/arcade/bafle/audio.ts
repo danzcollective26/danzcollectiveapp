@@ -108,7 +108,7 @@ export function createAudio(on: boolean) {
         // Every danger has its own warning, heard before it is seen.
         case 'windup': { if (t < (warned[fx.kind] ?? 0)) return; warned[fx.kind] = t + .18; aside(t); const f = WARN[fx.kind]; for (const d of [0, .075]) note('square', f * (d ? 1.33 : 1), t + d, .035, .03, .2, there); break }
         case 'drip': tone('sine', 1500, 900, t, .06, .1); break
-        case 'sweep': for (const d of [0, .14]) tone('square', fx.kind === 'senal' || fx.kind === 'sabana' ? 988 : 370, fx.kind === 'senal' || fx.kind === 'sabana' ? 988 : 370, t + d, .1, .16); if (fx.kind === 'vagoneta' || fx.kind === 'coche') { tone('sawtooth', 311, 300, t, .5, .16); tone('sawtooth', 370, 358, t, .5, .16) } break
+        case 'sweep': for (const d of [0, .14]) tone('square', fx.kind === 'senal' || fx.kind === 'sabana' ? 988 : 370, fx.kind === 'senal' || fx.kind === 'sabana' ? 988 : 370, t + d, .1, .16); if (fx.kind === 'ola') noise('lowpass', 900, t, .9, .35); if (fx.kind === 'vagoneta' || fx.kind === 'coche') { tone('sawtooth', 311, 300, t, .5, .16); tone('sawtooth', 370, 358, t, .5, .16) } break
         // Willow on whatever they threw, and the crowd that comes after it.
         case 'swing': noise('bandpass', 900, t, .12, .28); break
         case 'homer': noise('highpass', 2200, t, .03, .8); tone('triangle', 900, 520, t, .07, .7); [0, 2, 4].forEach((m, i) => tone('square', key(m), key(m), t + .06 + i * .05, .1, .13)); break

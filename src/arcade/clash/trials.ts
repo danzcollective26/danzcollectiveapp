@@ -5,33 +5,48 @@
 import type { ClashState } from './engine.ts'
 import type { MoveSlot } from './fighters.ts'
 
-export interface Trial { name: string; how: string; steps: { label: string; slot: MoveSlot | 'cut' }[] }
-const step = (label: string, slot: MoveSlot | 'cut') => ({ label, slot })
+export interface Trial { name: string; how: string; steps: { label: string; slot: MoveSlot | 'cut' | 'block' | 'encore' }[] }
+const step = (label: string, slot: MoveSlot | 'cut' | 'block' | 'encore') => ({ label, slot })
 const JAB = step('GOLPE', 'jab'), HEAVY = step('ADELANTE + GOLPE', 'heavy'), LOW = step('ABAJO + GOLPE', 'low')
 
 export const TRIALS: Trial[] = [
   { name: 'EL FUERTE', how: 'Un paso de distancia y adelante + GOLPE.', steps: [HEAVY] },
   { name: 'EL BARRIDO', how: 'Abajo + GOLPE. Entra a quien bloquea de pie.', steps: [LOW] },
+  { name: 'EL ESPECIAL', how: 'Pulsa ESPECIAL. Cada luchador tiene el suyo; adelante y abajo lo cambian.', steps: [step('ESPECIAL', 'special')] },
   { name: 'EL AGARRE', how: 'Pegado al rival, adelante + GOLPE. No se puede bloquear.', steps: [step('AGARRE', 'throw')] },
   { name: 'PRIMER COMBO', how: 'Cuando acierte GOLPE, pulsa adelante + GOLPE.', steps: [JAB, HEAVY] },
+  { name: 'LA GUARDIA', how: 'Mantén atrás hasta parar un golpe. Ahora ataca el sparring.', steps: [step('MANTÉN ATRÁS', 'block')] },
   { name: 'EL CORTE', how: 'Pulsa atrás justo antes de que te dé. Ahora ataca el sparring.', steps: [step('ATRÁS A TIEMPO', 'cut')] },
+  { name: 'REMATE A COMPÁS', how: 'Acierta un fuerte y pulsa GOLPE una sola vez, justo con el siguiente bombo.', steps: [HEAVY, step('GOLPE AL BOMBO', 'encore')] },
   { name: 'COMBO AL DROP', how: 'Encadena los tres sin parar; el DROP con la barra llena.', steps: [JAB, HEAVY, step('DROP', 'super')] },
 ]
+
+/** The first fight ever: one minute, one thing at a time, and a DROP as a present. */
+export const FIRST_LESSON: Trial[] = [
+  { name: 'PEGA', how: 'Acércate y pulsa GOLPE.', steps: [JAB] },
+  { name: 'PEGA FUERTE', how: 'Un paso de distancia: adelante y GOLPE a la vez.', steps: [HEAVY] },
+  { name: 'TU ESPECIAL', how: 'Pulsa ESPECIAL y dale.', steps: [step('ESPECIAL', 'special')] },
+  { name: 'PÁRALO', how: 'Ahora pega él. Mantén atrás para bloquear.', steps: [step('MANTÉN ATRÁS', 'block')] },
+  { name: 'REGALO: TU DROP', how: 'HYPE lleno. Acércate y pulsa DROP.', steps: [step('DROP', 'super')] },
+]
+/** Lessons in which the sparring has to attack. */
+export const wantsAttack = (trial?: Trial) => trial?.steps[0].slot === 'cut' || trial?.steps[0].slot === 'block'
 
 /** Steps of the current lesson already done in this combo. */
 export interface TrialRun { index: number; lit: number }
 
 /** Feed one engine frame. Returns the same object while nothing changes. */
-export function trackTrial(run: TrialRun, state: ClashState): TrialRun {
-  const trial = TRIALS[run.index]
+export function trackTrial(run: TrialRun, state: ClashState, list = TRIALS): TrialRun {
+  const trial = list[run.index]
   if (!trial) return run
   const me = state.fighters[0], rival = state.fighters[1]
   let lit = run.lit
   // The combo was dropped: start again.
   if (lit > 0 && rival.combo === 0) lit = 0
   for (const e of state.events) {
+    if (e.type === 'block' && e.player === 1 && trial.steps[0].slot === 'block') return { index: run.index + 1, lit: 0 }
     if (e.player !== 0) continue
-    const slot = e.type === 'cut' ? 'cut' : e.type === 'hit' || e.type === 'throw' ? me.lastSlot : null
+    const slot = e.type === 'cut' ? 'cut' : e.type === 'hit' && e.encore ? 'encore' : e.type === 'hit' || e.type === 'throw' ? me.lastSlot : null
     if (!slot) continue
     if (lit > 0 && rival.combo === 1) lit = 0
     if (slot === trial.steps[lit].slot) lit += 1

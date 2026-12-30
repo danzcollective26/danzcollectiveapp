@@ -192,5 +192,51 @@ const studio: Layer[] = [
     },
   },
 ]
-/** The club door only exists in 3D; the retro stage falls back to the dance floor. */
-export const LAYERS: Record<Exclude<ClashStageName, 'puerta'>, Layer[]> = { pista: club, estudio: studio }
+/** The street outside: brick front, the neon over the door, the queue behind the rope and wet asphalt. */
+const door: Layer[] = [
+  {
+    key: 'far', depth: 0.35, left: -250, bottom: 40, width: 1900, height: 620, scale: 0.7,
+    paint(c) {
+      const rnd = sequence(53)
+      fill(c, vertical(c, 0, 620, [0, '#070a18'], [0.5, '#141433'], [1, '#2b1c40']), 0, 0, 1900, 620)
+      // City behind, then the brick front of the club.
+      for (let b = 0; b < 22; b++) { const h = 330 + rnd() * 250, x = b * 90 - 20; fill(c, '#0b0b1c', x, 620 - h, 84, h); c.fillStyle = '#ffcf7a'; for (let k = 0; k < 26; k++) if (rnd() > 0.66) c.fillRect(x + 10 + (k % 4) * 18, 634 - h + Math.floor(k / 4) * 24, 8, 12) }
+      fill(c, vertical(c, 120, 620, [0, '#2a1a26'], [1, '#4c2a33']), 330, 120, 1240, 500); fill(c, '#17101a', 318, 104, 1264, 20)
+      for (let row = 0; row < 21; row++) for (let q = 0; q < 21; q++) { const v = rnd(); c.fillStyle = v > 0.6 ? `rgba(255,150,130,${(v - 0.6) * 0.22})` : `rgba(8,3,10,${v * 0.45})`; c.fillRect(330 + q * 60 + (row % 2) * 30, 124 + row * 24, 56, 21) }
+      fill(c, 'rgba(8,10,24,.35)', 0, 0, 330, 620); fill(c, 'rgba(8,10,24,.35)', 1570, 0, 330, 620)
+      glow(c, 950, 230, 520, '#ff3d7f', 0.42)
+    },
+  },
+  {
+    key: 'mid', depth: 0.65, left: -150, bottom: 58, width: 1700, height: 560, scale: 1,
+    paint(c) {
+      // The door, open a hand's breadth, with the light of the club behind.
+      fill(c, '#0c0912', 668, 214, 364, 346); fill(c, vertical(c, 230, 560, [0, '#ffb56b'], [0.5, '#ff4f8f'], [1, '#6b1c55']), 690, 232, 320, 328)
+      for (const [x, w] of [[690, 128], [846, 164]]) { fill(c, vertical(c, 232, 560, [0, '#262230'], [1, '#100d17']), x, 232, w, 328); c.strokeStyle = '#4b4359'; c.lineWidth = 4; c.strokeRect(x + 12, 252, w - 24, 120); c.strokeRect(x + 12, 392, w - 24, 148) }
+      fill(c, '#d9b04a', 804, 380, 8, 50); fill(c, '#d9b04a', 852, 380, 8, 50)
+      // Awning and sign.
+      c.fillStyle = '#15111c'; c.beginPath(); c.moveTo(610, 196); c.lineTo(1090, 196); c.lineTo(1066, 232); c.lineTo(634, 232); c.fill()
+      for (let k = 0; k < 14; k++) { c.fillStyle = '#ffe2a0'; c.beginPath(); c.arc(640 + k * 32.4, 226, 5, 0, 7); c.fill() } glow(c, 850, 236, 300, '#ffb46a', 0.4)
+      neon(c, 'DANZ', 850, 116, 132, '#ff4f8f'); neon(c, 'SOLO CON LISTA', 850, 208, 24, '#55d6ff')
+      // Street lamps.
+      for (const x of [250, 1420]) { fill(c, '#14121c', x - 6, 150, 12, 410); fill(c, '#14121c', x - 40, 142, 80, 14); fill(c, '#ffe7b0', x - 30, 154, 60, 7); glow(c, x, 170, 240, '#ffcf7a', 0.45) }
+      // The queue, with umbrellas, behind the rope.
+      const queue = (from: number, count: number, step: number) => { for (let k = 0; k < count; k++) { const x = from + k * step, tall = 180 + (k * 37) % 28; c.save(); c.translate(x - 75, 560 - tall * 1.02); c.scale(1, tall / 220); paintDancer(c, 150, 220, 0, k % 2 ? '#7b3d8f' : '#2f6f9f'); c.restore(); if (k % 3 === 1) { c.fillStyle = ['#b32050', '#2456a8', '#c98a1c'][k % 3 === 1 ? (k >> 1) % 3 : 0]; c.beginPath(); c.arc(x, 560 - tall * 0.72, 62, Math.PI, 0); c.fill(); fill(c, '#0b0812', x - 2, 560 - tall * 0.72, 4, 60) } } }
+      queue(70, 8, 66); queue(1130, 7, 72)
+      for (const [a, b] of [[40, 620], [1080, 1640]]) for (let x = a; x <= b; x += 145) { fill(c, vertical(c, 470, 560, [0, '#f0cd74'], [1, '#8a6420']), x - 5, 470, 10, 90); c.fillStyle = '#f0cd74'; c.beginPath(); c.arc(x, 466, 9, 0, 7); c.fill(); if (x + 145 <= b) { c.strokeStyle = '#c8203f'; c.lineWidth = 9; c.beginPath(); c.moveTo(x, 480); c.quadraticCurveTo(x + 72, 526, x + 145, 480); c.stroke() } }
+    },
+  },
+  {
+    key: 'floor', depth: 1, left: -700, bottom: -110, width: 2800, height: 110 + HORIZON, scale: 0.75,
+    paint(c) {
+      const H = 110 + HORIZON, rnd = sequence(19)
+      fill(c, vertical(c, 0, H, [0, '#3a3350'], [0.2, '#25223a'], [0.65, '#171628'], [1, '#0a0a14']), 0, 0, 2800, H)
+      fill(c, '#5a5470', 0, 0, 2800, 7); fill(c, 'rgba(0,0,0,.5)', 0, 7, 2800, 5)
+      // Puddles giving back the neon and the lamps.
+      for (const [x, color] of [[1400, '#ff4f8f'], [1100, '#ffb46a'], [1700, '#ffb46a'], [760, '#ffcf7a'], [2040, '#ffcf7a'], [1400, '#55d6ff']] as const) { c.save(); c.translate(x, 60); c.scale(1, 0.32); glow(c, 0, 0, 290, color, 0.42); c.restore() }
+      for (let k = 0; k < 70; k++) { c.fillStyle = `rgba(190,210,255,${0.05 + rnd() * 0.12})`; c.beginPath(); c.ellipse(rnd() * 2800, 24 + rnd() * (H - 30), 14 + rnd() * 34, 2 + rnd() * 3, 0, 0, 7); c.fill() }
+      fill(c, 'rgba(0,0,0,.45)', 0, 0, 730, H); fill(c, 'rgba(0,0,0,.45)', 2070, 0, 730, H)
+    },
+  },
+]
+export const LAYERS: Record<ClashStageName, Layer[]> = { pista: club, estudio: studio, puerta: door }

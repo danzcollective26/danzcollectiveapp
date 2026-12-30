@@ -5,7 +5,7 @@ import { ScoreRank } from '../ranking/Ranking'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { pulse as vibrate, type Pulse } from '../../feel/haptics'
 import { createAudio, type BafleAudio } from './audio'
-import { SEALS, carryOver, conga, incoming, HEROES, NO_INPUT, STEP, TUNING, WEAPONS, carryOn, createGame, medal, sealsOf, sealsWon, step, takeFx, type Fx, type Game, type HeroId, type Input, type Medal } from './engine'
+import { SEALS, ruleOf, carryOver, conga, incoming, HEROES, NO_INPUT, STEP, TUNING, WEAPONS, carryOn, createGame, medal, sealsOf, sealsWon, step, takeFx, type Fx, type Game, type HeroId, type Input, type Medal } from './engine'
 import { LEVELS, type Gift, type LevelId, type SealId } from './level'
 import { REST, currentPad } from './pad'
 import { OUTFITS, forgetCasts, wear, type OutfitId } from './crowd3d'
@@ -65,10 +65,10 @@ const TOLD: Partial<Record<string, string>> = {
   zapatilla: 'Fue una zapatilla. Con FUEGO a tiempo, se la devuelves.', maceta: 'Fue una maceta. Vienen de los balcones.', billete: 'Fueron los billetes. Agáchate o dales la espalda.', llaves: 'Fueron las llaves. Van y vuelven: agáchate dos veces.', burofax: 'Fue un burofax. Dispárale, que te sigue.', flotador: 'Fue un flotador. Salta o batéalo.',
   temblor: 'Fue el martillo. Salta cuando tiemble el suelo.', cubo: 'Fue un cubo de agua. Mira arriba si gotea.', chist: 'Fue un ¡CHIST! Agáchate o salta.', om: 'Fue el yogui. Dale antes de que respire.', multa: 'Fue una multa. Dale al dron.', roca: 'Fueron cascotes. No te quedes en la marca.', sello: 'Fue un sello. No te quedes en la marca.', papel: 'Fue papel de la fotocopiadora. Salta o agáchate.', basura: 'Fue basura. Muévete cuando la tire.', bote: 'Fue un bote. Muévete cuando lo tire.',
   escoba: 'Fue la escoba. Dale antes de que llegue.', paraguas: 'Fue el paraguas. Cae y embiste.', presidente: 'Fue el presidente. Bate, BOLA o por la espalda.', tardon: 'Fue el que llega tarde. Salta por encima.', paloma: 'Fue una paloma. Apunta en diagonal.', robot: 'Fue el robot. Agáchate para darle.',
-  vagoneta: 'Fue la vagoneta. Súbete a algo.', coche: 'Fue un coche. Súbete a algo.', senal: 'Fue la señal. Agáchate.', sabana: 'Fue una sábana. Agáchate.', tubo: 'Fue un tubo. Salta.', carrito: 'Fue un carrito. Salta.', vapor: 'Fue el vapor. Espera a que pare.', barra: 'Fue la barra de altura. Agáchate.', hoyo: 'Fue el hoyo. Siempre es el hoyo.', jefe: 'Fue el jefe. Cada golpe avisa antes.',
+  vagoneta: 'Fue la vagoneta. Súbete a algo.', coche: 'Fue un coche. Súbete a algo o sáltalo con tiempo.', ola: 'Fue una ola. Salta.', senal: 'Fue la señal. Agáchate.', sabana: 'Fue una sábana. Agáchate.', tubo: 'Fue un tubo. Salta.', carrito: 'Fue un carrito. Salta.', vapor: 'Fue el vapor. Espera a que pare.', barra: 'Fue la barra de altura. Agáchate.', hoyo: 'Fue el hoyo. Siempre es el hoyo.', jefe: 'Fue el jefe. Cada golpe avisa antes.',
 }
 type Hud = { score: number; hearts: number; weapon: string; ammo: number; balls: number; van: number; boss: number; phase: Game['phase']; load: number; conga: number; inVan: boolean; nearVan: boolean; rescued: number; discs: number; spare: string; /** Somebody of the ambush out of the picture, on each side. */ left: boolean; right: boolean; /** Time to show the panel of the end. */ over: boolean }
-const beyond = (g: Game, side: 1 | -1) => Boolean(g.ambush) && g.foes.some(f => f.ambush && f.state !== 'dance' && (f.x - g.cam) * side > g.view / 2)
+const beyond = (g: Game, side: 1 | -1) => g.foes.some(f => (g.ambush && f.ambush || f.back) && f.state !== 'dance' && (f.x - g.cam) * side > g.view / 2)
 const hudOf = (g: Game): Hud => ({ left: beyond(g, -1), right: beyond(g, 1), score: g.score, hearts: g.hero.hearts, weapon: g.hero.inVan ? 'BAJO' : WEAPONS[g.hero.weapon].name, ammo: g.hero.inVan ? Infinity : g.hero.ammo, balls: g.hero.balls, van: g.van.hp, boss: g.boss ? Math.ceil(g.boss.hp / g.boss.max * 50) / 50 : -1, phase: g.phase, load: g.hero.inVan ? 0 : g.hero.load, conga: conga(g), inVan: g.hero.inVan, nearVan: !g.van.gone && !g.hero.inVan && Math.abs(g.van.x - g.hero.x) < 4, rescued: g.rescued, discs: g.secrets.filter(s => s.found).length, spare: g.hero.spare && !g.hero.inVan ? WEAPONS[g.hero.spare.weapon].name : '', over: g.phase === 'dead' ? g.since > .9 : g.phase === 'win' && g.since > (partying(g) ? PARTY : 1.6) })
 const MATES = { roncero: ['RONCERO, LIBRE', 'Ya lo era'], leonidas: ['LEÓN, LIBRE', 'Lo difícil le aburría'], bauldozer: ['BAU, LIBRE', 'Whisky a palo seco, y sigue'], alpixel: ['ALPI, LIBRE', 'Revisa tu cartera. Es broma'], jokannon: ['JOKA, LIBRE', '+1.000'] } as const
 /** Luismi is never there, each time a bit closer. */
@@ -113,7 +113,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     else if (fx.type === 'spark' && fx.guard && !taught.current.guard) { taught.current.guard = true; teach('SE CUBRE: ESPERA A QUE TIRE Y BATÉASELO') }
     else if (fx.type === 'swap') { pop(fx.x, fx.y, WEAPONS[g.hero.weapon].name, 'points', 700); pulse('tap') }
     else if (fx.type === 'jump') learn({ jump: true })
-    else if (fx.type === 'wind') pop(fx.x, fx.y, g.level.winds?.some(w => w.train) ? '¡TREN! AGÁCHATE' : '¡VIENTO! AGÁCHATE', 'warn', 900)
+    else if (fx.type === 'wind') pop(fx.x, fx.y, ruleOf(g) === 'frenazo' ? '¡FRENAZO! AGÁCHATE' : g.level.winds?.some(w => w.train) ? '¡TREN! AGÁCHATE' : '¡VIENTO! AGÁCHATE', 'warn', 900)
     else if (fx.type === 'secret') { pop(fx.x, fx.y + 1, `DISCO DE ORO ${fx.found}/${g.secrets.length}`, 'boom', 1100); pulse('confirm') }
     else if (fx.type === 'dark') pop(fx.x, fx.y, '¡APAGÓN!', 'warn', 900)
     else if (fx.type === 'gate') pop(fx.x, 3.1, '¡AGÁCHATE!', 'warn', 900)
@@ -122,12 +122,12 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     else if (fx.type === 'throw' && fx.kind !== 'cubo' && !g.hero.inVan && !g.boss && !g.ambush && !taught.current.back && live.current.save.learned.bat && !tip) { taught.current.back = true; teach('DE ESPALDAS, EL BAFLE SE TRAGA LO QUE TE TIREN') }
     else if (fx.type === 'say') pop(fx.x, fx.y + .3, fx.line, 'say', 1500)
     else if (fx.type === 'boom' && fx.size > 1.2) pop(fx.x, fx.y + .6, ['¡BUM!', '¡PUM!', '¡TUMBA!'][ids.current % 3], 'boom', 520)
-    else if (fx.type === 'rescue') { pop(fx.x, fx.y + .5, fx.line, 'say', 2600); const [title, line] = fx.who === 'luismisil' ? POSTCARD[g.level.id] : MATES[fx.who]; say(title, line, 'good', 1800); pop(fx.x, fx.y - 1.2, '+1.000', 'points', 1000); pulse('confirm') }
+    else if (fx.type === 'rescue') { pop(fx.x, fx.y + .5, fx.line, 'say', 2600); const [title, line] = fx.who === 'luismisil' ? POSTCARD[g.level.id] : MATES[fx.who]; if (!ruleOf(g)) say(title, line, 'good', 1800); pop(fx.x, fx.y - 1.2, '+1.000', 'points', 1000); pulse('confirm') }
     else if (fx.type === 'pickup') pop(fx.x, fx.y + 1.2, GIFT[fx.gift], 'points', 1000)
     else if (fx.type === 'hurt' || fx.type === 'vanhurt') { pulse('confirm'); setOuch(n => n + 1) }
     else if (fx.type === 'vanin') say('LA FURGO', 'Sube el cañón apuntando arriba', 'good')
     else if (fx.type === 'vanlost') say('SE ACABÓ LA FURGO', 'A pie, como siempre', 'bad')
-    else if (fx.type === 'sweep') { pop(fx.x - 1, 2.9, { senal: '¡AGÁCHATE!', sabana: '¡AGÁCHATE!', tubo: '¡SALTA!', carrito: '¡SALTA!', vagoneta: '¡SÚBETE!', coche: '¡SÚBETE!' }[fx.kind], 'warn', 900); pulse('tap') }
+    else if (fx.type === 'sweep') { pop(fx.x - Math.sign(fx.x - g.cam), 2.9, ruleOf(g) ? '¡SALTA!' : { ola: '¡SALTA!', senal: '¡AGÁCHATE!', sabana: '¡AGÁCHATE!', tubo: '¡SALTA!', carrito: '¡SALTA!', vagoneta: '¡SÚBETE!', coche: '¡SÚBETE!' }[fx.kind], 'warn', 900); pulse('tap') }
     else if (fx.type === 'warning' && !g.boss) { const a = g.level.ambushes[g.ambush?.index ?? 0]; if (a) say(a.title, a.line, 'bad') }
     else if (fx.type === 'bossin') say(g.level.bossTitle, g.level.bossTip, 'bad', 2600)
     else if (fx.type === 'go') say('¡TIRA!', undefined, 'good', 1100)
@@ -310,8 +310,8 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <p><b>FUEGO:</b> mantén pulsado para disparar. Sin soltar, un tironcito del pulgar hacia arriba salta. Pegado a alguien, batazo, que vale más.</p>
       <p><b>EL BATE:</b> si te tiran algo, suelta y pulsa FUEGO justo cuando llegue: se lo devuelves. HOME RUN.</p>
       <p><b>EN GUARDIA:</b> el revisor y el socorrista se cubren mientras vienen. Espera a que tiren, batéaselo, dales por la espalda o usa algo gordo.</p>
-      <p><b>ARMAS:</b> casetes, graves, láser, bumerán que vuelve, confeti para los de cerca, humo que pasa las carpetas y cohetes que buscan solos. Al coger otra, la que llevabas se guarda con la mitad: toca su nombre arriba para cambiar.</p>
-      <p><b>EL BAFLE SE TRAGA EL RUIDO:</b> dale la espalda a lo que te tiren y se lo come. Con cuatro, BOLA se convierte en DROP y baila toda la calle.</p>
+      <p><b>ARMAS:</b> casetes, graves, láser, bumerán que vuelve, confeti para los de cerca, humo que pasa las carpetas y cohetes que buscan solos. Al coger otra, la que llevabas se guarda entera: toca su nombre arriba para cambiar.</p>
+      <p><b>EL BAFLE SE TRAGA EL RUIDO:</b> dale la espalda a lo que te tiren y se lo come. Con dos, BOLA se convierte en DROP y baila toda la calle.</p>
       <p><b>CONGA:</b> encadena bailes sin que te den y los puntos valen hasta ocho veces más. Tragar ruido, un HOME RUN o soltar a un colega la mantienen viva.</p>
       <p><b>BOLA:</b> bola de espejos. Revienta cajas y carpetas de presidente.</p>
       <p><b>LA FURGO:</b> salta encima para subir. Abajo y SALTAR para bajarte.</p>

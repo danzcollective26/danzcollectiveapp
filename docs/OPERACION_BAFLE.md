@@ -153,7 +153,7 @@ Ideas: el metro a primera hora, el polígono con la nave, y la junta de propieta
 
 ## Móviles reales y medición anónima (29/12)
 
-Elegido por el propietario en tarjeta: «Los dos, primero móviles reales». En rama, sin publicar.
+Elegido por el propietario en tarjeta: «Los dos, primero móviles reales». Publicado el 30/12 (PR 210, e661983).
 
 Probado el juego publicado en BrowserStack con un Samsung Galaxy S23 (Android 13, Chrome) y un iPhone 15 (iOS 26, Safari): menú, primera partida y pausa. Dos fallos en el Samsung, los dos corregidos:
 
@@ -170,7 +170,7 @@ BrowserStack solo deja pulsar, no arrastrar: la palanca, la fluidez y el sonido 
 
 ## Comité de expertos, tanda 1: gráficos (30/12)
 
-El propietario pidió un comité de expertos y eligió en tarjeta «Todo, empezando por gráficos», viendo cada tanda antes de publicar. En rama, sin publicar.
+El propietario pidió un comité de expertos y eligió en tarjeta «Todo, empezando por gráficos», viendo cada tanda antes de publicar. Publicado el 30/12 (PR 210, e661983).
 
 - **La música enciende el sitio.** Por donde ya ha pasado COSA barren tres focos de color a compás; por delante está apagado (`CLUB` en `paint3d.ts`). En la azotea, que no tiene pared, los focos cortan el cielo (`beams` en `roof3d.ts`). El fondo pierde algo de color para que se lean los cuerpos.
 - **COSA como en la portada**: pasamontañas, sin mangas, más ancho y con el bafle más grande. Los conos del bafle se encienden según se carga, en vez de un aro alrededor.
@@ -185,7 +185,7 @@ Mirado en capturas de las cuatro misiones con tarjeta gráfica emulada. **Sin co
 
 ## Comité de expertos, tanda 2: cómo se juega (30/12)
 
-En rama, sin publicar. «Con calma» conserva las reglas de antes.
+Publicado el 30/12 (PR 210, e661983). «Con calma» conserva las reglas de antes.
 
 - **En guardia**: el revisor y el socorrista paran lo ligero por delante mientras se acercan o avisan (`guarding` en `engine.ts`). Entran lo pesado, el bate, la espalda y el segundo que quedan abiertos tras tirar.
 - **Platos y casetes ya no borran lo que te tiran**: hay que batearlo, esquivarlo o tragárselo. El burofax sí, porque persigue. Aporrear FUEGO no batea: hace falta soltar 0,3 s antes.
@@ -200,7 +200,7 @@ Las misiones se terminan con el jugador simulado de las pruebas. **La dificultad
 
 ## Comité de expertos, tanda 3: sonido y retos (30/12)
 
-En rama, sin publicar.
+Publicado el 30/12 (PR 210, e661983).
 
 - **A compás:** las cadencias de las armas caen en partes del compás de la canción y no pierden restos entre pasos; los disparos gordos (graves, bumerán, confeti, cohetes, bajo) suenan en el medio paso más cercano, a 54 ms como mucho. El disparo en sí no espera, solo su sonido.
 - **DROP** con golpe propio, que también se oye con la música apagada. Avisos, bailes y explosiones suenan por el lado del que vienen; muchas explosiones juntas ya no saturan.
@@ -213,7 +213,7 @@ En rama, sin publicar.
 
 ## Segunda vuelta del comité y fallos corregidos (30/12)
 
-Los mismos ocho expertos simulados sobre la versión con las tres tandas: media de 6,3 a 6,8. Informe: https://claude.ai/artifact/5ovQKqDzWMmBH54UmYV3rV. Corregido en rama, sin publicar:
+Los mismos ocho expertos simulados sobre la versión con las tres tandas: media de 6,3 a 6,8. Informe: https://claude.ai/artifact/5ovQKqDzWMmBH54UmYV3rV. Corregido y publicado el 30/12 (PR 210):
 
 - La música calla siempre con la app oculta, también después de ganar, y vuelve al volver.
 - Panel de victoria en dos columnas tumbado, sin desplazamiento a 740×360, y por encima del marcador.
@@ -226,7 +226,7 @@ Propuesto entonces: rehacer golpe, baile y salida y separar fondos (elegido, sec
 
 ## Golpe, baile, salida y fondos (30/12)
 
-Elegido por el propietario en tarjeta: «Seguir con lo visual». En rama, sin publicar.
+Elegido por el propietario en tarjeta: «Seguir con lo visual». Publicado el 30/12 (PR 210, e661983).
 
 - **Golpe:** el vecino se dobla hacia atrás, destella y suelta lo que llevaba (escoba, zapatilla, maceta, llaves…), que sale volando.
 - **Baile** (`dances.ts`): cuatro bailes de cuerpo entero, una postura marcada por tiempo de la música, con cadera, rodillas, giro completo y la cara siempre a la vista. Dura 1,1 s (antes 0,87); siguen siendo tres a la vez como mucho.
@@ -236,3 +236,17 @@ Elegido por el propietario en tarjeta: «Seguir con lo visual». En rama, sin pu
 - **Final en la azotea:** cámara más cerca y hasta siete vecinos bailando con el grupo (cuatro si el móvil va justo).
 - Con «menos movimiento» no vuelan objetos ni chapas y no hay aplastamientos ni vueltas en el aire.
 - **Sin comprobar:** fluidez en un móvil real, sobre todo en el final, que dibuja más cuerpos.
+
+## Vecinos que aprietan (30/12)
+
+Elegido por el propietario en tarjeta: «Publicar y seguir». En rama, sin publicar. «Con calma» conserva los vecinos de antes y las reglas de emboscada van más despacio.
+
+- **Ritmo:** la siguiente oleada entra con dos vecinos en pie (antes uno) y en fila más junta; escoba, tardón, paraguas y obrero aguantan más; la escoba embiste desde más lejos. Entre dos y cuatro vecinos por misión alcanzan por la espalda (`back` en `level.ts`), con flecha en el borde.
+- **Emboscadas con regla propia** (`rule` en `level.ts`, `RULE_EVERY` en `engine.ts`), una por misión: cubos de agua con marca en el suelo (calle), frenazos del tren que empujan a un lado y a otro (metro), coches por los dos lados (garaje) y olas de la piscina (azotea). El cartel dice qué hacer. Cubos, coches y olas también se llevan a los vecinos.
+- **Garaje:** una trampa por planta. Barras, apagón, puertas y, en la última, agua con coches. Fuera el aceite, el vapor y los coches de las otras plantas.
+- **Jefes:** Tuneladora 180 → 144 y Moscardón 210 → 168. El bate pega a un jefe calado.
+- **DROP:** tragar carga dos en vez de una, así que con dos se llena; el batazo ya no carga; llega a 8 y quita 30 a un jefe (antes 6 y 14).
+- **Armas:** casetes 150, láser 1,1 de daño, cohetes 22 con más golpe y más radio; el arma guardada se conserva entera.
+- **Orden del día:** en las reglas de arma única, las cajas dan vida o bolas.
+- **Medido con jugador simulado** (seis partidas por misión, sin límite de vidas): tiempo con alguien atacando antes de los jefes, calle 12 → 19 %, garaje 14 → 20 %, azotea 20 → 21 %, metro igual (39 %); vecinos que caen sin llegar a atacar, calle 73 → 49 %, garaje 60 → 41 %, azotea igual (50 %). La calle va del 42 al 40 % del tiempo sin nadie a la vista; metro y azotea suben un poco (32 → 35 % y 32 → 38 %). Nunca más de siete a la vez.
+- **Sin comprobar:** dificultad con personas y un móvil real.
