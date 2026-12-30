@@ -432,7 +432,7 @@ Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en p�
 
 28/12 (OB16): NOCHE ENTERA, sellos, discos de oro, sucesos de garaje y metro, animaciones CC0 y ajustes (zurdos, con calma, vibración, mando) hechos en la misma rama, sin publicar. Faltan los temas y voces del colectivo.
 
-30/12 (OB18): comité de expertos simulados y sus tres tandas (gráficos, cómo se juega, sonido y retos) hechas en rama, sin publicar. Suma un reto diario y retar a alguien por enlace.
+30/12 (OB18): comité de expertos simulados y sus tres tandas (gráficos, cómo se juega, sonido y retos) publicadas el 30/12 (PR 210). En rama, sin publicar: vecinos que aprietan. Suma un reto diario y retar a alguien por enlace.
 
 ## Rey del Caño, 27/12
 
