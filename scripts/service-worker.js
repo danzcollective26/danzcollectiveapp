@@ -2,6 +2,9 @@
 const PREFIX = 'danz-shell-v1-'
 const CACHE = PREFIX + BUILD.version
 const allowed = new Set(BUILD.paths)
+// Heavy games are not part of the first install: each one is saved once someone plays it.
+const games = BUILD.games || {}
+const playable = new Map(Object.entries(games).flatMap(([game, paths]) => paths.map(path => [path, game])))
 
 function publicGameNavigation(url) {
   if (!['/', '/index.html', '/test', '/test/'].includes(url.pathname)) return false
@@ -10,20 +13,24 @@ function publicGameNavigation(url) {
   if (new Set(params.keys()).size !== [...params].length) return false
   if (params.get('seccion') !== 'arcade') return false
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
+  // PÍCALE: the whole challenge travels in the address, letters, digits and dashes only.
+  if (['witzmi', 'butano'].includes(params.get('juego')) && /^[0-9A-Za-z-]{1,2700}$/.test(params.get('pique') ?? '')) params.delete('pique')
   // Pinball links carry the table and, when a friend dares you, the score to beat.
   if (params.get('juego') === 'pinball' && ['antro', 'amazonia', 'shango'].includes(params.get('mesa'))) { params.delete('mesa'); if (/^[1-9]\d{0,8}$/.test(params.get('reto') ?? '')) params.delete('reto') }
-  return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta', 'operacion-bafle', 'idle-local'].includes(params.get('juego')))
+  return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta', 'operacion-bafle', 'letra-pequena', 'idle-local'].includes(params.get('juego')))
 }
 
-async function staticResponse(path) {
+async function staticResponse(path, cache = 'reload') {
   // Hosting canonicalizes /index.html to /. Fetch that final URL directly,
   // while retaining /index.html as the stable key used for offline reloads.
-  const response = await fetch(new URL(path === '/index.html' ? '/' : path, self.location.origin), { cache: 'reload', credentials: 'same-origin', redirect: 'error' })
+  const response = await fetch(new URL(path === '/index.html' ? '/' : path, self.location.origin), { cache, credentials: 'same-origin', redirect: 'error' })
   if (!response.ok || response.redirected || new URL(response.url).origin !== self.location.origin) throw new Error('Application file unavailable')
   const mime = response.headers.get('content-type') || ''
   // A private hosting sign-in page may be returned with status 200. Never save it.
   if (path === '/index.html') {
     if (!mime.includes('text/html') || !(await response.clone().text()).includes('name="danz-shell"')) throw new Error('Not the DANZ application shell')
+  } else if (path.endsWith('.html')) {
+    if (!mime.includes('text/html') || !(await response.clone().text()).includes('name="danz-game"')) throw new Error('Not a DANZ game')
   } else if (path.endsWith('.js') ? !/javascript|ecmascript/.test(mime)
     : path.endsWith('.css') ? !mime.includes('text/css')
     : path.endsWith('.png') ? !mime.includes('image/png')
@@ -59,7 +66,17 @@ self.addEventListener('activate', event => {
   })())
 })
 
+// All or nothing, and only the files listed in the build. 'no-cache' revalidates what the game has just downloaded.
+async function keepGame(game) {
+  const paths = Object.hasOwn(games, game) ? games[game] : []
+  const cache = await caches.open(CACHE)
+  if (!paths.length || await cache.match(paths[0])) return
+  const files = await Promise.all(paths.map(async path => [path, await staticResponse(path, 'no-cache')]))
+  for (const [path, response] of files.reverse()) await cache.put(path, response) // the first path goes last: it marks the game as complete
+}
+
 self.addEventListener('message', event => {
+  if (event.data?.type === 'DANZ_KEEP_GAME') event.waitUntil(keepGame(event.data.game).catch(() => {}))
   if (event.data?.type === 'DANZ_ACTIVATE_UPDATE') event.waitUntil(self.skipWaiting())
 })
 
@@ -81,6 +98,14 @@ self.addEventListener('fetch', event => {
     })())
   } else if (allowed.has(url.pathname) && url.pathname !== '/index.html') {
     event.respondWith((async () => (await (await caches.open(CACHE)).match(url.pathname)) || fetch(request))())
+  } else if (playable.has(url.pathname)) {
+    event.respondWith((async () => {
+      try { return await fetch(request) }
+      catch {
+        return (await (await caches.open(CACHE)).match(url.pathname))
+          || new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#07181f;color:#f7f4dc;font:700 18px system-ui;text-align:center"><p style="padding:24px">Sin conexión.<br>Juega una vez con Internet y ya podrás abrirlo sin ella.', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })
+      }
+    })())
   } else if (url.pathname.startsWith('/assets/')) {
     // Earlier hashed bundles can only be read from existing app caches, never added.
     event.respondWith((async () => {
@@ -92,5 +117,5 @@ self.addEventListener('fetch', event => {
     })())
   }
   // Supabase Auth/REST/Storage, signed URLs, callbacks, pass tokens, backups and
-  // every other request bypass this worker. There is no runtime response caching.
+  // every other request bypass this worker. Nothing is cached outside the lists in BUILD.
 })

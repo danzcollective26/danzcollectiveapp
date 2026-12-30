@@ -313,7 +313,7 @@ Sin tarjeta gráfica (`src/arcade/edificio/software.ts`), los dos en 3D dibujan 
 
 En El Local nadie de la cola ni de las salas se cansa hasta que el jugador atiende a su primer cliente: quien está aprendiendo no se queda con la sala vacía.
 
-### Los cinco bloques del examen (30/12/2026, en prueba, sin publicar)
+### Los cinco bloques del examen (30/12/2026, PR 226, publicar aprobado por el propietario)
 
 El propietario eligió «Los cinco bloques» tras el examen del equipo de especialistas. Todo sigue la regla de que parado no se gana nada.
 

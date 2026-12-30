@@ -55,7 +55,7 @@ const LAUGH: Grid = [
 ]
 const OUCH: Grid = [
   '.sSsksksssksk...',
-  '.sSsskssssks.s..',
+  '.sSsskssssskS...',
   '.wSsksksssksk...',
   '..wsssssssswss..',
   '...sshhhhhhhs...',

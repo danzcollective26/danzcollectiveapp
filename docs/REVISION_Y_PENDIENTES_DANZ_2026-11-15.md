@@ -1882,6 +1882,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Un mapa por persona (BU02, 27/12):** «Los mapas se sienten muy parecidos con un fondo diferente». Cada nivel se rehace alrededor de quien espera arriba, con su cara de mural y una dinámica propia: toboganes del revés (Mike), pantalones que rebotan (Juanfran), casi sin gravedad (Roncero), bobinas que giran y cámara que cobra 500 (Alpi), escalones que se imprimen y se derriten (Jokano), lenguas cuesta arriba (Taro), bocas que muerden (Mono), puertas de color a oscuras (León), ecualizador (Tomy), tablas sueltas y gancho de grúa (Bau), azotea que se balancea (Cosa) y un final con cuatro trucos (la paloma). Motor: `chute`, `doors`, `float`, `sway` y tipos de `Mover` y `Beam`. Un piloto automático termina los doce. Sin probar en móvil físico.
 - **Nueve expertos (BU03, 28/12, sin publicar):** el propietario pide que expertos de cada oficio examinen el juego por separado. Aplicado: SALTAR responde siempre (escaleras, puertas), palanca más clara y con un solo dedo, puertas de un viaje por pulsación, sombra de tu mejor vuelta y tiempo por nivel (`danz-butano-ghosts-v1`), consigna que espera a leerse, motivo de la derrota, música propia por sitio y avisos sonoros, símbolos en las puertas, murales y azotea más tenues, modo para zurdos y lienzo más ligero. Arreglado: bombonas atrapadas (niveles 6 y 12), récords dañados que cerraban el juego y puntos perdidos al salir. Toboganes, jefes y objetos recolocados en 1, 2, 3, 4, 6, 8, 9, 10 y 12. Frases de derrota, saludos a Bau y «¡CLIN!» escritos por Claude, pendientes de aprobar. Sin probar en móvil físico ni de oído.
 - **«Hagamos todo» (28/12, sin publicar):** PÍCALE (un nivel por enlace, con las mismas bombonas, el tiempo y la sombra de quien lo manda; sin servidor ni nombre; superar un nivel cerrado no lo abre), RETO DEL DÍA con tres de quince mapas y una de seis reglas que nunca repiten las de ayer, sudaderas BARRIO, JAPÓN y FIERA con 18, 27 y 36 estrellas, OTRA RONDA de la carrera (`danz-butano-career-2-v1`) y siete frases de victoria con el tintineo. Reglas, nombres y frases elegidos por Claude, pendientes de aprobar.
+- **Equipo completo (BU04, 30/12, sin publicar):** 105 oficios simulados lo dejan en 6,7 y el propietario acepta empezar por los 22 fallos, el jefe final y el sonido. Jefe: en el nivel 12 la puerta no abre hasta pisar tres veces a la paloma, que avisa, carga y se queda aturdida al chocar o al oír la bocina. Sonido: mezcla para altavoz de móvil, avisos por encima de la música y música que cambia con lo que pasa. PÍCALE pasa a la versión 2 y sigue leyendo la 1. Comprobado con piloto automático y medición del audio; **sin teléfono físico ni escucha**, y sin medir la dificultad con personas.
 - **Pruebas del 27/12:** un piloto automático termina los 12 niveles (al menos 53 de 60 partidas en el más difícil). **Sin teléfono físico, FPS reales ni escucha.** Falta el visto bueno del propietario a las caricaturas, los textos y la dificultad.
 - **Pendiente de decidir:** dificultad tras jugarlo en un teléfono.
 
@@ -2032,7 +2033,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 ## IDLE STUDIO · EL LOCAL (IS-LOCAL), 27/12/2026
 
-- **IS-LOCAL-2 · 30/12/2026 · «Los cinco bloques».** Implementado y probado en local, **sin publicar**: espera a que el propietario lo pruebe en el móvil y diga que sí. Detalle en `docs/DANZ_IDLE_STUDIO.md`. Falta: oír el sonido, fluidez en móvil real, visto bueno de las frases y un sí aparte para la medición anónima.
+- **IS-LOCAL-2 · 30/12/2026 · «Los cinco bloques».** PR 226. El propietario eligió **«Publicar»** el 30/12/2026 a las 20:58. Detalle en `docs/DANZ_IDLE_STUDIO.md`. Falta: oír el sonido, fluidez en móvil real, visto bueno de las frases y un sí aparte para la medición anónima.
 
 - **Petición:** «el juego se siente como si no tuvieras que hacer absolutamente nada (…) funcionaría bien si fuera al estilo de los juegos de hotel típicos, donde vas mejorando estaciones, vas mejorando personas que trabajan en las estaciones».
 - **Estado:** implementado en rama, sin fusionar. **Prioridad:** alta.
@@ -2378,3 +2379,17 @@ El propietario pidió volver a presentárselo a los expertos y saber qué falta 
   - Siete sitios nuevos en LA GIRA, frase propia al perder, Yeppo mira, salta y se duerme, ayuda con dibujos, maletas en Ajustes. El móvil descansa en pausa y al acabar.
 - **Sin probar:** móvil real, iPhone, sonido oído por una persona, fluidez y vista previa en WhatsApp. Al acabarse los veinte bolos (mayo de 2027) hay que escribir más.
 - **Siguiente:** que el propietario lo pruebe y dé su sí para publicar.
+
+## Letra pequeña: fallos y que mentir compense (30/12/2026)
+
+Encargo del propietario (30/12, tarjeta «¿Qué mejoramos primero?»: «Fallos y que mentir compense»). Estado: en rama `claude/project-thread-nhq8fc`, **sin publicar**; falta que lo pruebe y lo apruebe.
+
+- **Reglas:** desconfianza de los rivales más baja al empezar, pero las mentiras se saben y pesan. Dudar de una verdad cuesta el precio y 2 (antes el doble). Una mentira que cuela da 1 de premio. Las deudas se saldan con las tiendas justas y devuelven el cambio. Los rivales farolean menos y van más a por quien va primero. `REGLAS` sube a 4.
+- **Simulación** (700 partidas por estilo, 12 rondas): decir siempre la verdad gana el 41 %; mentir eligiendo cuándo, el 57 %. Los personajes más mentirosos siguen ganando menos (12 a 18 %) que los sinceros.
+- **Online:** cada decisión jugada por la máquina queda apuntada. Tras un corte, todos los móviles eligen la misma versión y se ponen al día. Quien llega tarde espera a la siguiente partida. Avisos de conexión y cuenta atrás.
+- **Pantalla:** la cámara encuadra el gesto entre el bocadillo y los botones; tumbado, los botones van en una columna a la derecha. Corona y total en el marcador.
+- **Guardado:** se sigue en la misma decisión; pregunta antes de borrar una partida a medias. **Sin conexión:** los 45 archivos del juego se guardan al abrirlo la primera vez, no al instalar la app.
+- **Memoria:** todo lo que se quita del pueblo se libera. **Sonido:** más agudos para el altavoz del móvil.
+- **Pruebas nuevas:** `letraNetwork.test.ts` (cortes de 25 a 120 s con 2 y 4 móviles), reglas y deudas en `letraRules.test.ts`, guardado sin conexión en `pwa.test.ts`.
+- **Sin probar:** móviles físicos y una partida online con dos móviles reales.
+- **Revertir:** revertir el PR. Las partidas guardadas y los premios se conservan (mismas claves `letra4.*`).

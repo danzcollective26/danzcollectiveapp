@@ -44,12 +44,12 @@ export const CAREER: CareerLevel[] = [
     fountain: { x: 12, floor: 4 }, start: { x: 60, floor: 0 },
     boss: { kind: 'vecina', x: 180, floor: 7, spots: [96, 180, 264], throws: 'zapatilla', every: 6 },
     goal: { x: 46, floor: 7, needsKeys: false }, friend: { id: 'juanfran', side: 1 },
-    signs: [{ x: 6, y: 251, text: 'ES VOLUMEN' }, { x: 132, y: 251, text: 'TALLA XXXL' }],
+    signs: [{ x: 58, y: 197, text: 'ES VOLUMEN' }, { x: 132, y: 251, text: 'TALLA XXXL' }],
     lose: 'Juanfran no lo llama caída. Lo llama volumen.',
     line: '¿Ese tintineo? Volumen, que también suena. Pregúntale a Roncero.',
   },
   { // Roncero: nothing weighs anything where he lives.
-    ...rest, id: 'c3', look: 'nube', number: 3, name: 'LICENCIA PARA FLUIR', brief: 'AQUI NADA PESA: SALTA DE NUBE EN NUBE', heat: 0.9, bau: { x: 246, floor: 2 }, float: 0.4,
+    ...rest, id: 'c3', look: 'nube', number: 3, name: 'LICENCIA PARA FLUIR', brief: 'CASI NO PESAS: SALTA DE NUBE EN NUBE', heat: 0.9, bau: { x: 246, floor: 2 }, float: 0.4,
     floors: [flat(0, 0, 360, 540), flat(1, 36, 126, 456), flat(2, 204, 294, 384), flat(3, 56, 146, 306), flat(4, 80, 170, 176), roll(flat(5, 186, 360, 110), -1)],
     ladders: [], movers: [at(0, 'nube', 200, 236, 56, { ax: 60, period: 9 }), at(1, 'nube', 40, 224, 52, { ay: 44, period: 7 })],
     walkers: [{ kind: 'paloma', floor: 3, x0: 76, x1: 126 }],
@@ -63,7 +63,7 @@ export const CAREER: CareerLevel[] = [
   },
   /* ---------- EL ESTUDIO ---------- */
   { // Alpi: two film reels that never stop turning, and a camera that charges.
-    ...rest, id: 'c4', look: 'estudio', number: 4, name: 'FINAL-FINAL-3', brief: 'MONTA EN LAS BOBINAS. LA CAMARA COBRA', heat: 1.2, bau: { x: 230, floor: 0 },
+    ...rest, id: 'c4', look: 'estudio', number: 4, name: 'FINAL-FINAL-3', brief: 'MONTA EN LAS BOBINAS. SI TE GRABAN, PAGAS', heat: 1.2, bau: { x: 230, floor: 0 },
     floors: [roll(flat(0, 0, 360, 540), -1), roll(flat(1, 206, 360, 372), -1), roll(flat(2, 0, 156, 204), -1), roll(flat(3, 0, 300, 120), 1)],
     ladders: [{ id: 0, x: 36, lower: 2, upper: 3 }],
     movers: [...reel(0, 110, 434, 70, 4, 10), ...reel(4, 236, 268, 62, 4, 9)],
@@ -117,7 +117,7 @@ export const CAREER: CareerLevel[] = [
     boss: { kind: 'mike', x: 334, floor: 11, spots: [334], throws: 'rueda', every: 6 },
     goal: { x: 272, floor: 11, needsKeys: false }, friend: { id: 'mono', side: -1 },
     beams: [{ id: 0, kind: 'boca', floor: 3, x: 296, period: 3.2, phase: 0 }, { id: 1, kind: 'boca', floor: 4, x: 282, period: 3, phase: 0.5 }, { id: 2, kind: 'boca', floor: 5, x: 188, period: 3, phase: 0.2 }, { id: 3, kind: 'boca', floor: 8, x: 60, period: 2.8, phase: 0.2 }],
-    signs: [{ x: 6, y: 236, text: 'COLA' }, { x: 6, y: 246, text: 'LA QUE HAY' }, { x: 56, y: 196, text: 'AFORO: 6' }, { x: 60, y: 118, text: 'NO LADRA: MUERDE' }],
+    signs: [{ x: 27, y: 234, text: 'COLA' }, { x: 27, y: 244, text: 'LA QUE HAY' }, { x: 56, y: 196, text: 'AFORO: 6' }, { x: 60, y: 118, text: 'NO LADRA: MUERDE' }],
     lose: 'Mono no te ha echado. Te ha señalado la calle.',
     line: 'Bonito reloj. Adelante, pasa, pasa...',
   },
@@ -170,7 +170,7 @@ export const CAREER: CareerLevel[] = [
     line: 'Te oigo llegar desde todas partes, y eso que estoy en todas. Whisky a palo seco. Las llaves, Cosa.',
   },
   { // Cosa: one more and we go. The roof will not stay still.
-    ...rest, id: 'c11', look: 'azotea', number: 11, name: 'OTRA Y NOS VAMOS', brief: 'TODO SE MUEVE. O ERES TU', heat: 3.2, bau: { x: 160, floor: 2 }, sway: { push: 46, period: 5.6 },
+    ...rest, id: 'c11', look: 'azotea', number: 11, name: 'OTRA Y NOS VAMOS', brief: 'EL SUELO SE MUEVE. ESO DICES', heat: 3.2, bau: { x: 160, floor: 2 }, sway: { push: 46, period: 5.6 },
     floors: [
       flat(0, 0, 360, 540), roll(flat(1, 0, 94, 456), 1), roll(flat(2, 130, 322, 456), 1), roll(flat(3, 38, 190, 372), -1), roll(flat(4, 226, 360, 372), -1),
       roll(flat(5, 0, 94, 288), 1), roll(flat(6, 130, 322, 288), 1), roll(flat(7, 38, 190, 204), -1), roll(flat(8, 226, 360, 204), -1), roll(flat(9, 0, 306, 120), 1),
@@ -181,12 +181,12 @@ export const CAREER: CareerLevel[] = [
     fountain: { x: 346, floor: 4 }, start: { x: 52, floor: 0 },
     boss: { kind: 'butanero', x: 30, floor: 9, spots: [30], throws: 'rueda', every: 8 },
     goal: { x: 146, floor: 9, needsKeys: false }, friend: { id: 'cosa', side: 1 },
-    signs: [{ x: 96, y: 212, text: 'LA ULTIMA' }, { x: 36, y: 170, text: 'LA PENULTIMA' }, { x: 118, y: 128, text: 'LA DE ANTES' }],
+    signs: [{ x: 96, y: 212, text: 'LA ÚLTIMA' }, { x: 42, y: 170, text: 'LA PENÚLTIMA' }, { x: 118, y: 128, text: 'LA DE ANTES' }],
     lose: 'Cosa brinda por ti. Está trabajando.',
     line: 'Estoy trabajando, ¿no ves la copa? Y deja de tintinear. Las tiene la paloma. ¡Corten!',
   },
   { // The pigeon: everybody lends you their trick, one key each.
-    ...rest, id: 'c12', look: 'azotea', number: 12, name: 'LA PALOMA', brief: '4 LLAVES, 4 TRUCOS Y MUCHOS HUEVOS', heat: 3.8, bau: { x: 250, floor: 0 },
+    ...rest, id: 'c12', look: 'azotea', number: 12, name: 'LA PALOMA', brief: 'COGE LAS 4 LLAVES Y PISA A LA PALOMA 3 VECES', heat: 3.8, duel: true, bau: { x: 250, floor: 0 },
     floors: [flat(0, 0, 360, 540), roll(flat(1, 0, 84, 456), -1), chute(2, 84, 270, 456, 372), roll(flat(3, 270, 360, 372), -1), roll(flat(4, 0, 92, 288), 1), roll(flat(5, 280, 360, 204), -1), flat(6, 60, 344, 120)],
     ladders: [{ id: 0, x: 322, lower: 5, upper: 6 }], bouncers: [trousers(0, 116, 0, 30)],
     movers: reel(0, 186, 240, 58, 4, 9),

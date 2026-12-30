@@ -86,7 +86,7 @@ function muneco(ch, gorro) {
   } else if (ch === 'bartolo') {
     h.add(sph(.52, 22, 16), piel, 0, Y, 0, 0, 0, 0, 1.03, .9, .92).add(sph(.36), '#8a6a4a', 0, Y + .3, -.1, 0, 0, 0, 1.25, .75, 1.1).add(sph(.1), '#3a2620', 0, Y - .06, .5, 0, 0, 0, 1.3, .85, .7).add(tor(.17, .022, Math.PI), '#5a3a28', 0, Y - .13, .47, 0, 0, Math.PI); ez = .4; ey = Y + .07; ex = .21; er = .13;
     for (const s of [-1, 1]) h.add(sph(.2), '#6b4a32', s * .25, Y + .03, .34, 0, 0, s * .5, .85, 1.15, .5); for (let k = -2; k <= 2; k++) h.add(sph(.09, 8, 6), '#8a6a4a', k * .13, Y + .44, .3 - Math.abs(k) * .05, 0, 0, k * -.25, .7, 1.4, .7);
-    J.guino = solid(new Build().add(sph(er * 1.12), '#6b4a32', ex, ey, ez + .02).add(rbox(.2, .035, .03, .01), INK, ex, ey - .01, ez + er * 1.12).geo(), { line: false, cast: false }); J.guino.visible = false; H.add(J.guino);
+    J.guino = solid(new Build().add(sph(er * 1.3), '#6b4a32', ex, ey, ez + .02).add(rbox(.2, .035, .03, .01), INK, ex, ey - .01, ez + er * 1.38).geo(), { line: false, cast: false }); J.guino.visible = false; H.add(J.guino);
   } else {
     h.add(sph(.46, 22, 16), piel, 0, Y, 0, 0, 0, 0, .95, 1.06, .92).add(sph(.3), '#fffaf0', 0, Y - .2, .3, 0, 0, 0, .9, .85, .95).add(sph(.06), '#d97b7b', 0, Y - .07, .58, 0, 0, 0, 1.5, .8, .7).add(new T3.ConeGeometry(.11, .36, 10), '#cdb48c', 0, Y - .56, .36, Math.PI).add(rbox(.2, .04, .05, .02), '#8a4a4a', 0, Y - .26, .55).add(sph(.2), '#cdb48c', 0, Y + .46, .14, 0, 0, 0, 1, .7, 1); ex = .21; er = .15; iris = '#1f8a5a';
     for (const s of [-1, 1]) h.add(tor(.26, .075, 2.4, 14), '#a88a5e', s * .2, Y + .5, -.18, 0, Math.PI / 2, s * .2).add(sph(.16), piel, s * .55, Y + .06, -.04, 0, 0, s * -.45, 1.5, .55, .45);
@@ -170,7 +170,9 @@ const DIBUJO = {
 };
 
 // ---------- escena ----------
-const ARO = new T3.RingGeometry(.5, .68, 28); ARO.rotateX(-Math.PI / 2); // disco del color de cada cual bajo su ficha
+// Quitar algo del pueblo no basta: la tarjeta gráfica se queda con ello hasta que se le dice que lo suelte. Lo compartido (`comun`) se queda.
+const tira = (...L) => { for (const o of L) { if (!o) continue; o.parent?.remove(o); o.traverse(x => { if (x.isSprite) { x.material.map?.dispose(); x.material.dispose(); } else if (x.isMesh) { if (!x.geometry.userData.comun) x.geometry.dispose(); if (![toon, flat, line].includes(x.material)) x.material.dispose(); } }); } };
+const ARO = new T3.RingGeometry(.5, .68, 28); ARO.userData.comun = true; ARO.rotateX(-Math.PI / 2); // disco del color de cada cual bajo su ficha
 class Escena {
   constructor(cv) {
     const R = this.R = new T3.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
@@ -187,10 +189,10 @@ class Escena {
     let x0 = null; cv.addEventListener('pointerdown', e => { x0 = e.clientX; this.mov = 0; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', e => { if (x0 == null) return; const d = e.clientX - x0; x0 = e.clientX; this.mov += Math.abs(d); this.giro -= d * .008; this.toque = 3; });
     cv.addEventListener('pointerup', e => { x0 = null; if (this.mov < 8) this.alTocar?.(e.clientX, e.clientY); }); cv.addEventListener('pointercancel', () => x0 = null);
     addEventListener('resize', () => this.tam()); this.tam(); let last = performance.now(), lentos = 0;
-    const loop = n => { requestAnimationFrame(loop); const raw = (n - last) / 1000, dt = Math.min(.05, raw); last = n; if (raw > .028 && raw < 5) { lentos += Math.min(15, raw / .033); if (lentos > 70 && this.aligera(raw > .07)) lentos = 0; } else lentos = Math.max(0, lentos - .5); if (!this.parado) this.cuadro(dt); };
+    const loop = n => { requestAnimationFrame(loop); const raw = (n - last) / 1000, dt = Math.min(.05, raw); last = n; if (raw > .042 && raw < 5) { lentos += Math.min(15, raw / .033); if (lentos > 70 && this.aligera(raw > .07)) lentos = 0; } else lentos = Math.max(0, lentos - .5); if (!this.parado) this.cuadro(dt); };
     requestAnimationFrame(loop);
   }
-  // Si va lento, baja la nitidez; si aun así no llega a 14 imágenes por segundo, quita la sombra y baja un poco más.
+  // Si va lento, baja la nitidez (treinta imágenes por segundo estables no es ir lento); si aun así no llega a 14 imágenes por segundo, quita la sombra y baja un poco más.
   aligera(mucho) {
     if (this.q > 1) this.q = Math.max(1, this.q * .75);
     else if (!mucho) return false;
@@ -220,23 +222,25 @@ class Escena {
   }
   // --- montar partida ---
   poner(G) {
-    this.F?.forEach(f => f && this.S.remove(f)); this.F = [];
+    this.F?.forEach(f => tira(f)); this.F = [];
     this.recoge(); this.fiesta = 0; this.ocio = 0; this.visto = false;
-    this.quitaDados(); (this.pla ??= []).forEach(b => b && this.S.remove(b)); this.pla = []; this.poli.root.position.copy(en(ang(G.poli), PIE - .9, .14)); this.poli.root.rotation.y = ang(G.poli) + .4; this.duelos = null;
-    this.T.forEach(m => m && this.S.remove(m, m.userData.cartel)); [...this.P, ...this.act].forEach(j => this.S.remove(j.root)); this.G = G; this.T = []; this.P = []; this.act = [];
+    this.quitaDados(); (this.pla ??= []).forEach(b => tira(b)); this.pla = []; this.poli.root.position.copy(en(ang(G.poli), PIE - .9, .14)); this.poli.root.rotation.y = ang(G.poli) + .4; this.duelos = null;
+    this.T.forEach(m => m && tira(m, m.userData.cartel)); [...this.P, ...this.act].forEach(j => tira(j.root)); this.G = G; this.T = []; this.P = []; this.act = [];
     G.P.forEach((q, p) => { const J = muneco(q.ch, q.gorro), A = muneco(q.ch, q.gorro); this.S.add(J.root, A.root); A.root.visible = false; J.root.scale.setScalar(.82); this.P.push(J); this.act.push(A); const aro = new T3.Mesh(ARO, new T3.MeshBasicMaterial({ color: Motor.CHARS[q.ch].color })); aro.position.y = .03; J.root.add(aro); J.root.visible = !q.out; this.situar(p); if (q.out) this.muere(p); });
     G.S.forEach((s, i) => { this.tienda(i); if (s.c) this.cascara(i, true); }); this.marcas();
   }
   sitio(p, pos) { if (this.G.P[p].preso) { const a = ang(pos) + (p - 1.5) * .06; return { v: en(a, CASA + .15, .35), a }; } const k = p - 1.5, a = ang(pos) + k * .052; return { v: en(a, PIE + .15 + (p % 2 ? .38 : -.38), .14), a }; }
   especiales() {
     const S = this.S, pon = (i, b, r = CASA) => { const m = solid(b.geo(), { recv: true }); m.position.copy(en(ang(i), r, .05)); m.rotation.y = ang(i); S.add(m); return m; };
-    const c = new Build().add(rbox(2.7, .3, 2, .08), '#6d7c8e', 0, .15, 0).add(rbox(2.7, .35, 2, .1), '#6d7c8e', 0, 2.75, 0).add(rbox(2.6, 2.3, .2, .05), '#55616f', 0, 1.5, -.85); for (let k = 0; k < 7; k++) c.add(cyl(.07, 2.3, .07, 10), '#c3ced9', -1.2 + k * .4, 1.5, .85); for (let k = 0; k < 4; k++) for (const x of [-1.2, 1.2]) c.add(cyl(.07, 2.3, .07, 10), '#c3ced9', x, 1.5, -.7 + k * .45); c.add(rbox(1.5, .5, .15, .06), CREMA, 0, 3.15, .3).add(rbox(.34, .3, .12, .06), '#ffc93c', .9, 1.4, .95).add(tor(.12, .035), '#8a99a8', .9, 1.6, .95); pon(5, c);
+    const c = new Build().add(rbox(2.7, .3, 2, .08), '#6d7c8e', 0, .15, 0).add(rbox(2.7, .35, 2, .1), '#6d7c8e', 0, 2.75, 0).add(rbox(2.6, 2.3, .2, .05), '#55616f', 0, 1.5, -.85); for (let k = 0; k < 7; k++) c.add(cyl(.07, 2.3, .07, 10), '#c3ced9', -1.2 + k * .4, 1.5, .85); for (let k = 0; k < 4; k++) for (const x of [-1.2, 1.2]) c.add(cyl(.07, 2.3, .07, 10), '#c3ced9', x, 1.5, -.7 + k * .45); c.add(rbox(2, .62, .15, .06), CREMA, 0, 3.15, .3).add(rbox(.34, .3, .12, .06), '#ffc93c', .9, 1.4, .95).add(tor(.12, .035), '#8a99a8', .9, 1.6, .95); pon(5, c);
     const k = new Build().add(rbox(2.7, 2.3, 1.8, .1), '#3f7fd6', 0, 1.2, 0).add(rbox(2.95, .25, 2.05, .08), CREMA, 0, 2.4, 0).add(rbox(.9, 1.5, .15, .05), '#1e3f77', 0, .85, .92).add(rbox(.5, .6, .12, .04), '#ffe28a', -.9, 1.3, .92).add(rbox(.5, .6, .12, .04), '#ffe28a', .9, 1.3, .92).add(prism(Array.from({ length: 10 }, (_, j) => { const a = j * Math.PI / 5, r = j % 2 ? .3 : .68; return [Math.sin(a) * r, Math.cos(a) * r]; }), .2, .05), '#ffc93c', 0, 3.25, 0); pon(15, k);
+    { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 72; const T = new T3.CanvasTexture(cv), pinta = () => { const x = cv.getContext('2d'); x.fillStyle = CREMA; x.fillRect(0, 0, 256, 72); x.fillStyle = INK; x.font = '44px "Titan One",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CALABOZO', 128, 39, 240); T.needsUpdate = true; }; pinta(); document.fonts?.load('40px "Titan One"').then(pinta, () => {});
+      const m = new T3.Mesh(new T3.PlaneGeometry(1.86, .5), new T3.MeshBasicMaterial({ map: T })); m.position.copy(en(ang(5), CASA + .4, 3.2)); m.rotation.y = ang(5); S.add(m); }
     this.luz = new T3.Mesh(sph(.24, 12, 10), new T3.MeshBasicMaterial({ color: '#f00' })); this.luz.position.copy(en(ang(15) + .1, CASA, 2.85)); S.add(this.luz);
     for (const i of [8, 17]) { const b = new Build().add(rbox(.5, 3, 1.8, .08), '#5a4a75', -1.15, 1.5, 0).add(rbox(.5, 3, 1.8, .08), '#5a4a75', 1.15, 1.5, 0).add(rbox(2.8, .5, 1.8, .08), '#6f5c90', 0, 3.1, 0).add(rbox(1.8, 2.8, .2, .02), '#1d1427', 0, 1.4, -.7).add(cyl(.42, .95, .46), '#8a99a8', -.42, .5, .5).add(cyl(.5, .14), '#aab7c4', -.42, 1.03, .5).add(rbox(.8, .6, .7, .06), '#b98a52', .45, .35, .4); for (const s of [-1, 1]) b.add(sph(.13), '#ffe28a', s * .2 + .1, 1.75, -.5).add(sph(.06), INK, s * .2 + .12, 1.75, -.39); pon(i, b); }
     this.poli = perro(); S.add(this.poli.root);
   }
-  cascara(i, on) { if (this.pla[i]) { this.S.remove(this.pla[i]); this.pla[i] = null; } if (!on) return; const b = new Build(); platano(b); const m = this.pla[i] = solid(b.geo()); m.position.copy(en(ang(i) - .02, PIE + .95, .16)); m.rotation.y = ang(i); m.scale.setScalar(.95); this.S.add(m); this.anim(.5, k => m.position.y = .16 + Math.abs(Math.cos(k * 7)) * (1 - k) * 2); }
+  cascara(i, on) { if (this.pla[i]) { tira(this.pla[i]); this.pla[i] = null; } if (!on) return; const b = new Build(); platano(b); const m = this.pla[i] = solid(b.geo()); m.position.copy(en(ang(i) - .02, PIE + .95, .16)); m.rotation.y = ang(i); m.scale.setScalar(.95); this.S.add(m); this.anim(.5, k => m.position.y = .16 + Math.abs(Math.cos(k * 7)) * (1 - k) * 2); }
   marcas() { // cartel de «se busca» sobre quien huye
     this.P.forEach((J, p) => { const on = this.G.P[p].bus; if (on && !J.marca) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#e2382b'; x.strokeStyle = INK; x.lineWidth = 9; x.beginPath(); x.moveTo(20, 8); x.lineTo(236, 8); x.lineTo(236, 84); x.lineTo(20, 84); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.font = '40px "Titan One",sans-serif'; x.textAlign = 'center'; x.fillText('BUSCADO', 128, 60); J.marca = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c) })); J.marca.scale.set(1.7, .64, 1); J.marca.position.y = 2.75; J.root.add(J.marca); } if (J.marca) J.marca.visible = on; });
   }
@@ -251,11 +255,11 @@ class Escena {
     this.quitaDados(); const a = this.caraA ?? this.vista.a; this.dd = [x, y].map((n, k) => { const m = dado(n); m.position.copy(en(a, PIE)); m.scale.setScalar(.001); this.S.add(m); const f = en(a + (k ? .036 : -.036), 13.1, .42), q = new T3.Quaternion().setFromEuler(new T3.Euler(0, a + (k ? -.14 : .12), 0)), e = new T3.Euler(9 + k * 3, 7, 5 - k * 2), qe = new T3.Quaternion(); const o = en(a, 12.6, 1.2);
       this.anim(.85, t => { const u = Math.min(1, t / .75), j = 1 - u; m.position.lerpVectors(o, f, u); m.position.y = .42 + Math.abs(Math.cos(u * 8)) * j * 1.6; e.set(j * 11, j * 8, j * 6); m.quaternion.copy(q).multiply(qe.setFromEuler(e)); m.scale.setScalar(Math.min(.8, .3 + u)); }); return m; });
   }
-  quitaDados() { (this.dd || []).forEach(m => this.S.remove(m)); this.dd = null; }
+  quitaDados() { tira(...this.dd || []); this.dd = null; }
   situar(p) { const { v, a } = this.sitio(p, this.G.P[p].pos), J = this.P[p]; J.root.position.copy(v); J.root.rotation.y = a + .35; }
   tienda(i, salto) {
     if (!Motor.SHOPS[i]) return; const s = this.G.S[i], col = s.o >= 0 ? Motor.CHARS[this.G.P[s.o].ch].color : LIBRE;
-    if (this.T[i]) this.S.remove(this.T[i], this.T[i].userData.cartel); const m = this.T[i] = tienda(i, s, col); m.position.copy(en(ang(i), CASA, .05)); m.rotation.y = ang(i); this.S.add(m);
+    if (this.T[i]) tira(this.T[i], this.T[i].userData.cartel); const m = this.T[i] = tienda(i, s, col); m.position.copy(en(ang(i), CASA, .05)); m.rotation.y = ang(i); this.S.add(m);
     this.losa[i].material.color.set(s.o >= 0 ? col : '#fff3da').lerp(new T3.Color('#ffffff'), s.o >= 0 ? .25 : 0);
     const c = m.userData.cartel = this.cartel(s); c.position.copy(en(ang(i), CASA + 1.75, 1.95 + (s.f - 1) * 1.2)); c.visible = s.o >= 0; this.S.add(c);
     if (salto) { m.userData.sv = -4.5; this.confeti(en(ang(i), CASA + 1, 2.4)); }
@@ -269,7 +273,7 @@ class Escena {
   async paso(p, seg) { const J = this.P[p], a = J.root.position.clone(), { v, a: g } = this.sitio(p, this.G.P[p].pos); J.anda = 1; const c0 = Math.atan2(a.x, a.z), rad = Math.hypot(v.x, v.z); this.mirar('sigue', p); await this.anim(seg, k => { const z = c0 + Math.atan2(Math.sin(g - c0), Math.cos(g - c0)) * k; J.root.position.copy(en(z, rad, .14 + Math.sin(k * Math.PI) * .22)); J.root.rotation.y = z + Math.PI / 2; }); J.anda = 0; this.polvo(J.root.position, 3); this.botaTienda(this.G.P[p].pos, .5); if (J.ch === 'manolo') this.tiembla(.05); }
   parar(p) { const J = this.P[p]; this.bote(J, -.16); J.root.rotation.y = this.sitio(p, this.G.P[p].pos).a + .35; }
   mirar(m, x = 0) {
-    const G = this.G, alto = this.C.aspect < .8; this.modo = m; this.giro = 0;
+    const G = this.G, alto = this.C.aspect < .8; if (m !== this.modo || m === 'duelo' && x !== this.dueloEn) this.zona = { v: 0, p: 0 }; this.dueloEn = x; this.modo = m; this.giro = 0;
     if (m === 'sigue') this.vista = { a: ang(G.P[x].pos) + .1, r: alto ? 26.5 : 23, h: alto ? 9.4 : 7.6, y: 2.1, f: 40 };
     if (m === 'poli') this.vista = { a: ang(G.poli) + .1, r: alto ? 24 : 21, h: 7, y: 1.8, f: 40 };
     if (m === 'tienda') this.vista = { a: ang(x) + .07, r: alto ? 21.2 : 19.2, h: 5.2, y: 2 + ((G.S[x].f || 1) - 1) * .5, f: 40 };
@@ -288,7 +292,7 @@ class Escena {
   finDuelo() { if (this.duelos == null) return; this.recoge(); this.act.forEach(J => { J.root.visible = false; J.tic = J.habla = false; J.animo = 'normal'; }); this.P.forEach((J, k) => J.root.visible = !this.G.P[k].out); if (this.T[this.duelos]) this.T[this.duelos].userData.cartel.visible = true; this.duelos = null; }
   estudio(f) { // dibuja caras e iconos con los mismos modelos del juego
     const R = this.R, s = new T3.Scene(), c = new T3.PerspectiveCamera(26, 1, .1, 20); s.add(new T3.HemisphereLight('#fff', '#ffd9a8', .55)); const l = new T3.DirectionalLight('#fff', .6); l.position.set(2, 4, 5); s.add(l); R.setPixelRatio(1); R.setSize(160, 160, false);
-    const foto = (o, bg, y, z, x = 0, m = y) => { s.add(o); s.background = new T3.Color(bg); c.position.set(x, y, z); c.lookAt(0, m, 0); R.render(s, c); s.remove(o); return R.domElement.toDataURL('image/png'); };
+    const foto = (o, bg, y, z, x = 0, m = y) => { s.add(o); s.background = new T3.Color(bg); c.position.set(x, y, z); c.lookAt(0, m, 0); R.render(s, c); s.remove(o); const url = R.domElement.toDataURL('image/png'); tira(o); return url; };
     f(foto); this.tam();
   }
   retrato(ch, gorro) { let r; this.estudio(foto => { const J = muneco(ch, gorro); mover(J, 1, .2); const d = ch === 'dolores' ? .16 : 0; r = foto(J.root, '#' + new T3.Color(Motor.CHARS[ch].color).lerp(new T3.Color('#fff'), .55).getHexString(), 1.9 + d + (gorro ? .12 : 0), gorro ? 5.1 : 4.3, .7, 1.62 + d + (gorro ? .12 : 0)); }); return r; }
@@ -306,9 +310,15 @@ class Escena {
     this.regalo.position.y = Math.abs(Math.sin(this.t * 2)) * .12; for (const n of this.nubes) n.position.applyAxisAngle(new T3.Vector3(0, 1, 0), dt * .01);
     if (this.toque > 0) { this.toque -= dt; if (this.toque <= 0 && this.modo !== 'menu') this.giro *= .0; }
     if (this.modo === 'menu' && this.toque <= 0) this.vista.a += dt * .12;
+    const cerrado = this.modo === 'duelo' || this.modo === 'cara', ancho = this.sw - (this.lado || 0); let oy = this.pie / 2 - 22;
+    if (cerrado) { // primer plano: caras, manos y gestos caben entre el bocadillo y los botones, sea cual sea la pantalla
+      const Z = this.zona ?? { v: 0, p: 0 }, y0 = Math.max(Z.v, this.techo || 0) + 6, y1 = this.sh - Z.p - 8, [bajo, altoY, an] = this.modo === 'duelo' ? [.62, 3.02, 3.75] : [.1, 2.95, 2.7];
+      const e = Math.max(34, Math.min((y1 - y0) / (altoY - bajo), ancho / an, this.sh * .2)), d = Math.hypot(this.vista.r - 12.2, this.vista.h - this.vista.y);
+      this.vista.f = Math.min(75, 2 * Math.atan(this.sh / 2 / (e * d)) * 180 / Math.PI); oy = this.sh / 2 - ((bajo + altoY) / 2 - this.vista.y) * e - (y0 + y1) / 2;
+    }
     const V = this.v, q = 1 - Math.exp(-dt * 5); for (const k of ['r', 'h', 'y', 'f']) V[k] += (this.vista[k] - V[k]) * q; const g = this.vista.a + this.giro - V.a; V.a += Math.atan2(Math.sin(g), Math.cos(g)) * q;
     const C = this.C; C.fov = V.f; C.position.copy(en(V.a, V.r, V.h)); const cerca = this.modo === 'duelo' || this.modo === 'cara' || this.modo === 'final' ? 12.1 : this.modo === 'todo' || this.modo === 'menu' ? 0 : 9.8; this.vc = (this.vc ?? 0) + (cerca - (this.vc ?? 0)) * q; C.lookAt(en(V.a, this.vc, V.y));
-    this.pieV = (this.pieV ?? 0) + (this.pie - (this.pieV ?? 0)) * q; C.setViewOffset(this.sw, this.sh, 0, this.pieV / 2 - 22, this.sw, this.sh); C.updateProjectionMatrix();
+    this.pieV = (this.pieV ?? 0) + (oy - (this.pieV ?? 0)) * q; this.ladoV = (this.ladoV ?? 0) + ((this.modo === 'menu' ? 0 : (this.lado || 0) / 2) - (this.ladoV ?? 0)) * q; C.setViewOffset(this.sw, this.sh, this.ladoV, this.pieV, this.sw, this.sh); C.updateProjectionMatrix();
     const s = en(V.a - .55, 13, 15), o = en(V.a, this.vc < 3 ? 1 : 9.5); this.sol.position.copy(s).add(o); this.sol.target.position.copy(o); this.sol.shadow.camera.top = this.vc < 3 ? 17 : 9; const an = this.vc < 3 ? 15 : 8; if (this.sol.shadow.camera.right !== an) { this.sol.shadow.camera.right = an; this.sol.shadow.camera.left = -an; this.sol.shadow.camera.updateProjectionMatrix(); }
     this.vivir(dt); this.vivirNoche(dt); if (this.temblor > .004) { C.position.x += Math.sin(this.t * 71) * this.temblor; C.position.y += Math.sin(this.t * 93) * this.temblor; }
     if (this.suave) { const n = performance.now(); if (n < this.pinta) return; this.R.render(this.S, C); const gl = this.R.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.punto ??= new Uint8Array(4)); const c = performance.now() - n; this.pinta = n + Math.max(120, c * 4); return; } // leer un punto espera a que acabe de pintar: sin eso el coste parece cero

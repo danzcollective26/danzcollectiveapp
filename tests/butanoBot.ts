@@ -1,4 +1,4 @@
-import { NO_INPUT, TUNING, beamAt, bouncerY, moverAt, printAt, surface, type Game, type Input } from '../src/arcade/butano/engine.ts'
+import { NO_INPUT, TUNING, beamAt, bouncerY, chargeSpeed, dueling, moverAt, printAt, surface, type Game, type Input } from '../src/arcade/butano/engine.ts'
 
 /** A plain autopilot for the three classic screens (the career has its own below): follows a route, jumps what comes and waits when a ladder is busy. */
 export type Leg = { go: number } | { climb: number } | { cross: number; to: number } | { hop: number; at?: number } | { lift: number; to: number }
@@ -157,6 +157,17 @@ function createPilot() {
     const towards = (x: number, slack = 4) => { if (p.x < x - slack) out.right = true; else if (p.x > x + slack) out.left = true; return Math.abs(p.x - x) <= slack }
     const jump = () => { out.jumpPressed = true; out.jump = true; holding = 0.8 }
     if (p.ladder !== null) { const q = l.ladders[p.ladder], high = surface(l.floors[q.upper], q.x), above = g.hazards.some(h => h.mode !== 'away' && h.floor === q.upper && Math.abs(h.x - q.x) < 34 && (h.mode === 'walk' || (q.x - h.x) * h.dir > 0)); out.up = !(above && p.y - high < 34); return out }
+    // The pigeon in person: wait for her, jump so as to come down on top, run to her when she sees stars.
+    const d = g.duel
+    if (d && d.left > 0 && dueling(g) && (p.floor === l.goal.floor || (p.floor === null && p.y < l.floors[l.goal.floor].y0 + 20))) {
+      const speed = d.mode === 'carga' ? chargeSpeed(g) * d.dir : d.mode === 'anda' ? 30 * d.dir : 0, soon = d.x + speed * 0.45 / (l.float ?? 1), down = ['anda', 'aviso', 'carga', 'mareo'].includes(d.mode)
+      const egg = g.hazards.find(h => h.kind === 'zapatilla' && h.spin > 0.3 && Math.abs(h.x0 - p.x) < 26)
+      if (p.floor === null) { if (down) towards(d.x + speed * 0.05, 3); return out }
+      if (egg) { const right = p.x < 90 || (p.x >= egg.x0 && p.x < 316); out.right = right; out.left = !right }
+      else if (down && Math.abs(soon - p.x) < 34) { towards(soon, 3); jump() }
+      else if (d.mode === 'mareo') towards(d.x, 3)
+      return out
+    }
     if (p.floor === null && p.mover === null) {
       if (via && p.bouncing && p.vy < 0 && p.knock <= 0 && g.time > 0 && p.y < place(g, via).y(p.x)) via = ''
       const id = via || target; if (id) towards(aim(place(g, id), p.x), 3)
