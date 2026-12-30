@@ -215,9 +215,35 @@ test('the settings on the cover open and the next mission starts without going t
   await page.locator('.p-opcion', { hasText: 'Música: sí' }).click()
   await expect(page.locator('.p-opcion', { hasText: 'Música: no' })).toBeVisible()
   await page.locator('.p-listo').click()
+  const next = () => page.evaluate(`document.querySelector('#en2').onclick()`), where = () => page.evaluate('merendola.s.state + (merendola.mis && merendola.mis.tipo + merendola.mis.i)')
   await page.evaluate('merendola.start(MISIONES[0]); merendola.finish(true)')
-  await page.evaluate(`document.querySelector('#en2').onclick()`)
-  await expect.poll(() => page.evaluate('merendola.s.state + (merendola.mis && merendola.mis.i)')).toBe('play1')
+  // The first mission leads to a short battle, and that battle back to the story
+  await expect(page.locator('#en2')).toHaveText('Tu primera batalla')
+  await next(); await expect.poll(where).toBe('playprimera0')
+  await expect(page.locator('#telon')).toBeHidden()
+  await page.evaluate('merendola.s.score[0] = 50; merendola.finish()')
+  await expect(page.locator('#en2')).toHaveText('Seguir la historia')
+  await next(); await expect.poll(where).toBe('playcamp1')
+  expect(await page.evaluate(`localStorage.getItem('merendola.modo')`)).toBe('"batalla"')
+})
+
+test('a story battle uses the new rules up to its own goal, and closes with the dance', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('merendola.mandos', 'true')); await alone(page)
+  const r = await page.evaluate(`(() => { merendola.start(MISIONES[4]); const s = merendola.s, q = merendola.mis.q
+    s.score[0] = q; s.score[1] = 10; merendola.step(1 / 30); return [q, s.state, !!merendola.baile] })()`)
+  expect(r).toEqual([60, 'play', true])
+})
+
+test('every finished match leaves crumbs, losing too, and they open prizes', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('merendola.mandos', 'true')); await alone(page)
+  const crumbs = () => page.evaluate(`JSON.parse(localStorage.getItem('merendola.migas') || '{"m":0}').m`)
+  // Leaving at once gives nothing
+  await page.evaluate('merendola.start(); merendola.finish()'); expect(await crumbs()).toBe(0)
+  const play = (win: boolean) => page.evaluate(`(() => { merendola.start(); for (let i = 0; i < 30 * 13; i++) { merendola.step(1 / 30); merendola.s.score[0] = merendola.s.score[1] = 0 } merendola.s.score[${win ? 0 : 1}] = 9; merendola.finish() })()`)
+  await play(false); expect(await crumbs()).toBe(1)
+  await expect(page.locator('#mig')).toContainText('+1 miga. Te falta 1 para «Micrófono»')
+  await play(true); expect(await crumbs()).toBe(3)
+  await expect(page.locator('#eg')).toContainText('Micrófono')
 })
 
 test('a battle moves the plate around and only ends with a last dance on it', async ({ page }) => {

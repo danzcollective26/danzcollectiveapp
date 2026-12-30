@@ -46,5 +46,5 @@ self.Portada = d => {
   /** Un paso atrás. Devuelve false en la portada, cuando ya no queda nada que cerrar. */
   function atras() { if (raiz.hidden) return false; if (hoja) { hoja = false; pinta(); return true; } if (pag === 'grupo') { ve('modos'); return true; } if (pag === 'modos') { ve('portada'); return true; } return false; }
   addEventListener('keydown', e => { if (!raiz.hidden && e.key === 'Escape') { e.preventDefault(); if (!atras()) d.salir()?.(); } });
-  return { pinta, atras, abre() { pag = 'portada'; padre = null; hoja = false; raiz.hidden = false; pinta(); }, cierra() { raiz.hidden = true; raiz.textContent = ''; }, get abierta() { return !raiz.hidden; } };
+  return { pinta, atras, abre() { pag = 'portada'; padre = null; hoja = false; raiz.hidden = false; pinta(); }, cierra() { raiz.hidden = true; raiz.textContent = ''; }, modos() { raiz.hidden = false; ve('modos'); }, get abierta() { return !raiz.hidden; } };
 };

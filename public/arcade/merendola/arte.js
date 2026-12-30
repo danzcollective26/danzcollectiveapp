@@ -34,6 +34,17 @@ vec3 pinta(vec3 c){
   if(dib<2.5){float s=sin(p.z*8.+1.5*sin(p.y*2.3+p.x*1.7)+.9*sin(p.x*3.+p.y*2.));return s>.25?otro:c;}
   if(dib<3.5){float a=sin(p.x*2.1+1.7*sin(p.z*1.6+p.y))+sin(p.z*2.4+1.3*sin(p.y*2.2+p.x)),b=sin(p.z*2.9+p.x*1.4+4.)+sin(p.y*3.1-p.z*1.3+1.);return a>.75?c*.32:b>.8?mix(c,cla,.5):c;}
   if(dib<4.5){vec3 q=floor(p/.44+vec3(.5,.35,.3));return mod(q.x+q.y+q.z,2.)>.5?otro:c;}
+  if(dib>5.5){
+    // Se proyecta por la cara que mira al que mira: los motivos salen enteros en lados, morro y tapa
+    vec3 n=abs(normalize(cross(dFdx(p),dFdy(p))));vec2 u=n.x>n.y&&n.x>n.z?p.zy:n.y>n.z?p.xz:p.xy;
+    if(dib<6.5){vec2 g=u/.52;g.x+=.5*mod(floor(g.y),2.);return length(fract(g)-.5)<.29?otro:c;}
+    if(dib<7.5)return fract((u.x+u.y)*1.15)>.5?otro:c;
+    if(dib>10.5){vec2 g=step(.5,fract(u*1.35+.12));float m=(g.x+g.y)*.5;return mix(cla,k>.7?vec3(.85,.08,.1):c,m);}
+    vec2 g=u/.74;g.x+=.5*mod(floor(g.y),2.);vec2 w=fract(g)-.5;
+    if(dib<8.5){float a=length((w-vec2(-.1,-.17))*vec2(.85,1.15)),b=max(abs(w.x-.02)-.035,abs(w.y-.06)-.24),f=max(abs(w.x-.11)-.12,abs(w.y-.25+.35*(w.x-.02))-.05);return a<.14||b<0.||f<0.?otro:c;}
+    if(dib<9.5){vec2 h=w*2.9;h.y-=.12;h.x=abs(h.x);float a=h.x*h.x+h.y*h.y-.6;return a*a*a-h.x*h.x*h.y*h.y*h.y<0.?(k>.22&&c.r>.8&&c.g<.35?cla:vec3(1.,.1,.25)):c;}
+    float a=atan(w.x,w.y),r=length(w),q=abs(fract(a/1.2566+.5)-.5)*1.2566;return r*(cos(q)+1.38*sin(q))<.3?vec3(1.,.72,.05):c;
+  }
   vec3 r=c;for(int i=0;i<2;i++){vec3 g=p*(i==0?1.15:1.9)+float(i)*7.3,u=floor(g),w=fract(g)-.5;float h=dado(u);vec3 o=w-(vec3(dado(u+3.),dado(u+5.),dado(u+9.))-.5)*.35;if(o.y<0.)o.y*=h>.6?.35:.9;float d=length(o)+.045*sin(atan(o.z+o.x,o.y)*7.);if(h>.3&&d<.31)r=d>.255?osc:h>.82?vec3(.7,1.,.08):h>.64?vec3(1.,.12,.4):h>.47?vec3(.05,.6,.9):vec3(1.,.7,.05);}
   return r;
 }
