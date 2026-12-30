@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Direction, Point } from '../../snake'
-import { moveMs, type Device, type Fuga, type Fx, type ItemKind, type Robot, type Tech } from './engine'
-import { ROOMS, type DeviceKind } from './rooms'
+import { GATE_WARN, moveMs, type Device, type Fuga, type Fx, type ItemKind, type Robot, type Tech } from './engine'
+import { ROOMS, type DeviceKind, type Place } from './rooms'
 import { BPM } from './audio'
+import { CABLES, JACKS, type Cable, type Jack } from './skins'
 
 /**
  * LA FUGA in 3D: a dark stage in the style of the approved cover (blue cases, magenta rim, cream
@@ -28,7 +29,7 @@ export type View = Fuga & { board?: BoardView }
 export type Insets = { top: number; bottom: number; left: number; right: number }
 export type Stage = {
   resize: (width: number, height: number, insets: Insets) => void
-  render: (game: View, now: number, dt: number, moving: boolean) => void
+  render: (game: View, now: number, dt: number, moving: boolean, /** Where the music is, in beats. Without sound the lights keep their own time. */ beats?: number | null) => void
   effect: (fx: Fx, game: Fuga) => void
   project: (p: Point, height?: number) => { x: number; y: number }
   dispose: () => void
@@ -43,9 +44,13 @@ function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
   return t
 }
 
-export function createStage(host: HTMLElement, options: { faces: readonly string[]; flower: string; reduced: boolean; onLost: () => void; /** Longest cable to draw, in cells. */ cells?: number }): Stage | null {
+const WALL_HEIGHT: Record<Place, number> = { prueba: .72, barra: .62, backstage: .72, pista: .5, terraza: .42, vip: .4, almacen: .5, cierre: .6 }
+const NIGHT: Record<Place, number> = { prueba: 0x07040f, barra: 0x14060a, backstage: 0x040b12, pista: 0x10031a, terraza: 0x0b1f4a, vip: 0x16040c, almacen: 0x0e0b05, cierre: 0x07040f }
+
+export function createStage(host: HTMLElement, options: { faces: readonly string[]; flower: string; reduced: boolean; skin?: { jack: Jack; cable: Cable }; onLost: () => void; /** Longest cable to draw, in cells. */ cells?: number }): Stage | null {
   let renderer: THREE.WebGLRenderer
   try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) } catch { return null }
+  const skin = options.skin ?? { jack: JACKS[0], cable: CABLES[0] }
   const { reduced, cells = 60 } = options, long = cells > 60, RINGS = long ? cells * 3 : 150
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
   const software = /swiftshader|llvmpipe|software|softpipe/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''))
@@ -110,14 +115,14 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
   const own = <T extends { dispose: () => void }>(o: T): T => { roomTrash.push(o); return o }
   const X = (x: number) => x - w / 2 + .5, Z = (y: number) => y - h / 2 + .5
   type DeviceView = { group: THREE.Group; label: THREE.Sprite; labelKey: string; arrow: THREE.Mesh; ring: THREE.Mesh; lights: THREE.MeshToonMaterial[]; spin: THREE.Object3D[]; pump: THREE.Object3D[]; beams: THREE.Object3D[]; halo: THREE.Mesh; litAt: number; body: THREE.MeshToonMaterial }
-  let devices: DeviceView[] = [], tiles: THREE.InstancedMesh | null = null, frame: THREE.MeshBasicMaterial | null = null, doors: THREE.Mesh[] = []
+  let devices: DeviceView[] = [], tiles: THREE.InstancedMesh | null = null, frame: THREE.MeshBasicMaterial | null = null, doors: THREE.Mesh[] = [], ambience: ((now: number, beat: number, share: number) => void)[] = []
   const tileColor = new THREE.Color(), baseColor = new THREE.Color(), ledColor = new THREE.Color(), deviceColors: THREE.Color[] = []
 
   function deviceView(d: Device): DeviceView {
     const color = DEVICE_COLOR[d.kind], group = new THREE.Group(); group.position.set(X(d.x) + (d.w - 1) / 2, 0, Z(d.y) + (d.h - 1) / 2); room.add(group)
     const inner = new THREE.Group(); inner.rotation.y = SOCKET_YAW[d.facing]; group.add(inner)
     const across = Math.max(d.w, d.h), deep = Math.min(d.w, d.h) // canonical: socket towards +z
-    const body = own(new THREE.MeshToonMaterial({ color: 0x3a3357, gradientMap: steps }))
+    const body = own(new THREE.MeshToonMaterial({ color: 0x4d4478, gradientMap: steps }))
     const lights: THREE.MeshToonMaterial[] = [], spin: THREE.Object3D[] = [], pump: THREE.Object3D[] = [], beams: THREE.Object3D[] = []
     const lamp = (c: string) => { const m = own(new THREE.MeshToonMaterial({ color: 0x55506e, gradientMap: steps, emissive: c, emissiveIntensity: 0 })); lights.push(m); return m }
     const back = deep - 1.02, midZ = -.5
@@ -200,9 +205,78 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     }); m.needsUpdate = true
   }
 
+  /** Many equal pieces in one draw. */
+  const many = (g: THREE.BufferGeometry, color: number, list: readonly (readonly [number, number, number, number, number, number, number?])[], glowing = 0) => {
+    if (!list.length) return null
+    const o = own(new THREE.InstancedMesh(g, own(new THREE.MeshToonMaterial({ color, gradientMap: steps, emissive: color, emissiveIntensity: glowing })), list.length)), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
+    list.forEach(([x, y, z, sx, sy, sz, turn = 0], i) => { m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(sx, sy, sz)); o.setMatrixAt(i, m) })
+    o.castShadow = !glowing; room.add(o); return o
+  }
+  const sign = (text: string, color: string, wide: number, at: [number, number, number]) => {
+    const t = own(paint(512, 128, c => { c.font = "400 92px 'Jack Anton',Impact,sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = color; c.shadowBlur = 26; c.lineWidth = 5; c.strokeStyle = color; c.strokeText(text, 256, 68, 480); c.fillStyle = '#fff'; c.fillText(text, 256, 68, 480) }))
+    const o = mesh(geo.plane, own(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })), wide, wide / 4, 1, ...at, room, false); o.rotation.x = -.35; o.renderOrder = 6; return o
+  }
+  /** Every room is somewhere else: what stands on the cases and what there is around the board. */
+  function place(g: View) {
+    const where = ROOMS[g.room].place, back = -h / 2 - 1.2, y = g.board ? .46 : WALL_HEIGHT[where], walls = g.board ? [] : g.walls, wide = Array.from({ length: w + 1 }, (_, i) => i - w / 2)
+    ;(scene.background as THREE.Color).setHex(NIGHT[where])
+    const spots = walls.map((p, i) => ({ x: X(p.x), z: Z(p.y), a: hash(i + 1), b: hash(i + 77), i }))
+    if (where === 'prueba') { many(geo.rod, 0x9b94b5, spots.filter(s => s.a > .5).map(s => [s.x, y + .42, s.z, .035, .84, .035])); many(geo.ball, 0x2b2440, spots.filter(s => s.a > .5).map(s => [s.x, y + .88, s.z, .13, .16, .13])) }
+    else if (where === 'barra') {
+      many(geo.box, 0xc98a4b, spots.map(s => [s.x, y + .05, s.z, 1, .12, 1]))
+      many(geo.rod, 0xffb62e, spots.map(s => [s.x - .2, y + .24, s.z + .12, .13, .28, .13])); many(geo.rod, 0xfffaf0, spots.map(s => [s.x - .2, y + .4, s.z + .12, .14, .08, .14]))
+      many(geo.rod, 0x2fae5a, spots.filter(s => s.a > .35).map(s => [s.x + .22, y + .32, s.z - .15, .1, .45, .1])); many(geo.rod, 0x2fae5a, spots.filter(s => s.a > .35).map(s => [s.x + .22, y + .64, s.z - .15, .045, .22, .045]))
+      for (const [k, color] of [0xff5d73, 0x39e6a0, 0xffd23f].entries()) many(geo.rod, color, wide.filter((_, i) => i % 3 === k).map(x => [x + .25, 2.7, back, .14, .62, .14]), .35)
+      sign('BARRA', '#ff7a2f', 5, [0, 3.7, back])
+    } else if (where === 'backstage') {
+      many(geo.torus, 0xff5a1f, spots.filter(s => s.a > .45).map(s => [s.x, y + .1, s.z, .26, .26, .26, s.b * 6])); many(geo.box, 0xc9d2dc, spots.flatMap(s => [-.44, .44].map(d => [s.x + d, y - .05, s.z, .1, .16, 1] as const)))
+      sign('SALIDA', '#3dffb0', 4.4, [0, 3.2, back])
+    } else if (where === 'pista') {
+      many(geo.rod, 0xf5f0ff, spots.map(s => [s.x, y + .04, s.z, .36, .1, .36]), .7)
+      const ball = new THREE.Group(); ball.position.set(0, 3.5, back + .4); room.add(ball); mesh(geo.ball, own(new THREE.MeshToonMaterial({ color: 0xe8ecff, gradientMap: steps })), .85, .85, .85, 0, 0, 0, ball, false)
+      const bits = many(geo.box, 0x8fb4ff, Array.from({ length: 60 }, (_, i) => { const a = i * 2.4, v = Math.acos(1 - 2 * (i + .5) / 60); return [Math.cos(a) * Math.sin(v) * .84, Math.cos(v) * .84, Math.sin(a) * Math.sin(v) * .84, .16, .16, .16, -a] as const }), .5); if (bits) ball.add(bits)
+      const dots = Array.from({ length: 12 }, (_, i) => { const o = mesh(geo.plane, own(additiveOwn(['#ff2fb0', '#2fd0ff', '#fff'][i % 3])), 1.2, 1.2, 1, 0, .07, 0, room, false); o.rotation.x = -Math.PI / 2; (o.material as THREE.MeshBasicMaterial).opacity = .34; return o })
+      ambience.push(now => { const t = reduced ? 1 : now * .35; ball.rotation.y = t * 2; dots.forEach((o, i) => o.position.set(Math.cos(t + i * 1.9) * (w * .12 + i % 4 * w * .1), .07, Math.sin(t + i * 1.9) * (h * .12 + i % 5 * h * .08))) })
+    } else if (where === 'terraza') {
+      many(geo.box, 0x8a4b2a, spots.map(s => [s.x, y, s.z, .96, .2, .96])); many(geo.ball, 0x3fc26a, spots.map(s => [s.x - .16, y + .32, s.z, .32, .36, .32])); many(geo.ball, 0x7ff08a, spots.map(s => [s.x + .22, y + .26, s.z + .14, .22, .26, .22])); many(geo.ball, 0xff5fb8, spots.filter(s => s.a > .55).map(s => [s.x - .1, y + .66, s.z + .1, .1, .1, .1]), .3)
+      const moon = mesh(geo.ball, own(new THREE.MeshBasicMaterial({ color: 0xfff4cf })), 1.1, 1.1, .2, w / 2 - 2.2, 4.1, back - 1.5, room, false); mesh(geo.plane, own(additiveOwn('#fff4cf')), 6, 6, 1, moon.position.x, moon.position.y, back - 1.8, room, false).renderOrder = 0
+      many(geo.ball, 0xffffff, Array.from({ length: 26 }, (_, i) => [(hash(i + 5) - .5) * (w + 8), 3 + hash(i + 60) * 5, back - 3, .05, .05, .05]), 1)
+      const bulbs = many(geo.ball, 0xffd98a, [...wide.map((x, i) => [x, 2.9 - Math.abs(Math.sin(i * .8)) * .5, back + .2, .13, .16, .13] as const), ...Array.from({ length: h }, (_, i) => [-w / 2 - .7, 1.1 - Math.abs(Math.sin(i * .8)) * .35, -h / 2 + i, .12, .14, .12] as const), ...Array.from({ length: h }, (_, i) => [w / 2 + .7, 1.1 - Math.abs(Math.sin(i * .8)) * .35, -h / 2 + i, .12, .14, .12] as const)], 1)
+      if (bulbs) ambience.push((_, beat, share) => { (bulbs.material as THREE.MeshToonMaterial).emissiveIntensity = .6 + share * beat * .8 })
+    } else if (where === 'vip') {
+      many(geo.box, 0xd8213f, spots.map(s => [s.x, y, s.z, 1, .34, 1])); many(geo.box, 0x8d0f26, spots.map(s => [s.x, y + .24, s.z - .36, 1, .5, .26])); many(geo.box, 0xffcf4a, spots.filter(s => s.a > .6).map(s => [s.x, y + .3, s.z + .08, .4, .26, .16, .5]))
+      many(geo.box, 0x7a0f24, wide.map(x => [x, 1.6, back - .1, .55, 3.4, .3])); many(geo.box, 0xa51632, wide.map(x => [x + .5, 1.6, back - .2, .55, 3.4, .3])); sign('V I P', '#ffcf4a', 4.4, [0, 3.5, back + .2])
+    } else if (where === 'almacen') {
+      const box = spots.map(s => [s.x, y + .3, s.z, .82, .6, .82, (s.a - .5) * .5] as const); many(geo.box, 0xc99355, box); many(geo.box, 0xf0d9a8, box.map(([x, v, z, , , , t]) => [x, v + .3, z, .2, .03, .84, t])); many(geo.box, 0xa8743b, spots.filter(s => s.b > .5).map(s => [s.x + .05, y + .8, s.z, .55, .42, .55, s.a]))
+      for (const v of [.9, 2, 3.1]) mesh(geo.box, toon(0x8a5a12), w + .6, .1, .6, 0, v, back, room, false); many(geo.box, 0xb98549, wide.flatMap((x, i) => [1.3, 2.4, 3.5].map((v, k) => [x + .4, v + hash(i * 3 + k) * .1, back, .5 + hash(i + k * 9) * .35, .66, .5] as const)))
+    } else {
+      many(geo.rod, 0xb9793c, spots.map(s => [s.x, y + .2, s.z, .34, .08, .34])); many(geo.rod, 0x9b94b5, spots.flatMap(s => [0, 2.1, 4.2].map(a => [s.x + Math.cos(a) * .22, y + .5, s.z + Math.sin(a) * .22, .035, .56, .035] as const)))
+      sign('CERRAMOS', '#d9ff3d', 6.4, [0, 3.4, back])
+    }
+  }
+  /** Doors, cases on wheels, conveyor and wet floor. */
+  let gates: { o: THREE.Group; warn: THREE.Mesh; up: number }[][] = [], carts: THREE.Group[] = [], beltTex: THREE.Texture | null = null
+  const stripes = keep(paint(64, 64, c => { c.fillStyle = '#ffd23f'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#0b0716'; for (let i = -64; i < 64; i += 32) { c.beginPath(); c.moveTo(i, 64); c.lineTo(i + 64, 0); c.lineTo(i + 80, 0); c.lineTo(i + 16, 64); c.fill() } }))
+  const gateMat = keep(new THREE.MeshToonMaterial({ map: stripes, gradientMap: steps })), gateFloor = keep(new THREE.MeshBasicMaterial({ map: stripes, transparent: true, opacity: .2, depthWrite: false }))
+  const wetMat = keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: .8, map: keep(paint(64, 64, c => { c.fillStyle = '#58d0ff88'; c.beginPath(); c.roundRect(3, 3, 58, 58, 16); c.fill(); c.fillStyle = '#ffffffcc'; c.fillRect(12, 14, 20, 4); c.fillRect(34, 40, 16, 4); c.fillRect(18, 26, 8, 3) })) }))
+  const wets = Array.from({ length: 24 }, () => { const o = mesh(geo.plane, wetMat, .96, .96, 1, 0, .052, 0, scene, false); o.rotation.x = -Math.PI / 2; o.renderOrder = 1; o.visible = false; return o })
+  function house(g: View) {
+    gates = g.gates.map(q => q.cells.map(p => {
+      const o = new THREE.Group(); o.position.set(X(p.x), -.9, Z(p.y)); room.add(o); mesh(geo.box, gateMat, .96, .8, .96, 0, .4, 0, o); mesh(geo.box, hull(INK, .001), 1.04, .88, 1.04, 0, .4, 0, o, false)
+      const warn = mesh(geo.plane, own(gateFloor.clone()), .96, .96, 1, X(p.x), .05, Z(p.y), room, false); warn.rotation.x = -Math.PI / 2; warn.renderOrder = 2; return { o, warn, up: 0 }
+    }))
+    carts = g.carts.map(() => { const o = new THREE.Group(); room.add(o); solid(geo.box, 0xd8213f, [.94, .34, .94], [0, .36, 0], o, .05); solid(geo.box, 0x8d0f26, [.94, .44, .24], [0, .66, -.33], o, 0); for (const x of [-.3, .3]) for (const z of [-.3, .3]) mesh(geo.ball, toon(0x0d0a14), .12, .12, .12, x, .12, z, o, false); mesh(geo.box, toon(0xffcf4a), .4, .24, .14, 0, .66, -.12, o); return o })
+    beltTex = null
+    if (g.belts.length) {
+      beltTex = own(paint(64, 64, c => { c.fillStyle = '#2a2416'; c.fillRect(0, 0, 64, 64); c.strokeStyle = '#ffd23f'; c.lineWidth = 9; c.beginPath(); c.moveTo(20, 10); c.lineTo(44, 32); c.lineTo(20, 54); c.stroke() })); beltTex.wrapS = THREE.RepeatWrapping
+      const mat = own(new THREE.MeshBasicMaterial({ map: beltTex }))
+      for (const b of g.belts) { const o = mesh(geo.plane, mat, 1, .92, 1, X(b.x), .03, Z(b.y), room, false); o.rotation.set(-Math.PI / 2, 0, YAW[b.dir]) }
+    }
+  }
+
   function buildRoom(g: View) {
     scene.remove(room); for (const v of devices) v.label.material.map?.dispose(); roomTrash.forEach(o => o.dispose()); roomTrash = []
-    room = new THREE.Group(); scene.add(room); w = g.w; h = g.h; doors = []
+    room = new THREE.Group(); scene.add(room); w = g.w; h = g.h; doors = []; ambience = []
     const theme = ROOMS[g.room].theme
     baseColor.set(theme.floor); ledColor.set(theme.led); deviceColors.length = 0; for (const d of g.devices) deviceColors.push(new THREE.Color(DEVICE_COLOR[d.kind])); if (g.board) deviceColors.push(new THREE.Color(theme.led), new THREE.Color(theme.edge))
     mesh(geo.plane, own(new THREE.MeshLambertMaterial({ color: new THREE.Color(theme.floor).multiplyScalar(.5) })), w + .4, h + .4, 1, 0, -.02, 0, room, false).rotation.x = -Math.PI / 2
@@ -215,15 +289,15 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     const topMat = own(new THREE.MeshLambertMaterial({ map: topTex })), sideMat = own(new THREE.MeshLambertMaterial({ map: sideTex, emissive: 0xffffff, emissiveMap: sideTex, emissiveIntensity: .35 }))
     if (g.walls.length) {
       // Lower cases on the 19 × 19 boards: their corridors are one cell wide and must stay in sight.
-      const tall = g.board ? .46 : .72, cases = own(new THREE.InstancedMesh(own(new THREE.BoxGeometry(.98, tall, .98)), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat], g.walls.length)); cases.castShadow = cases.receiveShadow = true
+      const tall = g.board ? .46 : WALL_HEIGHT[ROOMS[g.room].place], cases = own(new THREE.InstancedMesh(own(new THREE.BoxGeometry(.98, tall, .98)), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat], g.walls.length)); cases.castShadow = cases.receiveShadow = true
       g.walls.forEach((p, i) => { m.makeTranslation(X(p.x), tall / 2, Z(p.y)); cases.setMatrixAt(i, m) }); room.add(cases)
     }
     frame = own(new THREE.MeshBasicMaterial({ color: theme.edge }))
     for (const [sx, sz, x, z] of [[w + .9, .26, 0, -h / 2 - .32], [w + .9, .26, 0, h / 2 + .32], [.26, h + .9, -w / 2 - .32, 0], [.26, h + .9, w / 2 + .32, 0]]) {
       mesh(geo.box, frame, sx, .42, sz, x, .16, z, room, false); mesh(geo.box, toon(0x1a1030), sx + .5, .2, sz + .5, x, .02, z, room, false)
     }
-    for (const t of g.techs) { const d = mesh(geo.ring, own(new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0, depthWrite: false })), 1.7, 1.7, 1, X(t.door.x), .07, Z(t.door.y), room, false); d.rotation.x = -Math.PI / 2; d.renderOrder = 3; doors.push(d) }
-    surroundings(theme.edge)
+    for (let i = 0; i < (g.board ? 0 : 4); i++) { const d = mesh(geo.ring, own(new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0, depthWrite: false })), 1.7, 1.7, 1, 0, .07, 0, room, false); d.rotation.x = -Math.PI / 2; d.renderOrder = 3; doors.push(d) }
+    surroundings(theme.edge); place(g); house(g)
     devices = g.devices.map(deviceView)
     head.snap = true; if (!g.board) crewViews.clear(); fit()
   }
@@ -236,7 +310,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     const index: number[] = []; for (let r = 0; r < RINGS - 1; r++) for (let s = 0; s < SIDES; s++) { const a = r * SIDES + s, b = r * SIDES + (s + 1) % SIDES; index.push(a, a + SIDES, b, b, a + SIDES, b + SIDES) }
     g.setIndex(index); const o = new THREE.Mesh(g, material); o.frustumCulled = false; scene.add(o); return o
   }
-  const jacketTex = keep(paint(64, 32, g => { g.fillStyle = '#2b2540'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#4b4370'; for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) g.fillRect(i * 8, j * 8, 6, 5) })); jacketTex.wrapS = jacketTex.wrapT = THREE.RepeatWrapping
+  const jacketTex = keep(paint(64, 32, g => { g.fillStyle = skin.cable.jacket[0]; g.fillRect(0, 0, 64, 32); g.fillStyle = skin.cable.jacket[1]; for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) g.fillRect(i * 8, j * 8, 6, 5) })); jacketTex.wrapS = jacketTex.wrapT = THREE.RepeatWrapping
   const pulseTex = keep(paint(128, 4, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 128, 4); const r = g.createLinearGradient(0, 0, 60, 0); r.addColorStop(0, '#000'); r.addColorStop(.7, '#fff'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 60, 4) })); pulseTex.wrapS = pulseTex.wrapT = THREE.RepeatWrapping
   const cableMat = keep(new THREE.MeshToonMaterial({ map: jacketTex, gradientMap: steps, emissive: LIME, emissiveMap: pulseTex, emissiveIntensity: .5 })), cable = tube(cableMat); cable.castShadow = true
   const cableEdge = keep(new THREE.MeshBasicMaterial({ color: CREAM, side: THREE.BackSide })), edge = tube(cableEdge)
@@ -270,10 +344,10 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
 
   // --- The jack: gold tip, black barrel with the flower, eyes, tongue and trainers ----
   const jack = new THREE.Group(); scene.add(jack)
-  const barrel = solid(geo.rod, 0x241d38, [.37, .8, .37], [-.2, .42, 0], jack, .06); barrel.rotation.z = Math.PI / 2; jack.children.at(-1)!.rotation.z = Math.PI / 2
+  const barrel = solid(geo.rod, skin.jack.barrel, [.37, .8, .37], [-.2, .42, 0], jack, .06); barrel.rotation.z = Math.PI / 2; jack.children.at(-1)!.rotation.z = Math.PI / 2
   for (const x of [-.52, .12]) { const band = mesh(geo.rod, toon(0x5a5180), .385, .07, .385, x, .42, 0, jack); band.rotation.z = Math.PI / 2 }
   const flower = mesh(geo.plane, keep(new THREE.MeshBasicMaterial({ map: image(options.flower), transparent: true, depthWrite: false })), .52, .52, 1, -.3, .81, 0, jack, false); flower.rotation.set(-Math.PI / 2, 0, -Math.PI / 2)
-  const gold = 0xffc21f
+  const gold = skin.jack.tip
   const nose = (r: number, l: number, x: number, c: number, g: THREE.BufferGeometry = geo.rod) => { const o = solid(g, c, [r, l, r], [x, .42, 0], jack, .055); o.rotation.z = -Math.PI / 2; jack.children.at(-1)!.rotation.z = -Math.PI / 2; return o }
   nose(.27, .2, .3, gold); nose(.25, .07, .43, INK); nose(.25, .16, .54, gold); nose(.24, .07, .65, INK); nose(.24, .4, .87, gold, geo.cone)
   const eyes = [-1, 1].map(side => {
@@ -299,10 +373,18 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     if (!m) { m = keep(new THREE.SpriteMaterial({ map: sheets[n], alphaTest: .35, transparent: true })); const e = expression; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `diffuseColor *= texture2D( map, vec2( (clamp(vMapUv.x, .004, .996) + ${e}.0) / 3.0, vMapUv.y ) );`) }; m.customProgramCacheKey = () => `face${e}`; faceMats.set(key, m) }
     return m
   }
-  const floorPeople: { sprite: THREE.Sprite; ring: THREE.Mesh; x: number; z: number; id: number; born: number }[] = Array.from({ length: 14 }, () => {
+  /** The same face, only where something stands in front: nobody gets lost behind a case. */
+  const ghosts = new Map<string, THREE.SpriteMaterial>()
+  const ghostMat = (face: number, expression = 0) => {
+    const base = faceMat(face, expression), key = `${face % sheets.length}:${expression}`; let m = ghosts.get(key)
+    if (!m) { m = keep(base.clone()); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; m.depthFunc = THREE.GreaterDepth; m.depthWrite = false; m.opacity = .72; m.alphaTest = .25; ghosts.set(key, m) }
+    return m
+  }
+  const floorPeople: { ghost: THREE.Sprite; sprite: THREE.Sprite; ring: THREE.Mesh; x: number; z: number; id: number; born: number }[] = Array.from({ length: 14 }, () => {
     const sprite = new THREE.Sprite(faceMat(0, 0)); sprite.center.set(.5, .08); scene.add(sprite)
+    const ghost = new THREE.Sprite(ghostMat(0)); ghost.center.set(.5, .08); ghost.renderOrder = 8; scene.add(ghost)
     const ring = mesh(geo.ring, keep(new THREE.MeshBasicMaterial({ color: LIME, transparent: true, opacity: .8, depthWrite: false })), 1.1, 1.1, 1, 0, .05, 0, scene, false); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 2
-    return { sprite, ring, x: 0, z: 0, id: -1, born: 0 }
+    return { ghost, sprite, ring, x: 0, z: 0, id: -1, born: 0 }
   })
   // Longer cables show the people nearest to the head; the rest are still in the count.
   const riders = Array.from({ length: long ? 48 : 12 }, () => { const s = new THREE.Sprite(faceMat(0, 0)); s.center.set(.5, .1); s.visible = false; scene.add(s); return s })
@@ -313,16 +395,19 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
   // --- The technician from the cover ---------------------------------------
   const shirt = keep(paint(64, 64, g => { g.fillStyle = '#e3222e'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fbf4ea'; for (const y of [10, 42]) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.lineTo(64, y + 11); g.lineTo(0, y + 11); g.fill() } }))
   const shirtMat = keep(new THREE.MeshToonMaterial({ map: shirt, gradientMap: steps })), technicianFace = keep(new THREE.SpriteMaterial({ map: image('/arcade/jack/tecnico-head.webp'), alphaTest: .3, transparent: true }))
+  const cousinShirt = keep(paint(64, 64, g => { g.fillStyle = '#1f6fe0'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#ffe03a'; for (const y of [10, 42]) g.fillRect(0, y, 64, 11) })), cousinMat = keep(new THREE.MeshToonMaterial({ map: cousinShirt, gradientMap: steps }))
+  const laneMat = keep(new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: .4, depthWrite: false }))
   function technician() {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); scene.add(g)
-    mesh(geo.rod, shirtMat, .36, .62, .3, 0, .72, 0, body); mesh(geo.rod, hull(CREAM, .001), .42, .7, .36, 0, .72, 0, body, false)
+    const torso = mesh(geo.rod, shirtMat, .36, .62, .3, 0, .72, 0, body); mesh(geo.rod, hull(CREAM, .001), .42, .7, .36, 0, .72, 0, body, false)
     const legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * .17, .45, 0); body.add(l); solid(geo.box, 0x2d4fb0, [.2, .42, .22], [0, -.18, 0], l, .045); solid(geo.box, 0xf4efe2, [.22, .13, .36], [0, -.38, .07], l, .04, INK); return l })
     const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * .38, .92, 0); body.add(a); solid(geo.rod, 0xe3222e, [.12, .5, .12], [0, 0, .25], a, .045).rotation.x = Math.PI / 2; a.children.at(-1)!.rotation.x = Math.PI / 2; solid(geo.ball, 0xe8a274, [.19, .15, .2], [0, 0, .58], a, .045); return a })
     const face = new THREE.Sprite(technicianFace); face.center.set(.5, .1); face.scale.set(1.62, 1.62, 1); face.position.y = 1; body.add(face)
     const ropes = [.5, .72, .94].map((y, i) => { const r = mesh(geo.torus, toon(0x2b2540), .43, .43, .5, 0, y, 0, body); r.rotation.set(Math.PI / 2, (i - 1) * .22, 0); mesh(geo.torus, hull(CREAM, .06), 1, 1, 1, 0, 0, 0, r, false); return r })
     const stars = [0, 1, 2, 3].map(() => { const s = new THREE.Sprite(starMat); s.scale.set(.42, .42, 1); g.add(s); return s })
     const blob = mesh(geo.plane, blobMat, 1.6, 1.6, 1, 0, .045, 0, g, false); blob.rotation.x = -Math.PI / 2; blob.renderOrder = 1
-    return { g, body, legs, arms, face, ropes, stars, yaw: 0, koAt: 0, x: 0, z: 0 }
+    const lane = mesh(geo.plane, laneMat, 4, .8, 1, 0, .06, 0, scene, false); lane.renderOrder = 2; lane.visible = false
+    return { torso, lane, g, body, legs, arms, face, ropes, stars, yaw: 0, koAt: 0, x: 0, z: 0 }
   }
   const starMat = keep(new THREE.SpriteMaterial({ depthTest: false, transparent: true, map: keep(paint(64, 64, g => { g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 29, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r) } g.closePath(); g.fillStyle = '#ffe03a'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#0b0716'; g.stroke() })) }))
   const blobMat = keep(new THREE.MeshBasicMaterial({ map: soft, color: 0xff2030, transparent: true, opacity: .5, depthWrite: false }))
@@ -378,24 +463,29 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
   }
 
   function setTech(v: ReturnType<typeof technician>, t: Tech, now: number, dt: number, g: Fuga) {
-    const p = t.state === 'walk' ? Math.min(1, t.progress / t.stepMs) : 1, visible = t.state !== 'wait' && !(t.state === 'ko' && now - v.koAt > .9)
-    v.g.visible = visible; if (!visible) return
+    const p = t.state === 'walk' || t.state === 'lunge' ? Math.min(1, t.progress / t.stepMs) : 1, visible = t.state !== 'wait' && !(t.state === 'ko' && now - v.koAt > .9)
+    v.g.visible = visible; v.lane.visible = visible && t.state === 'crouch'; if (!visible) return
+    v.torso.material = t.helper === undefined ? shirtMat : cousinMat
     v.x = X(t.px) + (X(t.x) - X(t.px)) * p; v.z = Z(t.py) + (Z(t.y) - Z(t.py)) * p
     const want = { right: Math.PI / 2, left: -Math.PI / 2, up: Math.PI, down: 0 }[t.facing]; v.yaw += Math.atan2(Math.sin(want - v.yaw), Math.cos(want - v.yaw)) * ease(12, dt)
-    v.g.position.set(v.x, 0, v.z); v.g.rotation.set(0, 0, 0); v.g.scale.setScalar(1.12); v.body.rotation.set(0, v.yaw, 0)
-    const run = Math.sin(now * 14), tied = t.state === 'tied', grab = t.state === 'grab'
+    v.g.position.set(v.x, 0, v.z); v.g.rotation.set(0, 0, 0); v.g.scale.setScalar(t.helper === undefined ? 1.12 : .96); v.body.rotation.set(0, v.yaw, 0)
+    const run = Math.sin(now * 14), tied = t.state === 'tied', grab = t.state === 'grab', down = t.state === 'down', dive = t.state === 'lunge'
     v.legs[0].rotation.x = tied || grab ? 0 : run * .8; v.legs[1].rotation.x = tied || grab ? 0 : -run * .8
     v.body.position.y = grab ? Math.abs(Math.sin(now * 11)) * .35 : tied ? 0 : Math.abs(run) * .07
     for (const [i, a] of v.arms.entries()) { a.visible = !tied; a.rotation.x = grab ? -1.3 : g.overload > 0 ? -1.5 + Math.sin(now * 20 + i) * .3 : Math.sin(now * 7 + i * 2) * .25 - .1 }
     if (tied) v.body.rotation.z = Math.sin(now * (t.timer < 2000 ? 26 : 9)) * .13
     v.face.material.rotation = tied ? 0 : Math.sin(now * 7) * .05
+    if (t.state === 'crouch') { v.g.scale.y *= .72; v.g.position.x += (reduced ? 0 : Math.sin(now * 60) * .05); const side = YAW[t.facing]; v.lane.rotation.set(-Math.PI / 2, 0, side); v.lane.position.set(v.x + Math.cos(side) * 2.4, .06, v.z - Math.sin(side) * 2.4); laneMat.opacity = .3 + Math.abs(Math.sin(now * 14)) * .3 }
+    // Head first along the floor, and flat on it if he misses.
+    if (dive || down) { v.body.rotation.order = 'YXZ'; v.body.rotation.x = 1.35; v.body.position.y = dive ? .5 : .28; for (const a of v.arms) a.rotation.x = -2.2; for (const l of v.legs) l.rotation.x = down ? Math.sin(now * 9) * .3 : .2 } else v.body.rotation.x = 0
     for (const r of v.ropes) r.visible = tied
-    v.stars.forEach((s, i) => { s.visible = tied; const a = now * 3 + i * Math.PI / 2; s.position.set(Math.cos(a) * .85, 2.35 + Math.sin(a * 2) * .08, Math.sin(a) * .5) })
+    v.stars.forEach((s, i) => { s.visible = tied || down; const a = now * 3 + i * Math.PI / 2; s.position.set(Math.cos(a) * .85, 2.35 + Math.sin(a * 2) * .08, Math.sin(a) * .5) })
     if (t.state === 'ko') { const k = now - v.koAt; v.g.position.y = k * 9; v.g.position.x += Math.sign(v.x || 1) * k * 7; v.g.rotation.z = -k * 11; v.g.scale.setScalar(Math.max(.05, 1.12 - k)) }
   }
 
   let slow = 1 / 60, frames = 0
-  const beatAt = (now: number) => { const b = now * BPM / 60; return Math.exp(-(b - Math.floor(b)) * 4) }
+  const beatAt = (b: number) => {
+    return Math.exp(-(b - Math.floor(b)) * 4) }
 
   return {
     resize(width, height, next) { W = Math.max(1, width); H = Math.max(1, height); insets = next; renderer.setSize(W, H, false); fit() },
@@ -412,15 +502,18 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       else if (fx.type === 'tied') { burst(x, 1, z, 50, ['#ffe03a', '#ff2fb0', '#2fd0ff', '#ffffff'], 6, 7); wave(x, z, '#ffe03a', 7, now); shake = .3; punch = 1 }
       else if (fx.type === 'ko') { burst(x, .8, z, 36, ['#ffe03a', '#ffffff'], 7, 6); shake = .35; g.techs.forEach((t, i) => { if (t.state === 'ko' && techs[i] && now - techs[i].koAt > 2) techs[i].koAt = now }) }
       else if (fx.type === 'item') { burst(x, .6, z, 24, [ITEM_COLOR[fx.kind], '#ffffff'], 4, 5); wave(x, z, ITEM_COLOR[fx.kind], 4, now) }
+      else if (fx.type === 'miss') { burst(x, .3, z, 20, ['#ffe03a', '#ffffff'], 4, 3); shake = Math.max(shake, .2) }
+      else if (fx.type === 'lunge') burst(x, .3, z, 12, ['#c9d2dc'], 3, 2)
+      else if (fx.type === 'blackout') { shake = .45; for (const v of devices) burst(v.group.position.x, .9, v.group.position.z, 14, ['#ffe03a', '#ff5d2f'], 4, 5) }
       else if (fx.type === 'clear') { punch = 1.6; for (let i = 0; i < 7; i++) burst(X(hash(i + 3) * (g.w - 1)), 1, Z(hash(i + 31) * (g.h - 1)), 34, ['#ff2fb0', '#ffe03a', '#2fd0ff', '#d9ff3d', '#ffffff'], 6, 10) }
     },
-    render(g, now, dt, moving) {
-      clock = now
+    render(g, now, dt, moving, beats) {
+      clock = now; const count = beats ?? now * BPM / 60
       const board = g.board, key = `${g.room}:${g.loop}:${g.w}:${board?.key ?? ''}`; if (key !== roomKey) { roomKey = key; buildRoom(g) }
-      const beat = reduced ? .35 : beatAt(now), clear = g.phase === 'clear', litCount = g.devices.filter(d => d.lit).length, share = clear ? 1 : board ? board.energy : litCount / g.devices.length
+      const beat = reduced ? .35 : beatAt(count), clear = g.phase === 'clear' || g.phase === 'win', litCount = g.devices.filter(d => d.lit).length, share = clear ? 1 : board ? board.energy : litCount / g.devices.length
       const dark = g.dark > 0 && !clear, overload = g.overload > 0
       const level = dark ? .1 : .62 + share * .38; hemi.intensity += (1.9 * level - hemi.intensity) * ease(5, dt); sun.intensity += (2.3 * level - sun.intensity) * ease(5, dt)
-      const tint = dark ? .5 : 1.32; for (const m of faceMats.values()) m.color.setScalar(tint); technicianFace.color.setScalar(dark ? .55 : 1)
+      const tint = dark ? .5 : 1.32; for (const m of faceMats.values()) m.color.setScalar(tint); for (const m of ghosts.values()) m.color.setScalar(tint); technicianFace.color.setScalar(dark ? .55 : 1)
 
       // Cable and jack. p is how far the head has travelled into its newest cell.
       const ms = board?.stepMs ?? moveMs(g), p = g.phase === 'plug' ? Math.min(1, g.phaseT / 130) : g.phase === 'crash' ? 1 : Math.min(1, g.moveT / ms)
@@ -432,7 +525,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       if (!head.snap && jump > .85) { head.hop = 1; head.fromX = head.x; head.fromZ = head.z } head.snap = false
       head.x = p0.x; head.z = p0.z
       layCable(from, to, -head.travelled, now, overload && !reduced)
-      cableMat.emissive.set(overload ? 0xffe03a : LIME); cableMat.emissiveIntensity = overload ? 1.1 : .22 + Math.min(.6, g.crew.length * .07); pulseTex.offset.x = now * (overload ? 2.4 : .9)
+      cableMat.emissive.set(overload ? 0xffe03a : skin.cable.glow); cableMat.emissiveIntensity = overload ? 1.1 : .22 + Math.min(.6, g.crew.length * .07); pulseTex.offset.x = now * (overload ? 2.4 : .9)
       cableEdge.color.set(overload ? (Math.sin(now * 16) > 0 || reduced ? 0xffe03a : 0x7df3ff) : g.crew.length >= 8 ? LIME : CREAM)
       if (g.invulnerable > 0 && g.phase === 'play' && !overload && (reduced || Math.floor(now * 6) % 2 === 0)) cableEdge.color.set(0x7df3ff)
       head.hop = Math.max(0, head.hop - dt * 5.5); const hop = head.hop, hx = head.x + (head.fromX - head.x) * hop, hz = head.z + (head.fromZ - head.z) * hop
@@ -444,7 +537,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       eyes.forEach((e, i) => { const shut = now % 3.1 < .1 ? .15 : 1, scare = g.techs.some(t => t.state === 'walk' && Math.abs(t.x - g.snake[0].x) + Math.abs(t.y - g.snake[0].y) < 5); e.scale.set(1, shut * (scare ? 1.25 : 1), 1); e.rotation.x = g.phase === 'crash' ? now * 14 * (i ? 1 : -1) : 0 })
       tongue.scale.z = .11 + Math.sin(now * 13) * .02; bubble.visible = g.shield
       glow.position.set(hx, 1.7, hz); glow.color.set(overload ? 0xffe36a : 0xeaffb0); glow.intensity = dark ? 26 : overload ? 18 : 7
-      aura.position.set(hx, .04, hz); (aura.material as THREE.MeshBasicMaterial).opacity = overload ? .8 : .32; (aura.material as THREE.MeshBasicMaterial).color.set(overload ? 0xffe03a : LIME)
+      aura.position.set(hx, .04, hz); (aura.material as THREE.MeshBasicMaterial).opacity = overload ? .8 : .32; (aura.material as THREE.MeshBasicMaterial).color.set(overload ? 0xffe03a : skin.cable.glow)
 
       // People riding the cable slide back to their place as it grows.
       const alive = new Set(g.crew.map(c => c.id)); for (const id of crewViews.keys()) if (!alive.has(id)) crewViews.delete(id)
@@ -456,15 +549,21 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       })
       for (let i = flights.length - 1; i >= 0; i--) { const f = flights[i], k = (now - f.born) / .2; if (k >= 1) { scene.remove(f.sprite); flights.splice(i, 1); continue } f.sprite.position.lerpVectors(f.from, f.to, k); f.sprite.position.y += Math.sin(k * Math.PI) * 1.1; f.sprite.scale.setScalar(1.15 * (1 - k * .6)) }
       floorPeople.forEach((v, i) => {
-        const f = g.foods[i]; v.sprite.visible = v.ring.visible = Boolean(f); if (!f) return
+        const f = g.foods[i]; v.sprite.visible = v.ring.visible = v.ghost.visible = Boolean(f); if (!f) return
         if (v.id !== f.id) { v.id = f.id; v.born = now; v.x = X(f.x); v.z = Z(f.y) } v.x += (X(f.x) - v.x) * ease(14, dt); v.z += (Z(f.y) - v.z) * ease(14, dt)
-        const pop = Math.min(1, (now - v.born) * 4), bounce = Math.abs(Math.sin(now * BPM / 60 * Math.PI + f.id)) * .22; v.sprite.material = faceMat(f.face, 0)
-        const tall = board ? 1.75 : 1.36; v.sprite.position.set(v.x, .12 + bounce, v.z); v.sprite.scale.set(tall * pop * (1 + (.11 - bounce) * .4), tall * pop * (1 - (.11 - bounce) * .4), 1); v.ring.position.set(v.x, .05, v.z); v.ring.scale.setScalar(1.15 + beat * .18)
+        const pop = Math.min(1, (now - v.born) * 4), bounce = Math.abs(Math.sin(count * Math.PI + f.id)) * .22; v.sprite.material = faceMat(f.face, 0)
+        const tall = board ? 1.75 : 1.36; v.sprite.position.set(v.x, .12 + bounce, v.z); v.sprite.scale.set(tall * pop * (1 + (.11 - bounce) * .4), tall * pop * (1 - (.11 - bounce) * .4), 1); v.ghost.material = ghostMat(f.face); v.ghost.position.copy(v.sprite.position); v.ghost.scale.copy(v.sprite.scale); v.ring.position.set(v.x, .05, v.z); v.ring.scale.setScalar(1.15 + beat * .18)
       })
 
       while (techs.length < g.techs.length) techs.push(technician())
-      techs.forEach((v, i) => { if (g.techs[i]) setTech(v, g.techs[i], now, dt, g); else v.g.visible = false })
-      doors.forEach((d, i) => { const t = g.techs[i], soon = t?.state === 'wait' && t.timer < 1400 && g.phase !== 'ready'; (d.material as THREE.MeshBasicMaterial).opacity = soon ? .55 + Math.sin(now * 12) * .35 : 0 })
+      techs.forEach((v, i) => { if (g.techs[i]) setTech(v, g.techs[i], now, dt, g); else v.g.visible = v.lane.visible = false })
+      doors.forEach((d, i) => { const t = g.techs[i]; if (t) d.position.set(X(t.door.x), .07, Z(t.door.y)); const soon = t?.state === 'wait' && t.timer < 1400 && g.phase !== 'ready'; (d.material as THREE.MeshBasicMaterial).opacity = soon ? .55 + Math.sin(now * 12) * .35 : 0 })
+      gates.forEach((cells, i) => { const q = g.gates[i]; if (!q) return; const soon = q.t < GATE_WARN; for (const c of cells) { c.up += ((q.shut ? 1 : 0) - c.up) * ease(14, dt); c.o.position.y = -.92 + c.up * .94 + (q.shut && soon && !reduced ? Math.sin(now * 40) * .02 : 0); c.o.visible = c.up > .02; (c.warn.material as THREE.MeshBasicMaterial).opacity = q.shut ? 0 : soon ? .45 + Math.sin(now * 16) * .4 : .16 } })
+      carts.forEach((o, i) => { const c = g.carts[i]; if (!c) return; const k = Math.min(1, c.progress / 420); o.position.set(X(c.px) + (X(c.x) - X(c.px)) * k, 0, Z(c.py) + (Z(c.y) - Z(c.py)) * k) })
+      if (beltTex && moving) beltTex.offset.x -= dt * 1.6
+      wets.forEach((o, i) => { const d = g.wet[i]; o.visible = Boolean(d); if (d) { o.position.set(X(d.x), .052, Z(d.y)); o.scale.setScalar(.96 * Math.min(1, d.left / 700)) } })
+      for (const run of ambience) run(now, beat, share)
+      if (g.phase === 'win' && !reduced && Math.floor(now * 3) !== Math.floor((now - dt) * 3)) burst(X(hash(seed++) * (w - 1)), .8, Z(hash(seed++) * (h - 1)), 26, ['#ff2fb0', '#ffe03a', '#2fd0ff', '#d9ff3d', '#ffffff'], 5, 9)
       while (robots.length < g.robots.length) robots.push(robotView())
       robots.forEach((v, i) => { const r: Robot | undefined = g.robots[i]; v.g.visible = Boolean(r); if (!r) return; const k = r.stunned > 0 ? 1 : Math.min(1, r.progress / r.stepMs); v.g.position.set(X(r.px) + (X(r.x) - X(r.px)) * k, r.stunned > 0 ? .1 : 0, Z(r.py) + (Z(r.y) - Z(r.py)) * k); v.g.rotation.set(r.stunned > 0 ? Math.PI : 0, now * (r.stunned > 0 ? 0 : 3), 0); v.lamp.visible = Math.sin(now * 9) > -.2 })
       puddles.forEach((o, i) => { const d = g.puddles[i]; o.visible = Boolean(d); if (!d) return; o.material = d.warn > 0 ? warnMat : puddleMat; o.position.set(X(d.x), .055, Z(d.y)); o.scale.setScalar(d.warn > 0 ? .9 + Math.sin(now * 12) * .08 : Math.min(1.08, .3 + (10000 - d.left) / 200, d.left / 500 + .1)) })
@@ -474,7 +573,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
 
       // The dance floor wakes up with every device: a ring of its colour on each beat.
       if (tiles) {
-        const wide = now * BPM / 60 * 2.2
+        const wide = count * 2.2
         for (let i = 0; i < w * h; i++) {
           const x = i % w, y = Math.floor(i / w), check = (x + y) % 2 ? 1 : .8
           tileColor.copy(baseColor).multiplyScalar(1.5 * check).lerp(ledColor, .1 + (check < 1 ? .035 : 0))
@@ -493,12 +592,12 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
         }
         tiles.instanceColor!.needsUpdate = true
       }
-      drawScreen(now, beat, share, dark); crowd.forEach((o, i) => { o.position.y = .1 + (reduced ? 0 : Math.abs(Math.sin(now * BPM / 60 * Math.PI + i * 1.1)) * (.08 + share * .42)) }); stacks.forEach(o => { o.scale.setScalar(.5 + beat * share * .1); o.scale.y = .1 })
+      drawScreen(now, beat, share, dark); crowd.forEach((o, i) => { o.position.y = .1 + (reduced ? 0 : Math.abs(Math.sin(count * Math.PI + i * 1.1)) * (.08 + share * .42)) }); stacks.forEach(o => { o.scale.setScalar(.5 + beat * share * .1); o.scale.y = .1 })
       frame?.color.set(ROOMS[g.room].theme.edge).multiplyScalar(dark ? .55 : .8 + beat * .2)
       devices.forEach((v, i) => {
         const d = g.devices[i], on = d.lit || clear, pumpUp = on ? beat : 0; if (!d.lit) drawLabel(v, d); v.label.visible = !d.lit; v.label.position.y = 1.7 + Math.sin(now * 2.4 + i) * .06
-        v.body.color.set(on ? 0x574a8c : 0x3a3357); for (const [k, m] of v.lights.entries()) { m.emissiveIntensity = on ? .75 + .5 * (d.kind === 'caja' || d.kind === 'sinte' ? Math.max(0, Math.sin(now * 13 + k * 1.7)) : beat) : d.charge / d.need * .35; m.color.set(on ? 0xffffff : 0x55506e) }
-        v.pump.forEach(o => { o.position.y = .82 + pumpUp * .13 }); v.spin.forEach(o => { if (on) o.rotation.y = -now * 3.4 }); (v.halo.material as THREE.MeshBasicMaterial).opacity = on ? .17 + beat * .13 : 0
+        v.body.color.set(on ? 0x6a5ab0 : 0x4d4478); for (const [k, m] of v.lights.entries()) { m.emissiveIntensity = on ? .75 + .5 * (d.kind === 'caja' || d.kind === 'sinte' ? Math.max(0, Math.sin(now * 13 + k * 1.7)) : beat) : .16 + (reduced ? .1 : .16 * Math.max(0, Math.sin(now * 2.4 + k * 1.3 + i * 2))) + d.charge / d.need * .4; m.color.set(on ? 0xffffff : 0x8f88b4) }
+        v.pump.forEach(o => { o.position.y = .82 + (on ? pumpUp * .13 : Math.sin(now * 2 + i) * .012) }); v.spin.forEach(o => { if (on) o.rotation.y = -now * 3.4 }); (v.halo.material as THREE.MeshBasicMaterial).opacity = on ? .17 + beat * .13 : 0
         v.beams.forEach((o, k) => { o.rotation.set(reduced ? .5 : .75 + Math.sin(now * .9 + k) * .35, 0, reduced ? 0 : Math.sin(now * 1.1 + k * 2) * .6); const beam = o.children.at(-1) as THREE.Mesh; (beam.material as THREE.MeshBasicMaterial).opacity = on ? .13 : 0; beam.visible = on })
         const call = !d.lit && g.crew.length > 0, a = v.arrow.material as THREE.MeshBasicMaterial; v.arrow.visible = !d.lit; a.opacity = call ? .95 : .4
         const push = Math.sin(now * (call ? 9 : 3)) * .12, dir = d.facing; v.arrow.position.set(X(d.mouth.x) - (dir === 'right' ? 1 : dir === 'left' ? -1 : 0) * push, .05, Z(d.mouth.y) - (dir === 'down' ? 1 : dir === 'up' ? -1 : 0) * push)
