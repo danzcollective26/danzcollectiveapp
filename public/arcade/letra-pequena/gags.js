@@ -69,6 +69,8 @@ globalThis.GAGS = {
   poli: ['El agente Chusco patrulla: avanza #', 'Chusco huele algo raro: avanza #', 'Chusco sigue un rastro de salchicha: avanza #', 'Chusco finge que trabaja: avanza #', 'Ronda del agente Chusco: avanza #'],
   pancartas: ['VENDO AVIONETA', 'TE QUIERO, PURI', 'AQUÍ NO HAY WIFI', 'COMPRO ORO Y EXCUSAS', '¿ALGUIEN SABE ATERRIZAR?', 'HOY MACARRONES', 'SE ALQUILA CIELO', 'LA PANCARTA ERA MÁS LARGA PER'],
   anuncios: ['Vendo paracaídas. Usado una vez. No se abrió.', 'Se busca gato. No por perderse: por estafa.', 'Cambio suegra por sofá. Escucho ofertas.', 'El tiempo: hará el que le dé la gana.', 'Horóscopo: hoy alguien te mentirá. Fijo.', 'Perdido señor mayor. Dice que no está perdido.', 'Clases de sinceridad. Mentira, de guitarra.', 'Fe de erratas: ayer pusimos «alcalde». Era «alcornoque».', 'Se vende burro. Motivo: sabe demasiado.', 'Sudoku: rellénelo usted, que nos vamos a comer.'],
+  gana: ['El pueblo es tuyo. Devuélvelo limpio.', 'Has mentido poco, o muy bien. No preguntamos.', 'Tu madre estaría orgullosa. O preocupada.', 'Hacienda quiere hablar contigo.', 'Mañana te ponen una calle. Sin salida.'],
+  pierde: ['Al menos tú duermes tranquilo. O no.', 'Lo importante era participar. Mentira.', 'La próxima vez, miente con más cara.', 'Te vas como viniste, pero con menos.', 'Nadie te lo va a recordar. Hasta mañana.'],
   calma: [['No pasa nada en el pueblo', 'Los vecinos sospechan que eso también es mentira.'], ['Día tranquilo', 'El periódico pide que alguien robe algo, por favor.']]
 };
 Object.assign(FRASES, {

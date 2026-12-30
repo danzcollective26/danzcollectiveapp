@@ -23,7 +23,7 @@ const Gente = {
     const n = new DataView(buf).getUint16(0, true), P = {}; let o = 2 + n;
     for (const [id, v, t] of JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 2, n)))) {
       const p = new Int16Array(buf, o, v * 3), ix = new Uint16Array(buf, o += v * 6, t * 3), nn = new Int8Array(buf, o += t * 6, v * 3), c = new Uint8Array(buf, o += v * 3, v * 3); o += v * 3; o += o % 2;
-      const g = new T3.BufferGeometry(), a = new T3.BufferAttribute(Float32Array.from(nn, x => x / 127), 3); g.setAttribute('position', new T3.BufferAttribute(Float32Array.from(p, x => x / 12000), 3)); g.setAttribute('normal', a); g.setAttribute('on', a); g.setAttribute('color', new T3.BufferAttribute(Float32Array.from(c, x => x / 255), 3)); g.setIndex(new T3.BufferAttribute(ix, 1)); g.computeBoundingSphere(); P[id] = g;
+      const g = new T3.BufferGeometry(), a = new T3.BufferAttribute(Float32Array.from(nn, x => x / 127), 3); g.setAttribute('position', new T3.BufferAttribute(Float32Array.from(p, x => x / 12000), 3)); g.setAttribute('normal', a); g.setAttribute('on', a); g.setAttribute('color', new T3.BufferAttribute(Float32Array.from(c, x => x / 255), 3)); g.setIndex(new T3.BufferAttribute(ix, 1)); g.computeBoundingSphere(); g.userData.comun = true; P[id] = g;
     }
     return P;
   },
@@ -103,7 +103,7 @@ Object.assign(FRASES, {
     regalo: ['No estoy sonriendo.', 'Ojalá sea un subwoofer.'],
     preso: ['La acústica es buenísima.', 'Barrotes en do menor.', 'Bajadme la luz y subidme el bajo.'],
     dedo: ['Los cascos no se tocan.', 'No me vas a hacer reír.', 'Quita, que pierdo el compás.'],
-    ocio: ['Ciento veintiocho pulsaciones y tú parado.', 'Este silencio dura demasiado.', 'Sube eso. O tira. Algo.'],
+    ocio: ['Ciento veinticuatro pulsaciones y tú parado.', 'Este silencio dura demasiado.', 'Sube eso. O tira. Algo.'],
     mania: ['Te he quitado de la lista. De todas.', 'Para ti, solo cara B.', 'Hoy te corto la canción.']
   },
   jokannon: {
