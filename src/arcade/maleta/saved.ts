@@ -37,6 +37,8 @@ export function unpack(slot: Slot | undefined, fresh: Game): Game | null {
   const s = slot?.game; if (!s || slot.rules !== RULES || !Array.isArray(s.pieces) || s.pieces.length > 400 || !s.pieces.every(isPiece)) return null
   if (!PLAIN.every(k => Number.isFinite(s[k])) || !Array.isArray(s.made) || s.made.length !== fresh.made.length || !s.made.every(Number.isInteger)) return null
   if (fresh.rules && s.seed !== fresh.seed || fresh.shots && !(Array.isArray(s.inside) && s.inside.every(Number.isInteger) && Number.isFinite(s.size))) return null
+  // A gig or a level that now gives fewer pieces starts again.
+  if (Number(s.drops) > (fresh.rules?.pieces ?? fresh.shots?.queue.length ?? Infinity)) return null
   // What you hold and what comes next must exist: LA BOLA takes both from its queue.
   if (![s.current, s.next].every(n => Number.isInteger(n) && Number(n) >= 0 && Number(n) <= 6) || s.kinds !== undefined && !(Array.isArray(s.kinds) && s.kinds.every(k => ['plain', 'junk', 'glass'].includes(k as string)))) return null
   const g = Object.assign(fresh, Object.fromEntries(PLAIN.map(k => [k, s[k]])), { made: [...s.made], pieces: s.pieces.map(p => ({ ...p })) }) as Game, kinds = s.kinds as Game['currentKind'][]
