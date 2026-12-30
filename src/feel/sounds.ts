@@ -19,6 +19,17 @@ export function setDelightMuted(value: boolean) {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(DELIGHT_EVENT))
 }
 
+/**
+ * Until December 2026 the only switch for this preference was DROP DEFENSE's own button, so muting that
+ * game also silenced OPERACIÓN BAFLE and SEIS with no way back. The choice moves, once, to where it belongs.
+ */
+export const DROP_MUTE_KEY = 'danz-drop-muted-v1'
+try {
+  if (typeof window !== 'undefined' && localStorage.getItem(DROP_MUTE_KEY) === null) {
+    const old = delightMuted(); localStorage.setItem(DROP_MUTE_KEY, String(old)); if (old) localStorage.removeItem(DELIGHT_KEY)
+  }
+} catch { /* Private browsing: nothing was stored either. */ }
+
 let context: AudioContext | null = null
 
 /** Very quiet tones generated in the browser. Nothing plays while muted or without Web Audio. */

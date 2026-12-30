@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent as ReactMouseEvent, type Ref, type RefObject } from 'react'
 import { DEFENSES, ENEMIES, MAPS, towerName, type DefenseType, type DropEvent, type DropState } from './engine'
-import { createDropStage, type DropStage, type Insets, type StageView } from './stage3d'
+import { createDropStage, type DropStage, type Insets, type Pace, type StageView } from './stage3d'
 
 export type Board3DHandle = { event: (e: DropEvent, game: DropState) => void }
 type Label = { id: number; x: number; y: number; text: string; kind: 'cash' | 'leak' }
@@ -9,9 +9,10 @@ type Label = { id: number; x: number; y: number; text: string; kind: 'cash' | 'l
  * The 3D board: a full-screen canvas behind the bars, with real buttons over the pads. The canvas
  * reads the live state on its own clock, so React only renders when a number on the bars changes.
  */
-export default function Board3D({ ref, live, game, view, selected, running, reduced, floaters, banner, mikeOn, onPad, onFail }: {
+export default function Board3D({ ref, live, game, view, selected, running, reduced, floaters, banner, mikeOn, onPad, onFail, pace }: {
   ref: Ref<Board3DHandle>; live: RefObject<DropState>; game: DropState; view: StageView; selected: DefenseType; running: boolean; reduced: boolean
-  floaters: readonly Label[]; banner: string | null; mikeOn: boolean; onPad: (pad: number) => void; onFail: () => void
+  floaters: readonly Label[]; banner: string | null; mikeOn: boolean; onPad: (pad: number) => void; /** lost: it was working and the phone took the 3D away. */ onFail: (lost: boolean) => void
+  /** How far the picture is between two steps of the rules. */ pace: RefObject<Pace>
 }) {
   const host = useRef<HTMLDivElement>(null), stage = useRef<DropStage | null>(null), looking = useRef(view), fail = useRef(onFail)
   looking.current = view; fail.current = onFail
@@ -22,8 +23,8 @@ export default function Board3D({ ref, live, game, view, selected, running, redu
 
   useEffect(() => {
     const box = host.current; if (!box) return
-    const made = createDropStage(box, { reduced, onLost: () => fail.current() })
-    if (!made) { fail.current(); return }
+    const made = createDropStage(box, { reduced, onLost: () => fail.current(true) })
+    if (!made) { fail.current(false); return }
     stage.current = made
     const root = box.closest('.drop-game')!, bars = ['.drop-top', '.drop-ticker', '.drop-controls'].map(s => root.querySelector<HTMLElement>(s)).filter(b => b !== null)
     const fit = () => {
@@ -41,12 +42,12 @@ export default function Board3D({ ref, live, game, view, selected, running, redu
       // A paused or finished night settles for a moment and then stops drawing.
       still = g.phase === 'build' || g.phase === 'wave' ? 0 : still + dt
       if (document.hidden || still > (g.phase === 'paused' ? .3 : 2.5)) return
-      time += dt; made.render(g, looking.current, time, dt)
+      time += dt; made.render(g, looking.current, time, dt, pace.current)
       if (night.current !== g.difficulty) { night.current = g.difficulty; setLayout(n => n + 1) }
     }
     frame = requestAnimationFrame(tick); made.render(live.current, looking.current, 0, 0); setLayout(n => n + 1)
     return () => { cancelAnimationFrame(frame); watch.disconnect(); made.dispose(); stage.current = null }
-  }, [live, reduced])
+  }, [live, reduced, pace])
 
   const at = (p: { x: number; y: number }, height = 0) => stage.current?.project(p, height) ?? { x: -99, y: -99 }
   /** Taps that miss a pad by a little go to the nearest one. */

@@ -30,13 +30,16 @@ export function shotNote(i: number) {
 }
 /** The end of a level: with balls left it is not that you ran out, it is that they do not add up. */
 export function shotEnd(g: Game, i: number): { title: string; text: string } {
-  const rest = left(g), { ask } = SHOT_LEVELS[i], goal = ask?.type === 'set' ? ask.tones.map(one).join(' y la ') : one(SHOT_LEVELS[i].goal)
+  const rest = left(g), { ask } = SHOT_LEVELS[i], lack = ask?.type === 'set' ? ask.tones.filter(t => !g.shots?.inside.includes(t)) : [], goal = lack.length ? lack.map(one).join(' y la ') : one(SHOT_LEVELS[i].goal)
   if (g.phase === 'won') return { title: '', text: rest === 0 ? 'Con la última bola.' : rest === 1 ? 'Te sobra una bola.' : `Te sobran ${rest} bolas.` }
   if (ask && ask.type !== 'set') { const n = ask.type === 'row' ? g.shots?.row ?? 0 : g.shots?.golds ?? 0; return { title: rest > 0 ? 'YA NO LLEGA' : 'SIN BOLAS', text: `${ask.type === 'row' ? `Eran ${ask.n} seguidas` : `Eran ${ask.n} en la caja dorada`} y llevabas ${n}. ${miss(i + g.drops)}` } }
   return rest > 0 ? { title: 'YA NO LLEGA', text: `${rest === 1 ? 'La bola que queda no da' : `Las ${rest} bolas que quedan no dan`} para la ${goal}.` } : { title: 'SIN BOLAS', text: `Te faltaba la ${goal}. ${miss(i + g.drops + zoneOf(i))}` }
 }
 /** «30 DIC», for LA DE HOY. */
 export const dayName = (day: number) => `${day % 100} ${['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'][Math.floor(day / 100) % 100 - 1]}`
+
+/** The orders are written like a poster; inside a sentence they go in small letters, but LP and Yeppo are names. */
+export const soft = (text: string) => { const low = text.toLowerCase().replace(/\blp\b/g, 'LP').replace(/\byeppo/g, 'Yeppo'); return low[0].toUpperCase() + low.slice(1) }
 
 /** What is said when a gig of LA GIRA does not close, in order. The ones of the week share the last ones. */
 const LOST = [

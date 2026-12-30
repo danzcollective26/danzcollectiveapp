@@ -41,6 +41,17 @@ test('offline navigation includes the local kart and solo Arena without acceptin
   }
 })
 
+test('LA MALETA opens without a connection from its short address and with a dare, and nothing else gets in',()=>{
+  const context=createContext({BUILD:{version:'test',paths:[]},URL,self:{location:{origin:'https://danz.example'},addEventListener(){}}})
+  runInContext(source,context)
+  const ask=(call:string,path:string)=>{context.candidate=new URL(`https://danz.example${path}`);return runInContext(`${call}(candidate)`,context) as unknown}
+  assert.equal(ask('publicGameNavigation','/?seccion=arcade&juego=la-maleta&r=l3107-abc'),true)
+  for(const path of ['/?seccion=arcade&juego=la-maleta&r=token','/?seccion=arcade&juego=kart&r=l3107-abc','/?seccion=arcade&juego=la-maleta&r=l3107-abc&token=x'])assert.equal(ask('publicGameNavigation',path),false,path)
+  assert.equal(ask('shortMaleta','/maleta?r=b1-2'),'/?seccion=arcade&juego=la-maleta&r=b1-2')
+  assert.equal(ask('shortMaleta','/maleta?r=<b>'),'/?seccion=arcade&juego=la-maleta')
+  assert.equal(ask('shortMaleta','/photo?r=b1-2'),null)
+})
+
 test('a challenge of ¿Y LAS LLAVES? opens offline from its link, and only if it is made of letters, digits and dashes',()=>{
   const context=createContext({BUILD:{version:'test',paths:[]},URL,self:{location:{origin:'https://danz.example'},addEventListener(){}}})
   runInContext(source,context)

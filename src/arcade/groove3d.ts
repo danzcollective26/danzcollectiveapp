@@ -18,7 +18,14 @@ const ARROW_ENAMEL: Record<SwipeDirection, string> = { left: '#e39a2e', down: '#
 const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 24, MAX_SHARDS = 300, SHARD_LIFE = .9, HIT_STOP = .045
 const GRAVITY = 900
 
-const world = (x: number, y: number, z = 0) => new THREE.Vector3(x - W / 2, H / 2 - y, z)
+/**
+ * Portrait phones stretch the 640×760 board to fill the screen. `tall` is that stretch: positions follow it and the
+ * camera sees a taller world, so records, arrows and medals stay round instead of growing into ovals.
+ */
+let tall = 1
+const world = (x: number, y: number, z = 0) => new THREE.Vector3(x - W / 2, (H / 2 - y) * tall, z)
+/** A cut angle in board coordinates, as it looks on the stretched board (radians, y up). */
+const seenAngle = (degrees: number) => { const a = degrees * Math.PI / 180; return -Math.atan2(Math.sin(a) * tall, Math.cos(a)) }
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
 const chipColor = (layer: number, special?: string) => special === 'gold' ? '#f5b82a' : special === 'freeze' ? '#bff4ff' : special === 'bomb' ? '#ff3b2f' : GROOVE_COLORS[layer] ?? GROOVE_COLORS[0]
 
@@ -161,7 +168,7 @@ export type DestructionView = {
 }
 export type GrooveScene = { render: (game: GrooveState, calm: boolean) => void; renderDestruction: (view: DestructionView, calm: boolean) => void; dispose: () => void }
 
-export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: () => void): GrooveScene | null {
+export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: () => void, round = false): GrooveScene | null {
   let renderer: THREE.WebGLRenderer
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
@@ -217,7 +224,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const rim = new THREE.DirectionalLight(0xffd2a0, .4); rim.position.set(380, -200, 300); scene.add(rim)
 
   // Shadows fall on the wooden board (drawn by CSS behind the canvas).
-  const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), new THREE.ShadowMaterial({ opacity: .42 }))
+  const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 4), new THREE.ShadowMaterial({ opacity: .42 }))
   shadowPlane.position.z = BOARD_Z; shadowPlane.receiveShadow = true; scene.add(shadowPlane)
 
   // Materials.
@@ -391,6 +398,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     const rect = host.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     renderer.setSize(rect.width, rect.height, false)
+    tall = round ? rect.height * W / (rect.width * H) : 1
+    camera.aspect = W / (H * tall); camera.fov = 2 * Math.atan(H * tall / 2 / DIST) * 180 / Math.PI; camera.updateProjectionMatrix()
   }
   const observer = new ResizeObserver(resize); observer.observe(host); resize()
   const lost = (event: Event) => { event.preventDefault(); if (!disposed) onFailure() }
@@ -478,8 +487,8 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       const beat = calm ? .5 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 2)
       const sway = calm ? 0 : Math.sin(game.elapsed / 1400 + i * 2.1) * .22
       const top = world(m.userData.x as number, -40, BOARD_Z + 4)
-      m.rotation.z = sway + (i - 1) * -.18
-      m.position.set(top.x * BOARD_SCALE + Math.sin(m.rotation.z) * 310 * BOARD_SCALE, top.y * BOARD_SCALE - Math.cos(m.rotation.z) * 310 * BOARD_SCALE, top.z)
+      m.rotation.z = sway + (i - 1) * -.18; m.scale.y = tall
+      m.position.set(top.x * BOARD_SCALE + Math.sin(m.rotation.z) * 310 * tall * BOARD_SCALE, top.y * BOARD_SCALE - Math.cos(m.rotation.z) * 310 * tall * BOARD_SCALE, top.z)
       ;(m.material as THREE.MeshBasicMaterial).opacity = (drop ? .12 : .07) + beat * (drop ? .08 : .04)
     })
 
@@ -570,7 +579,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
           scene.add(h); halves.set(cut.id, h)
         }
         const x = cut.x + cut.vx * .6 * t, y = cut.y + (cut.vy * .4 - 140) * t + GRAVITY * .55 * t * t
-        h.position.copy(world(x, y, 0)); h.rotation.set(0, 0, -cut.angle * Math.PI / 180); h.scale.setScalar(cut.size)
+        h.position.copy(world(x, y, 0)); h.rotation.set(0, 0, seenAngle(cut.angle)); h.scale.setScalar(cut.size)
         h.children.forEach(m => {
           const sign = m.name === 'a' ? 1 : -1
           // A snap: most of the gap opens in the first ~60 ms, then the halves keep drifting and tumbling.
@@ -620,7 +629,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       let g = glints.get(cut.id)
       if (!g) { g = new THREE.Mesh(streakGeo, streakMat.clone()); g.renderOrder = 5; scene.add(g); glints.set(cut.id, g) }
       const f = t / GLINT_MS
-      g.position.copy(world(cut.x, cut.y, 46)); g.rotation.set(0, 0, -cut.angle * Math.PI / 180)
+      g.position.copy(world(cut.x, cut.y, 46)); g.rotation.set(0, 0, seenAngle(cut.angle))
       g.scale.set(R * cut.size * (3.6 + f * 2.4), (calm ? 8 : 14) * (1 - f * .6), 1)
       ;(g.material as THREE.MeshBasicMaterial).opacity = (calm ? .5 : 1) * (1 - f)
     }

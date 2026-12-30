@@ -22,16 +22,20 @@ export type Sound = 'todo' | 'efectos' | 'nada'
 export const SOUNDS: readonly { id: Sound; name: string }[] = [{ id: 'todo', name: 'MÚSICA Y EFECTOS' }, { id: 'efectos', name: 'SOLO EFECTOS' }, { id: 'nada', name: 'SIN SONIDO' }]
 /** The saved choice. Before there were three, only the silence was saved. */
 export const parseSound = (raw: string | null, muted: string | null): Sound => raw === 'todo' || raw === 'efectos' || raw === 'nada' ? raw : muted === '1' ? 'nada' : 'todo'
+export const CEILING = .87
 export type MaletaAudio = ReturnType<typeof createAudio>
 export function createAudio() {
   const Context = typeof window === 'undefined' ? undefined : window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   let ctx: AudioContext | null = null, full = 0, master: GainNode, music: GainNode, tone: BiquadFilterNode, noise: AudioBuffer, timer = 0, step = 0, at0 = 0, sound: Sound = 'todo', playing = false, key = 0, danger = 0, nextKey = 0, quietFrom = 0, dropAt = -1, partyTo = -1, nap = 0
+  /** Whatever comes in, nothing goes out over .87: soft for the quiet and a wall for the loud. */
+  const curve = (() => { const c = new Float32Array(2049); for (let i = 0; i < c.length; i++) c[i] = CEILING * Math.tanh((i / 1024 - 1) * 4 / CEILING); return c })()
   const loud = () => sound === 'nada' ? 0 : .95, band = () => sound === 'todo' ? .6 : 0, open = () => 3200 + full * 1500
   function wake() {
-    if (!Context) return false
+    // Nobody hears it: no engine and no battery.
+    if (!Context || sound === 'nada') return false
     try {
       if (!ctx) {
-        ctx = new Context(); const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -12; limit.ratio.value = 8; limit.attack.value = .003; limit.release.value = .16; { const top = ctx.createGain(); top.gain.value = .96; limit.connect(top); top.connect(ctx.destination) }
+        ctx = new Context(); const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -12; limit.ratio.value = 8; limit.attack.value = .003; limit.release.value = .16; { const top = ctx.createGain(), wall = ctx.createWaveShaper(); top.gain.value = .24; wall.curve = curve; limit.connect(top); top.connect(wall); wall.connect(ctx.destination) }
         master = ctx.createGain(); master.gain.value = loud(); master.connect(limit); tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = open(); tone.Q.value = .4; tone.connect(master); music = ctx.createGain(); music.gain.value = band(); music.connect(tone)
         noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
       }
@@ -85,10 +89,10 @@ export function createAudio() {
   /** Cuts the band until the next bar and gives everything for the four that follow. */
   const build = () => { if (!ctx || !playing || sound !== 'todo') return; quietFrom = step; dropAt = (Math.floor(step / 16) + (step % 16 > 7 ? 2 : 1)) * 16; partyTo = dropAt + 64 }
   const api = {
-    start(transpose = 0) { if (!wake()) return; playing = true; window.clearTimeout(nap); full = 0; dropAt = partyTo = -1; key = nextKey = transpose; danger = 0; step = 0; at0 = ctx!.currentTime + .05; music.gain.cancelScheduledValues(ctx!.currentTime); music.gain.setValueAtTime(band(), ctx!.currentTime); settle(); window.clearInterval(timer); timer = window.setInterval(tick, 40) },
-    resume() { if (!wake()) return; playing = true; window.clearTimeout(nap); hold(.05); dropAt = -1 }, pause() { playing = false; rest(400) },
+    start(transpose = 0) { nextKey = transpose; if (!wake()) return; playing = true; window.clearTimeout(nap); full = 0; dropAt = partyTo = -1; key = nextKey = transpose; danger = 0; step = 0; at0 = ctx!.currentTime + .05; music.gain.cancelScheduledValues(ctx!.currentTime); music.gain.setValueAtTime(band(), ctx!.currentTime); settle(); window.clearInterval(timer); timer = window.setInterval(tick, 40) },
+    resume() { if (!wake()) return; if (!timer) { api.start(nextKey); return } playing = true; window.clearTimeout(nap); hold(.05); dropAt = -1 }, pause() { playing = false; rest(400) },
     /** The band fades instead of being cut, so the last fusion is heard. */
-    stop() { if (ctx && playing) { const t = ctx.currentTime, g = music.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t + .12, .14) } playing = false; window.clearInterval(timer); rest(6000) },
+    stop() { if (ctx && playing) { const t = ctx.currentTime, g = music.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t + .12, .14) } playing = false; window.clearInterval(timer); timer = 0; rest(6000) },
     /** 1 on the kick, falling to 0: the lights follow it. Without sound it keeps its own time. */
     beat(clock: number) { const t = ctx && playing && ctx.state === 'running' ? ctx.currentTime - at0 : clock; return t < 0 ? 0 : (1 - (t % BEAT) / BEAT) ** 2.4 },
     set(next: Sound) { sound = next; if (!ctx) return; master.gain.setTargetAtTime(loud(), ctx.currentTime, .02); music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setTargetAtTime(band(), ctx.currentTime, .05) },
@@ -98,7 +102,7 @@ export function createAudio() {
     /** 0 calm, 1 something sticks out, 2 it is about to give up. */
     tense(n: 0 | 1 | 2) { danger = n; settle() },
     drop() { sfx(t => { const v = vary(); hiss('bandpass', 1100 * v, t, .08, .2, master); osc(Math.random() < .5 ? 'sine' : 'triangle', 620 * v, 330 * v, t, .09, .2, master) }) },
-    hit(l: Level, speed: number) { sfx(t => { const k = Math.min(1, speed / 26), v = vary(); osc('sine', (230 - l * 24) * v, 60, t, .07 + l * .025, .45 * k, master); osc('triangle', [2100, 1500, 1050, 620, 480, 1900, 700][l] * v, [1500, 1000, 700, 380, 300, 1300, 420][l] * v, t, .045 + l * .008, .2 * k, master); hiss(l === 0 || l === 5 ? 'highpass' : 'bandpass', l === 0 ? 5200 : l === 5 ? 6500 : 1300 - l * 120, t, .05, .26 * k, master) }) },
+    hit(l: Level, speed: number) { sfx(t => { const k = Math.min(1, speed / 22) ** .7, v = vary(); osc('sine', (230 - l * 24) * v, 60, t, .07 + l * .025, .45 * k, master); osc('triangle', (980 - l * 70) * v, (520 - l * 30) * v, t, .05 + l * .012, .42 * k, master); osc('triangle', [2100, 1500, 1050, 620, 480, 1900, 700][l] * v, [1500, 1000, 700, 380, 300, 1300, 420][l] * v, t, .045 + l * .008, .32 * k, master); hiss(l === 0 || l === 5 ? 'highpass' : 'bandpass', l === 0 ? 5200 : l === 5 ? 6500 : 1300 - l * 120, t, .055, .5 * k, master) }) },
     merge(l: Level, combo: number) { sfx(t => { const i = Math.min(SCALE.length - 3, l + combo - 1); for (const [j, n] of [SCALE[i], SCALE[i + 2]].entries()) pluck(own(n + 12), t + j * .055, .26, .3, master); osc('sine', 150 + l * 8, 45, t, .16, .5, master); osc('triangle', 900, 260, t, .06, .3, master); if (l > 2) { duck(t, .55, .18); hiss('bandpass', 1800, t, .12, .3, master) } if (l === 5) for (let j = 0; j < 9; j++) osc('sine', 2200 + j * 340, 2200 + j * 340, t + .08 + j * .04, .22, .08, master)
       if (l === 6) { build(); hiss('bandpass', 500, t, .5, .4, master, 5000); run([69, 72, 76, 81], t + .12, .09, .3, .3); for (const n of [69, 76, 81, 88]) osc('sawtooth', NOTE(own(n)), NOTE(own(n)), t + .5, .7, .075, master); run([93, 88, 93], t + .52, .12, .35, .22) } }) },
     double() { sfx(t => { build(); hiss('lowpass', 7000, t, .9, .7, master); osc('sine', 200, 30, t, .8, .9, master); run([69, 72, 76, 81, 84, 88, 93], t + .05, .08, .32, .28); for (const at of [.7, 1.05]) for (const n of [69, 76, 81, 84, 88]) osc('sawtooth', NOTE(own(n)), NOTE(own(n)), t + at, at > 1 ? .9 : .28, .07, master) }) },
