@@ -41,7 +41,7 @@ export default function GrooveCalibration({ latency, onChange }: { latency: numb
   const step = (delta: number) => onChange(Math.max(0, Math.min(GROOVE_MAX_LATENCY, latency + delta)))
   return <div className="gn-calibration">
     <h3>SINCRONÍA DE AUDIO</h3>
-    <p>Si en Scratch Session marcas «a tiempo» y el juego dice que llegas tarde, tu móvil o tus auriculares retrasan el sonido. Mídelo o ajústalo.</p>
+    <p>Si marcas «a tiempo» y el juego dice que llegas tarde, tu móvil o tus auriculares retrasan el sonido. Mídelo o ajústalo.</p>
     <div className="gn-calibration-row" role="group" aria-label="Retardo de audio">
       <button type="button" onClick={() => step(-10)} disabled={latency <= 0} aria-label="Restar 10 milisegundos">−10</button>
       <output aria-live="polite"><b>{latency}</b> ms</output>

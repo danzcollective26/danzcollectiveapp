@@ -24,6 +24,12 @@ test('VINYL CUT in 3D is the main mode: it opens, cuts, pauses and goes back to 
   }).toPass({ timeout: 40_000, intervals: [150] })
   await page.keyboard.press('Escape'); const pause = page.getByRole('dialog', { name: 'Pausa', exact: true }); await expect(pause).toBeVisible()
   const score = await game(page).getAttribute('data-score'); await page.waitForTimeout(700); expect(await game(page).getAttribute('data-score')).toBe(score)
+  // The same settings as in the menu, and they stay saved.
+  await pause.getByRole('button', { name: 'AJUSTES', exact: true }).click(); const tuning = page.getByRole('dialog', { name: 'Ajustes', exact: true })
+  await tuning.getByRole('button', { name: 'EFECTOS SUAVES', exact: true }).click(); await expect(game(page)).toHaveAttribute('data-calm', 'true')
+  await tuning.getByRole('button', { name: 'VIBRACIÓN', exact: true }).click()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-groove-visuals-v1')!))).toMatchObject({ effects: 'lite', vibration: false })
+  await tuning.getByRole('button', { name: 'LISTO', exact: true }).click()
   await pause.getByRole('button', { name: 'SEGUIR', exact: true }).click(); await expect(pause).toHaveCount(0)
   await page.getByRole('button', { name: 'Pausar', exact: true }).click()
   await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
@@ -35,4 +41,12 @@ test('the previous Vinyl Cut is still there as ARCADE RETRO', async ({ page }) =
   await open(page); await selectReel(page, 'Modo de Groove Ninja', 'RETRO')
   await page.locator('.arcade-console-menu').getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing', { timeout: 15_000 }); await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'cut')
+})
+
+test('ARCADE RETRO keeps its records round on an upright phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await open(page); await selectReel(page, 'Modo de Groove Ninja', 'RETRO')
+  await page.locator('.arcade-console-menu').getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing', { timeout: 15_000 })
+  const ratio = await page.locator('.gn-board .gn-lives circle').first().evaluate(el => { const r = el.getBoundingClientRect(); return r.width / r.height })
+  expect(Math.abs(ratio - 1)).toBeLessThan(.06)
 })
