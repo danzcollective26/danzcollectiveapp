@@ -16,7 +16,10 @@ const tail=new THREE.MeshBasicMaterial({color:'#ff3b5c'})
 const visor=toon('#1d2f52',{emissive:'#2fd0ff',emissiveIntensity:.18})
 
 export function mesh(geometry:THREE.BufferGeometry,material:THREE.Material,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m}
-export function box(w:number,h:number,d:number,material:THREE.Material,x=0,y=0,z=0,r=.7){return mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3)),material,x,y,z)}
+/** Scenery seen from afar uses plain boxes (12 triangles instead of 300); karts keep their rounded edges. */
+let plainBoxes=false
+export function setPlainBoxes(on:boolean){plainBoxes=on}
+export function box(w:number,h:number,d:number,material:THREE.Material,x=0,y=0,z=0,r=.7){return mesh(plainBoxes?new THREE.BoxGeometry(w,h,d):new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3)),material,x,y,z)}
 function rod(a:THREE.Vector3,b:THREE.Vector3,r:number,material:THREE.Material){const m=mesh(new THREE.CylinderGeometry(r,r,a.distanceTo(b),8),material);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return m}
 export function canvasTexture(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;draw(canvas.getContext('2d')!);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
 export function flowerTexture(color='#182c2d') {return canvasTexture(128,128,c=>{c.fillStyle=color;for(let n=0;n<6;n++){const a=n*Math.PI/3;c.beginPath();c.arc(64+Math.cos(a)*28,64+Math.sin(a)*28,22,0,Math.PI*2);c.fill()}c.beginPath();c.arc(64,64,28,0,Math.PI*2);c.fill()})}
@@ -62,6 +65,10 @@ function addSpoiler(root:THREE.Group,build:KartBuild,paint:THREE.Material){
   wing(kind==='doble'?24:22,30);if(kind==='doble')wing(19,26)
 }
 export function buildKart(build:KartBuild,id:number):KartModel{
+  const plain=plainBoxes;plainBoxes=false
+  try{return buildKartModel(build,id)}finally{plainBoxes=plain}
+}
+function buildKartModel(build:KartBuild,id:number):KartModel{
   const color=build.color,driver=driverLook(build.driver)
   const suit=toon(driver.color),helmet=ivory.clone();helmet.color.set(driver.helmet)
   const root=new THREE.Group(),wheels:THREE.Group[]=[],front:THREE.Group[]=[]
@@ -123,6 +130,11 @@ export function buildKart(build:KartBuild,id:number):KartModel{
   const hood=mesh(new THREE.PlaneGeometry(7,7),decalMat,18,11.15,0);hood.rotation.x=-Math.PI/2;root.add(hood)
   const badge=new THREE.MeshBasicMaterial({map:canvasTexture(128,128,c=>{c.fillStyle='#edf2d6';c.fillRect(0,0,128,128);c.fillStyle='#1b3030';c.font='900 84px Arial';c.textAlign='center';c.fillText(String(id+1).padStart(2,'0'),64,94)})})
   const number=mesh(new THREE.PlaneGeometry(6,7),badge,22.6,9,0);number.rotation.y=Math.PI/2;root.add(number)
+  // v13: from behind (where the camera is) every kart looked the same. A big race number on the back of the helmet
+  // and a plate in the kart's colour tell the four apart at a glance.
+  const backNumber=new THREE.MeshBasicMaterial({map:canvasTexture(128,128,c=>{c.fillStyle=build.color;c.beginPath();c.arc(64,64,60,0,Math.PI*2);c.fill();c.lineWidth=8;c.strokeStyle='#16282b';c.stroke();c.fillStyle='#16282b';c.font='900 78px Arial';c.textAlign='center';c.fillText(String(id+1),64,92)}),transparent:true,depthWrite:false})
+  const nape=mesh(new THREE.CircleGeometry(HEAD_RADIUS*.5,24),backNumber,-HEAD_RADIUS*1.01,0,0);nape.rotation.y=-Math.PI/2;nape.castShadow=false;nape.renderOrder=FACE_RENDER_ORDER;head.add(nape)
+  const plate=mesh(new THREE.PlaneGeometry(14,8),new THREE.MeshBasicMaterial({map:canvasTexture(160,96,c=>{c.fillStyle=build.color;c.fillRect(0,0,160,96);c.fillStyle='#16282b';c.fillRect(6,6,148,84);c.fillStyle=build.color;c.font='900 70px Arial';c.textAlign='center';c.fillText(String(id+1).padStart(2,'0'),80,76)})}),-27.5,10,0);plate.rotation.y=-Math.PI/2;plate.castShadow=false;root.add(plate)
   const flame=new THREE.Group();flame.position.set(-28,8,11)
   for(const [radius,length,hex] of [[3,13,'#caff7b'],[1.7,17,'#fff7c8']] as const){const m=mesh(new THREE.ConeGeometry(radius,length,10),new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:.75,depthWrite:false}),-length/2);m.rotation.z=Math.PI/2;flame.add(m)}
   flame.visible=false;root.add(flame)

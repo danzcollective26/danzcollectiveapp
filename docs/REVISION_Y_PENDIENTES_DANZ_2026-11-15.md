@@ -2162,6 +2162,36 @@ Estado: **publicado el 28/12/2026** (PR 200), a petición del propietario; falta
 - El corrillo (28/12): cuando alguien pide un precio, los que miran opinan «Cuela» o «Huele a trola» en 5 s (8 con tiempo largo). El visitante lo ve antes de decidir y las máquinas hacen algo de caso. Si se destapa, acertar da 1 moneda y fallar la quita; con ojeriza se aconseja mal a propósito. Con un solo móvil las personas opinan con el pulgar. Simulado: unas 14 votaciones por partida, y votar bien sube la victoria unos 2 puntos.
 - Pendiente: probar en móviles reales; personalidad propia de cada rival; cortes de cobertura largos en sala.
 
+### ME01 · Merendola Blindada: fallos y partidas justas (28/12/2026)
+
+Estado: en rama `claude/merendola-expertos`, **sin publicar**; falta que el propietario lo pruebe y diga que sí. Sale de la revisión de 15 expertos simulados.
+
+- Creador: «Personalizar» salía vacío con los 12; ahora conserva su cabeza 3D y deja cambiar nombre, baile, voz, poder y frases. Texto de los campos legible. Avisa si sales sin guardar o si no queda sitio en el móvil. Los códigos MB1 llevan un octavo campo opcional con la cabeza; los antiguos siguen valiendo.
+- Misiones: ninguna de la campaña se gana ya quieto (antes, hasta 20 de 20 simulaciones). Una cuarta parte de derribos o bailes tiene que ser tuya; el equipo te espera si no juegas; «Aguanta el hervor» cuenta solo si disparas y da 5 vidas.
+- Tanques: vida ajustada en siete bases; en duelos simulados las medias quedan entre el 67 y el 78 % (antes, del 33 al 100 %).
+- En directo: si alguien se va, se le espera 20 s con el tanque protegido y puede volver; pasado ese tiempo pierde. Un solo resultado para los dos móviles.
+- Palillo de Ron007 con la punta en verde aceituna (antes roja, parecía un cigarrillo).
+- Pruebas: `tests/e2e/merendola.spec.ts` (los 12 se personalizan y guardan su cabeza; ninguna misión de la campaña se gana quieto). La ausencia en directo, solo con dos páginas y conexión simulada.
+- Sin probar: móvil real y dos móviles con la espera nueva. «Al ritmo del grifo» no se puede medir con la máquina, que no baila al compás.
+- Versiones distintas en una misma sala no reparten el resultado igual: recargar los dos móviles al publicar.
+
+### ME01 · Merendola Blindada: el resto de la revisión (28/12/2026)
+- **ME01 · Merendola Blindada, tanques de calle (29-12-2026, sin publicar, PR 208).** Cuatro bases (carrito, furgoneta de churros, bañera, contenedor), ruedas de alcantarilla, cinco dibujos sobre la pintura (sombreador en `arte.js`, sin texturas) y placa con número 0-99 o el nombre del personaje, nunca texto libre. Se ganan por misiones de episodio (`VITRINA.misiones`). El código MT1 pasa de 6 a 8 datos; los códigos viejos siguen valiendo.
+
+Estado: misma rama `claude/merendola-expertos` (PR #208), **sin publicar**. Petición del propietario: «Solucionemos todo lo que han dicho expertos».
+
+- **Mandos y sonido:** aprendizaje de mandos la primera vez, zurdos, vibración, ajuste del compás, flechas de quién te da, música y efectos por separado.
+- **Celebrar:** baile a compás, escena final, foto para compartir, final de la historia, ayuda tras varias derrotas y revancha en directo.
+- **Aspecto y carga:** luz propia en cada sitio, seis planos distintos, ruedas que giran, boca y ojos nuevos en el creador, miniaturas de piezas. `cabezas.js` y `trajes.js` ya no existen: cada cabeza y cada disfraz va en `gente/<id>.js` y `gente/<id>-traje.js`, se piden cuando hacen falta y llevan caché de un año (`vercel.json`). **Si se cambia uno, hay que subir el `?v=` de `pideCabeza` en `pandilla.js`.**
+- **Disfraces rehechos** por parecerse demasiado a personajes conocidos: Chispíxel (una pila), El Portón Verde, Capataz Bau y Son Rizos (rulos y batín).
+- **Motivos para volver:** vitrina con 11 adornos y pinturas (estrellas de episodios y sellos por día jugado, que no se pierden), reto de hoy con otra puntuación, premio en 3D con «Ponérmelo», código `MP1-` para pasar el progreso a otro móvil. Los disfraces no dan ventaja en el reto de hoy ni en directo.
+- **En directo:** los golpes van numerados y se repiten hasta que el otro móvil los confirma; tope de daño por tanque; el resultado se comprueba; elegir piloto dentro de la sala; ocultar nombre y echar. Los nombres de fuera pasan un filtro y sus frases salen de una lista cerrada. El latido de `directo.ts`, que comparten los demás juegos, pasa de 3 s/5 s a 1,5 s/2,5 s y se reconecta al volver la red.
+- **Datos:** fotos y voces pasan a IndexedDB (`merendola`, almacén `medios`), con traslado automático. `RETIRADOS` en `pandilla.js` quita nombre, cara y disfraz a quien pida salir.
+- Merendola Blindada, 29-12-2026: 20 personajes nuevos (`famosos.js`), cada uno con cabeza propia, poder, frases y episodio de tres misiones; se fichan al acabar su episodio y con todas las estrellas sale la versión dorada. Acabado gráfico nuevo (`ACABADO` y `CONTORNO` en `arte.js`), sombras de contacto y manos con dedos en los 12, y retratos de menú rehechos. Los 24 extras anteriores siguen en la historia, pero ya no salen de rivales al azar. Sin publicar hasta tener aprobación. Pendiente: probar en un móvil real.
+- Merendola Blindada, 29-12-2026: de los 24 extras antiguos el propietario se queda con ocho (Gambín, Brocolón, Conde Cubito, Momirollo, Nigiri-san, Aguazombi, Gomialien y Sir Tenedor), esculpidos de nuevo con el acabado de los demás (`gente/<id>.js`). Los otros 16 salen del juego: `JUBILADOS` en `pandilla.js` dice quién les sustituye en códigos y partidas guardadas, y sus misiones y estrellas ganadas siguen contando en la vitrina. Zanahorios es el jefe final de la historia y se ficha también al ganarla. Sin publicar hasta tener aprobación.
+- **Falta y depende del propietario:** página de privacidad (hacen falta responsable y contacto), permiso por escrito de los 12 y, si se quiere el progreso en la cuenta, una tabla en Supabase.
+- **Sin probar:** móviles reales (fluidez, vibración, sonido) y directo real; solo conexión simulada.
+
 ### LP01 · Sonido (28/12/2026)
 
 Estado: **publicado el 28/12/2026** (PR 207), aprobado por el propietario tras oír una muestra.
@@ -2179,3 +2209,13 @@ Estado: en rama `claude/letra-noche`, **sin publicar**; falta que el propietario
 - Torres de altavoces junto al reloj que laten con la música; con «¡Mentira!» se apagan los focos hasta que se sabe la verdad. Sin destellos: con movimiento reducido no laten ni barren.
 - En los careos entra un foco cálido para que los gestos se lean igual de noche. Aro del color de cada cual bajo su ficha.
 - Coste medido sin tarjeta gráfica: 20 llamadas de dibujo más (198 a 218) y un 11 % más de tiempo por imagen. Sin probar la fluidez en un móvil real.
+## DANZPORTER v13 · revisión de 12 expertos (28/12/2026) — PR nueva, sin mergear
+Informe: Claude Doc «DANZPORTER: herramientas y panel de 12 expertos». El usuario eligió «Todo» (bloques A–E); el bloque F (online y social) necesita migración y aprobación aparte.
+- **A:** RALLY ISOMÉTRICA gira el joystick con la cámara (arriba = alejarse de la cámara); Escape pausa en vez de salir; salir a mitad de carrera pide confirmación; REINICIAR CARRERA en la pausa; AUTO ya no pasa a 2D a mitad de carrera (primero quita sombras, luego baja resolución, y el 2D espera a la siguiente salida); audio con limitador, motor más bajo, fanfarria solo al ganar; sombras horneadas; textos (CLAXON, NO HAS TERMINADO).
+- **B:** turbo de derrape con empuje inmediato por nivel; niveles de derrape más rápidos con sonido y vibración propios; choques con rebote; cámara isométrica que se abre con la velocidad y tiembla al chocar (sin movimiento reducido); dorsal en el casco y placa trasera.
+- **C:** rivales normalizados al kart de serie (gana el estilo, no las piezas); CREW RACE a .92 (entre COPA PLATA y ORO, calibrado con simulación: sin derrapar se ganan 2 de 7 circuitos, derrapando 6); copas .92/1.00/1.06/1.12/1.17; objetos y vinilos también en las copas; la copa siguiente se abre desde el 2.º puesto; repetir copa ganada paga la mitad; SIGUIENTE OBJETIVO tras la contrarreloj; racha de días del RETO DEL DÍA.
+- **D:** vueltas por circuito en carrera (Speedway 5, Dock y Terraza 4, resto 3; la contrarreloj sigue a 3 para no romper récords, fantasmas ni medallas); bordillos rojos y blancos en el vértice de cada curva cerrada y carteles de frenada 100/50.
+- **E:** mando por Gamepad API (P1: stick o cruceta, A/RT gas, B/LT freno, RB/X derrape, Y objeto, LB boxes, START pausa); teclas por posición física (AZERTY); MOVIMIENTO SUAVE y TEXTO GRANDE en ajustes; RIVALES RELAJADA/NORMAL/PICANTE en CREW RACE; estelas y chispas sin parpadeo; letra mínima de 10 px.
+- Segunda tanda («Sigamos», 28/12): taller completo por 7.230 fichas (antes 9.870); estrellas por copa (3 campeón, 2 segundo, 1 tercero) en el selector de copas; TIENDA en COPA Y TALLER que vende por 400 fichas los cosméticos aún no ganados (los trofeos de copa no se venden); 12 LOGROS calculados con lo ya guardado; marca › ›› ››› por nivel de derrape además del color.
+- Pendiente de esta revisión: bloque F (online y social, necesita migración y aprobación).
+- Verificado: tsc, `npm test` (863), `npm run build`, Playwright de kart, cámara y menús, capturas de bordillos y dorsal. Sin probar: móvil físico, FPS reales y un mando físico.

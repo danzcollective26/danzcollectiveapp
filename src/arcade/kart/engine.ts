@@ -66,6 +66,7 @@ export type Race = {
 }
 export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 116, KART_RADIUS = 18
 export const LAUNCH_WINDOW = 500, EARLY_REV = 1500
+/** Time trials keep three laps so records, ghosts and medals stay comparable. */
 export const RACE_LAPS = 3, RACE_LIMIT = 180000, KART_RECORD_KEY = 'danzporter-best-v4'
 export const PIT_ENTRY=.015,PIT_EXIT=.15,PIT_OFFSET=ROAD_WIDTH/2+32,SERVICE_MS=3500,TOW_MS=3000
 /** Drift charge tiers, as in the genre: blue (short), orange (medium) and purple (long) release boosts. */
@@ -78,11 +79,15 @@ export function driftTier(charge: number): 0 | 1 | 2 | 3 { return charge >= DRIF
  * wheel only opens or tightens the arc) and its release kicks the kart forward besides the turbo.
  */
 export const TYRE_SCRUB = .2
-const DRIFT_KICK = 9
+/** v13: the release punches (expert review): 22/34/46 by tier instead of 9 per tier. */
+const DRIFT_KICK = [0, 22, 34, 46]
 export function driftSteer(dir: 1 | -1, steering: number) { return dir*clamp(.6+.4*steering*dir, .2, 1) }
 /** Crew top speed before each driver's own step. Crew Race: tuned so that drifting wins and just
  * following the road rarely does. The career keeps its own ladder (each cup multiplies this by its pace). */
-export const CREW_PACE = { race: .97, career: .88 }
+/** v13 ladder (expert review): CREW RACE sits between COPA PLATA and COPA ORO instead of above ORO. */
+export const CREW_PACE = { race: .92, career: .88 }
+/** Each rival's pace is normalised to the stock kart, so their style (not their parts) decides who is fast. */
+const RIVAL_TRIM = [1, 1, .99, 1.01], STOCK_SPEED = kartStats(DEFAULT_BUILD).speed
 export const NO_INPUT: KartInput = { turn: 0, drift: false, brake: false, throttle:0, pit:false }
 const STEP = 1000 / 120
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -403,7 +408,8 @@ export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',buil
     const build=normalizeBuild(builds[id],{...DEFAULT_BUILD,color:KART_COLORS[id%KART_COLORS.length],chassis:id===2?'hauler':id===3?'sprint':'club',wheels:id===1?'grip':id===2?'endurance':'street',livery:id===1?'rayas':id===2?'cuadros':id===3?'llamas':'liso',glow:id===3?'#ff6fa8':id===1?'#2fd3e0':'off'})
     return { ...(id===0&&career.tune?{tune:career.tune}:{}), id, x: p.x-Math.sin(p.angle)*side, y: p.y+Math.cos(p.angle)*side, angle: p.angle, speed: 0, progress: wrap(progress), distance: progress, laps: 0, checkpoint: 1, charge: 0, boosting: 0, drifting: false, finishedAt: null, lapAt: 0, bestLap: null,build,steering:0,health:1,tires:1,damageCooldown:0,impacts:0,pitRequested:false,pitHeld:false,pit:null,service:0,tow:0,stops:0 }
   })
-  const items = mode === 'race' || mode === 'duel'
+  // v13: the cups have boxes too; the career was the only mode without the chaos.
+  const items = mode === 'race' || mode === 'duel' || mode === 'career'
   return { mode, track, reverse, cpuPace: career.cpuPace, phase: 'ready', resume: 'playing', cars, elapsed: 0, countdown: 3000, carry: 0, ...(items ? { items, boxes: course.boxes.map(() => 0), drops: [], discs: course.discs.map(() => 0) } : {}) }
 }
 export function startRace(s: Race): Race {
@@ -481,19 +487,22 @@ function hit(car:Car,closingSpeed:number):Car{
   const stats=kartStats(car.build,car.tune),severity=Math.min(.22,(closingSpeed-40)*.0009)
   return {...spill(car),health:Math.max(0,car.health-severity/stats.durability),tires:Math.max(.05,car.tires-severity*.5/stats.tireDurability),damageCooldown:.65,impacts:car.impacts+1,charge:0}
 }
-function serviceCar(car:Car,track:Track,dt:number,elapsed:number):Car{
+function serviceCar(car:Car,track:Track,dt:number,elapsed:number,laps:number):Car{
   if(car.service>0){
     const ms=Math.min(car.service,dt*1000),fraction=ms/car.service,service=Math.max(0,car.service-ms)
     return {...car,speed:0,service,health:car.health+(1-car.health)*fraction,tires:car.tires+(1-car.tires)*fraction}
   }
   const length=track.length*(PIT_EXIT-PIT_ENTRY),next=Math.min(1,(car.pit??0)+72*dt/length)
   const arriving=(car.pit??0)<.5&&next>=.5,t=arriving?.5:next,p=pitPoint(track,t)
-  const updated=updateCheckpoint({...car,...p,speed:arriving?0:72,drifting:false,charge:0,boosting:0,pit:next>=1?null:t,service:arriving?SERVICE_MS:0,pitRequested:false},PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*t,elapsed)
+  const updated=updateCheckpoint({...car,...p,speed:arriving?0:72,drifting:false,charge:0,boosting:0,pit:next>=1?null:t,service:arriving?SERVICE_MS:0,pitRequested:false},PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*t,elapsed,laps)
   return next>=1?{...updated,damageCooldown:.8}:updated
 }
 
 /** Ordered quarters prevent reverse laps and shortcuts from counting. */
-export function updateCheckpoint(car: Car, progress: number, elapsed: number): Car {
+/** v13: short circuits run more laps in a race so each one lasts about the same (expert review, circuits). */
+export const TRACK_LAPS: Record<TrackId, number> = { dock: 4, backstage: 3, speedway: 5, vinilo: 3, terraza: 4, ocho: 3, cuesta: 3 }
+export const lapsOf = (s: { mode: string; track: TrackId }) => s.mode === 'time' ? RACE_LAPS : TRACK_LAPS[s.track]
+export function updateCheckpoint(car: Car, progress: number, elapsed: number, laps: number = RACE_LAPS): Car {
   const delta = ((progress-car.progress+1.5)%1)-.5
   if (Math.abs(delta) > .08) return { ...car, progress }
   let next = { ...car, progress, distance: car.distance+delta }
@@ -501,7 +510,7 @@ export function updateCheckpoint(car: Car, progress: number, elapsed: number): C
   if (delta > 0 && gap <= delta + .000001) {
     if (car.checkpoint === 4) {
       const lap = elapsed-car.lapAt
-      next = { ...next, laps: car.laps+1, checkpoint: 1, lapAt: elapsed, bestLap: car.bestLap === null ? lap : Math.min(car.bestLap,lap), finishedAt: car.laps+1 === RACE_LAPS ? elapsed : null }
+      next = { ...next, laps: car.laps+1, checkpoint: 1, lapAt: elapsed, bestLap: car.bestLap === null ? lap : Math.min(car.bestLap,lap), finishedAt: car.laps+1 === laps ? elapsed : null }
     } else next.checkpoint++
   }
   return next
@@ -523,10 +532,10 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       return {...car,...p,tow:0,pit:.5,service:SERVICE_MS,speed:0,stops:car.stops+1,checkpoint:1,progress:PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*.5,distance:car.laps+PIT_ENTRY+(PIT_EXIT-PIT_ENTRY)*.5}
     }
     if(car.health<=0&&car.pit===null)return {...car,tow:car.progress>.25?TOW_MS+SERVICE_MS:TOW_MS,speed:0,boosting:0,drifting:false,charge:0,pitRequested:false}
-    if(car.pit!==null)return serviceCar(car,track,dt,elapsed)
+    if(car.pit!==null)return serviceCar(car,track,dt,elapsed,lapsOf(s))
     if(car.pitRequested&&car.progress>=PIT_ENTRY&&car.progress<=PIT_ENTRY+.025){
       const t=(car.progress-PIT_ENTRY)/(PIT_EXIT-PIT_ENTRY)
-      return serviceCar({...car,pit:t,stops:car.stops+1,pitRequested:false},track,dt,elapsed)
+      return serviceCar({...car,pit:t,stops:car.stops+1,pitRequested:false},track,dt,elapsed,lapsOf(s))
     }
     // OBJETOS: a fresh press uses what you carry.
     if(car.shield)car={...car,shield:Math.max(0,car.shield-dt)}
@@ -545,9 +554,9 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const driftDir=drifting?(car.drifting&&car.driftDir)||(steering>0?1:-1):undefined
     const arc=driftDir?driftSteer(driftDir,steering):steering
     const pad=padAt(track,car,car.progress),zone=(car.shield??0)>0?null:hazardZoneAt(hazards,car),grip=pad?.kind==='slick'||zone==='sprinkler'?.5:1
-    let kick=0,charge=drifting?Math.min(1,car.charge+dt*.85*Math.abs(arc)*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
+    let kick=0,charge=drifting?Math.min(1,car.charge+dt*1.1*Math.max(.35,Math.abs(arc))*stats.drift):0,boosting=Math.max(0,car.boosting-dt)
     if(pad?.kind==='boost')boosting=Math.max(boosting,.6*stats.boostTime)
-    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;kick=DRIFT_KICK*driftTier(car.charge);charge=0}
+    if(car.drifting&&!input.drift&&driftTier(car.charge)>0){boosting=DRIFT_BOOST[driftTier(car.charge)]*stats.boostTime;kick=DRIFT_KICK[driftTier(car.charge)];charge=0}
     // A jumped start stalls the engine for a moment (steering still works).
     const stall=Math.max(0,(car.stall??0)-dt)
     const pedal=stall>0?0:clamp(Number.isFinite(input.throttle)?input.throttle!:0,0,1)
@@ -556,8 +565,9 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const draft=clamp((car.draft??0)+(tucked?dt*1.4:-dt*2.5),0,1)
     // Drift also applies gas, allowing steering + drift with two thumbs.
     const throttle=input.brake||stall>0?0:boosting>0||input.drift?1:pedal
-    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:stats.speed*(cpu?(CREW_PACE[s.mode==='race'?'race':'career']+car.id*.025)*(s.cpuPace??1)*crewBand(s,car):1)*(1+DISC_SPEED*(car.discs??0))*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(drifting?1:1-TYRE_SCRUB*steering*steering)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
-    const rate=input.brake?7:throttle>0?stats.acceleration:.38
+    const ground=locate(track,car,car.progress),condition=.55+car.health*.45,target=input.brake?0:(cpu?STOCK_SPEED*CREW_PACE[s.mode==='race'?'race':'career']*(RIVAL_TRIM[car.id]??1)*(s.cpuPace??1)*crewBand(s,car):stats.speed)*(1+DISC_SPEED*(car.discs??0))*condition*(boosting>0?stats.boost:1)*(pad?.kind==='rough'&&boosting<=0?.62:1)*(zone==='co2'&&boosting<=0?.5:1)*(boosting<=0?ground.drag:1)*clamp(1-ground.slope*1.5,.78,1.22)*(drifting?1:1-TYRE_SCRUB*steering*steering)*(boosting<=0?1+(cpu?.03:.07)*draft:1)*throttle
+    // A turbo shoves you to its speed fast; it should feel like a kick, not a slope.
+    const rate=input.brake?7:boosting>0?Math.max(4,stats.acceleration):throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+kick+(target-car.speed)*Math.min(1,dt*rate))
     const angle=car.angle+arc*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
     const slip=(drifting?-arc*.28*stats.drift/stats.grip:0)+(grip<1?-steering*.18:0)
@@ -584,18 +594,21 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       // Brushing the barrier mid-drift pauses the charge instead of throwing it away; a real hit still ends it.
       const brushed=drifting&&outward<48
       charge=brushed?car.charge:0
-      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:brushed,driftDir:brushed?driftDir:undefined,charge,boosting,draft:0,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed)
+      return updateCheckpoint({...car,x,y,z:projection.z,angle:correctedAngle,steering,speed:nextSpeed,drifting:brushed,driftDir:brushed?driftDir:undefined,charge,boosting,draft:0,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},locate(track,{x,y},car.progress).progress,elapsed,lapsOf(s))
     }
-    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,driftDir,charge,boosting,draft,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed)
+    return updateCheckpoint({...car,x,y,z:projection.z,angle,steering,speed:nextSpeed,drifting,driftDir,charge,boosting,draft,stall,tires:Math.max(.05,car.tires-(drifting?dt*.003/stats.tireDurability:0))},projection.progress,elapsed,lapsOf(s))
   })
   // Separate vehicles physically; only closing impacts cause damage, never resting contact.
   for(let a=0;a<cars.length;a++)for(let b=a+1;b<cars.length;b++){
     const first=cars[a],second=cars[b],dx=second.x-first.x,dy=second.y-first.y,d=Math.hypot(dx,dy)
     if(first.finishedAt!==null||second.finishedAt!==null||first.pit!==null||second.pit!==null||first.tow>0||second.tow>0||d>=KART_RADIUS*2||d<.001||Math.abs((first.z??0)-(second.z??0))>12)continue
     const nx=dx/d,ny=dy/d,closing=Math.max(0,-((Math.cos(second.angle)*second.speed-Math.cos(first.angle)*first.speed)*nx+(Math.sin(second.angle)*second.speed-Math.sin(first.angle)*first.speed)*ny))
-    const push=(KART_RADIUS*2-d)/2
-    cars[a]={...hit(first,closing),x:first.x-nx*push,y:first.y-ny*push}
-    cars[b]={...hit(second,closing),x:second.x+nx*push,y:second.y+ny*push}
+    // v13: contact bounces a little instead of sticking: the kart that runs into the other loses speed, the one hit gets nudged.
+    const push=(KART_RADIUS*2-d)/2+Math.min(6,closing*.03)
+    const firstBehind=dx*Math.cos(first.angle)+dy*Math.sin(first.angle)>0,bounce=Math.min(40,closing*.35)
+    const a1=hit(first,closing),b1=hit(second,closing)
+    cars[a]={...a1,x:first.x-nx*push,y:first.y-ny*push,speed:Math.max(0,a1.speed-(firstBehind?bounce:-bounce*.3))}
+    cars[b]={...b1,x:second.x+nx*push,y:second.y+ny*push,speed:Math.max(0,b1.speed-(firstBehind?-bounce*.3:bounce))}
   }
   // Solid hazards shove the kart clear and cost speed once per contact.
   cars=cars.map(car=>{

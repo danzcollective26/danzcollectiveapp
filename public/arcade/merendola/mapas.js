@@ -46,14 +46,16 @@ const PROP = {
 
 // Pasillo en zigzag: tres carriles separados por muros. RUTA es la línea que los recorre
 const RUTA = [[-30, -40], [-30, 37], [0, 37], [0, -37], [30, -37], [30, 40]], TRAMO = RUTA.slice(1).map((p, i) => Math.hypot(p[0] - RUTA[i][0], p[1] - RUTA[i][1])), LARGO = TRAMO.reduce((a, b) => a + b);
+// La mitad de las misiones de pasillo se juegan al otro lado
+let ESPEJO = 1; const espeja = s => { if (s !== ESPEJO) { ESPEJO = s; for (const p of [...RUTA, ...TORRES]) p[0] *= -1; } };
 function enRuta(s) { s = T3.MathUtils.clamp(s, 0, LARGO); let i = 0; while (i < 4 && s > TRAMO[i]) s -= TRAMO[i++]; const [a, b] = [RUTA[i], RUTA[i + 1]], k = Math.min(1, s / TRAMO[i]); return { x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, a: Math.atan2(b[0] - a[0], b[1] - a[1]), i }; }
 // Avance de un punto sobre la ruta, sin saltar de carril
 function avance(x, z, cerca) { let best = cerca, bd = 1e9; for (let s = Math.max(0, cerca - 26); s <= Math.min(LARGO, cerca + 26); s += 1.5) { const p = enRuta(s), d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = s; } } return best; }
 const TORRES = [[-43.5, -16], [-17.5, -3], [-43.5, 13], [-17.5, 25], [12.5, 24], [-12.5, 9], [12.5, -7], [-12.5, -23], [17.5, -23], [43.5, -9], [17.5, 7], [43.5, 23]];
 const PLANES = {
   pasillo(b, E, k, extra) {
-    const c = E.muro, T = E.bajos; for (const [x, z0] of [[-15, -40], [15, -22]]) for (let i = 0; i < 6; i++) { const z = z0 + i * 12.4; placed(b, x, z, 0, l => { l.add(rbox(2.4, 5, 12.2, .3), c[i % 2], 0, 2.5, 0); for (let j = -2; j < 3; j++) l.add(rbox(2.6, .35, 1.5, .12), c[2], 0, 1.3 + (j & 1) * 2.1, j * 2.4); }); cB(x, z, 2.5, 12.4, 0, 5); }
-    [-30, 0, 30].forEach((x, i) => { [[-7, -25], [7, -16], [-7, -6], [7, 4], [-7, 14], [7, 23]].forEach(([u, z], j) => PROP[T[(i + j) % T.length]](b, x + (i === 1 ? -u : u), i === 1 ? -z : z, j * 1.3, j % 2)); if (extra) [[1, -11], [-1, 9]].forEach(([u, z], j) => PROP[T[(i + j + 2) % T.length]](b, x + u, i === 1 ? -z : z, j, j)); });
+    const c = E.muro, T = E.bajos; const k1 = ESPEJO; for (const [x, z0] of [[-15 * k1, -40], [15 * k1, -22]]) for (let i = 0; i < 6; i++) { const z = z0 + i * 12.4; placed(b, x, z, 0, l => { l.add(rbox(2.4, 5, 12.2, .3), c[i % 2], 0, 2.5, 0); for (let j = -2; j < 3; j++) l.add(rbox(2.6, .35, 1.5, .12), c[2], 0, 1.3 + (j & 1) * 2.1, j * 2.4); }); cB(x, z, 2.5, 12.4, 0, 5); }
+    [-30 * k1, 0, 30 * k1].forEach((x, i) => { [[-7, -25], [7, -16], [-7, -6], [7, 4], [-7, 14], [7, 23]].forEach(([u, z], j) => PROP[T[(i + j) % T.length]](b, x + (i === 1 ? -u : u), i === 1 ? -z : z, j * 1.3, j % 2)); if (extra) [[1, -11], [-1, 9]].forEach(([u, z], j) => PROP[T[(i + j + 2) % T.length]](b, x + u, i === 1 ? -z : z, j, j)); });
   },
   trinchera(b, E, k) { PLANES.pasillo(b, E, k, true); },
   campo(b, E) { const T = E.bajos; [[-40, -20], [40, 20], [-40, 20], [40, -20]].forEach(([x, z], i) => PROP[T[i % T.length]](b, x, z, i, i % 2)); for (const s of [-1, 1]) { const z = s * 43; placed(b, 0, z, 0, l => { for (const q of [-1, 1]) l.add(cyl(.7, 7), '#f7f5ee', q * 9.5, 3.5, 0).add(sph(1), TEAM[s < 0 ? 0 : 1], q * 9.5, 7.2, 0); l.add(cyl(.55, 19), '#f7f5ee', 0, 7, 0, 0, 0, PI / 2); for (let i = -4; i < 5; i++) l.add(cyl(.07, 7, .07, 5), '#ffffff', i * 2.1, 3.5, s * 2.4); for (let i = 1; i < 4; i++) l.add(cyl(.07, 19, .07, 5), '#ffffff', 0, i * 2, s * 2.4, 0, 0, PI / 2); }); for (const q of [-9.5, 9.5]) cC(q, z, .8, 7); } }
@@ -65,11 +67,16 @@ const ESCENA = {
     map: [['carton', -17, 12, .3, 0], ['mug', -8, 21, 2.4, 0], ['melon', -23, -4, 1.2], ['bocata', 9, 30, .12], ['can', -30, 21, 0, 0], ['cheese', 20, 12, -.5], ['cookies', -14, -15, 0], ['jar', 30, 17, .4], ['orange', 1, 19, 0], ['can', 24, 28, 0, 1], ['melon', -38, 8, .1], ['bocata', -25, 34, -.5]],
     tex: (c, n) => { const h = n / 2; c.fillStyle = '#e6dcc3'; c.fillRect(0, 0, n, n); c.fillStyle = '#dccba3'; c.fillRect(0, 0, h, h); c.fillRect(h, h, h, h); c.fillStyle = '#d1b981'; c.fillRect(0, h, h, h); } },
   cocina: { n: 'La cocina', sky: ['#cfdcdc', '#a9bfc4'], bumps: [], rep: 10, hem: '#8a6a4c', muro: ['#d9e2dd', '#b9cbc6', '#c9584d'], bajos: ['bote', 'salero', 'can', 'jar', 'mug'],
-    map: [['salero', -16, 14, 0, 0], ['tabla', 8, 25, .2], ['bote', -27, -2, 0, 0], ['rodillo', -24, 26, .7], ['mug', 21, 9, 1, 1], ['sarten', -9, 32, 0], ['can', 33, 20, 0, 0], ['cheese', -14, -14, 1], ['jar', -37, 14, 0], ['carton', 21, 34, .2, 1], ['bote', 1, 18, 0, 1], ['orange', -40, 32, 0]],
+    map: [['tabla', -19, 8, 1.57], ['bote', -19, 15.6, 0, 0], ['tabla', -19, 23, 1.57], ['salero', -19, 30.6, 0, 0], ['rodillo', 10, 27, .1], ['mug', 21, 14, 1, 1], ['sarten', 34, 27, 0], ['can', 36, 8, 0, 0], ['cheese', -33, -3, 1], ['jar', -36, 21, 0], ['orange', 1, 18, 0], ['carton', 23, 35, .2, 1]],
     tex: (c, n) => { c.fillStyle = '#8fa3a6'; c.fillRect(0, 0, n, n); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#c3ced0' : '#b1c0c2'; c.fillRect(i * n / 2 + 3, j * n / 2 + 3, n / 2 - 6, n / 2 - 6); } } },
   juguetes: { n: 'El cuarto de juguetes', sky: ['#d8d2e2', '#b9b2cc'], bumps: [[-22, 14, 1.3, 7], [14, 30, 1, 7], [-36, -12, 1.1, 8]], rep: 8, hem: '#6a5a8c', muro: ['#e5493a', '#1f8fe0', '#ffc233'], bajos: ['dado', 'pelota', 'peonza', 'can', 'dado'],
     map: [['cubos', -16, 13, .4, 0], ['pelota', 18, 14, 0], ['libros', 7, 27, .3], ['dado', -27, -3, .5], ['tren', -22, 28, -.4], ['peonza', 1, 19, 0], ['cubos', 31, 22, 1.2, 1], ['dado', -13, -16, .2], ['pelota', -38, 12, 0], ['libros', -5, 36, 1.4], ['peonza', 24, 35, 0], ['cubos', -36, 30, .8, 0]],
     tex: (c, n) => { c.fillStyle = '#8d9fb8'; c.fillRect(0, 0, n, n); c.fillStyle = '#7f91ab'; c.fillRect(0, 0, n / 2, n); c.fillStyle = '#a7b5c8'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc((i % 2 + .5) * n / 2, ((i / 2 | 0) + .5) * n / 2, n / 14, 0, 7); c.fill(); } } }
+};
+// Una hora del día para cada sitio: cielo, rebote del suelo, cuánta, sol, cuánto y desde dónde
+const LUZ = {
+  picnic: ['#ffffff', '#f3dcc0', .46, '#fff3df', .56, [-26, 46, -20]], cocina: ['#fff8ea', '#e2c79a', .56, '#ffe2b0', .52, [-20, 42, -30]], juguetes: ['#ffeadb', '#e2a68c', .5, '#ffcb94', .56, [-42, 32, -14]],
+  estudio: ['#fff2df', '#cbaa8a', .5, '#ffdfae', .56, [-14, 46, -26]], club: ['#b9adff', '#ff8cc4', .5, '#ffe3f2', .5, [16, 48, -22]], furgoneta: ['#e6ecff', '#f2c6aa', .5, '#ffdcc4', .54, [40, 32, -18]]
 };
 const CENTRO = {
   picnic: b => { placed(b, 0, 0, 0, l => { l.add(cyl(3.3, 1.3, 3.3, 30), '#ffdca8', 0, .8, 0).add(cyl(3.36, .35, 3.36, 30), '#ff7aa2', 0, 1.5, 0).add(cyl(3.3, 1.2, 3.3, 30), '#ffdca8', 0, 2.2, 0).add(lathe([[0, 2.8], [3.42, 2.8], [3.4, 3.2], [3, 3.5], [0, 3.5]]), '#fff'); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4; l.add(sph(.42, 12, 8), '#fff', Math.sin(q) * 2.6, 3.6, Math.cos(q) * 2.6).add(sph(.32, 10, 8), '#f0433a', Math.sin(q) * 2.6, 4, Math.cos(q) * 2.6, 0, 0, 0, 1, 1.15, 1).add(sph(.4, 10, 8), '#fff', Math.sin(q + .39) * 3.2, 2.9, Math.cos(q + .39) * 3.2, 0, 0, 0, 1, 1.5, .7); } l.add(cyl(.18, 1.7, .18, 10), '#6fd0ff', 0, 4.3, 0).add(sph(.24, 10, 8), '#ffb020', 0, 5.4, 0, 0, 0, 0, 1, 1.7, 1); }); },
@@ -96,13 +103,13 @@ const FONDO = {
     const o = new Build(true), Q = 92; o.add(rbox(260, 1, 260, .2), '#a9825c', 0, -1.4, 0);
     for (let i = 0; i < 4; i++) { const a = i * PI / 2, s = Math.sin(a), c = Math.cos(a), put = (g, col, u, y, d = 0) => o.add(g, col, s * (Q - d) + c * u, y, c * (Q - d) - s * u, 0, a, 0); put(rbox(200, 110, 2, .2), '#d9e2dd', 0, 45); for (let j = -5; j < 6; j++) put(rbox(.5, 60, .3, .1, 2), '#c3cfca', j * 17, 20, 1.2); for (let j = 0; j < 4; j++) put(rbox(200, .5, .3, .1, 2), '#c3cfca', 0, 4 + j * 14, 1.2); put(rbox(190, 34, 14, .6), ['#9fb8b0', '#b9a58c'][i % 2], 0, 68, 8); for (let j = -4; j < 5; j++) put(rbox(.6, 30, .5, .1, 2), '#7f958e', j * 20, 68, 15.2); }
     o.add(rbox(44, 34, 1, .2), '#bfe3ee', 0, 30, 90).add(rbox(48, 3, 3, .5), '#f3efe4', 0, 12, 89).add(rbox(48, 3, 3, .5), '#f3efe4', 0, 48, 89).add(rbox(2, 34, 2, .5), '#f3efe4', 0, 30, 89); for (const [x, z, c] of [[-70, 60, '#c9584d'], [68, -64, '#7fa8b8'], [-66, -66, '#d9b36a'], [70, 58, '#8fae8a']]) o.add(cyl(8, 26), c, x, 12, z).add(cyl(8.4, 4), '#efe9dc', x, 26, z).add(sph(2), '#efe9dc', x, 29, z);
-    W.add(solid(o.geo(), { cast: false, line: false }));
+    W.add(solid(o.geo(), { cast: false, line: false, plano: true }));
   },
   juguetes(W) {
     const o = new Build(true), Q = 92; o.add(rbox(260, 1, 260, .2), '#c2a37c', 0, -1.4, 0);
     for (let i = 0; i < 4; i++) { const a = i * PI / 2, s = Math.sin(a), c = Math.cos(a), put = (g, col, u, y, d = 0) => o.add(g, col, s * (Q - d) + c * u, y, c * (Q - d) - s * u, 0, a, 0); put(rbox(200, 120, 2, .2), '#cfc6de', 0, 50); for (let j = -6; j < 7; j++) put(rbox(6, 120, .4, .1, 2), '#c2b7d6', j * 15, 50, 1.3); put(rbox(200, 7, 3, .5), '#f3efe4', 0, 2, 2);
       if (i % 2) { for (let f = 0; f < 3; f++) { put(rbox(120, 2, 16, .4), '#b98d5e', 0, 12 + f * 22, 9); for (let j = 0; j < 14; j++) put(rbox(5, 12 + (j * 7 + f * 3) % 6, 10, .4), ['#c9584d', '#6f9fc4', '#d9b36a', '#7fae8a', '#9a86bd'][(j + f) % 5], j * 6.4 - 44 + (j % 5 === 0 ? 1 : 0), 20 + f * 22, 9); } } else put(rbox(90, 20, 26, 5), i ? '#8fa9c9' : '#d3a3b4', 0, 9, 16); }
-    W.add(solid(o.geo(), { cast: false, line: false }));
+    W.add(solid(o.geo(), { cast: false, line: false, plano: true }));
   }
 };
 let MUNDO = null;
@@ -118,11 +125,11 @@ function buildWorld(scene, k, plan) {
   for (const s of [-1, 1]) for (const x of [-13, 13]) { const z = s * 43; placed(b, x, z, 0, l => { for (let i = 0; i < 5; i++) l.add(rbox(8 + i * .16, .95, 4.6 + i * .16, .4), i % 2 ? '#c98544' : '#e0a660', 0, .5 + i * .85, 0); l.add(tor(3.5, .28, Math.PI, 18), '#a5652c', 0, 4.4, 0).add(rbox(7.6, .5, 5.3, .2), TEAM[s < 0 ? 0 : 1], 0, 4.7, 0); }); cB(x, z, 8.8, 5.4, 0, 5); }
   }
   // Lechugas para esconderse
-  for (const [x, z] of plan === 'campo' ? [] : plan ? [[-37, 32], [-23, -33], [6, 0]] : [[-30, 0], [-6, 31], [13, 15.5], [-20, 24], [35, 24], [-13, 2]]) for (const s of [1, -1]) {
+  for (const [x, z] of plan === 'campo' ? [] : plan ? [[-37, 32], [-23, -33], [6, 0]] : [[-30, 0], [-6, 31], [17, 23.5], [-20, 24], [35, 24], [-13, 2]]) for (const s of [1, -1]) {
     LETTUCE.push([x * s, z * s, 3.4]);
     placed(b, x * s, z * s, x, l => { for (let i = 0; i < 9; i++) { const q = i * 2.4, r = .8 + (i % 3) * 1; l.add(sph(1.15, 9, 6), ['#8fdc4a', '#6cc93c', '#b4ec6a'][i % 3], Math.sin(q) * r, .75 + (i % 2) * .35, Math.cos(q) * r, .3 * Math.cos(q), q, .4, 1.1, 1, .5); } });
   }
-  W.add(solid(b.geo(), { recv: true }));
+  for (const g of b.cuartos()) W.add(solid(g, { recv: true, esc: true }));
   // Suelo
   const tx = cv2(E.tex); tx.repeat.set(E.rep, E.rep); const gg = new T3.PlaneGeometry(100, 100, 90, 90); gg.rotateX(-PI / 2); const p = gg.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, Math.hypot(x, z) < 13 && !plan ? 0 : ground(x, z)); } gg.computeVertexNormals();

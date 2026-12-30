@@ -22,10 +22,10 @@ const TRAMPA = {};
       map: [['altavoz', -17, 13, .3, 0], ['teclado', 8, 26, .15], ['tambor', -27, -3, 0, 0], ['micro', -22, 27, -.5], ['vinilos', 1, 19, 0], ['cascos', 21, 10, -.4], ['altavoz', 33, 20, 1.2, 1], ['mug', -13, -15, 1, 0], ['platos', -6, 35, .1], ['tambor', -38, 13, 0, 1], ['vinilos', 23, 34, 0], ['cascos', -38, 30, .8]],
       tex: (c, n) => { for (let i = 0; i < 4; i++) { c.fillStyle = ['#c0a988', '#b89f7c', '#c6b092', '#bba381'][i]; c.fillRect(0, i * n / 4, n, n / 4); c.fillStyle = '#a58d6c'; c.fillRect(0, i * n / 4, n, 2); c.fillRect((i * 97) % n, i * n / 4, 2, n / 4); } } },
     club: { n: 'El club', sky: ['#8f84a6', '#5d5475'], suelo: '#857a9b', bumps: [], rep: 10, hem: '#3f3852', muro: ['#5d5475', '#6f658a', '#ff789f'], bajos: ['vaso', 'can', 'tambor', 'vinilos', 'vaso'],
-      map: [['platos', 7, 26, .15], ['altavoz', -17, 12, .35, 0], ['vaso', 19, 12, 0, 0], ['altavoz', 32, 21, -.9, 1], ['vaso', -27, -4, 0, 1], ['vinilos', 1, 18, 0], ['maleta', -23, 27, .5, 0], ['can', -13, -16, 0, 1], ['cascos', -38, 12, .2], ['vaso', 23, 35, 0, 0], ['micro', -7, 36, .5], ['altavoz', -38, 31, .8, 0]],
+      map: [['altavoz', -20, 15, .78, 0], ['altavoz', 20, 15, -.78, 1], ['altavoz', -36, 2, 0, 0], ['maleta', 0, 27, 0, 0], ['vaso', -12, 34, 0, 0], ['vaso', 14, 35, 0, 1], ['cascos', -36, 27, .8], ['platos', 36, 24, 1.3], ['can', 0, 17, 0, 0], ['micro', 30, 36, .5]],
       tex: (c, n) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#8d82a4' : '#7f7496'; c.fillRect(i * n / 2, j * n / 2, n / 2, n / 2); c.strokeStyle = '#6f658a'; c.lineWidth = 4; c.strokeRect(i * n / 2, j * n / 2, n / 2, n / 2); } } },
     furgoneta: { n: 'La furgoneta de bolo', sky: ['#dfe6e6', '#a9bcc4'], suelo: '#9aa19f', bumps: [], rep: 14, hem: '#5b625f', muro: ['#c98f55', '#b67c45', '#ffc233'], bajos: ['cono', 'ruedas', 'can', 'tambor', 'cono'],
-      map: [['maleta', -16, 13, .4, 0], ['ruedas', 1, 19, 0], ['maleta', 8, 27, .1, 1], ['cono', -27, -3, .3], ['altavoz', 20, 11, -.3, 0], ['micro', -22, 27, .6], ['ruedas', 32, 20, 0], ['cono', -13, -15, 0], ['maleta', -38, 12, 1.4, 0], ['can', 24, 34, 0, 0], ['platos', -6, 36, -.1], ['cono', -37, 31, .5]],
+      map: [['maleta', -13, 14, 1.57, 0], ['maleta', -13, 23, 1.57, 1], ['cono', -13, 31, 0], ['maleta', 15, 18, 1.57, 1], ['ruedas', 15, 27, 0], ['platos', 0, 24, 0], ['cono', 35, 13, .3], ['altavoz', -29, 8, .2, 0], ['ruedas', -33, 24, 0], ['can', 27, 33, 0, 0], ['micro', 36, 27, 1.2], ['cono', -29, -5, 0]],
       tex: (c, n) => { c.fillStyle = '#9aa19f'; c.fillRect(0, 0, n, n); c.strokeStyle = '#aeb5b2'; c.lineWidth = n / 18; c.lineCap = 'round'; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const x = (i + .5) * n / 2, y = (j + .5) * n / 2, d = (i + j) % 2 ? 1 : -1, r = n / 9; c.beginPath(); c.moveTo(x - r, y - r * d); c.lineTo(x + r, y + r * d); c.stroke(); } } }
   });
   Object.assign(CENTRO, {
@@ -37,17 +37,17 @@ const TRAMPA = {};
     estudio(W) {
       const o = new Build(true), Q = 92; o.add(rbox(260, 1, 260, .2), '#a78c6b', 0, -1.4, 0);
       for (let i = 0; i < 4; i++) { const put = (g, c, u, y, d) => pared(o, Q, i, g, c, u, y, d); put(rbox(200, 120, 2, .2), '#cfc7bd', 0, 50); for (let j = -5; j < 6; j++) for (let f = 0; f < 3; f++) if ((i + j + f) % 2) put(rbox(14, 14, 2, .8, 2), ['#8d8496', '#a59caa'][f % 2], j * 16, 18 + f * 17, 2); put(rbox(200, 6, 3, .5), '#8a6a4c', 0, 2, 2); }
-      o.add(rbox(60, 24, 1, .3), '#b9d3dc', 0, 32, 88).add(rbox(64, 3, 3, .5), '#8a6a4c', 0, 19, 88).add(rbox(64, 3, 3, .5), '#8a6a4c', 0, 45, 88); for (const [x, z] of [[-66, 62], [66, -62], [-68, -60], [68, 58]]) o.add(rbox(22, 44, 18, 1), '#6b6474', x, 20, z).add(cyl(7, 1), '#9d94a8', x, 14, z + (z > 0 ? -9.5 : 9.5), PI / 2).add(cyl(4, 1), '#9d94a8', x, 31, z + (z > 0 ? -9.5 : 9.5), PI / 2); W.add(solid(o.geo(), { cast: false, line: false }));
+      o.add(rbox(60, 24, 1, .3), '#b9d3dc', 0, 32, 88).add(rbox(64, 3, 3, .5), '#8a6a4c', 0, 19, 88).add(rbox(64, 3, 3, .5), '#8a6a4c', 0, 45, 88); for (const [x, z] of [[-66, 62], [66, -62], [-68, -60], [68, 58]]) o.add(rbox(22, 44, 18, 1), '#6b6474', x, 20, z).add(cyl(7, 1), '#9d94a8', x, 14, z + (z > 0 ? -9.5 : 9.5), PI / 2).add(cyl(4, 1), '#9d94a8', x, 31, z + (z > 0 ? -9.5 : 9.5), PI / 2); W.add(solid(o.geo(), { cast: false, line: false, plano: true }));
     },
     club(W) {
       const o = new Build(true), Q = 92; o.add(rbox(260, 1, 260, .2), '#5a5170', 0, -1.4, 0);
       for (let i = 0; i < 4; i++) { const put = (g, c, u, y, d) => pared(o, Q, i, g, c, u, y, d); put(rbox(200, 120, 2, .2), '#6a6082', 0, 50); for (let j = -4; j < 5; j++) put(rbox(1.6, 46, 1, .3, 2), ['#d98aa6', '#8fbfd0', '#d8c27a'][(j + i + 8) % 3], j * 20, 30, 2); put(rbox(200, 8, 6, .5), '#4c4462', 0, 3, 3); if (i % 2) put(rbox(110, 16, 14, 1), '#4c4462', 0, 8, 10); }
-      o.add(rbox(70, 16, 12, 1), '#4c4462', 0, 8, 80).add(rbox(74, 2, 14, .5), '#d98aa6', 0, 17, 80); for (const x of [-52, 52]) o.add(rbox(20, 50, 16, 1), '#453e58', x, 24, 78).add(cyl(7.5, 1), '#8f84a6', x, 14, 69.5, PI / 2).add(cyl(7.5, 1), '#8f84a6', x, 34, 69.5, PI / 2); W.add(solid(o.geo(), { cast: false, line: false }));
+      o.add(rbox(70, 16, 12, 1), '#4c4462', 0, 8, 80).add(rbox(74, 2, 14, .5), '#d98aa6', 0, 17, 80); for (const x of [-52, 52]) o.add(rbox(20, 50, 16, 1), '#453e58', x, 24, 78).add(cyl(7.5, 1), '#8f84a6', x, 14, 69.5, PI / 2).add(cyl(7.5, 1), '#8f84a6', x, 34, 69.5, PI / 2); W.add(solid(o.geo(), { cast: false, line: false, plano: true }));
     },
     furgoneta(W) {
       const o = new Build(true), Q = 92; o.add(rbox(260, 1, 260, .2), '#7f8785', 0, -1.4, 0);
       for (let i = 0; i < 4; i++) { const put = (g, c, u, y, d) => pared(o, Q, i, g, c, u, y, d); put(rbox(200, 120, 2, .2), '#c8cfcc', 0, 50); for (let j = -4; j < 5; j++) put(rbox(3, 110, 2, .4, 2), '#b1b9b6', j * 22, 50, 1.4); if (i % 2) { put(rbox(150, 26, 1, .3), '#bfe0ea', 0, 46, 1.6); put(rbox(158, 3, 3, .5), '#7f8785', 0, 32, 2); put(rbox(158, 3, 3, .5), '#7f8785', 0, 60, 2); put(rbox(120, 3, 14, .5), '#b98d5e', 0, 14, 9); for (let j = 0; j < 9; j++) put(rbox(9, 8 + j % 3 * 3, 10, .5), ['#8f7a63', '#7d8f97', '#a9685e'][j % 3], j * 12 - 48, 20 + j % 3 * 1.5, 9); } }
-      for (const x of [-34, 34]) o.add(rbox(36, 34, 12, 4), '#8a6f5b', x, 16, 84).add(rbox(20, 14, 9, 3), '#9c8069', x, 40, 84); W.add(solid(o.geo(), { cast: false, line: false }));
+      for (const x of [-34, 34]) o.add(rbox(36, 34, 12, 4), '#8a6f5b', x, 16, 84).add(rbox(20, 14, 9, 3), '#9c8069', x, 40, 84); W.add(solid(o.geo(), { cast: false, line: false, plano: true }));
     }
   });
 

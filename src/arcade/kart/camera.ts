@@ -4,6 +4,13 @@ import type { KartCamera } from './preferences.ts'
 export type CameraPoint = { x:number; y:number; z:number }
 export type CockpitPose = CameraPoint & { heading:number; pitch:number }
 export const CAMERA_NEAR = 2
+/** RALLY ISOMÉTRICA: the 3D camera sits this far from the kart (scene x, height, z). */
+export const FOLLOW_OFFSET = { x:160, y:390, z:260 } as const
+/** The isometric camera looks along (-x,-z), so "up" on the stick must mean that direction on the road, not north. */
+export function isometricVector(v:Point):Point{
+  const a=-Math.atan2(FOLLOW_OFFSET.x,FOLLOW_OFFSET.z),c=Math.cos(a),s=Math.sin(a)
+  return {x:v.x*c-v.y*s,y:v.x*s+v.y*c}
+}
 export const effectiveCamera = (camera:KartCamera,mode:KartMode):KartCamera => mode==='duel'?'track':camera
 export const cockpitFov = (aspect:number) => Math.min(94,Math.max(56,2*Math.atan(Math.tan(43*Math.PI/180)/Math.max(.2,aspect))*180/Math.PI))
 /** v10 PERSECUCIÓN: about 84° across on wide screens; tall phones open the vertical angle instead, so the bends still fit. */

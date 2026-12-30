@@ -8,48 +8,22 @@ const PODER = {
 };
 {
   const cono = (r, h, s = 8) => new T3.ConeGeometry(r, h, s), caja = (w, h, d, r = .06) => rbox(w, h, d, r, 2), LADOS = [-1, 1];
-  const yo = (id, o) => ({ ...EQUIPO.find(p => p.id === id), ...o });
-  const S0 = '#f6c39c', H0 = '#2a1c22', D = {
-    juanfranela: ['Hilaraño', 'frena', '¡Hilo va!', 'Atrapado en mi red.', '¡Me he enredado!', b => {
-      persona(b, yo('juanfranela', { gorro: 0, pelo: 0, c1: 2, c2: 3, extra: 0, ropa: 0 })); b.add(sph(.6), '#e5493a', 0, 1.1, -.06, 0, 0, 0, 1.02, .98, .95).add(sph(.22), '#1f8fe0', 0, 1.62, -.05, 0, 0, 0, 1.5, .4, 1.5);
-      for (let i = 0; i < 5; i++) b.add(tor(.605, .018, PI, 14), '#ffffff', 0, 1.1, -.06, 0, i * PI / 5, 0); b.add(tor(.5, .02), '#ffffff', 0, 1.42, -.06, PI / 2);
-      b.add(sph(.13, 8, 6), INK, 0, .24, .58, 0, 0, 0, 1, 1.3, .5); for (const s of LADOS) { for (let i = 0; i < 3; i++) b.add(cyl(.022, .3, .022, 5), INK, s * .17, .34 - i * .1, .6, 0, 0, s * (1 + i * .3)); b.add(cyl(.04, 1.5, .012, 6), '#dfe6ee', s * .55, .75, -.55, -.35, 0, -s * .5); } b.add(cyl(.2, .34), '#8fd9f2', .86, .3, .3, 0, 0, PI / 2).add(cyl(.26, .06), '#e9c27a', .68, .3, .3, 0, 0, PI / 2).add(cyl(.26, .06), '#e9c27a', 1.04, .3, .3, 0, 0, PI / 2); }],
-    chichabass: ['Bajo Trueno', 'compas', '¡Que retumbe!', 'Te ha caído el bajo.', '¡Se fue la luz!', b => {
-      persona(b, yo('chichabass', { gorro: 0, pelo: 10, cpelo: 3, barba: 4, ropa: 4, c1: 11, c2: 2, extra: 0 })); b.add(dome(.63), '#c9d2dc', 0, 1.2, -.05).add(tor(.6, .07), '#ffd34d', 0, 1.23, -.05, PI / 2);
-      for (const s of LADOS) for (let i = 0; i < 3; i++) b.add(rbox(.5 - i * .1, .13, .06, .03), '#ffffff', s * (.72 + i * .02), 1.38 + i * .16, -.05, 0, s * .5, s * (.5 + i * .12)); b.add(cyl(.05, .9, .05, 8), '#8a5a32', .92, .4, .3).add(rbox(.66, .46, .46, .06), '#2a2530', .92, .95, .3).add(cyl(.17, .06), '#ffd34d', .92, .95, .55, PI / 2).add(cyl(.08, .09), '#2a2530', .92, .95, .56, PI / 2); }],
-    jokannon: ['Hombre de Filamento', 'recarga', 'Armadura al 100 %.', 'Impreso y apilado.', '¡Atasco de boquilla!', b => {
-      persona(b, yo('jokannon', { pelo: 0, gafas: 0, ropa: 0, c1: 2, c2: 4, extra: 5 })); b.add(sph(.62), '#e5493a', 0, 1.1, -.1, 0, 0, 0, 1, 1, .92); for (let i = 0; i < 4; i++) b.add(tor([.6, .55, .43, .25][i], .025), '#ff8a1f', 0, 1.2 + i * .14, -.1, PI / 2);
-      b.add(rbox(.8, .16, .16, .05), '#ffd34d', 0, 1.32, .44, -.25).add(cyl(.17, .08), '#8fd9f2', 0, .2, .57, PI / 2 - .2).add(tor(.18, .04), '#f7f5ee', 0, .2, .6, -.2); for (const s of LADOS) b.add(rbox(.16, .56, .3, .06), '#ffd34d', s * .5, .92, .3, 0, s * .5, 0).add(sph(.24), '#e5493a', s * .72, .36, 0).add(cyl(.1, .1), '#7d8796', s * .62, 1.1, 0, 0, 0, PI / 2); }],
-    luismisil: ['Son Rizos', 'corre', '¡YEEEEPO MÁXIMO!', '¡Más de nueve mil rizos!', '¡Me quedé sin aura!', b => {
-      persona(b, yo('luismisil', { pelo: 0, gafas: 2, ropa: 0, c1: 2, c2: 3, extra: 3 })); for (let i = 0; i < 9; i++) { const a = i * .7 - 2.8; b.add(cono(.21, .95, 7), '#ffd34d', Math.sin(a) * .42, 1.62 + Math.cos(a) * .1, -.18 - Math.cos(a * 1.3) * .1, -.25, 0, -Math.sin(a) * .7); }
-      for (let i = 0; i < 16; i++) { const a = i * 1.7, v = .35 + (i % 3) * .3; b.add(sph(.19, 8, 6), '#ffe27a', Math.sin(a) * Math.cos(v) * .58, 1.12 + Math.sin(v) * .55, Math.cos(a) * Math.cos(v) * .5 - .14); } b.add(tor(.58, .09), '#1f8fe0', 0, -.12, 0, PI / 2, 0, 0, 1.12, .94, 1).add(cyl(.17, .05), '#ffffff', .28, .32, .5, PI / 2 - .3).add(rbox(.12, .16, .06, .02), INK, .28, .33, .53, -.3); }],
-    mike: ['Tío Billetes', 'dulce', 'Esto sale de mi bañera.', 'Apúntalo en mi cuenta.', '¡Mis centimitos!', b => {
-      persona(b, yo('mike', { ropa: 2, c1: 2, c2: 4, pelo: 0, extra: 1 })); b.add(sph(.6), '#ffffff', 0, 1.12, -.09, 0, 0, 0, 1.03, 1, .92).add(sph(.29), '#ff9a2a', 0, .88, .62, 0, 0, 0, 1.25, .3, .95).add(sph(.24), '#e07a12', 0, .78, .58, 0, 0, 0, 1.1, .28, .8);
-      b.add(cyl(.46, .62, .5), '#26232b', 0, 1.88, -.06, 0, 0, .08).add(cyl(.74, .07), '#26232b', .02, 1.58, -.06, 0, 0, .08).add(cyl(.49, .12), '#ffd34d', .01, 1.66, -.06, 0, 0, .08); for (const s of LADOS) b.add(sph(.24), '#ffffff', s * .55, .8, .05, 0, 0, 0, .6, 1.2, .9); b.add(cyl(.05, 1.15, .05, 8), '#8a5a32', .92, .35, .32).add(sph(.14), '#ffd34d', .92, .96, .32).add(rbox(.5, .3, .06, .03), '#8fd48a', -.86, .5, .3, 0, .3, .3); }],
-    ron007: ['Ron Pócimas', 'carga', 'Agitado, no hechizado.', '¡Expedientus archivum!', '¡Se apagó la cerilla!', b => {
-      persona(b, yo('ron007', { gafas: 5, ropa: 4, c1: 0, c2: 6, extra: 0 })); b.add(rbox(.85, .12, .12, .05), '#e5493a', 0, .5, .32).add(tor(.38, .1), '#e5493a', 0, .5, .02, PI / 2); for (let i = 0; i < 4; i++) b.add(rbox(.24, .13, .1, .03), i % 2 ? '#ffd34d' : '#e5493a', .26, .4 - i * .13, .52 + i * .02, -.2);
-      b.add(cono(.5, 1.05, 18), '#5a3f9e', .04, 2.02, -.12, -.12, 0, -.12).add(cyl(.82, .06), '#5a3f9e', 0, 1.52, -.06, -.08).add(tor(.47, .06), '#ffd34d', 0, 1.6, -.07, PI / 2 - .08); for (let i = 0; i < 4; i++) b.add(new T3.OctahedronGeometry(.09), '#ffe27a', Math.sin(i * 1.7) * .36, 1.85 + i * .1, Math.cos(i * 1.7) * .33 - .1); b.add(cyl(.04, .8, .04, 6), '#e9c27a', .9, .55, .4, .5).add(sph(.13, 8, 6), '#ff7a1f', .9, .95, .6, 0, 0, 0, 1, 1.5, 1).add(sph(.18, 10, 8), S0, .86, .25, .24); }],
-    cosanostra: ['Gandolfo el Capo', 'aguanta', '¡No puedes pasar!', 'Y… ¡pasó a la nevera!', '¡Huid, montadores!', b => {
-      persona(b, yo('cosanostra', { cpelo: 5, pelo: 10, ropa: 3, c1: 11, c2: 4 })); b.add(sph(.42), '#dcdfe8', 0, .2, .5, -.1, 0, 0, .9, 1.35, .55).add(cyl(1, .07, .98, 26), '#7d8796', 0, 1.48, -.04, -.06).add(cono(.52, 1.3, 18), '#7d8796', 0, 2.08, -.18, -.2).add(tor(.5, .06), '#ffd34d', 0, 1.55, -.05, PI / 2 - .06);
-      b.add(cyl(.055, 2.1, .06, 8), '#8a5a32', .95, .55, .25).add(rbox(.5, .36, .12, .04), '#26232b', .95, 1.72, .25); for (let i = 0; i < 3; i++) b.add(rbox(.12, .12, .14, .02), '#ffffff', .79 + i * .16, 1.86, .25, 0, 0, .2); b.add(sph(.18, 10, 8), S0, .95, .4, .25); }],
-    leonidas: ['Lord Melenas', 'cerca', 'Yo soy tu patrón.', 'Tu falta de ritmo molesta.', '¡Mi contrato galáctico!', b => {
-      persona(b, yo('leonidas', { gorro: 0, pelo: 0, ropa: 4, c1: 0, c2: 0 })); for (let i = 0; i < 13; i++) { const a = i * .483; b.add(sph(.27, 9, 7), i % 2 ? '#c8702a' : '#e2944a', Math.sin(a) * .66, 1.02 + Math.cos(a) * .64, -.18); }
-      b.add(dome(.64), '#26232b', 0, 1.2, -.03).add(cyl(.86, .2, .66, 22), '#26232b', 0, 1.14, -.12, -.1).add(rbox(.12, .5, .1, .04), '#4a4553', 0, 1.45, .45, -.55).add(rbox(.62, .3, .12, .04), '#7d8796', 0, .18, .56, -.2); ['#f0433a', '#3cc45b', '#1f8fe0'].forEach((c, i) => b.add(rbox(.1, .1, .06, .02), c, i * .17 - .17, .22, .63, -.2)); b.add(cyl(.09, .4), '#7d8796', .9, .32, .35).add(cyl(.075, 1.3), '#ff5f8f', .9, 1.15, .35).add(sph(.075, 8, 6), '#ff5f8f', .9, 1.8, .35); }],
-    bauldozer: ['Súper Bau', 'embiste', '¡Allá Bau!', '¡Tubería montada!', '¡Mamma mía, el truss!', b => {
-      persona(b, yo('bauldozer', { gorro: 0, barba: 1, cpelo: 0, ropa: 0, c1: 2, c2: 2, extra: 0 })); for (const s of LADOS) b.add(rbox(.2, .75, .12, .04), '#1f6fc0', s * .3, .24, .52, -.3).add(cyl(.1, .06), '#ffd34d', s * .3, .36, .6, PI / 2 - .3).add(sph(.2, 10, 8), H0, s * .16, .84, .6, 0, 0, s * -.3, 1.2, .55, .6).add(sph(.2, 10, 8), '#ffffff', s * .86, .3, .25); b.add(rbox(.72, .42, .14, .06), '#1f6fc0', 0, .02, .58, -.1);
-      b.add(dome(.7), '#ffc233', 0, 1.2, -.03).add(cyl(.78, .07), '#ffc233', 0, 1.21, .04).add(rbox(.8, .07, .5, .03), '#ffc233', 0, 1.22, .66, .1).add(rbox(.16, .14, 1.12, .05), '#e5493a', 0, 1.88, -.03).add(cyl(.2, .08), '#ffffff', 0, 1.52, .55, PI / 2 - .5).add(rbox(.07, .24, .06, .02), '#e5493a', -.06, 1.54, .61, -.5).add(rbox(.13, .07, .06, .02), '#e5493a', .02, 1.55, .61, -.5); b.add(cyl(.05, .8, .05, 8), '#8a5a32', .9, .55, .3).add(rbox(.6, .32, .3, .08), '#7d8796', .9, .98, .3); }],
-    tomyhawk: ['Zarpatijeras', 'cura', 'Soy el mejor cortando.', 'Un tajo limpio.', '¡Se me han mellado!', b => {
-      persona(b, yo('tomyhawk', { pelo: 0, barba: 0, ropa: 0, c1: 4, c2: 3, extra: 0 })); for (const s of LADOS) { b.add(cono(.3, .8, 8), '#573420', s * .42, 1.72, -.12, -.15, 0, -s * .6).add(sph(.26), '#573420', s * .46, .82, .14, 0, 0, 0, .6, 1.35, 1).add(rbox(.34, .13, .1, .04), '#1f6fc0', s * .24, 1.3, .5, -.2, 0, s * .45).add(sph(.2, 10, 8), '#1f6fc0', s * .88, .3, .3); for (let i = -1; i < 2; i++) b.add(cono(.05, .85, 5), '#e8eef4', s * (.88 + i * .13), .62, .72, 1.05, 0, 0).add(tor(.07, .025, PI * 2, 10), '#f0433a', s * (.88 + i * .13), .42, .42); }
-      b.add(sph(.6), '#573420', 0, 1.18, -.12, 0, 0, 0, 1.02, .85, .92).add(rbox(.9, .2, .14, .05), '#1f6fc0', 0, -.05, .56).add(cyl(.17, .08), '#e5493a', 0, -.04, .65, PI / 2); for (let i = 0; i < 3; i++) for (const s of LADOS) b.add(cono(.07, .34, 5), '#26232b', s * .48, .4 - i * .16, .4, 0, 0, s * 1.6); }],
-    monolito: ['La Mole Verde', 'furia', 'MOLE NO VE TU NOMBRE.', '¡MOLE CIERRA PUERTA!', '¿Y… el pinganillo?', b => {
-      persona(b, yo('monolito', { piel: 5, ropa: 0, c1: 5, c2: 5, pelo: 3, barba: 4, extra: 0 })); b.add(sph(.72), '#8fdc6a', 0, .16, .02, 0, 0, 0, 1.25, .82, .92).add(rbox(.9, .1, .12, .04), '#5fae45', 0, .42, .5, -.4); for (const s of LADOS) b.add(sph(.46), '#8fdc6a', s * .98, .3, .02, 0, 0, s * .4, .95, 1.1, .95).add(sph(.34), '#8fdc6a', s * 1.12, -.02, .42).add(sph(.26), '#a4ea80', s * .3, .32, .5, 0, 0, 0, 1.1, .75, .6).add(rbox(.34, .12, .1, .04), H0, s * .22, 1.27, .52, -.2, 0, s * .4); for (let i = 0; i < 7; i++) b.add(cono(.13, .3, 4), '#7a5bd8', Math.sin(i * .9) * .74, -.32, Math.cos(i * .9) * .6, PI);
-      b.add(rbox(.5, .15, .1, .04), '#26232b', 0, .1, .68).add(tor(.17, .035, PI, 10), '#f7f5ee', .57, 1, 0, 0, PI / 2, 0).add(cyl(.03, .5, .03, 6), '#f7f5ee', .6, .72, .1, .4).add(sph(.09, 8, 6), '#f7f5ee', .6, 1, .1); }],
-    alpixel: ['Chispíxel', 'vista', '¡Chis-píxel!', '¡Descarga completada!', '¡Batería baja!', b => {
-      persona(b, yo('alpixel', { ropa: 0, c1: 4, c2: 4, pelo: 7, extra: 0 })); b.add(rbox(1.18, .8, .8, .08), '#ffd83d', 0, 1.38, -.24).add(rbox(1.1, .5, .3, .06), '#ffd83d', 0, .75, -.42);
-      for (const s of LADOS) { for (let i = 0; i < 4; i++) b.add(caja(.26, .26, .2, .03), i === 3 ? '#26232b' : '#ffd83d', s * (.44 + i * .13), 1.85 + i * .22, -.2); b.add(caja(.2, .2, .08, .02), '#f0433a', s * .43, .84, .47, 0, s * .5, 0); } const z = [[0, 0], [.22, .12], [.22, .34], [.46, .46], [.46, .68], [.7, .8]]; for (const [u, v] of z) b.add(caja(.28, .26, .18, .03), '#ffb820', .4 + u, .1 + v, -.72); for (let i = 0; i < 3; i++) b.add(caja(.7 - i * .14, .1, .1, .02), '#a5652c', 0, .5 - i * .22, -.6); }]
+  // Nombre, poder y frases de cada disfraz. La ropa está esculpida en gente/<id>-traje.js
+  const D = {
+    juanfranela: ['Hilaraño', 'frena', '¡Hilo va!', 'Atrapado en mi red.', '¡Me he enredado!'],
+    chichabass: ['Bajo Trueno', 'compas', '¡Que retumbe!', 'Te ha caído el bajo.', '¡Se fue la luz!'],
+    jokannon: ['Hombre de Filamento', 'recarga', 'Armadura al 100 %.', 'Impreso y apilado.', '¡Atasco de boquilla!'],
+    luismisil: ['Son Rizos', 'corre', '¡YEEEEPO MÁXIMO!', '¡Más de nueve mil rizos!', '¡Me quedé sin aura!'],
+    mike: ['Tío Billetes', 'dulce', 'Esto sale de mi bañera.', 'Apúntalo en mi cuenta.', '¡Mis centimitos!'],
+    ron007: ['Ron Pócimas', 'carga', 'Agitado, no hechizado.', '¡Expedientus archivum!', '¡Se apagó la cerilla!'],
+    cosanostra: ['Gandolfo el Capo', 'aguanta', 'Sin acreditación no pasas.', 'Y… ¡pasó a la nevera!', '¡Huid, montadores!'],
+    leonidas: ['Lord Melenas', 'cerca', 'Yo soy tu patrón.', 'Tu falta de ritmo molesta.', '¡Mi contrato galáctico!'],
+    bauldozer: ['Capataz Bau', 'embiste', '¡Aquí mando yo!', '¡A plomo y derecho!', '¡Ay, madre, el truss!'],
+    tomyhawk: ['Zarpatijeras', 'cura', 'Soy el mejor cortando.', 'Un tajo limpio.', '¡Se me han mellado!'],
+    monolito: ['El Portón Verde', 'furia', 'TU NOMBRE NO ESTÁ EN LA LISTA.', '¡PORTAZO!', '¿Y… el pinganillo?'],
+    alpixel: ['Chispíxel', 'vista', '¡Chispa y a jugar!', '¡Descarga completada!', '¡Batería baja!']
   };
-  let k = 40;
-  for (const p of EQUIPO) { const [n, pod, go, kill, die, f] = D[p.id]; CARA2[k] = [f, [.21, 1.05, p.id === 'mike' ? .5 : .46, .145]]; p.poder = pod; p.traje = { ...p, n, base: k++, go, kill, die, vestido: true }; }
+  for (const p of EQUIPO) { const [n, pod, go, kill, die] = D[p.id]; p.poder = pod; if (!RETIRADOS.includes(p.id)) p.traje = { ...p, n, go, kill, die, vestido: true }; }
 
   // ---------- Diez personajes nuevos ----------
   const N = {
@@ -67,18 +41,12 @@ const PODER = {
   function EYE0() { return [.22, 1.05, .46, .145]; }
   for (const i in N) { CARA2[i] = [N[i][1], N[i][2]]; OPC.base.push(N[i][0]); }
 }
-const NUEVOS = [
-  P('nuggetzilla', 'Nuggetzilla', 'pura', { base: 15, muni: 0, voz: 0, baile: 0 }, '¡GRRR… con salsa!', '¡Ciudad rebozada!', '¡Me mojan en kétchup!'),
-  P('reinapolo', 'Reina Polo', 'gambin', { base: 16, muni: 7, voz: 2, baile: 1 }, 'El calor me da igual.', 'Suéltalo… en el plato.', '¡Me derrito!'),
-  P('tostator', 'Tostator', 'kiko', { base: 17, muni: 1, voz: 0, baile: 2 }, 'He vuelto. Con pan.', 'Hasta la vista, molde.', 'Volveré… a saltar.'),
+TODOS.push(
   P('aguazombi', 'Aguazombi', 'blanca', { base: 18, muni: 3, voz: 0, baile: 2 }, 'Cereeebros… y limón.', 'Te he hecho guacamole.', '¡Se me ha ido el hueso!'),
-  P('gomialien', 'Gomialien', 'kiko', { base: 19, muni: 9, voz: 3, baile: 3 }, 'Venimos en plan merienda.', '¡Abducido!', '¡Mi casa… teléfono!'),
-  P('palillo', 'Cap. Palillo', 'gambin', { base: 20, muni: 2, voz: 0, baile: 3 }, '¡Al abordaje del mantel!', '¡Al fondo del vaso!', '¡Hombre a la sopa!'),
-  P('churlock', 'Churlock', 'pura', { base: 21, muni: 8, voz: 1, baile: 1 }, 'Elemental, querido café.', 'Caso cerrado y azucarado.', '¡No vi esa pista!'),
-  P('cactusbill', 'Cactus Bill', 'pura', { base: 22, muni: 14, voz: 0, baile: 0 }, 'Este mantel es pequeño.', 'Ha sido un pinchazo.', '¡Me han regado!'),
-  P('croasan', 'Croasán I', 'blanca', { base: 23, muni: 15, voz: 1, baile: 0 }, '¡Conquistaré el desayuno!', '¡Gloria y mantequilla!', '¡Mi Waterloo!'),
+  P('gomialien', 'Gomialien', 'kiko', { base: 19, muni: 9, voz: 3, baile: 3 }, 'Venimos en plan merienda.', '¡Abducido!', '¡Mi casa… sin cobertura!'),
   P('tenedor', 'Sir Tenedor', 'blanca', { base: 24, muni: 6, voz: 1, baile: 2 }, '¡En guardia, servilleta!', '¡Pinchado con honor!', '¡Me han doblado!')
-];
-Object.entries({ pura: 'dulce', kiko: 'corre', blanca: 'aguanta', gambin: 'carga', brocolon: 'furia', patuco: 'recarga', servilleta: 'corre', robotijo: 'cura', cubito: 'frena', purpurina: 'compas', momirollo: 'frena', astrogato: 'vista', nigiri: 'cerca', marques: 'aguanta', nuggetzilla: 'embiste', reinapolo: 'frena', tostator: 'recarga', aguazombi: 'cura', gomialien: 'vista', palillo: 'cerca', churlock: 'vista', cactusbill: 'recarga', croasan: 'furia', tenedor: 'embiste' }).forEach(([k, v]) => { [...CASA, ...TODOS, MARQUES, ...NUEVOS].find(p => p.id === k).poder = v; });
+);
+for (const p of TODOS) p.cara = 'caras/' + p.id + '.webp';
+Object.entries({ gambin: 'carga', brocolon: 'furia', cubito: 'frena', momirollo: 'frena', nigiri: 'cerca', aguazombi: 'cura', gomialien: 'vista', tenedor: 'embiste' }).forEach(([k, v]) => { TODOS.find(p => p.id === k).poder = v; });
 // Versión dorada: el premio por acabar el episodio de quien no es del colectivo
 const ORO = p => ({ ...p, vestido: true, oro: true });
