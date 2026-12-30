@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { formatMark } from '../src/arcade/ranking/boards.ts'
-import { cleanAlias, problemOf, save, table, validAlias } from '../src/arcade/ranking/ranking.ts'
+import { cleanAlias, dropClaim, keepClaim, problemOf, readClaim, save, table, validAlias } from '../src/arcade/ranking/ranking.ts'
 
 const store = new Map<string, string>()
 Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) } })
@@ -49,4 +49,11 @@ test('a table drops damaged rows and says when it is not there yet', async () =>
   const ok = await table(fake(() => ({ data: { total: 2, rows: [{ place: 1, alias: 'Ana', score: 5, me: false }, { place: 2 }], mine: null } })).client, 'destruccion', 'week')
   assert.ok(typeof ok !== 'string'); assert.equal(ok.rows.length, 1)
   assert.equal(await table(fake(() => ({ error: { code: 'PGRST202' } })).client, 'destruccion', 'week'), 'unavailable')
+})
+
+test('a mark made without an account waits an hour for the person to sign in, and no longer', () => {
+  const now = Date.UTC(2026, 11, 30, 12); assert.equal(readClaim(now), null)
+  keepClaim({ board: 'maleta-libre', score: 2100.4, day: 20261230 }, now)
+  assert.deepEqual(readClaim(now + 60_000), { board: 'maleta-libre', score: 2100, day: 20261230 }); assert.equal(readClaim(now + 3_700_000), null)
+  dropClaim(); assert.equal(readClaim(now), null)
 })

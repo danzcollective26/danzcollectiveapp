@@ -4,7 +4,13 @@ import { HEAVY, needed, TWIN, WILD, type ShotLevel } from './shots.ts'
  * The sixty levels of LA BOLA. They were generated and then chosen by throwing a ball from every position: none is impossible, none lets a ball
  * get stuck and, inside each zone, a simulated player with an unsteady hand wins less often as you climb. tests/maleta-shots.test.ts throws them again.
  */
-export const ZONES = ['PIVOTES', 'BALDAS', 'BARRAS MÓVILES', 'TRAMPOLINES', 'ASPAS', 'TODO JUNTO'] as const
+export const ZONES = ['LA COLA', 'LA ESCALERA', 'LA BARRA', 'LA PISTA', 'EL VENTILADOR', 'LAS SEIS'] as const
+/** One night, from the door to the morning: what somebody says in each place and what is new there. */
+export const ZONE_LINES = ['Tu nombre no está. Mira otra vez.', 'El baño, abajo. Siempre abajo.', 'Ahora te atienden. Ahora no.', 'Aquí nadie se está quieto.', 'Es todo el aire que hay.', 'Se encienden las luces. Corre.'] as const
+export const ZONE_NEWS: readonly { title: string; text: string }[] = [
+  { title: 'PIVOTES', text: 'La bola rebota en lo rosa. Llévala hasta la caja del fondo.' }, { title: 'BALDAS', text: 'La bola rueda por ellas y cae por el hueco.' }, { title: 'BARRAS MÓVILES', text: 'Van y vienen. Espera tu momento y suelta.' },
+  { title: 'TRAMPOLINES', text: 'Lo amarillo lanza la bola lejos. Y hay una bola nueva: la de espejos se une con cualquiera.' }, { title: 'ASPAS', text: 'Giran siempre hacia el mismo lado. Entra a favor.' }, { title: 'TODO A LA VEZ', text: 'La caja se mueve y la maleta se inclina. Respira.' },
+]
 export const zoneOf = (i: number) => Math.floor(i / 10)
 const BOARDS: readonly Omit<ShotLevel, 'goal' | 'queue'>[] = [
   {box: {x: 2.2, w: 2.9}, bars: [{x1: 4.32, y1: 7.14, x2: 4.32, y2: 7.14, r: 0.3}, {x1: 7.32, y1: 7.08, x2: 7.32, y2: 7.08, r: 0.3}]},

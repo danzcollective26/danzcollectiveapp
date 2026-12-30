@@ -113,21 +113,44 @@ test('CON OBSTÁCULOS starts at once, says what is inside and changes it as piec
 const easyShots = (page: Page) => page.route('**/maleta/shotLevels.ts*', async route => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/SHOT_LEVELS = /, 'SHOT_LEVELS = [0, 1].map(goal => ({ box: { x: 5, w: 3 }, bars: [], goal, queue: [0, 0, 0, 0, 0, 0] })) || ') }) })
 
 test('LA BOLA opens level after level: get the ball in and the next one opens', async ({ page }) => {
+  // A ball takes as long to fall as the machine needs to draw it: a slow one gets more time, not a different test.
+  test.slow()
   await easyShots(page); await page.goto('/?seccion=arcade&juego=la-maleta'); await startMode(page, 'LA BOLA')
   const map = page.getByRole('dialog', { name: 'LA BOLA' }); await expect(map.getByRole('button', { name: 'Nivel 2, cerrado' })).toBeDisabled()
-  await map.getByRole('button', { name: /^Nivel 1\./ }).click(); await expect(page.locator('.maleta-goals')).toContainText('0/1')
+  await map.getByRole('button', { name: /^Nivel 1\./ }).click()
+  // The first level of a zone says where you are, what is new and what you win there.
+  const door = page.getByRole('dialog', { name: 'Zona 1: LA COLA' }); await expect(door).toContainText('EN LISTA', { timeout: 20_000 }); await door.getByRole('button', { name: 'VAMOS' }).click()
+  await expect(page.locator('.maleta-goals')).toContainText('0/1')
   await page.keyboard.press('Space')
-  const end = page.getByRole('dialog', { name: 'Fin de la partida' }); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 15000 })
+  const end = page.getByRole('dialog', { name: 'Fin de la partida' }); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 40_000 })
   await end.getByRole('button', { name: 'SIGUIENTE NIVEL' }).click(); await expect(page.locator('.maleta-next')).toHaveAttribute('aria-label', 'Sigue: bola rosa')
 })
 
 test('LA BOLA joins two balls alike and keeps the stars', async ({ page }) => {
+  test.slow()
   await page.addInitScript(() => { if (!localStorage.getItem('danz-maleta-bola-v1')) localStorage.setItem('danz-maleta-bola-v1', '[3]') })
   await easyShots(page); await page.goto('/?seccion=arcade&juego=la-maleta'); await startMode(page, 'LA BOLA')
   const map = page.getByRole('dialog', { name: 'LA BOLA' }), end = page.getByRole('dialog', { name: 'Fin de la partida' })
   await map.getByRole('button', { name: /^Nivel 2\. 0/ }).click(); await expect(page.locator('.maleta-goals')).toContainText('0/1')
   // However slow the machine draws, it throws again only while the level is not over. A third ball still leaves three stars.
-  await expect(async () => { if (!await end.isVisible()) await page.keyboard.press('Space'); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 2500 }) }).toPass({ timeout: 20000 })
+  await expect(async () => { if (!await end.isVisible()) await page.keyboard.press('Space'); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 2500 }) }).toPass({ timeout: 45_000 })
   await end.getByRole('button', { name: 'VER NIVELES' }).click(); await expect(map.getByRole('button', { name: /^Nivel 2\. 3/ })).toBeEnabled(); await expect(map).toContainText('6/')
   await map.getByRole('button', { name: 'Volver' }).click(); await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
+})
+
+test('a game left halfway waits where it was, also after closing the app', async ({ page }) => {
+  test.slow()
+  await page.goto('/?seccion=arcade&juego=la-maleta'); await startMode(page, 'LIBRE')
+  const game = page.locator('.maleta'), pause = page.getByRole('dialog', { name: 'Pausa' })
+  await expect(page.locator('.maleta-canvas')).toBeVisible({ timeout: 20_000 })
+  await expect.poll(async () => { await page.keyboard.press('Space'); return Number(await game.getAttribute('data-score')) }, { timeout: 60_000, intervals: [900] }).toBeGreaterThan(0)
+  await page.keyboard.press('p'); await expect(pause).toBeVisible(); const score = await game.getAttribute('data-score')
+  await page.reload(); await expect(page.locator('body')).toContainText('Te espera a medias')
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await expect(pause).toContainText('TE ESTABA ESPERANDO', { timeout: 20_000 }); await expect(game).toHaveAttribute('data-score', score!)
+  // Starting again asks once: the first tap does not throw it away.
+  await pause.getByRole('button', { name: 'REPETIR' }).click(); await expect(pause).toContainText('¿EMPEZAR OTRA VEZ?'); await pause.getByRole('button', { name: 'NO, SIGO' }).click()
+  await pause.getByRole('button', { name: 'CÓMO JUGAR' }).click(); await expect(page.getByRole('dialog', { name: 'Cómo jugar' })).toContainText('MENEO'); await page.getByRole('button', { name: 'ENTENDIDO' }).click()
+  await pause.getByRole('button', { name: 'SOLO EFECTOS' }).click(); await expect(pause.getByRole('button', { name: 'SOLO EFECTOS' })).toHaveAttribute('aria-pressed', 'true')
+  await pause.getByRole('button', { name: 'SEGUIR' }).click(); await expect(pause).toHaveCount(0)
 })

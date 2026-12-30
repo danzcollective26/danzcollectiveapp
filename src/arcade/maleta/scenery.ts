@@ -54,10 +54,10 @@ export const boards = () => paint(1024, 512, g => {
 })
 
 /** Inside of the lid. The lower half stays clear: that is where the held piece travels. */
-export const lidInside = (base: string, line: string) => paint(1024, 500, g => {
+export const lidInside = (base: string, line: string, hour = '06:00') => paint(1024, 500, g => {
   g.fillStyle = base; g.fillRect(0, 0, 1024, 500); g.save(); g.lineWidth = 9; g.strokeStyle = line; for (let x = -500; x < 1100; x += 74) { g.beginPath(); g.moveTo(x, 510); g.lineTo(x + 510, 0); g.stroke() } g.restore()
   const v = g.createLinearGradient(0, 0, 0, 500); v.addColorStop(0, '#120e1600'); v.addColorStop(1, '#120e1688'); g.fillStyle = v; g.fillRect(0, 0, 1024, 500)
-  g.save(); g.translate(512, 104); g.rotate(-.03); g.fillStyle = INK; g.beginPath(); g.roundRect(-150, -72, 300, 144, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = ACID; g.beginPath(); g.roundRect(-136, -58, 272, 116, 18); g.stroke(); g.fillStyle = ACID; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `92px ${FONT}`; g.fillText('06:00', 0, 6); g.restore()
+  g.save(); g.translate(512, 104); g.rotate(-.03); g.fillStyle = INK; g.beginPath(); g.roundRect(-150, -72, 300, 144, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = ACID; g.beginPath(); g.roundRect(-136, -58, 272, 116, 18); g.stroke(); g.fillStyle = ACID; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `92px ${FONT}`; g.fillText(hour, 0, 6); g.restore()
   sticker(g, 186, 100, -.09, 230, 78, ACID, INK, 'FRÁGIL (YO)', 38); sticker(g, 836, 104, .08, 250, 72, PINK, PAPER, 'NO ES EQUIPAJE', 32)
 })
 
@@ -87,4 +87,10 @@ export const chevrons = () => paint(128, 128, g => {
 export const boxSign = () => paint(256, 128, g => {
   flower(g, 128, 64, 96, INK, PAPER, 7); g.fillStyle = INK
   for (const x of [32, 224]) { g.beginPath(); g.moveTo(x - 24, 48); g.lineTo(x + 24, 48); g.lineTo(x, 92); g.fill() }
+})
+
+/** The front of the small box: a ball goes up one colour in it. */
+export const smallSign = () => paint(256, 160, g => {
+  g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `74px ${FONT}`; g.fillText('SUBE', 128, 84)
+  for (const x of [26, 230]) { g.beginPath(); g.moveTo(x - 22, 106); g.lineTo(x + 22, 106); g.lineTo(x, 50); g.fill() }
 })
