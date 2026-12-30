@@ -4,7 +4,8 @@ import ArcadeLobby from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
-import { bosses, choose, createGame, DROP_HOLD, fireDrop, FUSIONS, fusionReady, FUSION_LEVEL, gainsOf, levelOf, MAX_LEVEL, MAX_SLOTS, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId, type WeaponId } from './engine.ts'
+import { heatRules, HEATS, MAX_HEAT, opened, readHeats, saveHeats, type Heats } from './heat.ts'
+import { bosses, choose, createGame, DROP_HOLD, fireDrop, FUSIONS, fusionReady, FUSION_LEVEL, gainsOf, levelOf, MAX_LEVEL, MAX_SLOTS, PASSIVES, reroll, step, STEP, WEAPONS, type Game, type UpgradeId, type WeaponId } from './engine.ts'
 import { QUALITY_NAME } from './quality.ts'
 import { createTween } from './tween.ts'
 import { createMikeAudio, type MikeAudio } from './audio.ts'
@@ -127,6 +128,9 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [hud, setHud] = useState<Hud | null>(null)
   const [fund, setFund] = useState<Fund>(() => openFund()), [shop, setShop] = useState(false)
   const spend = (id: PerkId) => { const next = buy(fund, id); if (next === fund) return; saveFund(next); setFund(next) }
+  // JALEO: harder versions of a city that is already clean, chosen on the cover.
+  const [heats, setHeatsState] = useState<Heats>(() => readHeats(readProgress().beaten)), setHeats = (h: Heats) => { setHeatsState(h); saveHeats(h) }
+  const heat = heats[cityId]
   // Each run is banked once, even if its end is seen by two frames.
   const banked = useRef<Game | null>(null)
   const bank = (g: Game) => { if (banked.current === g) return; banked.current = g; takeHeld(); setFund(before => { const next = earn(before, g.mike.money); saveFund(next); return next }) }
@@ -244,11 +248,12 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
 
   function finish(g: Game) {
     const before = readProgress(), prev = before.best[g.city.id]
-    const best = !prev || (g.phase === 'won' && !prev.won) || (g.phase === 'won') === prev.won && (g.phase === 'won' ? g.time < prev.time : g.time > prev.time) ? { time: Math.round(g.time), kills: g.kills, won: g.phase === 'won' } : prev
-    const next: Progress = { beaten: g.phase === 'won' && !before.beaten.includes(g.city.id) ? [...before.beaten, g.city.id] : before.beaten, best: { ...before.best, [g.city.id]: best } }
+    const best = !prev || (g.phase === 'won' && !prev.won) || (g.phase === 'won') === prev.won && (g.phase === 'won' ? g.time < prev.time : g.time > prev.time) ? { time: Math.round(g.time), kills: g.kills, won: g.phase === 'won' } : prev, easy = g.heat === 1
+    const next: Progress = { beaten: g.phase === 'won' && !before.beaten.includes(g.city.id) ? [...before.beaten, g.city.id] : before.beaten, best: easy && best ? { ...before.best, [g.city.id]: best } : before.best }
     saveProgress(next); setProgress(next); bank(g); setShop(false)
+    if (g.phase === 'won') setHeats(opened(readHeats(next.beaten), g.city.id, g.heat))
     const won = g.phase === 'won', lines = won ? WIN_LINES : LOSE_LINES
-    setRecap({ record: !prev ? 'first' : best !== prev ? 'new' : null, prev: prev && prev.won === won ? prev.time : undefined, line: lines[(g.kills + Math.round(g.time)) % lines.length] })
+    setRecap({ record: !easy ? null : !prev ? 'first' : best !== prev ? 'new' : null, prev: prev && prev.won === won ? prev.time : undefined, line: lines[(g.kills + Math.round(g.time)) % lines.length] })
   }
 
   // Pause when the page hides, the window loses focus or the phone turns; release the stick.
@@ -271,6 +276,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       if (!g) return
       if (g.phase === 'won' && [' ', 'enter'].includes(k)) skip.current = true
       if (k === 'escape' && g.phase === 'playing') { setPaused(true); return }
+      if (g.phase === 'levelup' && k === 'r' && reroll(g)) { setHud(hudOf(g)); return }
       if (g.phase === 'levelup' && ['1', '2', '3'].includes(k)) { const id = g.choices[Number(k) - 1]; if (id) { choose(g, id); setHud(hudOf(g)) } return }
       if (map[k] && !pausedRef.current) { e.preventDefault(); keys.current.add(map[k]); setMoved(true) }
       if (k === ' ' && !e.repeat && g.phase === 'playing' && !pausedRef.current) { e.preventDefault(); drop() }
@@ -280,14 +286,16 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
   }, [])
 
-  const start = (id: CityId = cityId) => {
+  const start = (id: CityId = cityId, level = heats[id].pick) => {
     // Whatever kept the last run without 3D may be over: it gets two more chances in this visit.
     if (no3d && look === 'diorama' && retries.current < 2) { retries.current++; setNo3d(false) }
-    game.current = createGame(id, Date.now(), fund.perks)
+    game.current = createGame(id, Date.now(), fund.perks, level)
+    if (level !== heats[id].pick) setHeats({ ...heats, [id]: { ...heats[id], pick: level } })
     if (!audio.current) { audio.current = createMikeAudio(); audio.current.setMuted(muted) }
     audio.current.setRunning(true)
     setCityId(id); release(); setMoved(false); setShop(false); setPaused(false); setHud(hudOf(game.current)); requestArcadeFullscreen()
   }
+  const otherCards = () => { const g = game.current; if (g && performance.now() - levelAt.current > 350 && reroll(g)) { levelAt.current = performance.now(); setHud(hudOf(g)) } }
   const drop = () => { const g = game.current; if (g && !pausedRef.current && fireDrop(g)) { setHud(hudOf(g)); buzz(reduced ? 40 : [12, DROP_HOLD * 1000 - 12, 70]); if (!knowsDrop) { setKnowsDrop(true); save(KNOWS_DROP, '1') } } }
   const quit = () => { setQuitArmed(false); setPaused(false); setHud(null); if (game.current) bank(game.current); game.current = null }
   const toLobby = () => { setShop(false); setHud(null); setRecap(null); game.current = null }
@@ -325,6 +333,9 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const result = hud && (hud.phase === 'won' || hud.phase === 'lost') ? hud : null
   const next = result?.phase === 'won' ? CITIES.find(c => c.number === city.number + 1) : undefined
 
+  // After cleaning a city: the next one the first time, and more JALEO in the same one from then on.
+  const played = game.current?.heat ?? 1, raise = result?.phase === 'won' && played < MAX_HEAT ? played + 1 : 0
+  const onward = next && played === 1 ? { label: `IR A ${next.name}`, go: () => start(next.id) } : raise ? { label: `MÁS JALEO: ${HEATS[raise - 1].toUpperCase()}`, go: () => start(cityId, raise) } : { label: 'OTRA VEZ', go: () => start(cityId) }
   const goal = nextUpgrade(fund), team = game.current
   const goalLine = !goal ? 'Lo tienes todo comprado.' : goal.missing ? `Te faltan ${goal.missing} € para «${PERKS[goal.id].name}».` : `Ya puedes comprar «${PERKS[goal.id].name}».`
   const controls = <>
@@ -385,6 +396,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
             {gains.length > 0 && <span className="mike-gains">{gains.map(x => <b key={x.label}>{x.label} {x.from !== undefined && <><s>{x.from}</s> → </>}<em>{x.to}</em></b>)}</span>}{hint && <span className="mike-fusion">{hint}</span>}
           </button> })}
         </div>
+        {team && team.rerolls > 0 && <button type="button" className="mike-reroll" onClick={otherCards}>OTRAS CARTAS<b>{team.rerolls === 1 ? 'queda 1' : `quedan ${team.rerolls}`}</b></button>}
         {team && <Team g={team}/>}
       </div>
     </div>}
@@ -398,13 +410,13 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
       modes={CITIES.map(c => { const best = progress.best[c.id]; return { id: c.id, name: c.name, locked: isOpen(progress, c.id) ? undefined : `Limpia ${CITIES[CITIES.indexOf(c) - 1]?.name} y se abre`, image: `/arcade/modos/mike-${c.id}.webp`, note: `Jefe: ${BOSS_INFO[c.boss].name}`, stat: best ? best.won ? `Limpia en ${clock(best.time)}` : `Récord ${clock(best.time)}` : undefined } })}
       mode={cityId} onMode={id => setCityId(id as CityId)}
       summary={`Ciudad ${city.number} · jefe a los ${clock(city.duration)} · sonido ${muted ? 'apagado' : 'encendido'}`}
-      event={<button type="button" className="mike-fund-chip" data-ready={goal && !goal.missing ? '' : undefined} onClick={() => setShop(true)}><b>FONDO DE MIKE</b><em>{fund.money.toLocaleString('es-ES')} €</em><span>{goal && !goal.missing ? 'MEJORAR' : 'VER'}</span></button>}
+      event={<div className="mike-chips">{heat.open > 1 && <button type="button" className="mike-fund-chip is-heat" data-heat={heat.pick} aria-label={`Jaleo ${heat.pick} de ${MAX_HEAT}: ${HEATS[heat.pick - 1]}. Toca para cambiarlo`} onClick={() => setHeats({ ...heats, [cityId]: { ...heat, pick: heat.pick % heat.open + 1 } })}><b>JALEO</b><i aria-hidden="true">{HEATS.map((name, i) => <u key={name} data-on={i < heat.pick || undefined} data-shut={i >= heat.open || undefined}/>)}</i><em>{HEATS[heat.pick - 1]}</em>{heat.pick > 1 && <span>€ ×{heatRules(heat.pick).pay.toLocaleString('es-ES')}</span>}</button>}<button type="button" className="mike-fund-chip" data-ready={goal && !goal.missing ? '' : undefined} onClick={() => setShop(true)}><b>FONDO DE MIKE</b><em>{fund.money.toLocaleString('es-ES')} €</em><span>{goal && !goal.missing ? 'MEJORAR' : 'VER'}</span></button></div>}
       settings={<>{controls}<button type="button" className="outline-btn" aria-pressed={look === 'retro'} onClick={() => setLook(look === 'retro' ? 'diorama' : 'retro')}>{look === 'retro' ? 'ASPECTO: ARCADE RETRO' : 'ASPECTO: DIORAMA 3D'}</button></>}
-      help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><p>Un arma al nivel 5, con el extra que le va, se convierte en su versión especial. Y el dinero de cada partida paga mejoras permanentes en el Fondo de Mike.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
+      help={<><h2>MIKE LO PAGA TODO.</h2><p>Las ciudades más famosas del mundo se han llenado de zombis molestos. Aguanta las oleadas, sube de nivel y acaba con el jefe de cada ciudad.</p><p>Toca y arrastra en cualquier parte para moverte; Mike dispara solo. DROP cuando la barra llegue al 100 %.</p><p>Un arma al nivel 5, con el extra que le va, se convierte en su versión especial. Y el dinero de cada partida paga mejoras permanentes en el Fondo de Mike.</p><p>Al limpiar una ciudad se abre su JALEO: cinco niveles, cada uno más difícil y con más dinero. Los récords se marcan en el normal.</p><details><summary>TECLADO</summary><small>WASD o flechas para moverte, Espacio para el DROP, 1-2-3 para las mejoras, R para pedir otras cartas. Práctica local, sin DANZPOINTS. El dinero es de broma.</small></details></>}
       action={{ label: 'JUGAR AHORA', hint: `${city.name} · ${BOSS_INFO[city.boss].name} te espera`, onClick: () => start(cityId) }}/>}
     {(paused || result) && <div className="mike-overlay" role="dialog" aria-label="Menú de MIKE&MONEY">
       <div className="mike-card">
-        <span className="mike-kicker">{city.name} · {clock(hud?.time ?? 0)}{hud ? ` · NIVEL ${hud.level}` : ''}</span>
+        <span className="mike-kicker">{city.name}{played > 1 ? ` · JALEO ${played}` : ''} · {clock(hud?.time ?? 0)}{hud ? ` · NIVEL ${hud.level}` : ''}</span>
         {paused && running ? <>
           <h1>EN PAUSA.</h1>
           <p role="status">{away ? 'El móvil ha parado la imagen. Un momento, que vuelve.' : 'Los zombis esperan. Mike también.'}</p>
@@ -415,7 +427,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
           <small className="mike-look">{lookLine(canvasRef.current, flat)}</small>
         </> : result && shop ? <>
           <MikeFund fund={fund} onBuy={spend}/>
-          <button type="button" className="mike-play" onClick={() => start(next ? next.id : cityId)}>{next ? `IR A ${next.name}` : 'OTRA VEZ'}</button>
+          <button type="button" className="mike-play" onClick={onward.go}>{onward.label}</button>
           <button type="button" onClick={() => setShop(false)}>VOLVER</button>
         </> : result && <>
           <h1>{result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.'}</h1>
@@ -433,10 +445,11 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
             {goal && <i aria-hidden="true"><u style={{ width: `${Math.min(100, fund.money / goal.cost * 100)}%` }}/></i>}
             <span>{goalLine}</span>
           </button>
-          {next && goal && !goal.missing ? <><button type="button" className="mike-play" onClick={() => setShop(true)}>MEJORAR Y SEGUIR</button><button type="button" onClick={() => start(next.id)}>IR A {next.name}</button></>
-            : <button type="button" className="mike-play" onClick={() => start(next ? next.id : cityId)}>{next ? `IR A ${next.name}` : 'OTRA VEZ'}</button>}
+          {result.phase === 'won' && goal && !goal.missing ? <><button type="button" className="mike-play" onClick={() => setShop(true)}>MEJORAR Y SEGUIR</button><button type="button" onClick={onward.go}>{onward.label}</button></>
+            : <button type="button" className="mike-play" onClick={onward.go}>{onward.label}</button>}
           {team && <Team g={team} title="CON LO QUE HAS JUGADO" bare/>}
-          {next && <button type="button" onClick={() => start(cityId)}>REPETIR {city.name}</button>}
+          {next && played === 1 && raise > 0 && <button type="button" onClick={() => start(cityId, raise)}>MÁS JALEO: {HEATS[raise - 1].toUpperCase()}</button>}
+          {result.phase === 'won' && <button type="button" onClick={() => start(cityId, played)}>REPETIR {city.name}</button>}
           <button type="button" onClick={toLobby}>SALIR AL MENÚ</button>
           {!flat && <small className="mike-look">{lookLine(canvasRef.current, flat)}</small>}
         </>}

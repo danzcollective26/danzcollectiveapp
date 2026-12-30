@@ -1,7 +1,8 @@
+import { cleanHeats, HEATS, heatRules, MAX_HEAT, opened } from '../src/arcade/mike/heat.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
-import { bosses, BURST_WARN, CARD_BREATH, choose, createGame, fireDrop, FUSION_LEVEL, gainsOf, MAX_LEVEL, MAX_PICKUPS, MAX_SLOTS, step, TAICHI_WARN, upgradeOptions, WEAPONS, type Game, type WeaponId } from '../src/arcade/mike/engine.ts'
+import { bosses, BURST_WARN, CARD_BREATH, choose, createGame, fireDrop, FUSION_LEVEL, gainsOf, MAX_LEVEL, MAX_PICKUPS, MAX_SLOTS, reroll, REROLLS, step, TAICHI_WARN, upgradeOptions, WEAPONS, type Game, type WeaponId } from '../src/arcade/mike/engine.ts'
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
   const end = g.time + seconds
@@ -69,7 +70,7 @@ test('difficulty rises: later zombis have more health and the crowd grows', () =
 test('a mid boss and the final boss arrive on schedule; winning needs the final boss', () => {
   for (const c of CITIES) {
     const g = createGame(c.id, 11); immortal(g)
-    g.time = c.miniboss.at - 0.5; run(g, 1)
+    g.time = g.miniAt - 0.5; run(g, 1)
     assert.ok(bosses(g).some(b => b.boss === c.miniboss.id), `${c.id} mid boss`)
     g.time = c.duration - 0.5; run(g, 1)
     const boss = bosses(g).find(b => b.boss === c.boss)
@@ -244,6 +245,60 @@ test('an intermediate boss leaves a safe that grants one to three free upgrades 
   assert.ok(!g.pickups.some(p => p.kind === 'caja'))
 })
 
+test('situations keep the first one and move the rest: other order, other minute, same content', () => {
+  for (const c of CITIES) {
+    const plans = [1, 2, 3, 4, 5].map(s => createGame(c.id, s).plan), names = (p: typeof plans[number]) => p.map(x => x.label)
+    for (const p of plans) {
+      assert.equal(p[0].label, c.patterns[0].label); assert.equal(p[0].at, c.patterns[0].at)
+      assert.deepEqual([...names(p)].sort(), [...names(c.patterns)].sort())
+      for (let i = 1; i < p.length; i++) assert.ok(p[i].at >= p[i - 1].at)
+      assert.ok(p.at(-1)!.at < c.duration, `${c.id} ends before the boss`)
+    }
+    assert.ok(new Set(plans.map(p => names(p).join('|'))).size > 1, `${c.id} changes order`)
+    assert.deepEqual(createGame(c.id, 9).plan, createGame(c.id, 9).plan)
+  }
+})
+
+test('other cards: twice per run, none of the ones already seen, and never outside the panel', () => {
+  const g = createGame('madrid', 4); assert.equal(reroll(g), false)
+  g.mike.xp = g.mike.xpNext; immortal(g)
+  for (let i = 0; i < 600 && g.phase !== 'levelup'; i++) { g.pickups.push({ x: g.mike.x, y: g.mike.y, value: 5, kind: 'bill' } as never); step(g) }
+  assert.equal(g.phase, 'levelup')
+  for (let left = REROLLS; left > 0; left--) { const seen = [...g.choices]; assert.ok(reroll(g)); assert.equal(g.rerolls, left - 1); assert.equal(new Set(g.choices).size, 3); assert.ok(g.choices.every(c => !seen.includes(c))) }
+  const last = [...g.choices]; assert.equal(reroll(g), false); assert.deepEqual(g.choices, last)
+})
+
+test('each weapon has a job: the chain breaks shots, bodyguards stop a blow, the printer lures', () => {
+  const blow = (x: number, y: number) => ({ id: 1, from: 'zombi' as const, kind: 'claxon', x, y, vx: 0, vy: 0, r: 8, dmg: 10, life: 1, pierce: 0, bounces: 0, hit: [] })
+  const shot = (weapon: 'cadena' | 'fajo') => { const g = createGame('madrid', 2); g.enemies.length = 0; g.weapons = [{ id: weapon, level: 6, cd: 99 }]
+    const seen: number[] = []; for (let i = 0; i < 40; i++) { g.shots.push(blow(g.mike.x + 98, g.mike.y)); step(g); seen.push(g.shots.length) }
+    return seen.at(-1)! }
+  assert.ok(shot('cadena') < shot('fajo'), 'the chain clears shots')
+  const g = createGame('madrid', 2); g.weapons = [{ id: 'guardas', level: 1, cd: 0 }]
+  const hp = g.mike.hp, hit = () => { g.enemies.length = 0; g.mike.invuln = 0; g.shots.push(blow(g.mike.x, g.mike.y)); step(g) }
+  hit(); assert.equal(g.mike.hp, hp, 'first blow stopped'); hit(); assert.ok(g.mike.hp < hp, 'the next one lands')
+  // A heavy zombi walks to the printer next to it, not to Mike on the other side.
+  const p = createGame('madrid', 2); immortal(p); p.enemies.length = 0; p.weapons = []; p.obstacles = []; p.spawnAcc = -999
+  p.turrets.push({ x: p.mike.x + 340, y: p.mike.y, life: 5, cd: 99 })
+  p.enemies.push({ id: 900, kind: 'pesado', x: p.mike.x + 240, y: p.mike.y, vx: 0, vy: 0, r: 13, hp: 999, maxHp: 999, speed: 60, dmg: 0, age: 0, cd: 9, state: 'go', timer: 0, hits: {}, value: 1, flash: 0 })
+  run(p, .5); assert.ok(p.enemies[0].x > p.mike.x + 250, 'lured')
+  p.turrets.length = 0; const x = p.enemies[0].x; run(p, .5); assert.ok(p.enemies[0].x < x, 'and back to Mike when it is gone')
+})
+
+test('JALEO: five levels that only add, open one by one, and survive a broken storage', () => {
+  const rules = HEATS.map((_, i) => heatRules(i + 1))
+  assert.deepEqual(rules[0], { crowd: 1, speed: 1, angry: false, bossHp: 1, blow: 1, pay: 1 })
+  for (let i = 1; i < rules.length; i++) { assert.ok(rules[i].pay > rules[i - 1].pay); for (const k of ['crowd', 'speed', 'bossHp', 'blow'] as const) assert.ok(rules[i][k] >= rules[i - 1][k]) }
+  assert.equal(cleanHeats(null, []).madrid.open, 1); assert.equal(cleanHeats({ madrid: { open: 99, pick: NaN } }, ['madrid']).madrid.open, MAX_HEAT)
+  assert.deepEqual(cleanHeats({ madrid: { open: 4, pick: 9 } }, []).madrid, { open: 1, pick: 1 })
+  let h = cleanHeats(null, ['madrid']); assert.equal(h.madrid.open, 2)
+  h = opened(h, 'madrid', 2); assert.equal(h.madrid.open, 3); h = opened(h, 'madrid', 1); assert.equal(h.madrid.open, 3); assert.equal(opened(h, 'madrid', 5).madrid.open, MAX_HEAT)
+  assert.equal(h.pekin.open, 1)
+  // More money, always in whole euros.
+  const paid = (heat: number) => { const g = createGame('madrid', 3, undefined, heat); immortal(g); run(g, 20); assert.ok(Number.isInteger(g.mike.money)); return g.mike.money / Math.max(1, g.mike.xp + g.kills) }
+  assert.ok(paid(5) > paid(1))
+})
+
 test('city flavour: local zombie lines, Mike lines and time-ordered situations', () => {
   for (const c of CITIES) {
     assert.ok(CITY_QUIPS[c.id].length >= 6)
@@ -345,15 +400,15 @@ test('the cards favour what Mike already carries', () => {
 test('the cards say what really changes, with the numbers of the run', () => {
   const g = createGame('madrid', 3)
   g.weapons[0].level = 2
-  assert.deepEqual(gainsOf(g, 'fajo'), [{ label: 'Billetes', from: '1', to: '2' }, { label: 'Daño', from: '14', to: '16' }])
+  assert.deepEqual(gainsOf(g, 'fajo'), [{ label: 'Billetes', from: '1', to: '2' }, { label: 'Daño', from: '14', to: '15' }])
   g.passives.push({ id: 'inversion', level: 1 })
-  assert.deepEqual(gainsOf(g, 'fajo')[1], { label: 'Daño', from: '16', to: '18' }, 'what Mike carries counts')
+  assert.deepEqual(gainsOf(g, 'fajo')[1], { label: 'Daño', from: '16', to: '17' }, 'what Mike carries counts')
   assert.deepEqual(gainsOf(g, 'inversion'), [{ label: 'Daño de todo', from: '+12 %', to: '+24 %' }])
   // The next shots are the ones that were promised.
   g.weapons[0].level = 3; g.enemies.length = 0; g.weapons[0].cd = 0
   g.enemies.push({ id: 900, kind: 'pesado', x: g.mike.x + 200, y: g.mike.y, vx: 0, vy: 0, r: 13, hp: 999, maxHp: 999, speed: 0, dmg: 0, age: 0, cd: 9, state: 'go', timer: 0, hits: {}, value: 1, flash: 0 })
   step(g)
-  const bills = g.shots.filter(s => s.kind === 'billete'); assert.equal(bills.length, 2); assert.equal(Math.round(bills[0].dmg), 18)
+  const bills = g.shots.filter(s => s.kind === 'billete'); assert.equal(bills.length, 2); assert.equal(Math.round(bills[0].dmg), 17)
   for (const id of Object.keys(WEAPONS) as WeaponId[]) for (let level = 0; level < FUSION_LEVEL; level++) {
     const x = createGame('madrid', 4); x.weapons = level ? [{ id, level, cd: 1 }] : []
     const gains = gainsOf(x, id); assert.ok(gains.length > 0 && gains.length <= 2, `${id} ${level}`)

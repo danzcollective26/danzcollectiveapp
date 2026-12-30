@@ -240,3 +240,14 @@
 .mike-bar.is-hp i{background:#9a5cff}.mike-bar.is-hp{background:#1d1430cc}
 .mike-controls button:last-child:nth-child(odd){grid-column:1/-1}
 @media (max-height:720px){.mike-overlay{padding:8px}.mike-card{padding:14px;gap:9px}.mike-game .mike-choice{grid-template-columns:52px 1fr;padding:8px 10px!important}.mike-choice .mike-icon{width:52px;height:52px}.mike-team .mike-icon{width:30px;height:30px}.mike-team li.is-empty{min-height:43px}}
+
+/* JALEO on the cover, and asking for other cards. */
+.mike-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.mike-game .mike-fund-chip.is-heat{border-color:#ff5a4d;padding-right:14px}
+.mike-fund-chip.is-heat i{display:flex;gap:3px;align-items:flex-end}
+.mike-fund-chip.is-heat u{width:6px;height:18px;border-radius:2px;background:#ffffff38;text-decoration:none}
+.mike-fund-chip.is-heat u[data-on]{background:#ff5a4d}.mike-fund-chip.is-heat u[data-shut]{height:7px;background:#ffffff1f}
+.mike-fund-chip.is-heat em{font-size:17px;color:#f3efe4}
+.mike-fund-chip.is-heat span{padding:7px 8px;color:#5be08a}
+.mike-overlay .mike-reroll{display:flex;align-items:center;justify-content:center;gap:10px}
+.mike-reroll b{font-size:12px;color:#ffd23f}

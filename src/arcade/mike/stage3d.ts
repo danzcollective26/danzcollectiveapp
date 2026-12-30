@@ -209,7 +209,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     for (const e of g.enemies) {
       let s = seen.get(e.id); const boss = e.kind === 'boss', name = nameOf(e), rides = e.kind === 'patinete' || e.kind === 'timbre', dragon = e.boss === 'dragon' || e.state === 'segment'
       const leader = e.state === 'segment' ? g.enemies.find(b => b.kind === 'boss' && b.segment === (e.segment ?? 0) - 1) ?? g.enemies.find(b => b.id === e.leader) : undefined
-      const aim = leader ? Math.atan2(leader.x - e.x, leader.y - e.y) : name.startsWith('tapon') ? e.state === 'aim' && e.aimX !== undefined ? Math.atan2(e.aimX - e.x, e.aimY! - e.y) : Math.abs(e.vx) + Math.abs(e.vy) > 1 ? Math.atan2(e.vx, e.vy) : s?.yaw ?? 1.2 : rides || dragon ? Math.atan2(e.vx, e.vy) : Math.atan2(m.x - e.x, m.y - e.y)
+      const aim = leader ? Math.atan2(leader.x - e.x, leader.y - e.y) : name.startsWith('tapon') ? e.state === 'aim' && e.aimX !== undefined ? Math.atan2(e.aimX - e.x, e.aimY! - e.y) : Math.abs(e.vx) + Math.abs(e.vy) > 1 ? Math.atan2(e.vx, e.vy) : s?.yaw ?? 1.2 : rides || dragon ? Math.atan2(e.vx, e.vy) : e.lured ? Math.atan2(e.vx, e.vy) : Math.atan2(m.x - e.x, m.y - e.y)
       const size = !boss ? e.r / 14 * .9 : e.state === 'segment' ? e.r / 28 * 2 : e.boss === 'tapon' ? e.r / 62 * 2.1 : e.boss === 'dragon' ? e.r / 44 * 2.3 : e.r / 14 * 1.05
       if (!s) { s = { x: e.x, y: e.y, yaw: aim, kind: name, size, r: e.r, tick, boss: boss && e.state !== 'segment', phase: (e.id * .37) % 1, tint: name === 'pesado' ? SHIRTS[e.id % SHIRTS.length] : undefined }; seen.set(e.id, s) }
       s.yaw = turn(s.yaw, aim, ease(boss ? 7 : 9, dt)); s.x = e.x; s.y = e.y; s.kind = name; s.tick = tick; s.size = size

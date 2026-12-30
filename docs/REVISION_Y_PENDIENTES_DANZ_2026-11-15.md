@@ -1603,6 +1603,19 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pruebas:** build, pruebas automáticas y navegador de MIKE&MONEY (25 pasan, 2 no aplican fuera del móvil).
 - **Revertir:** deshacer el commit de MM57.
 
+### MM58 · MIKE&MONEY, peligro y armas (30/12/2026, sin publicar, aparte de MM57)
+
+- **Antes:** el Fajo era la mejor arma para casi todo, los sucesos caían siempre en el mismo segundo y en el mismo orden, no se podían cambiar las cartas y quien ya había ganado no tenía nada más difícil.
+- **Armas:** el Fajo crece menos. La Cadena rompe los disparos que la tocan; los Guardaespaldas paran un golpe cada 14 a 6 segundos; la Impresora atrae a los zombis de a pie; las Monedas pegan un 18 % más en cada rebote; el Maletín hace cuatro veces más daño a los jefes. Las cartas lo dicen.
+- **Sucesos:** el primero no cambia; los demás se mueven hasta 8 segundos y pueden cambiarse el sitio con el de al lado. El jefe de mitad se mueve hasta 12 segundos.
+- **OTRAS CARTAS:** dos veces por partida, sin repetir las tres que se veían (tecla R).
+- **JALEO:** al limpiar una ciudad se abre el nivel 2, y ganar abre el siguiente, hasta 5: más gente, con prisa, jefes cabreados, golpes que duelen. Cada nivel paga un 25 % más. Los récords solo se guardan en el normal.
+- **Pekín:** el daño sube de 0,66 a 0,76 porque las armas nuevas lo dejaban más fácil que Madrid para el robot torpe.
+- **Medido con robots, no con personas:** robot torpe, Madrid gana 11 de 18 y Pekín 5 de 18 (antes, 8 y 2 de 12). Robot que se anticipa: gana siempre en el normal; en Pekín con JALEO 5 ganaba 7 de 12, medido antes de subir el daño.
+- **Pruebas:** `tests/mike.test.ts` (cuatro nuevas) y `tests/e2e/mike.spec.ts` (cartas y JALEO). Sin probar en un teléfono real.
+- **Riesgos:** los números son de Claude y faltan partidas de personas. Se guarda una clave nueva en el navegador, `danz-mike-money-jaleo-v1`.
+- **Revertir:** deshacer el commit de MM58.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.
