@@ -383,7 +383,8 @@ test('your own room: buy, place, move and store things, then open the door to a 
   await beto.page.getByRole('button', { name: 'Mapa', exact: true }).click()
   await beto.page.getByRole('button', { name: /Ana Llama y pasa/ }).click()
   await arrived(beto.page, 'casa', 'online')
-  await expect(beto.page.getByText('Casa de Ana')).toBeVisible()
+  await expect(beto.page.getByRole('button', { name: /^Casa de Ana/ })).toBeVisible()
+  await expect(beto.page.getByText(/^Estás en Casa de Ana\. De visita/)).toBeAttached()
   await expect.poll(() => casa(beto.page)).toEqual(await casa(ana.page))
   await expect(beto.page.getByRole('button', { name: 'Decorar' })).toHaveCount(0)
   // The room and the coins are still there after reloading.

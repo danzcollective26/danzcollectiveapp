@@ -419,6 +419,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   const chosen = [...people, ...idos].find((p) => p.id === person), aqui = people.some((p) => p.id === person)
   const where = status === "online" ? (others ? `${others + 1} de ${ROOM_MAX} en la sala` : "Nadie más por aquí") : status === "connecting" ? "Conectando…" : status === "full" ? "Aforo completo" : status === "banned" ? `Fuera hasta ${until > Date.now() + 366 * 864e5 ? "nuevo aviso" : cuando(until)}` : status === "moved" ? "Has entrado desde otro sitio" : status === "shut" ? "Puerta cerrada" : guest ? "Sin cuenta: vas por libre" : why === "cerrado" ? "Directo aún sin abrir" : mineHome && !saved.open ? "Puerta cerrada" : "Sin conexión"
   const title = owner && !mineHome ? `Casa de ${censo.list.find((p) => p.id === owner)?.name ?? people.find((p) => p.id === owner)?.name ?? "alguien"}` : def.name
+  const hint = owner && !mineHome ? "De visita: aquí decora quien vive en ella" : def.hint
 
   const go = useCallback((room: RoomId, who?: string) => {
     const lift = liftRef.current, to: Arrival = { room, owner: who, via: null }
@@ -470,10 +471,14 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   useEffect(() => {
     const k = (e: KeyboardEvent) => pasos.current(e)
     window.addEventListener("keydown", k)
-    const t = window.setTimeout(() => setVoz(`Estás en ${title}. ${def.hint}. Muévete con las flechas y usa lo que tengas cerca con Intro.`), 500)
     if (suelto()) canvasRef.current?.focus({ preventScroll: true })
-    return () => { window.removeEventListener("keydown", k); window.clearTimeout(t) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { window.removeEventListener("keydown", k) }
+  }, [])
+  // en casa ajena, el nombre puede llegar un poco después que tú
+  useEffect(() => {
+    const t = window.setTimeout(() => setVoz(`Estás en ${title}. ${hint}. Muévete con las flechas y usa lo que tengas cerca con Intro.`), 500)
+    return () => window.clearTimeout(t)
+  }, [title, hint])
   // el foco entra en el panel que se abre y vuelve a la sala al cerrarlo
   const abierto = sheet ?? (person ? `p${person}` : null), teniaPanel = useRef(false)
   useEffect(() => {
@@ -548,7 +553,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       {novato && !shift && !sheet && !chosen && !decor && !hands && hud.phase === "idle" && <p className="hd-guia">Toca el suelo para andar. Toca cualquier cosa para usarla.</p>}
       {sheet && sheet !== "shop" && (sheet !== "games" || hud.phase === "idle") && <button type="button" className="hd-cerrar" onClick={() => { setSheet(null); setPerson(null) }}>Cerrar ✕</button>}
       {sheet === "people" && <section className="hd-sheet" aria-label="Gente en la sala">
-        <h2>{title}</h2><p>{floorName(def.floor)}. {def.hint}.</p>
+        <h2>{title}</h2><p>{floorName(def.floor)}. {hint}.</p>
         {others ? <ul>{people.filter((p) => p.id !== id).map((p) => <li key={p.id}><b>{p.name}</b><button type="button" className="hd-chip" aria-label={`Opciones de ${p.name}`} onClick={() => { setSheet(null); setPerson(p.id) }}>{muted.has(p.id) ? "Bloqueado" : "Opciones"}</button></li>)}</ul> : <p>{guest ? "Para ver a la gente y hablar hace falta cuenta: así sabemos quién entra y podemos expulsar a quien moleste." : status === "banned" ? "Te han expulsado del hotel. Puedes seguir jugando y decorando por tu cuenta." : status === "full" ? "El hotel está lleno. En cuanto se vaya alguien, entras sin hacer nada." : status === "moved" ? "Tu cuenta está dentro desde otro dispositivo. Sal y vuelve a entrar para seguir aquí." : censo.total > 1 ? `Hay ${censo.total} personas en el hotel. Mira en el mapa dónde están.` : "Ahora mismo no hay nadie más en el hotel. En cuanto entre alguien, lo verás en el mapa."}</p>}
         {guest && <button type="button" className="hd-main" onClick={hotel.onAccount}>Entrar en mi cuenta</button>}
         {idos.length > 0 && <><h3>Has coincidido con</h3><ul>{idos.map((p) => <li key={p.id}><b>{p.name}</b><button type="button" className="hd-chip" aria-label={`Opciones de ${p.name}`} onClick={() => { setSheet(null); setPerson(p.id) }}>Opciones</button></li>)}</ul></>}
