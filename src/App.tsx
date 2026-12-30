@@ -670,7 +670,7 @@ export default function App() {
                 {jackMode==='daily'&&<TonightCard/>}
                 {!fuga&&game.mode==='maze'&&<SelectionReel compact label="Recorrido del laberinto" choices={MAZE_STAGES.map((name,i)=>({id:String(i+1),name}))} value={String(game.stage)} onChange={id=>{competition.clear();dispatch({type:'maze-level',stage:Number(id)})}}/>}
               </ArcadeLaunch>}
-              {hud && <JackHud game={game} level={jackLevel} goals={game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10} record={record} retro={retro} extras={extras} volumes={volumes} onVolumes={changeVolumes} buttons={showControls} onButtons={toggleControls} onPlay={play} onRestart={()=>dispatch({type:'reset'})} onExit={toJackMenu} onTurn={turn} onCompete={toCompetition}/>}
+              {hud && <JackHud game={game} level={jackLevel} goals={game.mode === 'maze' ? game.stageGoals : game.score % 50 / 10} record={record} retro={retro} extras={extras} volumes={volumes} onVolumes={changeVolumes} buttons={showControls} onButtons={toggleControls} onPlay={play} onRestart={()=>{dispatch({type:'reset'});dispatch({type:'start'})}} onExit={toJackMenu} onTurn={turn} onCompete={toCompetition}/>}
               {gameScreen.active && !hud && <div className="game-screen-bar"><span>{GAME_SHORT_TITLE} · {GRID} × {GRID}</span><button type="button" className="outline-btn" onClick={() => { gameScreen.leave(); go('arcade') }}>SALIR DEL JUEGO ↗</button></div>}
               <div className="game-modes" role="group" aria-label="Modo de Snake">
                 <button type="button" aria-pressed={game.mode === 'classic'} onClick={() => {competition.clear();dispatch({ type: 'mode', mode: 'classic' })}}>CLÁSICO</button>

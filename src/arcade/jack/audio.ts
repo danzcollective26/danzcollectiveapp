@@ -14,11 +14,11 @@ const ARP = [69, 72, 76, 81, 76, 72, 79, 76, 69, 72, 77, 81, 77, 72, 76, 74], FO
 const SONGS: readonly Song[] = [
   { root: 0, kick: FOUR, bass: [33, 0, 33, 45, 0, 33, 0, 36, 33, 0, 33, 45, 0, 31, 0, 28], arp: ARP, lead: 'square', stabs: [3, 6, 11, 14], call: [69, 0, 0, 0, 0, 0, 72, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   { root: 3, kick: FOUR, bass: [33, 0, 0, 33, 0, 0, 33, 0, 40, 0, 0, 38, 0, 0, 36, 0], arp: [69, 0, 76, 0, 74, 72, 0, 69, 0, 67, 69, 0, 72, 0, 74, 0], lead: 'triangle', stabs: [2, 5, 10, 13], call: [0, 0, 76, 0, 0, 74, 0, 0, 0, 0, 72, 0, 0, 0, 0, 0] },
-  { root: -2, kick: [0, 6, 8, 14], bass: [33, 33, 0, 33, 0, 0, 34, 0, 33, 33, 0, 33, 0, 0, 31, 0], arp: [69, 0, 0, 70, 0, 0, 69, 0, 76, 0, 0, 75, 0, 0, 74, 0], lead: 'sawtooth', stabs: [4, 7, 12], call: [57, 0, 0, 58, 0, 0, 57, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  { root: -2, kick: [0, 6, 8, 14], bass: [33, 33, 0, 33, 0, 0, 34, 0, 33, 33, 0, 33, 0, 0, 31, 0], arp: [69, 0, 0, 70, 0, 0, 69, 0, 76, 0, 0, 75, 0, 0, 74, 0], lead: 'sawtooth', stabs: [4, 7, 12], call: [69, 0, 0, 70, 0, 0, 69, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   { root: 5, kick: FOUR, bass: [0, 0, 33, 33, 0, 0, 33, 33, 0, 0, 36, 36, 0, 0, 31, 31], arp: [81, 76, 72, 76, 81, 76, 72, 76, 79, 74, 71, 74, 79, 74, 71, 74], lead: 'square', stabs: [2, 6, 10, 14], call: [81, 0, 0, 0, 79, 0, 0, 0, 76, 0, 0, 0, 0, 0, 0, 0] },
   { root: 7, kick: [0, 4, 8, 11, 14], bass: [33, 0, 0, 40, 0, 0, 38, 0, 33, 0, 0, 40, 0, 43, 0, 0], arp: [72, 0, 76, 0, 79, 0, 76, 0, 74, 0, 77, 0, 81, 0, 77, 0], lead: 'triangle', stabs: [3, 8, 11], call: [72, 0, 76, 0, 79, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   { root: -4, kick: FOUR, bass: [33, 0, 0, 0, 0, 33, 0, 0, 36, 0, 0, 0, 0, 35, 0, 34], arp: [76, 75, 76, 0, 72, 0, 69, 0, 76, 75, 76, 0, 71, 0, 68, 0], lead: 'triangle', stabs: [2, 7, 10, 15], call: [76, 75, 76, 0, 0, 0, 72, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-  { root: -5, kick: [0, 3, 4, 8, 11, 12], bass: [33, 33, 33, 0, 33, 33, 33, 0, 31, 31, 31, 0, 31, 31, 34, 0], arp: [69, 0, 69, 0, 70, 0, 69, 0, 67, 0, 67, 0, 70, 0, 72, 0], lead: 'sawtooth', stabs: [6, 14], call: [57, 0, 57, 0, 0, 0, 0, 0, 58, 0, 57, 0, 0, 0, 0, 0] },
+  { root: -5, kick: [0, 3, 4, 8, 11, 12], bass: [33, 33, 33, 0, 33, 33, 33, 0, 31, 31, 31, 0, 31, 31, 34, 0], arp: [69, 0, 69, 0, 70, 0, 69, 0, 67, 0, 67, 0, 70, 0, 72, 0], lead: 'sawtooth', stabs: [6, 14], call: [69, 0, 69, 0, 0, 0, 0, 0, 70, 0, 69, 0, 0, 0, 0, 0] },
   { root: 0, kick: FOUR, bass: [33, 0, 33, 33, 45, 0, 33, 33, 31, 0, 31, 31, 43, 0, 40, 40], arp: [81, 84, 88, 84, 81, 84, 88, 91, 79, 83, 86, 83, 79, 83, 86, 88], lead: 'square', stabs: [0, 3, 6, 10, 13], call: [81, 0, 84, 0, 88, 0, 84, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
 ]
 const CHORDS = [[57, 60, 64], [57, 60, 64], [53, 57, 60], [55, 59, 62]]
@@ -34,7 +34,9 @@ export function createFugaAudio() {
     if (!Context) return false
     if (!ctx) {
       ctx = new Context()
-      const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 6; limit.connect(ctx.destination)
+      const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 6
+      // The compressor lets the first hit through: this rounds it off instead of letting the phone crackle.
+      const edge = ctx.createWaveShaper(); edge.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 512 - 1, a = Math.abs(x); return Math.sign(x) * (a < .6 ? a : .6 + .36 * Math.tanh((a - .6) / .36)) }); limit.connect(edge); edge.connect(ctx.destination)
       master = ctx.createGain(); master.gain.value = .8 * GAIN[volumes.fx]; master.connect(limit)
       score = ctx.createGain(); score.gain.value = .8 * GAIN[volumes.music]; score.connect(limit)
       filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 260; filter.Q.value = .8; filter.connect(score)

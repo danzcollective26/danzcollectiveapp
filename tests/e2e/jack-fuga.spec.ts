@@ -82,10 +82,10 @@ test('the last mode is remembered and Classic stays one tap away', async ({ page
   await expect(page.locator('.game-board .head')).toHaveCount(1)
 })
 
-test('Classic, Maze and daily are in 3D; ARCADE RETRO keeps the 2D board and is remembered', async ({ page }) => {
+test('Classic and Maze are in 3D; ARCADE RETRO keeps the 2D board and is remembered', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto('/?seccion=arcade&juego=jack')
-  for (const name of ['LABERINTO', 'EL DE HOY', 'CLÁSICO']) { await selectReel(page, 'Modo de Snake', name); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/, { timeout: 15000 }) }
+  for (const name of ['LABERINTO', 'CLÁSICO']) { await selectReel(page, 'Modo de Snake', name); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/, { timeout: 15000 }) }
   await selectReel(page, 'Modo de Snake', 'RETRO'); await page.reload()
   await expect(page.locator('.lobby-now')).toContainText('RETRO')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
@@ -126,4 +126,37 @@ test('the 3D board of the classic modes also comes back after losing the context
   await canvas.evaluate((c: HTMLCanvasElement) => { c.dataset.old = 'yes'; c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext() })
   await expect(page.locator('.jack3d canvas:not([data-old])')).toHaveCount(1); await expect.poll(lost).toBe(false)
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click(); await expect(page.locator('.game-panel')).toHaveClass(/is-3d/); expect(errors).toEqual([])
+})
+
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('danz-jack-fuga-v1') ?? '{"best":0}').best as number)
+test('leaving or restarting from the pause keeps the record', async ({ page }) => {
+  await open(page); await calm(page)
+  const score = (n: number) => page.evaluate(n => { (window as unknown as Hook).__jackFuga.game.score = n }, n)
+  await score(900); await page.getByRole('button', { name: 'Pausar', exact: true }).click(); await page.getByRole('button', { name: 'REINICIAR', exact: true }).click()
+  await expect(fuga(page)).toHaveAttribute('data-score', '0'); expect(await saved(page)).toBe(900)
+  await expect(fuga(page)).toHaveAttribute('data-phase', 'play'); await calm(page)
+  await score(1500); await page.getByRole('button', { name: 'Pausar', exact: true }).click(); await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
+  await expect(fuga(page)).toHaveCount(0); expect(await saved(page)).toBe(1500)
+})
+
+for (const width of [320, 360, 390]) test(`the five sockets of the last room fit at ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 700 }); await open(page)
+  await page.evaluate(() => { const g = (window as unknown as Hook).__jackFuga.game; g.room = 6; g.phase = 'clear'; g.phaseT = 1e5 })
+  await expect(fuga(page)).toHaveAttribute('data-room', '8', { timeout: 15000 }); await expect(page.locator('.fuga-devices > span')).toHaveCount(5)
+  expect(await page.locator('.fuga-devices > span').evaluateAll(all => all.filter(e => { const [b, s] = [...e.children].map(c => c.getBoundingClientRect()); return e.scrollWidth > e.clientWidth || b.right > s.left + 1 || s.right > innerWidth }).length)).toBe(0)
+})
+
+test('a friend\'s link opens on their night, with the mark to beat, and leaves the address', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=jack&pique=j1-abc-0-rs')
+  await expect(page.locator('.jack-dare')).toContainText('1000'); await expect(page).not.toHaveURL(/pique=/)
+  await page.getByRole('button', { name: 'ACEPTAR EL PIQUE', exact: true }).click()
+  await expect(fuga(page)).toContainText('A BATIR 1000', { timeout: 20000 })
+})
+
+test('the calm mode and the volumes are remembered', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=jack')
+  const settings = async () => { await page.getByRole('button', { name: 'Ajustes', exact: true }).click(); return page.getByRole('dialog') }
+  let sheet = await settings(); await sheet.getByRole('button', { name: /^MODO TRANQUILO/ }).click(); await sheet.getByRole('button', { name: 'MÚSICA: ALTO', exact: true }).click()
+  await page.reload(); sheet = await settings()
+  await expect(sheet.getByRole('button', { name: /^MODO TRANQUILO/ })).toHaveAttribute('aria-pressed', 'true'); await expect(sheet.getByRole('button', { name: 'MÚSICA: MEDIO', exact: true })).toBeVisible(); await expect(sheet.getByRole('button', { name: 'EFECTOS: ALTO', exact: true })).toBeVisible()
 })
