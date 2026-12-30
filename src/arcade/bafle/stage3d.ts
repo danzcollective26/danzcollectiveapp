@@ -198,8 +198,8 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       for (const m of [beam, wave, hush, lit, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) m.count = 0
       used.clear()
       // Hero
-      const h = g.hero, blink = h.safe > 0 && g.phase === 'play' && Math.floor(time * 10) % 3 === 0, me = person('hero', o.hero), dead = g.phase === 'dead', won = g.phase === 'win' && !h.inVan, batting = h.melee > 0 && !dead && !won && !h.inVan
-      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? 'cheer' : batting ? 'bat' : 'gun', swing: batting ? 1 - h.melee / .25 : h.throwing > 0 ? h.throwing / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : 0, beat, load: h.load, force: FORCE[h.weapon], ouch: Math.max(0, Math.min(1, (h.hurt - .1) * 5)) }
+      const h = g.hero, blink = h.safe > 0 && g.phase === 'play' && Math.floor(time * 10) % 3 === 0, me = person('hero', o.hero), dead = g.phase === 'dead', won = g.phase === 'win' && !h.inVan, party = g.phase === 'win' && g.level.id === 'azotea' && g.since > 1, batting = h.melee > 0 && !dead && !won && !h.inVan
+      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? party ? 'dance' : 'cheer' : batting ? 'bat' : 'gun', swing: batting ? 1 - h.melee / .25 : h.throwing > 0 ? h.throwing / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : 0, beat, load: h.load, force: FORCE[h.weapon], ouch: Math.max(0, Math.min(1, (h.hurt - .1) * 5)) }
       if (h.inVan) { me.group.visible = false; gun.visible = club.visible = false }
       else { const hand = me.pose(hero, dt); gun.matrix.copy(hand); club.matrix.copy(hand); club.visible = batting; if (batting && h.melee < .2) { const k = 1 - h.melee / .25; place(wave, h.x + h.face * .5, h.y + (h.crouch ? .7 : 1.2), .5, 0, h.face < 0 ? Math.PI : 0, 1.2 - k * 2.2, 1.1 + k * .3, 1.1 + k * .3, .5, h.homer > 0 ? '#ffd23f' : '#ffffff') } me.group.visible = !blink || o.reduced; for (const [i, cone] of me.cones.entries()) { const k = Math.min(1, h.load / 4), full = h.load >= 4; if (k > .2 && lit.count < 4) { lit.setMatrixAt(lit.count, cone); lit.setColorAt(lit.count++, tint.set(full ? '#ffb347' : '#ff6a1e').multiplyScalar(k * (full ? 1.5 + beat * 1.3 : .6 + beat * .3) * (i ? .9 : 1))) } } gun.visible = !dead && !won && !batting && me.group.visible; shade(h.x, Math.max(0, floorOf(g, h.x, h.y)), 0, 1.1) }
 
@@ -223,6 +223,11 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       // The crew: tied to a chair until you get there, then a dance.
       g.captives.forEach((c, i) => {
         const near = Math.abs(c.x - g.cam) < api.view / 2 + 2; seats[i].s.visible = near; seats[i].rope.visible = !c.free; seats[i].s.position.z = c.free ? -1 : -.45
+        // On the roof, whoever you set free comes to dance round the hero: in from the sides, one after the other.
+        if (party && c.free && !c.away) {
+          const side = i % 2 ? 1 : -1, to = h.x + side * (1.5 + Math.floor(i / 2) * 1.35), k = Math.min(1, Math.max(0, (g.since - 1 - i * .3) / 1.1)), x = to + side * (1 - k) * 9
+          const p = person(`c${i}`, c.who); p.pose({ x, y: h.y, z: .1 + (i % 3) * .12, face: k < 1 ? -side : i % 2 ? -1 : 1, stride: x * 1.6, pace: k < 1 ? 1 : 0, ground: true, vy: 0, crouch: 0, act: k < 1 ? 'walk' : 'dance', swing: 0, aim: 0, recoil: 0, time, count, style: i * 2 + 1, flash: 0 }, dt); shade(x, h.y, .1, 1.2); return
+        }
         if (!near || c.away) return
         const p = person(`c${i}`, c.who); p.pose({ x: c.x + (c.free ? Math.min(.9, c.age * 2) : 0), y: c.y, z: c.free ? -.5 : -.4, face: h.x < c.x && !c.free ? -1 : 1, stride: 0, pace: 0, ground: true, vy: 0, crouch: 0, act: c.free ? (c.age < 1.2 ? 'cheer' : 'dance') : 'tied', swing: 0, aim: 0, recoil: 0, time, count, style: i * 2 + 1, flash: 0 }, dt); shade(c.x, c.y, -.4, 1.2)
       })

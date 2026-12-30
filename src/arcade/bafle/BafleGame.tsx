@@ -8,7 +8,11 @@ import { createAudio, type BafleAudio } from './audio'
 import { SEALS, carryOver, conga, incoming, HEROES, NO_INPUT, STEP, TUNING, WEAPONS, carryOn, createGame, medal, sealsOf, sealsWon, step, takeFx, type Fx, type Game, type HeroId, type Input, type Medal } from './engine'
 import { LEVELS, type Gift, type LevelId, type SealId } from './level'
 import { REST, currentPad } from './pad'
-import { forgetCasts } from './crowd3d'
+import { OUTFITS, forgetCasts, wear, type OutfitId } from './crowd3d'
+import { actaFromAddress, actaLink, forgetActa, type Acta } from './acta'
+import { dayOf, ordenDelDia, type Today } from './orden'
+import { shareChallenge } from '../butano/challenge'
+import { wantsDaily } from '../dailyBoard'
 import { createSmooth } from './smooth'
 import { createStage, type LookId, type Stage } from './stage3d'
 import './bafle.css'
@@ -25,12 +29,13 @@ const RANK = ['', 'BRONCE', 'PLATA', 'ORO']
 /** The best score and the best medal are kept apart: neither may erase the other. */
 const better = (old: Best | undefined, score: number, won: Medal): Best => ({ score: Math.max(old?.score ?? 0, score), medal: RANK[Math.max(RANK.indexOf(old?.medal ?? ''), RANK.indexOf(won))] })
 /** `noche`: the four missions in a row, with three rounds for all of them. */
-type Mission = LevelId | 'noche'
+/** `dia`: the order of the day, one mission with a rule, the same for everybody. */
+type Mission = LevelId | 'noche' | 'dia'
 const NIGHT = { rounds: 3 }, CALM = { most: 5, speed: .8 }
 type Night = { index: number; used: number; danced: number; rescued: number; mates: number }
-type Save = { records: Partial<Record<Mission, Best>>; seals: Partial<Record<LevelId, SealId[]>>; mission: Mission; /** Left-handed, slower with five lives, and vibration. */ lefty: boolean; calm: boolean; buzz: boolean; /** No shaking and no sweeping lights. */ still: boolean; /** Counts, without names, where each game ends. */ tally: boolean; hero: HeroId; look: LookId; music: boolean; /** What has been done at least once: the hints on the controls stop. `bat` counts home runs. */ learned: Learned }
+type Save = { records: Partial<Record<Mission, Best>>; seals: Partial<Record<LevelId, SealId[]>>; mission: Mission; /** Left-handed, slower with five lives, and vibration. */ lefty: boolean; calm: boolean; buzz: boolean; /** No shaking and no sweeping lights. */ still: boolean; /** Counts, without names, where each game ends. */ tally: boolean; hero: HeroId; outfit: OutfitId; /** The order of the day: tries and the best score of a finished one. */ daily: { day: string; best: number; tries: number }; look: LookId; music: boolean; /** What has been done at least once: the hints on the controls stop. `bat` counts home runs. */ learned: Learned }
 type Learned = { run?: true; fire?: true; jump?: true; bat?: number }
-const FRESH: Save = { records: {}, seals: {}, lefty: false, calm: false, buzz: true, still: false, tally: true, mission: 'calle', hero: 'cosa', look: '3d', music: true, learned: {} }
+const FRESH: Save = { records: {}, seals: {}, lefty: false, calm: false, buzz: true, still: false, tally: true, mission: 'calle', hero: 'cosa', outfit: 'calle', daily: { day: '', best: 0, tries: 0 }, look: '3d', music: true, learned: {} }
 /** Records of the first two missions were kept with other names. */
 type Old = Partial<{ best: number; medal: string; best2: number; medal2: string }>
 const load = (): Save => {
@@ -38,11 +43,14 @@ const load = (): Save => {
     const { best, medal: first, best2, medal2, ...kept } = { ...FRESH, ...JSON.parse(localStorage.getItem(SAVE) ?? '{}') as Partial<Save> & Old }
     if (best && !kept.records.calle) kept.records = { ...kept.records, calle: { score: best, medal: first ?? '' } }
     if (best2 && !kept.records.metro) kept.records = { ...kept.records, metro: { score: best2, medal: medal2 ?? '' } }
-    return { ...kept, hero: HEROES.some(h => h.id === kept.hero) ? kept.hero : FRESH.hero, mission: kept.mission === 'noche' || LEVELS.some(l => l.id === kept.mission) ? kept.mission : FRESH.mission }
+    return { ...kept, hero: HEROES.some(h => h.id === kept.hero) ? kept.hero : FRESH.hero, outfit: OUTFITS.some(o => o.id === kept.outfit) ? kept.outfit : FRESH.outfit, mission: kept.mission === 'noche' || kept.mission === 'dia' || LEVELS.some(l => l.id === kept.mission) ? kept.mission : FRESH.mission }
   } catch { return FRESH }
 }
 const lessMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 const nightMedal = (n: Night): Medal => n.used === 0 ? 'ORO' : n.used === 1 ? 'PLATA' : 'BRONCE'
+const sealCount = (s: Save) => Object.values(s.seals).reduce((n, l) => n + l.length, 0)
+/** The last mission ends with a party on the roof, as long as this unless somebody is in a hurry. */
+const PARTY = 8, partying = (g: Game) => g.phase === 'win' && g.level.id === 'azotea'
 const LOOKS: readonly { id: LookId; name: string; note: string }[] = [
   { id: '3d', name: '3D', note: 'La calle a todo color' }, { id: 'pixel', name: 'PÍXEL', note: 'Como una recreativa' },
 ]
@@ -58,7 +66,7 @@ const TOLD: Partial<Record<string, string>> = {
 }
 type Hud = { score: number; hearts: number; weapon: string; ammo: number; balls: number; van: number; boss: number; phase: Game['phase']; load: number; conga: number; inVan: boolean; nearVan: boolean; rescued: number; discs: number; spare: string; /** Somebody of the ambush out of the picture, on each side. */ left: boolean; right: boolean; /** Time to show the panel of the end. */ over: boolean }
 const beyond = (g: Game, side: 1 | -1) => Boolean(g.ambush) && g.foes.some(f => f.ambush && f.state !== 'dance' && (f.x - g.cam) * side > g.view / 2)
-const hudOf = (g: Game): Hud => ({ left: beyond(g, -1), right: beyond(g, 1), score: g.score, hearts: g.hero.hearts, weapon: g.hero.inVan ? 'BAJO' : WEAPONS[g.hero.weapon].name, ammo: g.hero.inVan ? Infinity : g.hero.ammo, balls: g.hero.balls, van: g.van.hp, boss: g.boss ? Math.ceil(g.boss.hp / g.boss.max * 50) / 50 : -1, phase: g.phase, load: g.hero.inVan ? 0 : g.hero.load, conga: conga(g), inVan: g.hero.inVan, nearVan: !g.van.gone && !g.hero.inVan && Math.abs(g.van.x - g.hero.x) < 4, rescued: g.rescued, discs: g.secrets.filter(s => s.found).length, spare: g.hero.spare && !g.hero.inVan ? WEAPONS[g.hero.spare.weapon].name : '', over: g.phase === 'dead' ? g.since > .9 : g.phase === 'win' && g.since > 1.6 })
+const hudOf = (g: Game): Hud => ({ left: beyond(g, -1), right: beyond(g, 1), score: g.score, hearts: g.hero.hearts, weapon: g.hero.inVan ? 'BAJO' : WEAPONS[g.hero.weapon].name, ammo: g.hero.inVan ? Infinity : g.hero.ammo, balls: g.hero.balls, van: g.van.hp, boss: g.boss ? Math.ceil(g.boss.hp / g.boss.max * 50) / 50 : -1, phase: g.phase, load: g.hero.inVan ? 0 : g.hero.load, conga: conga(g), inVan: g.hero.inVan, nearVan: !g.van.gone && !g.hero.inVan && Math.abs(g.van.x - g.hero.x) < 4, rescued: g.rescued, discs: g.secrets.filter(s => s.found).length, spare: g.hero.spare && !g.hero.inVan ? WEAPONS[g.hero.spare.weapon].name : '', over: g.phase === 'dead' ? g.since > .9 : g.phase === 'win' && g.since > (partying(g) ? PARTY : 1.6) })
 const MATES = { roncero: ['RONCERO, LIBRE', 'Ya lo era'], leonidas: ['LEÓN, LIBRE', 'Lo difícil le aburría'], bauldozer: ['BAU, LIBRE', 'Whisky a palo seco, y sigue'], alpixel: ['ALPI, LIBRE', 'Revisa tu cartera. Es broma'], jokannon: ['JOKA, LIBRE', '+1.000'] } as const
 /** Luismi is never there, each time a bit closer. */
 const POSTCARD: Record<LevelId, [string, string]> = { calle: ['LUISMI NO ESTÁ', 'Está en Tokio'], metro: ['SIGUE SIN ESTAR', 'Ahora, en Lima'], garaje: ['TAMPOCO HOY', 'Tánger, dice'], azotea: ['CASI', 'Te pasa por encima'] }
@@ -70,9 +78,9 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'jump' | 'fire' | 
 const TABLES = ['bafle-calle', 'bafle-metro', 'bafle-garaje', 'bafle-azotea'] as const
 /** `cabinet`: played on an arcade machine, so it always starts in pixel and leaves the saved look alone. */
 export default function BafleGame({ onBack, cabinet = false }: { onBack: () => void; cabinet?: boolean }) {
-  const [save, setSave] = useState(() => cabinet ? { ...load(), look: 'pixel' as LookId } : load()), [playing, setPlaying] = useState(false), [run, setRun] = useState(0), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false)
+  const [save, setSave] = useState((): Save => cabinet ? { ...load(), look: 'pixel' } : wantsDaily() ? { ...load(), mission: 'dia' } : load()), [playing, setPlaying] = useState(false), [run, setRun] = useState(0), [paused, setPaused] = useState(false), [failed, setFailed] = useState(false)
   const [hud, setHud] = useState<Hud | null>(null), [pops, setPops] = useState<Pop[]>([]), [banner, setBanner] = useState<{ id: number; title: string; line?: string; tone?: string } | null>(null), [record, setRecord] = useState(false), [loading, setLoading] = useState(0), loaded = useRef(0)
-  const tally = useRef<Tally | null>(null), gone = useRef(true), night = useRef<Night | null>(null), pads = useRef(REST), [fresh, setFresh] = useState<SealId[]>([])
+  const tally = useRef<Tally | null>(null), gone = useRef(true), night = useRef<Night | null>(null), today = useRef<Today | null>(null), rival = useRef<Acta | null>(null), dealt = useRef(0), [offer, setOffer] = useState(() => cabinet ? null : actaFromAddress()), [sent, setSent] = useState(''), [dressed, setDressed] = useState(''), pads = useRef(REST), [fresh, setFresh] = useState<SealId[]>([])
   const root = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), words = useRef<HTMLDivElement>(null), stick = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null), stage = useRef<Stage | null>(null), audio = useRef<BafleAudio | null>(null)
   const held = useRef({ left: false, right: false, up: false, down: false, jump: false, fire: false, ball: false }), pad = useRef({ x: 0, up: false, down: false }), tap = useRef({ jump: false, ball: false, fire: false, swap: false }), jumpKey = useRef<HTMLButtonElement>(null)
   const live = useRef({ paused, save }); live.current = { paused, save }
@@ -91,7 +99,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   const pop = (x: number, y: number, text: string, kind: Pop['kind'], ms: number) => { const id = ids.current++; setPops(l => [...(kind === 'boom' ? l.filter(p => p.kind !== 'boom') : l).slice(-3), { id, x, y, text, kind }]); later(() => setPops(l => l.filter(q => q.id !== id)), ms) }
 
   const react = (fx: Fx, g: Game) => {
-    stage.current?.effect(fx); audio.current?.effect(fx)
+    stage.current?.effect(fx); audio.current?.effect(fx, 'x' in fx ? (fx.x - g.cam) / (g.view / 2) : 0)
     // A blow stops the picture for an instant: that is its weight. The last hit on a neighbour is a blink; other bullets never do.
     const hold = fx.type === 'melee' ? .05 : fx.type === 'hurt' || fx.type === 'drop' || fx.type === 'homer' ? .09 : fx.type === 'boom' && fx.size > 1.2 ? .04 : fx.type === 'win' ? .25 : fx.type === 'dance' ? .03 : 0
     if (hold && (fx.type === 'hurt' || g.time - stopped.current > (fx.type === 'dance' ? .4 : .15))) { stop.current = hold; stopped.current = g.time }
@@ -123,10 +131,13 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     else if (fx.type === 'dead') { tally.current?.mark('cae', g); if (night.current && night.current.used >= NIGHT.rounds) endNight(g) }
     else if (fx.type === 'win') {
       tally.current?.mark('gana', g, { medalla: medal(g) }); gone.current = true
-      const { records, seals } = live.current.save, had = seals[g.level.id] ?? [], won = sealsWon(g).filter(s => !had.includes(s)), kept = { seals: { ...seals, [g.level.id]: [...had, ...won] } }, n = night.current
-      setFresh(won)
+      if (partying(g)) for (const [ms, title, line] of [[1500, 'BAFLES RECUPERADOS', 'La comunidad pide otra'], [3600, 'SON LAS SIETE', 'Y nadie quiere irse'], [5700, '«ATERRIZO YA»', 'Luismi. ¿Qué me he perdido?']] as const) later(() => { if (game.current === g && g.since < PARTY) say(title, line, 'good', 1900) }, ms)
+      const { records, seals, daily } = live.current.save
+      if (today.current) { const { day } = today.current, best = daily.day === day ? daily.best : 0; setFresh([]); setRecord(g.score > best); keep({ daily: { day, best: Math.max(best, g.score), tries: daily.day === day ? daily.tries : 1 } }) }
+      else { const had = seals[g.level.id] ?? [], won = sealsWon(g).filter(s => !had.includes(s)), kept = { seals: { ...seals, [g.level.id]: [...had, ...won] } }, n = night.current, count = sealCount(live.current.save)
+      setFresh(won); setDressed(OUTFITS.find(o => o.needs > count && o.needs <= count + won.length)?.name ?? '')
       if (!n) { const old = records[g.level.id]; setRecord(g.score > (old?.score ?? 0)); keep({ ...kept, records: { ...records, [g.level.id]: better(old, g.score, medal(g)) } }) }
-      else { n.danced += g.danced; n.rescued += g.rescued; n.mates += g.captives.length; keep(kept); if (n.index === LEVELS.length - 1) endNight(g) }
+      else { n.danced += g.danced; n.rescued += g.rescued; n.mates += g.captives.length; keep(kept); if (n.index === LEVELS.length - 1) endNight(g) } }
       const lines = QUIP[live.current.save.hero]; pop(g.hero.x, g.hero.y + 2.2, lines[g.danced % lines.length], 'say', 2400) }
   }
   /** The night has one score for all of it, and its medal depends on the rounds spent. */
@@ -137,6 +148,8 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   /** Said once per game: a phone in the background may never come back. */
   const quit = useCallback((how: string) => { if (gone.current || !game.current) return; gone.current = true; tally.current?.mark('sale', game.current, { como: how, tras: game.current.phase === 'dead' ? 'caer' : 'jugar' }) }, [])
 
+  // Once read, the address forgets the challenge.
+  useEffect(() => { if (!cabinet) forgetActa() }, [cabinet])
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; const pending = timers.current; return () => { mounted.current = false; quit('biblioteca'); pending.forEach(clearTimeout); pending.clear(); audio.current?.dispose(); audio.current = null; forgetCasts() } }, [quit])
   useEffect(() => { audio.current?.setMusic(save.music) }, [save.music])
@@ -150,6 +163,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     let undo = () => {}; const soon = window.setTimeout(() => { undo = open(g, box) }, 60)
     return () => { window.clearTimeout(soon); undo() }
     function open(g: Game, box: HTMLDivElement): () => void {
+    wear(live.current.save.outfit)
     const view = createStage(box, { game: g, hero: live.current.save.hero, look: live.current.save.look, reduced: live.current.save.still || lessMotion(), onLost: () => { pause(true); setRun(r => r + 1) } })
     if (!view) { setFailed(true); setPlaying(false); return () => {} }
     stage.current = view
@@ -167,6 +181,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       const panel = root.current?.querySelector('.bafle-over')
       if (c.pause && !was.pause && g.phase === 'play') { pause(!live.current.paused); return }
       if (panel) { const all = [...panel.querySelectorAll('button')], at = all.indexOf(document.activeElement as HTMLButtonElement), go = (c.down && !was.down || c.x > was.x && c.x > 0 ? 1 : 0) - (c.up && !was.up || c.x < was.x && c.x < 0 ? 1 : 0); if (go) all[(at + go + all.length) % all.length]?.focus(); if (c.ok && !was.ok) (all[at] ?? all[0])?.click(); return }
+      if (partying(g) && c.ok && !was.ok) { hurry(); return }
       for (const k of ['jump', 'fire', 'ball'] as const) if (c[k] && !was[k]) tap.current[k] = true
     }
     const tick = (now: number) => {
@@ -211,18 +226,30 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', stop); window.removeEventListener('orientationchange', stop); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.body.style.overflow = before }
   }, [playing, pause, quit])
 
-  const start = async (mission: Mission = save.mission, on?: Game) => {
+  const hurry = () => { const g = game.current; if (g && partying(g)) { g.since = PARTY + .01; setBanner(null) } }
+  /** `against`: a friend's challenge. Same mission, same deal, their score to beat, without the easy rules. */
+  const start = async (mission: Mission = save.mission, on?: Game, against: Acta | null = null) => {
     if (mission !== save.mission) keep({ mission })
     night.current = mission !== 'noche' ? null : on && night.current ? { ...night.current, index: night.current.index + 1 } : { index: 0, used: 0, danced: 0, rescued: 0, mates: 0 }
-    const level = night.current ? LEVELS[night.current.index] : LEVELS.find(l => l.id === mission) ?? LEVELS[0]
+    today.current = mission === 'dia' ? ordenDelDia() : null; rival.current = against; setOffer(null); setSent(''); setDressed('')
+    if (today.current) { const { day } = today.current, was = live.current.save.daily; keep({ daily: { day, best: was.day === day ? was.best : 0, tries: was.day === day ? was.tries + 1 : 1 } }) }
+    const rule = today.current?.rule, level = against?.level ?? today.current?.level ?? (night.current ? LEVELS[night.current.index] : LEVELS.find(l => l.id === mission) ?? LEVELS[0])
     requestArcadeFullscreen(); if (!audio.current) audio.current = createAudio(save.music)
     audio.current.start()
     // The street's signs are painted once: wait for their lettering, but never for long.
     await Promise.race([document.fonts?.load("40px 'Clash Anton'").catch(() => []), new Promise(r => window.setTimeout(r, 900))])
     if (!mounted.current) return
-    game.current = createGame(Date.now() % 1e9, level, { most: save.calm ? CALM.most : undefined, carry: on && carryOver(on) }); setFresh([]); pads.current = currentPad() ?? REST; release(); setHud(null); setPops([]); setTip(''); setOuch(0); slowed.current = 0; stop.current = 0; stopped.current = 0; setRecord(false); setPaused(false); setFailed(false)
-    tally.current = createTally({ modo: night.current ? 'noche' : 'mision', personaje: save.hero, aspecto: save.look, con_calma: save.calm, sitio: cabinet ? 'hotel' : 'arcade' }, save.tally); gone.current = false; tally.current.mark('empieza', game.current)
-    loaded.current = 12; setLoading(12); setRun(r => r + 1); setPlaying(true); say(night.current ? `NOCHE ENTERA · ${night.current.index + 1}/4` : `MISIÓN ${LEVELS.indexOf(level) + 1}`, level.brief, '', 2200)
+    dealt.current = against?.seed ?? today.current?.seed ?? Date.now() % 1e9
+    game.current = createGame(dealt.current, level, { most: rule?.most ?? (save.calm && !against && !rule ? CALM.most : undefined), only: rule?.only, carry: on && carryOver(on) }); setFresh([]); pads.current = currentPad() ?? REST; release(); setHud(null); setPops([]); setTip(''); setOuch(0); slowed.current = 0; stop.current = 0; stopped.current = 0; setRecord(false); setPaused(false); setFailed(false)
+    tally.current = createTally({ modo: night.current ? 'noche' : today.current ? 'dia' : against ? 'reto' : 'mision', personaje: save.hero, aspecto: save.look, con_calma: game.current.most > TUNING.hearts, sitio: cabinet ? 'hotel' : 'arcade' }, save.tally); gone.current = false; tally.current.mark('empieza', game.current)
+    loaded.current = 12; setLoading(12); setRun(r => r + 1); setPlaying(true); say(night.current ? `NOCHE ENTERA · ${night.current.index + 1}/4` : rule ? rule.name : against ? `A BATIR: ${num(against.score)}` : `MISIÓN ${LEVELS.indexOf(level) + 1}`, rule?.brief ?? level.brief, '', 2200)
+  }
+  const again = () => void start(save.mission, undefined, rival.current)
+  /** Straight from the tap. A challenge carries the mission, its deal and the score; the one of the day only needs its address. */
+  const send = async (g: Game) => {
+    const day = today.current, url = day ? `${window.location.origin}/?seccion=arcade&juego=operacion-bafle&reto=hoy` : actaLink({ level: g.level, seed: dealt.current, score: g.score }, window.location.origin)
+    const how = await shareChallenge(day ? `ORDEN DEL DÍA, ${day.rule.name}: ${num(g.score)} puntos. A ver tú.` : `Te paso el acta de ${g.level.title}: ${num(g.score)} puntos. Fírmala si puedes.`, url)
+    if (mounted.current) setSent(how === 'copied' ? 'Enlace copiado: pégalo donde quieras.' : how === 'failed' ? 'Este navegador no deja compartir.' : '')
   }
   const leave = () => { quit('menu'); setPlaying(false); pause(false); audio.current?.hush(true) }
   useBackStep(playing, () => { if (paused || game.current?.phase !== 'play') leave(); else pause(true) })
@@ -250,13 +277,14 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   const button = (name: 'jump' | 'fire' | 'ball') => { const off = () => { held.current[name] = false; if (name === 'fire') held.current.jump = false }; return ({ onPointerDown: (e: PointerEvent) => { hold(e); if (paused) return; held.current[name] = true; tap.current[name] = true; if (name === 'fire') from.current.jump = e.clientY }, onPointerMove: name === 'fire' ? slide : undefined, onPointerUp: off, onPointerCancel: off, onLostPointerCapture: off, onContextMenu: (e: React.MouseEvent) => e.preventDefault() }) }
 
 
-  const best = save.records[save.mission]?.score ?? 0
+  const order = ordenDelDia(), done = save.daily.day === dayOf() ? save.daily.best : 0, best = save.mission === 'dia' ? done : save.records[save.mission]?.score ?? 0, seals = sealCount(save)
   if (!playing) return <ArcadeLobby title="OPERACIÓN BAFLE" art="/arcade/bafle/portada-v8.webp" artTitle accent="#ff9a3c" modesLabel="Misión" mode={save.mission} onMode={id => keep({ mission: id as Mission })}
-    modes={[...LEVELS.map((l, i) => ({ id: l.id as string, name: `${i + 1} · ${l.title}`, note: `Jefe: ${l.bossName}`, image: `/arcade/modos/bafle-${l.id}.webp`, badge: [save.records[l.id]?.medal, save.seals[l.id]?.length ? `${save.seals[l.id]!.length}/3 SELLOS` : ''].filter(Boolean).join(' · ') || undefined })), { id: 'noche', name: 'NOCHE ENTERA', note: 'Las cuatro seguidas', image: '/arcade/modos/bafle-noche.webp', badge: save.records.noche?.medal || undefined }]}
+    modes={[...LEVELS.map((l, i) => ({ id: l.id as string, name: `${i + 1} · ${l.title}`, note: `Jefe: ${l.bossName}`, image: `/arcade/modos/bafle-${l.id}.webp`, badge: [save.records[l.id]?.medal, save.seals[l.id]?.length ? `${save.seals[l.id]!.length}/3 SELLOS` : ''].filter(Boolean).join(' · ') || undefined })), { id: 'noche', name: 'NOCHE ENTERA', note: 'Las cuatro seguidas', image: '/arcade/modos/bafle-noche.webp', badge: save.records.noche?.medal || undefined }, { id: 'dia', name: 'ORDEN DEL DÍA', note: `${order.rule.name} · ${order.level.title}`, image: '/arcade/modos/bafle-dia.webp', today: true, badge: done ? num(done) : undefined }]}
     summary={`${HEROES.find(h => h.id === save.hero)?.name} · ${lookOf(save.look).name}${best ? ` · RÉCORD ${num(best)}` : ''}`}
-    notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : undefined} onBack={onBack} ranking={{ boards: TABLES, start: `bafle-${save.mission === 'noche' ? 'calle' : save.mission}` }} action={{ label: 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => void start() }}
+    notice={failed ? <p role="alert">Este navegador no puede abrir el 3D.</p> : offer ? <div className="bafle-offer"><p><b>TE HAN PASADO EL ACTA</b>{offer.level.title}: {num(offer.score)} puntos a batir, con los mismos vecinos.</p><button type="button" onClick={() => void start(offer.level.id, undefined, offer)}>ACEPTAR EL RETO</button></div> : save.mission === 'dia' ? <p>{order.rule.brief}. Igual para todo el mundo hasta medianoche.</p> : undefined} onBack={onBack} ranking={{ boards: TABLES, start: `bafle-${save.mission === 'noche' || save.mission === 'dia' ? 'calle' : save.mission}` }} action={{ label: 'JUGAR AHORA', hint: 'Sin DANZPOINTS', onClick: () => void start() }}
     settings={<div className="bafle-settings">
       <h4>Quién sale</h4><div role="group" aria-label="Personaje">{HEROES.map(h => <button key={h.id} type="button" aria-pressed={save.hero === h.id} onClick={() => keep({ hero: h.id })}><b>{h.name}</b><small>{h.note}</small></button>)}</div>
+      {save.hero === 'cosa' && <><h4>Ropa de COSA · {seals}/{LEVELS.length * 3} sellos</h4><div role="group" aria-label="Ropa de COSA">{OUTFITS.map(o => <button key={o.id} type="button" disabled={seals < o.needs} aria-pressed={save.outfit === o.id} onClick={() => keep({ outfit: o.id })}><b>{o.name}</b><small>{seals < o.needs ? `Con ${o.needs} sellos` : o.needs ? 'Ganada' : 'La de siempre'}</small></button>)}</div></>}
       <h4>Aspecto</h4><div role="group" aria-label="Aspecto">{LOOKS.map(({ id, name, note }) => <button key={id} type="button" aria-pressed={save.look === id} onClick={() => keep({ look: id })}><b>{name}</b><small>{note}</small></button>)}</div>
       <label><input type="checkbox" checked={save.music} onChange={e => keep({ music: e.target.checked })}/> Música</label>
       <label><input type="checkbox" checked={save.calm} onChange={e => keep({ calm: e.target.checked })}/> Con calma: más lento, cinco vidas y sin clasificación</label>
@@ -264,7 +292,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <label><input type="checkbox" checked={save.buzz} onChange={e => keep({ buzz: e.target.checked })}/> Vibración</label>
       <label><input type="checkbox" checked={save.still} onChange={e => keep({ still: e.target.checked })}/> Menos movimiento: sin temblores ni focos que barren</label>
       <label><input type="checkbox" checked={save.tally} onChange={e => keep({ tally: e.target.checked })}/> Contar, sin nombre ni cuenta, en qué punto acaba cada partida</label>
-      {save.mission !== 'noche' && <><h4>Sellos de la misión</h4><ul className="bafle-seals">{sealsOf(LEVELS.find(l => l.id === save.mission)!).map(s => <li key={s} className={save.seals[save.mission as LevelId]?.includes(s) ? 'is-won' : ''}><b>{SEALS[s].name}</b> {SEALS[s].how}</li>)}</ul></>}
+      {save.mission !== 'noche' && save.mission !== 'dia' && <><h4>Sellos de la misión</h4><ul className="bafle-seals">{sealsOf(LEVELS.find(l => l.id === save.mission)!).map(s => <li key={s} className={save.seals[save.mission as LevelId]?.includes(s) ? 'is-won' : ''}><b>{SEALS[s].name}</b> {SEALS[s].how}</li>)}</ul></>}
     </div>}
     help={<>
       <h2>AQUÍ NO MUERE NADIE. BAILAN.</h2>
@@ -283,21 +311,24 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <p><b>LA AZOTEA:</b> los colchones te lanzan arriba. Con viento, agáchate y no te mueve.</p>
       <p><b>DISCOS DE ORO:</b> hay tres por misión. Alguno está dentro de un bafle de la pared con el aro dorado: dispárale.</p>
       <p><b>NOCHE ENTERA:</b> las cuatro misiones seguidas. Conservas armas y puntos, y tienes tres rondas para toda la noche.</p>
+      <p><b>ORDEN DEL DÍA:</b> una misión con una regla distinta cada día, igual para todo el mundo. Cambia a medianoche.</p>
+      <p><b>PASAR EL ACTA:</b> al acabar una misión, manda el enlace. Quien lo abra juega la misma, con los mismos vecinos y tus puntos a batir.</p>
+      <p><b>SELLOS:</b> hay tres por misión y visten a COSA. La ropa está en los ajustes.</p>
       <p><b>Colegas atados:</b> tócalos y te dan algo. Si los sacas a todos sin repetir ronda, ORO.</p>
       <details><summary>TECLADO</summary><small>Flechas o WASD · Espacio o K saltar · J o X fuego · L o C bola · E cambiar de arma · P o Esc pausa.</small></details>
       <details><summary>MANDO DE CONSOLA</summary><small>Palanca o cruceta · A saltar · X o gatillo derecho fuego · B bola · START pausa.</small></details>
     </>}/>
 
-  const g = game.current, h = hud, after = g ? LEVELS[LEVELS.indexOf(g.level) + 1] : undefined, n = night.current, left = n ? NIGHT.rounds - n.used : 1
+  const g = game.current, h = hud, day = today.current, foe = rival.current, after = g && !day && !foe ? LEVELS[LEVELS.findIndex(l => l.id === g.level.id) + 1] : undefined, finale = g?.level.id === 'azotea' && !day && !foe, n = night.current, left = n ? NIGHT.rounds - n.used : day?.rule.most === 1 ? 0 : 1
   const hint = !save.learned.run ? '' : !save.learned.fire ? 'fire' : !save.learned.jump ? 'jump' : ''
-  return <div ref={root} className={`bafle look-${save.look}${save.lefty ? ' is-lefty' : ''}`} role="application" aria-label="Operación Bafle" data-mission={g?.level.id} data-phase={h?.phase ?? 'play'} data-score={h?.score ?? 0}>
+  return <div ref={root} className={`bafle look-${save.look}${save.lefty ? ' is-lefty' : ''}${g && h?.phase === 'win' && partying(g) ? ' is-party' : ''}`} role="application" aria-label="Operación Bafle" data-mission={g?.level.id} data-phase={h?.phase ?? 'play'} data-score={h?.score ?? 0}>
     <div className="bafle-stage" ref={host}>
       <div className="bafle-pops" ref={words} aria-hidden="true">{pops.map(p => <span key={p.id} className={`is-${p.kind}`} data-x={p.x} data-y={p.y} style={{ visibility: 'hidden' }}>{p.text}</span>)}</div>
       <header className="bafle-top">
         <button type="button" className="bafle-icon" aria-label="Pausa" onClick={() => pause(!paused)}>II</button>
         <div className="bafle-life"><span role="img" aria-label={`${h?.hearts ?? 3} vidas`}>{Array.from({ length: g?.most ?? TUNING.hearts }, (_, i) => <i key={i} className={i < (h?.hearts ?? 3) ? 'is-on' : ''}/>)}</span>{h?.inVan && <span className="is-van" role="img" aria-label={`Furgo ${h.van} de ${TUNING.van.hp}`}>{Array.from({ length: TUNING.van.hp }, (_, i) => <i key={i} className={i < h.van ? 'is-on' : ''}/>)}</span>}</div>
         <div className="bafle-arms"><b>{h?.weapon ?? 'PLATOS'}</b><em>{!h || !Number.isFinite(h.ammo) ? '∞' : h.ammo}</em>{h?.spare && !h.inVan && <button type="button" className="bafle-swap" aria-label={`Cambiar a ${h.spare}`} onPointerDown={e => { e.preventDefault(); tap.current.swap = true }} onClick={e => { if (e.detail === 0) tap.current.swap = true }}>⇄ {h.spare}</button>}</div>
-        <div className="bafle-score"><b>{num(h?.score ?? 0)}</b><small>{h?.rescued ?? 0}/{g?.captives.length ?? 5} colegas</small>{h?.discs ? <small className="bafle-discs">{h.discs}/3 discos</small> : null}{h && h.conga > 1 && <em key={h.conga}>CONGA ×{h.conga}</em>}</div>
+        <div className="bafle-score"><b>{num(h?.score ?? 0)}</b><small>{h?.rescued ?? 0}/{g?.captives.length ?? 5} colegas</small>{h?.discs ? <small className="bafle-discs">{h.discs}/3 discos</small> : null}{foe && <small className={`bafle-rival${(h?.score ?? 0) > foe.score ? ' is-beaten' : ''}`}>{(h?.score ?? 0) > foe.score ? 'SUPERADO' : `A BATIR ${num(foe.score)}`}</small>}{h && h.conga > 1 && <em key={h.conga}>CONGA ×{h.conga}</em>}</div>
       </header>
       {(h?.boss ?? -1) >= 0 && <div className="bafle-boss" role="img" aria-label="Energía de la jefa"><b>{g?.level.bossName}</b><i className="is-thirds"><u style={{ width: `${(h?.boss ?? 0) * 100}%` }}/></i></div>}
       {h?.phase === 'play' && h.left && <i className="bafle-beyond is-left" aria-hidden="true">◀</i>}{h?.phase === 'play' && h.right && <i className="bafle-beyond is-right" aria-hidden="true">▶</i>}
@@ -319,18 +350,20 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
       <button type="button" className="is-main" autoFocus onClick={() => { audio.current?.start(); pause(false) }}>SEGUIR</button>
       <button type="button" onClick={() => keep({ look: LOOKS[(LOOKS.indexOf(lookOf(save.look)) + 1) % LOOKS.length].id })}>ASPECTO: {lookOf(save.look).name}</button>
       <div className="bafle-toggles"><button type="button" aria-pressed={save.music} onClick={() => keep({ music: !save.music })}>MÚSICA: {save.music ? 'SÍ' : 'NO'}</button><button type="button" aria-pressed={save.buzz} onClick={() => keep({ buzz: !save.buzz })}>VIBRACIÓN: {save.buzz ? 'SÍ' : 'NO'}</button><button type="button" aria-pressed={save.lefty} onClick={() => keep({ lefty: !save.lefty })}>ZURDOS: {save.lefty ? 'SÍ' : 'NO'}</button><button type="button" aria-pressed={save.still} onClick={() => keep({ still: !save.still })}>MENOS MOVIMIENTO: {save.still ? 'SÍ' : 'NO'}</button></div>
-      <div className="bafle-toggles"><button type="button" onClick={() => { quit('reiniciar'); void start() }}>EMPEZAR DE NUEVO</button><button type="button" onClick={leave}>SALIR AL MENÚ</button></div></div></div>}
+      <div className="bafle-toggles"><button type="button" onClick={() => { quit('reiniciar'); again() }}>EMPEZAR DE NUEVO</button><button type="button" onClick={leave}>SALIR AL MENÚ</button></div></div></div>}
     {!paused && h?.phase === 'dead' && h.over && g && <div className="bafle-over" role="dialog" aria-modal="true" aria-label="Te han mandado a dormir"><div><small>TE HAN MANDADO A DORMIR</small><h2>{left > 0 ? '¿OTRA RONDA?' : 'SE ACABÓ LA NOCHE'}</h2>
       {TOLD[g.blame] && <p className="bafle-blame">{TOLD[g.blame]}</p>}
       {left > 0 ? <><button type="button" className="is-main" autoFocus onClick={() => { if (n) n.used++; carryOn(g, Boolean(n)); setHud(hudOf(g)) }}>SEGUIR DESDE EL ÚLTIMO PUNTO</button><p>{n ? left === 1 ? 'Es la última ronda de la noche.' : `Quedan ${left} rondas para toda la noche.` : 'Te quedas con la mitad de los puntos.'}</p></>
-        : <><strong className="bafle-count">{num(h.score)}</strong><p>Has llegado a la misión {n!.index + 1} de 4.</p><button type="button" className="is-main" autoFocus onClick={() => void start()}>EMPEZAR OTRA NOCHE</button></>}<button type="button" onClick={leave}>A DORMIR</button></div></div>}
-    {!paused && h?.phase === 'win' && h.over && g && <div className={`bafle-over is-win${after ? '' : ' is-last'}`} role="dialog" aria-modal="true" aria-label="Misión cumplida"><div><small>{after ? n ? `NOCHE ENTERA · ${n.index + 1} DE 4` : 'MISIÓN CUMPLIDA' : 'BAFLES RECUPERADOS'}</small><h2>{after ? n ? 'SIGUE LA NOCHE' : medal(g) : <>SON LAS SIETE. <br/>OTRA VEZ.</>}</h2>{!after && <b className="bafle-medal">{n ? nightMedal(n) : medal(g)}</b>}<strong className="bafle-count">{num(h.score)}</strong>{record && <em>NUEVO RÉCORD</em>}
-      <p>{g.level.outro}{!after && g.rescued === g.captives.length ? ' Están todos. Bueno, Luismi no.' : ''}</p>
+        : <><strong className="bafle-count">{num(h.score)}</strong><p>{n ? `Has llegado a la misión ${n.index + 1} de 4.` : 'La orden del día se puede repetir hasta medianoche.'}</p><button type="button" className="is-main" autoFocus onClick={again}>{n ? 'EMPEZAR OTRA NOCHE' : 'OTRA VEZ'}</button></>}<button type="button" onClick={leave}>A DORMIR</button></div></div>}
+    {!paused && h?.phase === 'win' && !h.over && g && partying(g) && <button type="button" className="bafle-hurry" onClick={hurry}>VER RESULTADO</button>}
+    {!paused && h?.phase === 'win' && h.over && g && <div className={`bafle-over is-win${finale ? ' is-last' : ''}`} role="dialog" aria-modal="true" aria-label="Misión cumplida"><div><small>{day ? `ORDEN DEL DÍA · ${day.rule.name}` : !finale ? n ? `NOCHE ENTERA · ${n.index + 1} DE 4` : 'MISIÓN CUMPLIDA' : 'BAFLES RECUPERADOS'}</small><h2>{!finale ? n ? 'SIGUE LA NOCHE' : medal(g) : <>SON LAS SIETE. <br/>OTRA VEZ.</>}</h2>{finale && <b className="bafle-medal">{n ? nightMedal(n) : medal(g)}</b>}<strong className="bafle-count">{num(h.score)}</strong>{record && <em>{day ? 'TU MEJOR DE HOY' : 'NUEVO RÉCORD'}</em>}
+      {foe && <p className={`bafle-verdict${g.score > foe.score ? ' is-good' : ''}`}>{g.score > foe.score ? `ACTA FIRMADA: ${num(g.score - foe.score)} puntos por encima` : `Te han faltado ${num(foe.score - g.score + 1)} puntos`}</p>}
+      <p>{g.level.outro}{finale && g.rescued === g.captives.length ? ' Están todos. Bueno, Luismi no.' : ''}</p>
       <ul><li><b>{n?.danced ?? g.danced}</b> vecinos a bailar</li><li><b>{n?.rescued ?? g.rescued}/{n?.mates ?? g.captives.length}</b> colegas libres</li><li><b>{n?.used ?? g.continues}</b> rondas de más</li></ul>
-      <p className="bafle-won" role="group" aria-label="Sellos">{sealsOf(g.level).map(s => <span key={s} className={fresh.includes(s) ? 'is-new' : save.seals[g.level.id]?.includes(s) ? 'is-won' : ''} title={SEALS[s].how}>{SEALS[s].name}</span>)}</p>
-      {!n && (g.most > TUNING.hearts ? <p>Con calma no entra en la clasificación.</p> : <ScoreRank board={`bafle-${g.level.id}`} score={g.score} boards={TABLES}/>)}
-      {!n && medal(g) !== 'ORO' && <p>Para el ORO: los cinco colegas y sin repetir ronda.</p>}
-      {!after && <p>«Aterrizo ya. ¿Qué me he perdido?» Luismi</p>}
-      {after && <button type="button" className="is-main" autoFocus onClick={() => void (n ? start('noche', g) : start(after.id))}>{n ? 'SIGUE' : `MISIÓN ${LEVELS.indexOf(after) + 1}`} · {after.title}</button>}{!(n && after) && <button type="button" className={after ? '' : 'is-main'} autoFocus={!after} onClick={() => void start()}>{after ? 'OTRA VEZ' : 'OTRA RONDA'}</button>}<button type="button" onClick={leave}>MENÚ</button></div></div>}
+      {!day && <p className="bafle-won" role="group" aria-label="Sellos">{sealsOf(g.level).map(s => <span key={s} className={fresh.includes(s) ? 'is-new' : save.seals[g.level.id]?.includes(s) ? 'is-won' : ''} title={SEALS[s].how}>{SEALS[s].name}</span>)}</p>}{dressed && <p className="bafle-verdict is-good">ROPA NUEVA PARA COSA: {dressed}. Está en los ajustes.</p>}
+      {!n && !day && (g.most > TUNING.hearts ? <p>Con calma no entra en la clasificación.</p> : <ScoreRank board={`bafle-${g.level.id}`} score={g.score} boards={TABLES}/>)}
+      {!n && !day && medal(g) !== 'ORO' && <p>Para el ORO: los cinco colegas y sin repetir ronda.</p>}
+      
+      {after && <button type="button" className="is-main" autoFocus onClick={() => void (n ? start('noche', g) : start(after.id))}>{n ? 'SIGUE' : `MISIÓN ${LEVELS.indexOf(after) + 1}`} · {after.title}</button>}{!(n && after) && <button type="button" className={after ? '' : 'is-main'} autoFocus={!after} onClick={again}>{finale ? 'OTRA RONDA' : 'OTRA VEZ'}</button>}{!n && g.most <= TUNING.hearts && <button type="button" onClick={() => void send(g)}>{day ? 'RETAR A ALGUIEN' : foe ? 'DEVOLVER EL ACTA' : 'PASAR EL ACTA'}</button>}{sent && <p role="status">{sent}</p>}<button type="button" onClick={leave}>MENÚ</button></div></div>}
   </div>
 }

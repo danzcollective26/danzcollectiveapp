@@ -185,8 +185,23 @@ const LEG = .92, ARM = 1, HEAD = 1.04, HIP = 131, TALL = .0063, RAD = Math.PI / 
 const casts = new Map<Who, { geometry: THREE.BufferGeometry; tail: Tail; broad: number }>()
 const castOf = (who: Who) => {
   let c = casts.get(who)
-  if (!c) { if (who in NEIGHBOURS) { const n = NEIGHBOURS[who as keyof typeof NEIGHBOURS], s = new Body(); base(s, n.look); n.dress(s); c = { geometry: s.build(), tail: 'none', broad: n.look.broad } } else c = buildCast(who as FighterId); casts.set(who, c) }
+  if (!c) { if (who in NEIGHBOURS) { const n = NEIGHBOURS[who as keyof typeof NEIGHBOURS], s = new Body(); base(s, n.look); n.dress(s); c = { geometry: who === 'cosa' ? dyed(s.build(), OUTFITS.find(o => o.id === worn)!.dye) : s.build(), tail: 'none', broad: n.look.broad } } else c = buildCast(who as FighterId); casts.set(who, c) }
   return c
+}
+/** Clothes for COSA, won with seals: the same body in other colours. */
+export type OutfitId = 'calle' | 'oro' | 'negro' | 'after'
+export const OUTFITS: readonly { id: OutfitId; name: string; /** Seals it takes. */ needs: number; dye: Readonly<Record<string, string>> }[] = [
+  { id: 'calle', name: 'DE CALLE', needs: 0, dye: {} },
+  { id: 'oro', name: 'BAFLE DE ORO', needs: 3, dye: { [SASH]: '#e0a020', '#a3141d': '#8a5a10', [WOOD]: '#8a6420', '#3a271a': '#5a3c10' } },
+  { id: 'negro', name: 'TODO DE NEGRO', needs: 6, dye: { [HOOD]: '#1a1a22', '#2b3350': '#191920', '#3d476c': '#26262f', '#46546f': '#23232c', [SASH]: '#e8e4da', '#a3141d': '#9a968c' } },
+  { id: 'after', name: 'DE AFTER', needs: 9, dye: { [HOOD]: '#5a2f9a', '#2b3350': '#d23a86', '#3d476c': '#ea5a9e', '#46546f': '#3a2f7a', [SASH]: '#19d8c0', '#a3141d': '#0f8f80' } },
+]
+let worn: OutfitId = 'calle'
+export function wear(id: OutfitId) { if (id === worn) return; worn = id; casts.get('cosa')?.geometry.dispose(); casts.delete('cosa') }
+const dyed = (g: THREE.BufferGeometry, dye: Readonly<Record<string, string>>) => {
+  const c = g.attributes.color, pairs = Object.entries(dye).map(([a, b]) => [new THREE.Color(a), new THREE.Color(b)] as const)
+  for (let i = 0; i < c.count; i++) for (const [a, b] of pairs) if (Math.abs(c.getX(i) - a.r) + Math.abs(c.getY(i) - a.g) + Math.abs(c.getZ(i) - a.b) < .01) { c.setXYZ(i, b.r, b.g, b.b); break }
+  return g
 }
 export const castReady = (who: Who) => casts.has(who)
 /** Bodies are shared between games: closing a mission frees the graphics card but keeps the shapes, so OTRA VEZ starts at once. */

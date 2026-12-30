@@ -24,13 +24,13 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
   graves: { name: 'GRAVES', every: .435, speed: 13, damage: 5, life: .38, ammo: 22, pierce: true, spread: 0, size: .85 },
   laser: { name: 'LÁSER', every: .1087, speed: 30, damage: 1.4, life: .55, ammo: 90, pierce: true, spread: 0, size: .16 },
   // Goes and comes back, so it can hit twice.
-  vinilo: { name: 'BUMERÁN', every: .42, speed: 15, damage: 3.2, life: 1.5, ammo: 26, pierce: true, spread: 0, size: .36 },
+  vinilo: { name: 'BUMERÁN', every: .4348, speed: 15, damage: 3.2, life: 1.5, ammo: 26, pierce: true, spread: 0, size: .36 },
   // A cloud of paper: everything at arm's length, nothing further away.
-  confeti: { name: 'CONFETI', every: .46, speed: 19, damage: 1.3, life: .23, ammo: 20, pierce: false, spread: .34, size: .17, pieces: 7 },
+  confeti: { name: 'CONFETI', every: .4348, speed: 19, damage: 1.3, life: .23, ammo: 20, pierce: false, spread: .34, size: .17, pieces: 7 },
   // Slow and thick: it goes round folders and stays a moment.
-  humo: { name: 'HUMO', every: .075, speed: 10.5, damage: .42, life: .9, ammo: 130, pierce: true, spread: .1, size: .3 },
+  humo: { name: 'HUMO', every: .0725, speed: 10.5, damage: .42, life: .9, ammo: 130, pierce: true, spread: .1, size: .3 },
   // Fairground rockets look for somebody on their own.
-  cohete: { name: 'COHETES', every: .38, speed: 10, damage: 3.2, life: 1.7, ammo: 18, pierce: false, spread: 0, size: .2 },
+  cohete: { name: 'COHETES', every: .3261, speed: 10, damage: 2.8, life: 1.7, ammo: 18, pierce: false, spread: 0, size: .2 },
 }
 export const TUNING = {
   gravity: 32, jump: 13.4, run: 5.8, hearts: 3, balls: 8, safe: 1.7, melee: 1.35, /** How far the bat reaches what is flying, and how fast it sends it back. */ bat: 1.95, homer: 19, load: 4, drop: 6, conga: 2.5,
@@ -88,7 +88,7 @@ export interface Game {
   score: number; danced: number; rescued: number; continues: number; checkpoint: number; spawned: boolean[]; ambush: { index: number; wave: number } | null; ambushed: boolean[]; fx: Fx[]
   /** LA CONGA: how many in a row are dancing, what is left to keep it going, and how warm the street is (0–8). */ conga: number; congaTime: number; heat: number; reinforced: boolean
   sweeps: Sweep[]; sweepWait: number; /** Seconds of an ambush without anybody dancing. */ lull: number; /** Last complaint heard. */ said: string
-  /** What hit you last. */ blame: string; /** Lives when full. */ most: number; secrets: { x: number; y: number; vy: number; shut: boolean; found: boolean }[]; /** What the seals look at. */ tally: { homers: number; drops: number; top: number; /** Somebody got into the van. */ rode: boolean; vanLost: boolean; bossHits: number }
+  /** The rule of the day: nothing else is fired. */ only?: WeaponId; /** What hit you last. */ blame: string; /** Lives when full. */ most: number; secrets: { x: number; y: number; vy: number; shut: boolean; found: boolean }[]; /** What the seals look at. */ tally: { homers: number; drops: number; top: number; /** Somebody got into the van. */ rode: boolean; vanLost: boolean; bossHits: number }
 }
 const BATTED: ReadonlySet<ShotKind> = new Set<ShotKind>(['zapatilla', 'maceta', 'billete', 'basura', 'multa', 'llaves', 'burofax', 'flotador', 'papel', 'om', 'bote'])
 
@@ -97,10 +97,10 @@ const newVan = (x: number): Van => ({ x, y: 0, vx: 0, vy: 0, hp: TUNING.van.hp, 
 /** What goes with you from one mission to the next when the whole night is played in a row. */
 export type Carry = Pick<Hero, 'hearts' | 'balls' | 'weapon' | 'ammo' | 'spare'> & { score: number }
 export const carryOver = (g: Game): Carry => ({ hearts: Math.min(g.most, g.hero.hearts + 1), balls: Math.max(g.hero.balls, 4), weapon: g.hero.weapon, ammo: g.hero.ammo, spare: g.hero.spare, score: g.score })
-export function createGame(seed = 1, level: Level = STREET, o: { most?: number; carry?: Carry } = {}): Game {
+export function createGame(seed = 1, level: Level = STREET, o: { most?: number; carry?: Carry; /** The only weapon there is, without end. */ only?: WeaponId } = {}): Game {
   let ids = 1; const most = o.most ?? TUNING.hearts, { score = 0, ...kit } = o.carry ?? {}
   return {
-    level, phase: 'play', time: 0, since: 0, seed: seed % 2147483646 + 1, ids: 100, hero: { ...newHero(level.checkpoints[0], most), ...kit }, van: { ...newVan(level.van), gone: level.van < 0 }, foes: [], shots: [], pickups: [],
+    level, phase: 'play', time: 0, since: 0, seed: seed % 2147483646 + 1, ids: 100, only: o.only, hero: { ...newHero(level.checkpoints[0], most), ...kit, ...(o.only && { weapon: o.only }) }, van: { ...newVan(level.van), gone: level.van < 0 }, foes: [], shots: [], pickups: [],
     captives: level.captives.map(c => ({ ...c, away: Boolean(c.away), free: false, age: 0 })), crates: level.crates.map(c => ({ ...c, id: ids++, hp: CRATE_HP[c.kind], hurt: 0 })), boss: null,
     view: 16, cam: 8, back: 0, score, danced: 0, rescued: 0, continues: 0, checkpoint: 0, spawned: level.spawns.map(() => false), ambush: null, ambushed: level.ambushes.map(() => false), fx: [], conga: 0, congaTime: 0, heat: 0, reinforced: false, sweeps: [], sweepWait: 1.5, lull: 0, said: '',
     most, blame: '', secrets: level.secrets.map(s => ({ x: s.x, y: s.y, vy: 0, shut: Boolean(s.shut), found: false })), tally: { homers: 0, drops: 0, top: 1, rode: false, vanLost: false, bossHits: 0 },
@@ -217,7 +217,7 @@ function leaveVan(g: Game) { const h = g.hero, v = g.van; h.inVan = false; h.x =
 export function carryOn(g: Game, whole = false) {
   if (g.phase !== 'dead') return
   const x = g.level.checkpoints[g.checkpoint], balls = Math.max(g.hero.balls, 4)
-  g.hero = { ...newHero(x, g.most), balls, safe: 2.5 }; if (!whole) g.score = Math.floor(g.score / 2 / 10) * 10; g.continues++; g.phase = 'play'; g.since = 0
+  g.hero = { ...newHero(x, g.most), balls, safe: 2.5, ...(g.only && { weapon: g.only }) }; if (!whole) g.score = Math.floor(g.score / 2 / 10) * 10; g.continues++; g.phase = 'play'; g.since = 0
   g.shots = []; g.foes = g.foes.filter(f => f.state === 'dance')
   // An ambush that was not finished has to be faced again, even if its checkpoint is inside.
   if (g.ambush) g.ambushed[g.ambush.index] = false
@@ -237,6 +237,7 @@ function gift(g: Game, what: Gift, x: number, y: number) {
   const h = g.hero; g.score += 100; g.fx.push({ type: 'pickup', gift: what, x, y })
   if (what === 'corazon') h.hearts = Math.min(g.most, h.hearts + 1)
   else if (what === 'bolas') h.balls = Math.min(30, h.balls + 6)
+  else if (g.only) return
   // What you were carrying is kept, at half, for when the new one runs out.
   else { if (h.weapon !== what && h.weapon !== 'plato') h.spare = { weapon: h.weapon, ammo: Math.ceil(h.ammo / 2) }; if (h.spare?.weapon === what) h.spare = null; h.ammo = h.weapon === what ? Math.min(h.ammo + WEAPONS[what].ammo, WEAPONS[what].ammo * 2) : WEAPONS[what].ammo; h.weapon = what }
 }
@@ -266,7 +267,8 @@ function moveHero(g: Game, input: Input) {
   const v = g.van
   v.rejoin -= STEP
   if (!v.gone && v.rejoin <= 0 && h.vy < 0 && near(h.x, v.x, 1.4) && h.y < v.y + 2.3 && h.y > v.y + .3) { h.inVan = true; g.tally.rode = true; v.face = 1; g.fx.push({ type: 'vanin', x: v.x, y: v.y + 1.5 }); return }
-  h.wait -= STEP; h.ballWait -= STEP
+  // What is left over from the last step is kept: that is how a burst stays on the beat.
+  h.wait = Math.max(-STEP, h.wait) - STEP; h.ballWait -= STEP
   h.homer -= STEP
   // A fresh press waits a moment for what is about to arrive, so swinging a bit early still counts.
   // Hammering the button is shooting: only a press after a breath counts as a swing.
@@ -310,7 +312,7 @@ function fire(g: Game) {
   // Close enough to touch: the bat, worth more.
   const close = g.foes.find(f => f.state !== 'dance' && f.kind !== 'dron' && f.kind !== 'megafono' && f.kind !== 'paloma' && near(f.y, h.y, 1) && (f.x - h.x) * h.face > -.3 && (f.x - h.x) * h.face < TUNING.melee)
   if (close && Math.abs(h.aim) < .1) { h.wait = .28; h.melee = .25; close.shield = 0; g.score += 100; hitFoe(g, close, 5, h.x, true, close.x, close.y + 1.1); g.fx.push({ type: 'melee', x: close.x, y: close.y + 1.1 }); h.load = Math.min(TUNING.load, h.load + 1); return }
-  h.wait = w.every
+  h.wait = Math.max(-STEP, Math.min(0, h.wait)) + w.every
   const pieces = w.pieces ?? 1; let angle = h.aim, x = h.x, y = h.y, cx = 0, sy = 0
   for (let i = 0; i < pieces; i++) {
     angle = h.aim + (pieces > 1 ? (i / (pieces - 1) - .5) * 2 * w.spread : w.spread ? (random(g) - .5) * 2 * w.spread : 0); cx = Math.cos(angle) * h.face; sy = Math.sin(angle); x = h.x + cx * .85; y = h.y + (h.crouch ? .62 : 1.2) + sy * .85
@@ -328,7 +330,8 @@ function moveVan(g: Game, input: Input) {
   if (input.jumpPressed) { if (input.down) { leaveVan(g); return } if (v.ground) { v.vy = T.jump; v.ground = false; g.fx.push({ type: 'jump', x: v.x, y: v.y }) } }
   v.vy -= TUNING.gravity * STEP; v.y += v.vy * STEP; if (v.y <= 0) { v.y = 0; v.vy = 0; v.ground = true }
   h.x = v.x; h.y = v.y; h.vx = v.vx; h.ground = v.ground; h.crouch = false; h.stride += Math.abs(v.vx) * STEP
-  h.wait -= STEP; h.ballWait -= STEP
+  // What is left over from the last step is kept: that is how a burst stays on the beat.
+  h.wait = Math.max(-STEP, h.wait) - STEP; h.ballWait -= STEP
   if (input.fire && h.wait <= 0) {
     h.wait = T.every; v.recoil = 1; const cx = Math.cos(v.aim) * h.face, sy = Math.sin(v.aim), x = v.x + cx * 1.5, y = v.y + 2.45 + sy * 1.2
     // Level shots dip towards the people on the pavement, and more for whoever is right in front.

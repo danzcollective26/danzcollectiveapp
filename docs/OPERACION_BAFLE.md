@@ -197,3 +197,16 @@ En rama, sin publicar. «Con calma» conserva las reglas de antes.
 - Garaje: un chorro de vapor y una mancha de aceite menos.
 
 Las misiones se terminan con el jugador simulado de las pruebas. **La dificultad con personas está sin comprobar.**
+
+## Comité de expertos, tanda 3: sonido y retos (30/12)
+
+En rama, sin publicar.
+
+- **A compás:** las cadencias de las armas caen en partes del compás de la canción y no pierden restos entre pasos; los disparos gordos (graves, bumerán, confeti, cohetes, bajo) suenan en el medio paso más cercano, a 54 ms como mucho. El disparo en sí no espera, solo su sonido.
+- **DROP** con golpe propio, que también se oye con la música apagada. Avisos, bailes y explosiones suenan por el lado del que vienen; muchas explosiones juntas ya no saturan.
+- **PASAR EL ACTA** (`acta.ts`): al ganar una misión se comparte un enlace con misión, reparto y puntos (`&acta=1-…`), sin nombre ni servidor. Quien lo abre juega la misma con los puntos a batir en el marcador. Si la misión cambia, los enlaces viejos dejan de valer. No protege de quien edite el enlace a mano: es un pique entre amigos, no una clasificación.
+- **ORDEN DEL DÍA** (`orden.ts`): una misión con una regla (una vida, solo humo, solo cohetes, solo confeti, apagón, junta plena), igual para todos y hasta medianoche de Madrid. 24 días seguidos recorren las 24 parejas. Sin DANZPOINTS, sin clasificación, sin sellos ni récord de misión. Sale en «Retos de hoy» y con `&reto=hoy`.
+- **Ropa de COSA** por sellos: bafle de oro con 3, todo de negro con 6, de after con 9.
+- **Final en la azotea:** quien hayas soltado entra a bailar con el protagonista, ocho segundos y con botón para saltarlo.
+- **Decisiones de Claude, sin aprobar:** nombres, frases y reglas del día, y los sellos que pide cada ropa.
+- **Sin comprobar:** sonido de oído, compartir desde un móvil real y dificultad de las reglas con personas (un jugador simulado termina las cuatro misiones con todas menos «una vida», que es la misión normal sin repetir).

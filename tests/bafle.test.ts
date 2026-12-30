@@ -6,6 +6,8 @@ import { createSmooth } from '../src/arcade/bafle/smooth.ts'
 import { readPad } from '../src/arcade/bafle/pad.ts'
 import { sample, blowAt } from '../src/arcade/bafle/moves.ts'
 import { DARK, GATE, SEALS, barrier, carryOver, dark, sealsOf, sealsWon, NO_INPUT, STEP, TUNING, carryOn, conga, createGame, WEAPONS, addShot, gust, jet, landing, spawnFoe, step, takeFx, SWEEP, VENT, type BossMove, type EnemyKind, type Game, type Input } from '../src/arcade/bafle/engine.ts'
+import { packActa, unpackActa } from '../src/arcade/bafle/acta.ts'
+import { RULES, dayOf, ordenDelDia } from '../src/arcade/bafle/orden.ts'
 import { createTally, refuses } from '../src/arcade/bafle/stats.ts'
 
 const run = (g: Game, seconds: number, input: Partial<Input> = {}) => { for (let i = 0; i < seconds / STEP; i++) step(g, { ...NO_INPUT, ...input }) }
@@ -322,4 +324,32 @@ test('records and tapes do not clear what they throw, and hammering fire is not 
 test('the weapon in reserve comes to hand and goes back, and broken crates return after a continue', () => {
   const g = empty(); g.hero.weapon = 'laser'; g.hero.ammo = 9; g.hero.spare = { weapon: 'humo', ammo: 5 }; step(g, { ...NO_INPUT, swap: true }); assert.deepEqual([g.hero.weapon, g.hero.ammo, g.hero.spare?.weapon, g.hero.spare?.ammo], ['humo', 5, 'laser', 9])
   const c = createGame(1, STREET); c.checkpoint = 0; c.crates = []; c.phase = 'dead'; carryOn(c); assert.equal(c.crates.length, STREET.crates.filter(k => k.gift).length)
+})
+
+test('the challenge link carries mission, deal and score, and rejects whatever is not one', () => {
+  for (const level of LEVELS) { const a = { level, seed: 987654321, score: 48250 }, code = packActa(a); assert.match(code, /^[0-9a-z-]+$/); assert.deepEqual(unpackActa(code), a) }
+  const good = packActa({ level: STREET, seed: 5, score: 900 })
+  for (const bad of [null, '', 'hola', good.slice(0, -1) + '!', good.replace(/^1-1/, '1-2'), good.replace(/^1-1/, '1-9'), good.replace(/^1/, '2'), packActa({ level: STREET, seed: 5, score: 9_000_000 }), `${good}-x`]) assert.equal(unpackActa(bad), null, String(bad))
+})
+test('the order of the day changes at midnight in Madrid and goes through every mission with every rule', () => {
+  assert.equal(dayOf(new Date('2027-01-10T22:59:00Z')), '2027-01-10'); assert.equal(dayOf(new Date('2027-01-10T23:01:00Z')), '2027-01-11')
+  const at = (i: number) => ordenDelDia(new Date(Date.UTC(2027, 0, 1 + i, 12))), pairs = new Set(Array.from({ length: 24 }, (_, i) => `${at(i).level.id} ${at(i).rule.id}`))
+  assert.equal(pairs.size, LEVELS.length * RULES.length); assert.deepEqual(at(3), at(3)); assert.notEqual(at(3).rule.id, at(4).rule.id)
+})
+test('a burst keeps the time: no shot drifts from the beat', () => {
+  const g = empty(); let n = 0; for (let i = 0; i < 20 / STEP; i++) { step(g, { ...NO_INPUT, fire: true }); n += takeFx(g).filter(f => f.type === 'shot').length }
+  assert.ok(Math.abs(n - 20 / WEAPONS.plato.every) <= 1.5, `${n} shots`)
+})
+// One life is the mission as it is, already finished above; the simulated player is too clumsy for it.
+for (const rule of RULES.filter(r => r.id !== 'unavida')) test(`order of the day, ${rule.name}: every mission can be finished`, () => {
+  for (const base of LEVELS) {
+    const g = createGame(12, rule.change ? { ...base, ...rule.change(base) } : base, { most: rule.most, only: rule.only }); g.view = 17
+    const near = rule.only === 'humo' || rule.only === 'confeti'
+    let t = 0; while (g.phase !== 'win' && t < 900) {
+      if (g.phase === 'dead' && g.since > 1) carryOn(g)
+      const i = bot(g), b = g.boss; if (near && b && b.y < 2 && !i.jumpPressed) { const d = b.x - g.hero.x; i.x = d > 5 ? 1 : d < 3.4 ? -1 : g.hero.face === 1 ? 0 : .3 } // Short weapons: go and get it.
+      step(g, i); takeFx(g); t += STEP; if (rule.only) assert.equal(g.hero.weapon, rule.only)
+    }
+    assert.equal(g.phase, 'win', `${base.id} stuck at ${g.hero.x.toFixed(1)}, boss ${g.boss?.hp}`); console.log(`${rule.id} ${base.id}: ${Math.round(t)} s, ${g.continues} continues`)
+  }
 })

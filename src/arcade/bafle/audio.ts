@@ -17,16 +17,22 @@ const WARN: Record<EnemyKind, number> = { escoba: 1175, vecino: 1320, senora: 14
 export type BafleAudio = ReturnType<typeof createAudio>
 export function createAudio(on: boolean) {
   const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  let place: LevelId = 'calle', ctx: AudioContext | null = null, out: GainNode, band: GainNode, hiss: AudioBuffer, timer = 0, next = 0, n = 0, music = on, heat = 0, boss = false, quiet = false, gap = 0, heavy = 0, sleep = 0, stage = 4, asked = 4, low8 = false, ended: '' | 'win' | 'dead' = '', cue: GainNode, crush: WaveShaperNode, duck: GainNode, low: BiquadFilterNode
-  const wait = { shot: 0, spark: 0 }, warned: Partial<Record<EnemyKind, number>> = {}
+  let place: LevelId = 'calle', ctx: AudioContext | null = null, out: GainNode, band: GainNode, hiss: AudioBuffer, timer = 0, next = 0, n = 0, music = on, heat = 0, boss = false, quiet = false, gap = 0, heavy = 0, sleep = 0, stage = 4, asked = 4, low8 = false, ended: '' | 'win' | 'dead' = '', cue: GainNode, crush: WaveShaperNode, fist: WaveShaperNode, duck: GainNode, low: BiquadFilterNode
+  const sides: AudioNode[] = []
+  const wait = { shot: 0, spark: 0, boom: 0 }, warned: Partial<Record<EnemyKind, number>> = {}
   const open = () => {
     if (!Context || delightMuted()) return false
     try {
       if (!ctx) {
-        ctx = new Context(); const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -16; limit.ratio.value = 7; limit.connect(ctx.destination)
+        ctx = new Context(); const limit = ctx.createDynamicsCompressor(), wall = ctx.createDynamicsCompressor(); limit.threshold.value = -16; limit.ratio.value = 7; limit.connect(wall)
+        // A wall at the end: many things at once get closer together, they do not break up.
+        wall.threshold.value = -3; wall.knee.value = 0; wall.ratio.value = 20; wall.attack.value = .002; wall.release.value = .12; wall.connect(ctx.destination)
         out = ctx.createGain(); out.gain.value = .75; out.connect(limit); band = ctx.createGain(); band.gain.value = music ? LOUD : 0; band.connect(out)
         // Shots and sparks go through `cue`, which steps aside for a warning. The kick and the DROP are saturated: their harmonics are what a phone can play.
         cue = ctx.createGain(); cue.connect(out); crush = ctx.createWaveShaper(); crush.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.6) / Math.tanh(2.6)); crush.connect(band)
+        // The DROP is heard with the music off too.
+        fist = ctx.createWaveShaper(); fist.curve = crush.curve; fist.connect(out)
+        if (ctx.createStereoPanner) for (const [i, v] of [-.55, .55].entries()) { const p = ctx.createStereoPanner(); p.pan.value = v; p.connect(out); sides[i] = p }
         // Everything but the kick goes through `duck`: it ducks on every beat, and the bass opens with the heat.
         duck = ctx.createGain(); duck.connect(band); low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 500; low.Q.value = 4; low.connect(duck)
         hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
@@ -39,7 +45,7 @@ export function createAudio(on: boolean) {
   /** Holds before it lets go, so that there is a note to hear and not only its edge. */
   const held = (t: number, v: number, hold: number, off: number, to: AudioNode) => { const g = ctx!.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .003); g.gain.setValueAtTime(v, t + hold); g.gain.setTargetAtTime(0, t + hold, off / 3); g.connect(to); return g }
   const note = (type: OscillatorType, f: number, t: number, hold: number, off: number, v: number, to: AudioNode) => { const o = ctx!.createOscillator(); o.type = type; o.frequency.value = f; o.connect(held(t, v, hold, off, to)); o.start(t); o.stop(t + hold + off * 2) }
-  const thump = (t: number, from: number, to: number, bend: number, hold: number, off: number, v: number) => { const o = ctx!.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(from, t); o.frequency.setTargetAtTime(to, t, bend); o.connect(held(t, v, hold, off, crush)); o.start(t); o.stop(t + hold + off * 2) }
+  const thump = (t: number, from: number, to: number, bend: number, hold: number, off: number, v: number, into: AudioNode = crush) => { const o = ctx!.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(from, t); o.frequency.setTargetAtTime(to, t, bend); o.connect(held(t, v, hold, off, into)); o.start(t); o.stop(t + hold + off * 2) }
   /** The next beat that is far enough to be felt as an answer, for what has to fall on it. */
   const beatAfter = (t: number, room: number) => { const s16 = (4 - n % 4) % 4; let at = next + s16 * S16; while (at - S16 * 4 > t + room) at -= S16 * 4; while (at < t + room) at += S16 * 4; return at }
   const tone = (type: OscillatorType, a: number, b: number, t: number, len: number, v: number, to: AudioNode = out) => { const o = ctx!.createOscillator(); o.type = type; o.frequency.setValueAtTime(a, t); if (a !== b) o.frequency.exponentialRampToValueAtTime(Math.max(20, b), t + len * .85); o.connect(env(t, v, len, to)); o.start(t); o.stop(t + len + .03) }
@@ -81,6 +87,8 @@ export function createAudio(on: boolean) {
   /** A warning is heard before anything else: shots and music step aside for a moment. */
   const aside = (t: number) => { cue.gain.cancelScheduledValues(t); cue.gain.setTargetAtTime(.4, t, .005); cue.gain.setTargetAtTime(1, t + .18, .04); if (music) { band.gain.cancelScheduledValues(t); band.gain.setTargetAtTime(LOUD * .6, t, .008); band.gain.setTargetAtTime(LOUD, t + .18, .05) } }
   const siren = (t: number) => { for (let i = 0; i < 3; i++) { tone('square', 740, 740, t + i * .22, .1, .13); tone('square', 554, 554, t + i * .22 + .11, .1, .13) } }
+  const HEAVY = new Set<string>(['graves', 'vinilo', 'confeti', 'cohete', 'bajo'])
+  const shot = (weapon: string, t: number) => { if (weapon === 'plato') { const k = .96 + Math.random() * .08; tone('square', 760 * k, 240 * k, t, .07, .08, cue) } else if (weapon === 'casete') tone('square', 980, 420, t, .045, .07, cue); else if (weapon === 'laser') tone('sawtooth', 1900, 500, t, .09, .08, cue); else if (weapon === 'vinilo') { noise('bandpass', 1100, t, .3, .22); tone('triangle', 330, 660, t, .22, .22) } else if (weapon === 'confeti') { noise('highpass', 1500, t, .1, .5); tone('square', 520, 130, t, .1, .2) } else if (weapon === 'humo') noise('bandpass', 700, t, .11, .16); else if (weapon === 'cohete') { noise('bandpass', 2400, t, .3, .26); tone('sine', 500, 1500, t, .28, .12) } else { tone('sine', 140, 38, t, .32, .8); noise('lowpass', 500, t, .14, .35) } }
   return {
     start() { if (!open()) return; quiet = false; ended = ''; since = 0; heavy = 0; if (!timer) { next = ctx!.currentTime + .05; n = 0; timer = window.setInterval(tick, 35) } },
     /** Paused, the sound card sleeps too. */
@@ -89,14 +97,16 @@ export function createAudio(on: boolean) {
     /** Beats heard so far, so that the picture moves with the ear. */
     beats() { return ctx && ctx.state === 'running' && timer && !quiet ? Math.max(0, n / 4 - (next - ctx.currentTime) / (S16 * 4)) : undefined },
     state(g: Game) { place = g.level.id; heat = g.heat; { const now = Boolean(g.boss && g.boss.move !== 'fuera'); if (now !== boss) since = 0; boss = now; low8 = Boolean(g.boss && g.boss.hp < g.boss.max / 2) } asked = Math.min(4, 1 + Math.floor(g.hero.x / g.level.boss.x * 4)); if (g.phase === 'play' && !(g.boss?.move === 'fuera')) ended = ''; else if (g.boss?.move === 'fuera') ended = 'win' },
-    effect(fx: Fx) {
+    /** `side`: −1 to 1, where it happens in the picture. */
+    effect(fx: Fx, side = 0) {
       if (!ctx || ctx.state !== 'running') return
-      const t = ctx.currentTime + .003
+      const t = ctx.currentTime + .003, there = side < -.25 && sides[0] || side > .25 && sides[1] || out
       switch (fx.type) {
-        case 'shot': if (t < wait.shot) return; wait.shot = t + .05; if (fx.weapon === 'plato') { const k = .96 + Math.random() * .08; tone('square', 760 * k, 240 * k, t, .07, .08, cue) } else if (fx.weapon === 'casete') tone('square', 980, 420, t, .045, .07, cue); else if (fx.weapon === 'laser') tone('sawtooth', 1900, 500, t, .09, .08, cue); else if (fx.weapon === 'vinilo') { noise('bandpass', 1100, t, .3, .22); tone('triangle', 330, 660, t, .22, .22) } else if (fx.weapon === 'confeti') { noise('highpass', 1500, t, .1, .5); tone('square', 520, 130, t, .1, .2) } else if (fx.weapon === 'humo') noise('bandpass', 700, t, .11, .16); else if (fx.weapon === 'cohete') { noise('bandpass', 2400, t, .3, .26); tone('sine', 500, 1500, t, .28, .12) } else { tone('sine', 140, 38, t, .32, .8); noise('lowpass', 500, t, .14, .35) } break
+        // The heavy ones wait for the nearest half step of the song, a twentieth of a second at most: the street is fired in time.
+        case 'shot': { if (t < wait.shot) return; wait.shot = t + .05; let at = t; if (music && HEAVY.has(fx.weapon)) { const half = S16 / 2; at = next; while (at - half > t) at -= half; while (at < t) at += half } shot(fx.weapon, at); break }
         case 'spark': if (t < wait.spark) return; wait.spark = t + .05; noise('highpass', fx.block ? 6500 : 4200, t, .05, .14, cue); if (fx.block) tone('triangle', 1500, 1400, t, .07, .16); break
         // Every danger has its own warning, heard before it is seen.
-        case 'windup': { if (t < (warned[fx.kind] ?? 0)) return; warned[fx.kind] = t + .18; aside(t); const f = WARN[fx.kind]; for (const d of [0, .075]) note('square', f * (d ? 1.33 : 1), t + d, .035, .03, .2, out); break }
+        case 'windup': { if (t < (warned[fx.kind] ?? 0)) return; warned[fx.kind] = t + .18; aside(t); const f = WARN[fx.kind]; for (const d of [0, .075]) note('square', f * (d ? 1.33 : 1), t + d, .035, .03, .2, there); break }
         case 'drip': tone('sine', 1500, 900, t, .06, .1); break
         case 'sweep': for (const d of [0, .14]) tone('square', fx.kind === 'senal' || fx.kind === 'sabana' ? 988 : 370, fx.kind === 'senal' || fx.kind === 'sabana' ? 988 : 370, t + d, .1, .16); if (fx.kind === 'vagoneta' || fx.kind === 'coche') { tone('sawtooth', 311, 300, t, .5, .16); tone('sawtooth', 370, 358, t, .5, .16) } break
         // Willow on whatever they threw, and the crowd that comes after it.
@@ -114,11 +124,11 @@ export function createAudio(on: boolean) {
         case 'shock': noise('highpass', 2600, t, .5, .5); tone('sawtooth', 110, 104, t, .5, .35); break
         case 'absorb': tone('sine', 90, 420, t, .16, .55); noise('bandpass', 700, t, .12, .3); tone('triangle', key(fx.load - 3), key(fx.load - 3), t + .09, .18, .25); break
         // A dry knock at once, silence, and the weight on the next beat. Then eight bars with everything on.
-        case 'drop': { const at = beatAfter(t, .12), up = SONGS[place].bass[0] - 12; gap = at - .001; heavy = at + S16 * 128; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(0, t, .008); duck.gain.setValueAtTime(1, at); noise('highpass', 1800, t, .04, .6); tone('sine', 60, 260, t, Math.max(.1, at - t), .4); thump(at, 190, 46, .06, .5, 1.1, 1); noise('lowpass', 1200, at, .5, .6); noise('highpass', 6000, at, .9, .3); [12, 24, 31, 36].forEach(m => tone('sawtooth', hz(up + m), hz(up + m), at, .7, .14)); break }
+        case 'drop': { const at = beatAfter(t, .12), up = SONGS[place].bass[0] - 12; gap = at - .001; heavy = at + S16 * 128; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(0, t, .008); duck.gain.setValueAtTime(1, at); noise('highpass', 1800, t, .04, .6); tone('sine', 60, 260, t, Math.max(.1, at - t), .4); thump(at, 190, 46, .06, .5, 1.1, .8, fist); noise('lowpass', 1200, at, .5, .6); noise('highpass', 6000, at, .9, .3); [12, 24, 31, 36].forEach(m => tone('sawtooth', hz(up + m), hz(up + m), at, .7, .14)); break }
         case 'melee': noise('bandpass', 1300, t, .09, .6); tone('triangle', 320, 90, t, .12, .5); break
         // They leave in tune, a step higher the longer the conga.
-        case 'dance': { row = t < lastDance + 2.5 ? Math.min(9, row + 1) : 0; lastDance = t; tone('square', key(row), key(row), t, .08, .11); tone('square', key(row + 2), key(row + 2), t + S16, .12, .09); break }
-        case 'boom': noise('lowpass', 900, t, .45, .9); tone('sine', 120, 30, t, .4, .8); break
+        case 'dance': { row = t < lastDance + 2.5 ? Math.min(9, row + 1) : 0; lastDance = t; tone('square', key(row), key(row), t, .08, .11, there); tone('square', key(row + 2), key(row + 2), t + S16, .12, .09, there); break }
+        case 'boom': { if (t < wait.boom - .2) return; const v = t < wait.boom ? .45 : 1; wait.boom = t + .28; noise('lowpass', 900, t, .45, .9 * v, there); tone('sine', 120, 30, t, .4, .8 * v); break }
         case 'jump': tone('square', 260, 560, t, .1, .1); break
         case 'land': noise('lowpass', 400, t, .06, .3); break
         case 'ball': tone('triangle', 420, 900, t, .13, .2); break

@@ -432,6 +432,8 @@ Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en p�
 
 28/12 (OB16): NOCHE ENTERA, sellos, discos de oro, sucesos de garaje y metro, animaciones CC0 y ajustes (zurdos, con calma, vibración, mando) hechos en la misma rama, sin publicar. Faltan los temas y voces del colectivo.
 
+30/12 (OB18): comité de expertos simulados y sus tres tandas (gráficos, cómo se juega, sonido y retos) hechas en rama, sin publicar. Suma un reto diario y retar a alguien por enlace.
+
 ## Rey del Caño, 27/12
 
 Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo propio, carrera, copa, reto diario y liga por jornadas con partidos en directo. Publicación pedida por el propietario el 27/12. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=rey-del-cano`. Pendiente: probarlo en dos móviles reales, aprobar la portada, torneo mensual con equipos de fuera y dos jugadores en la misma pantalla.

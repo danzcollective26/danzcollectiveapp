@@ -72,3 +72,13 @@
 /* Left-handed: the stick goes to the right thumb. */
 .is-lefty .bafle-pad{flex-direction:row-reverse}.is-lefty .is-fire{right:auto;left:0}.is-lefty .is-jump{left:auto;right:0}.is-lefty .is-ball{left:auto;right:calc(62*var(--u))}
 @media (orientation:landscape){.is-lefty .bafle-zone{place-items:end}.is-lefty .bafle-buttons .is-jump{left:auto;right:72px}.is-lefty .bafle-buttons .is-ball{left:auto;right:0}}
+
+/* A friend's challenge: the notice of the lobby, the score to beat and the verdict. */
+.bafle-offer { display: grid; gap: 8px; padding: 10px 12px; border: 2px solid #ff9a3c; border-radius: 10px; background: #1a1220; color: #fff }
+.bafle-offer p { margin: 0 } .bafle-offer b { display: block; color: #ffb347 }
+.bafle-offer button { min-height: 44px; border: 0; border-radius: 8px; background: #ff9a3c; color: #1a1220; font-weight: 800; cursor: pointer }
+.bafle-rival.is-beaten { color: #7dffb0 }
+.bafle-verdict { font-weight: 800; color: #ffb9a0 } .bafle-verdict.is-good { color: #7dffb0 }
+.bafle-hurry { position: absolute; z-index: 6; right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); min-height: 44px; padding: 0 16px; border: 2px solid #ffffff80; border-radius: 10px; background: #100c18cc; color: #fff; font: inherit; cursor: pointer }
+.bafle-settings button:disabled { opacity: .45; cursor: default }
+.bafle.is-party .bafle-pad { visibility: hidden }
