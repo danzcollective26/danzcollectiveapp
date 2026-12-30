@@ -143,3 +143,9 @@ Copiar este bloque:
 
 - Chicharro sonríe una vez al año. Amanda y Sol contestan cuando les hablas. Hacen falta frases aprobadas.
 - Insignias junto al mote. Orden de quien lleva la partida decidido por el servidor.
+
+## LA MALETA, ideas del comité sin hacer (30/12/2026)
+
+- Alpi hace la foto de las seis: necesita el visto bueno del propietario.
+- Saber en qué nivel se queda la gente (medir el uso) y que el servidor compruebe las marcas: decisiones aparte, no solo de este juego.
+- Más bolos y más niveles.

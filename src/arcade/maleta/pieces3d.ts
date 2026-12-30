@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 export type Part = {
   geo: THREE.BufferGeometry; mat: THREE.Material; at?: THREE.Matrix4
   /** Moves with the kick drum. */ pump?: boolean
-  /** Yeppo's face: stays upright while the petals roll. `eyes` blink; `calm` and `scared` are the two mouths. */ face?: boolean; only?: 'eyes' | 'calm' | 'scared'
+  /** Yeppo's face: stays upright while the petals roll. `left` and `right` are the eyes, which blink and wink; `calm` and `scared` are the two mouths. */ face?: boolean; only?: 'left' | 'right' | 'calm' | 'scared'
 }
 export const INK = '#120e16', PAPER = '#f6e9d2', ACID = '#d8ff1f', PINK = '#ff3e9e', FONT = "'LM Display',Impact,sans-serif"
 export const COLORS = [ACID, PINK, PAPER, '#2f7bff', '#ff6a1f', '#bfefff', '#ffc82e'] as const
@@ -130,7 +130,7 @@ export function createPieces(keep: <T extends { dispose: () => void }>(o: T) => 
   }
   const round = keep(new THREE.CircleGeometry(1, 36)), backing = inked([[many(round, 6, .565, -.06, [.455, .415, 1], Math.PI / 6), INK], [many(round, 6, .565, -.05, [.407, .366, 1], Math.PI / 6), PAPER], [keep(new THREE.CircleGeometry(.72, 40)).clone().translate(0, 0, -.04), INK]])
   const yellow = std({ vertexColors: true, roughness: .3, envMapIntensity: .75, emissive: 0xffc400, emissiveIntensity: .34 }), cream = std({ color: 0xfff1d6, roughness: .45, envMapIntensity: .6, emissive: 0xfff1d6, emissiveIntensity: .24 }), ink = flat({ color: INK }), blush = flat({ color: 0xffb38a }), tongue = flat({ color: PINK })
-  const eye = keep(new THREE.CapsuleGeometry(.042, .085, 6, 14)), eyes = keep(mergeGeometries([eye.clone().translate(-.155, 0, 0), eye.clone().translate(.155, 0, 0)]))
+  const eye = keep(new THREE.CapsuleGeometry(.042, .085, 6, 14)), eyes = [-1, 1].map(s => keep(eye.clone().translate(s * .155, 0, 0)))
   const cheeks = keep(mergeGeometries([round.clone().applyMatrix4(place(-.285, -.075, .47, 0, [.062, .042, 1])), round.clone().applyMatrix4(place(.285, -.075, .47, 0, [.062, .042, 1]))]))
   const smile = keep(new THREE.TorusGeometry(.185, .028, 8, 28, Math.PI * .74).rotateZ(Math.PI * 1.13))
   const mouth = keep(mergeGeometries([ball.clone().applyMatrix4(place(.07, -.205, .488, -.2, [.066, .08, .05]))])), rim = inked([[ball.clone().applyMatrix4(place(.07, -.207, .478, -.2, [.09, .105, .05])), INK]])
@@ -142,7 +142,7 @@ export function createPieces(keep: <T extends { dispose: () => void }>(o: T) => 
     [{ geo: cut, mat: print }, { geo: turn([[.875, .02], [.875, .29], [.84, .34], [.77, .34], [.735, .3], [.73, .1]], 64), mat: blue }, { geo: cap(.745, .07, .16), mat: skin }, { geo: many(cube, 8, .81, .34, [.17, .13, .14], Math.PI / 8), mat: chrome }],
     [{ geo: cut, mat: print }, { geo: turn([[.875, .02], [.875, .13], [.82, .13], [.8, .2], [.75, .26], [.7, .22], [.67, .1]], 64), mat: rubber }, { geo: many(bolt, 8, .845, .15, [.034, .034, .05], .2), mat: chrome }, { geo: turn(ribs, 56), mat: cone, pump: true }, { geo: cap(.25, .13, -.18), mat: dust, pump: true }],
     [{ geo: cut, mat: print }, { geo: ball, mat: joint, at: place(0, 0, 0, 0, [.862, .862, .62]) }, { geo: tiles(), mat: mirror }],
-    [{ geo: backing, mat: print }, { geo: petalGeo, mat: yellow }, { geo: keep(new THREE.TorusGeometry(.445, .034, 10, 48)), mat: ink, at: place(0, 0, .3), face: true }, { geo: ball, mat: cream, at: place(0, 0, .3, 0, [.43, .43, .21]), face: true }, { geo: cheeks, mat: blush, face: true }, { geo: eyes, mat: ink, at: place(0, .085, .49), face: true, only: 'eyes' },
+    [{ geo: backing, mat: print }, { geo: petalGeo, mat: yellow }, { geo: keep(new THREE.TorusGeometry(.445, .034, 10, 48)), mat: ink, at: place(0, 0, .3), face: true }, { geo: ball, mat: cream, at: place(0, 0, .3, 0, [.43, .43, .21]), face: true }, { geo: cheeks, mat: blush, face: true }, { geo: eyes[0], mat: ink, at: place(0, .085, .49), face: true, only: 'left' }, { geo: eyes[1], mat: ink, at: place(0, .085, .49), face: true, only: 'right' },
       { geo: smile, mat: ink, at: place(0, -.045, .487), face: true, only: 'calm' }, { geo: rim, mat: ink, face: true, only: 'calm' }, { geo: mouth, mat: tongue, face: true, only: 'calm' }, { geo: ball, mat: ink, at: place(0, -.16, .48, 0, [.07, .085, .04]), face: true, only: 'scared' }],
   ]
   // TRASTO: a high-top sneaker that joins with nothing. Extruded, with the same die-cut edge as everybody else.
@@ -164,8 +164,22 @@ export function createPieces(keep: <T extends { dispose: () => void }>(o: T) => 
     g.save(); g.beginPath(); g.arc(256, 256, 244, 0, 7); g.clip(); g.translate(256, 256); g.rotate(-.5); g.fillStyle = INK; g.fillRect(-300, -58, 600, 116); g.fillStyle = PAPER; g.fillRect(-300, -48, 600, 96); g.fillStyle = '#ff2e3d'; g.font = `92px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FRÁGIL', 0, 5); g.restore()
   })) }) }]
   // The balls of LA BOLA: the same mirror ball dyed, and the plain one for the wild ball.
-  const facets = levels[5][2].geo, balls: Part[][] = [PINK, '#2f7bff', '#ff6a1f', '#ffc82e', ''].map(tint => [levels[5][0], levels[5][1], { geo: facets, mat: tint ? mirrorOf(tint, 1) : mirror }])
-  return { levels, balls, junk, glass, chrome, rubber, cone, std, flat, time, ink }
+  // Each colour also wears its own mark, always upright, so nobody has to tell them apart by colour: a dot, two bars, a triangle, a star and the flower.
+  const marks: ((g: CanvasRenderingContext2D) => void)[] = [
+    g => { g.beginPath(); g.arc(128, 128, 50, 0, 7); g.fill() },
+    g => { for (const x of [82, 146]) { g.beginPath(); g.roundRect(x - 4, 70, 36, 116, 10); g.fill() } },
+    g => { g.beginPath(); g.moveTo(128, 58); g.lineTo(196, 178); g.lineTo(60, 178); g.closePath(); g.fill() },
+    g => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 34 : 80; g.lineTo(128 + Math.cos(a) * r, 132 + Math.sin(a) * r) } g.closePath(); g.fill() },
+    g => flower(g, 128, 128, 176, INK, ACID, 11),
+  ]
+  const markOf = (i: number, tint: string): Part => ({ geo: face(.52, .7, 40), face: true, mat: flat({ transparent: true, map: keep(paint(256, 256, g => { g.fillStyle = INK; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.fillStyle = i === 4 ? PAPER : tint; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.fill(); g.fillStyle = INK; marks[i](g) })) }) })
+  const facets = levels[5][2].geo, balls: Part[][] = [PINK, '#5b9bff', '#ff6a1f', '#ffc82e', ''].map((tint, i) => [levels[5][0], levels[5][1], { geo: facets, mat: tint ? mirrorOf(tint === '#5b9bff' ? '#2f7bff' : tint, 1) : mirror }, ...i === 4 ? [{ geo: ringed(1.02, 1.17, .02), mat: flat({ color: ACID }) }, { geo: ringed(1.17, 1.24, .01), mat: flat({ color: INK }) }] : [], markOf(i, tint)])
+  // PESADA: an iron belt with bolts. DOBLE: a zigzag of paper where it is going to split.
+  const iron = std({ color: 0x4a4854, metalness: .85, roughness: .42, envMapIntensity: 1 }), effects: Part[][] = [
+    [{ geo: ringed(.62, 1.06, .56), mat: flat({ color: INK }) }, { geo: turn([[.68, .56], [.7, .68], [.98, .62], [1, .5]], 48), mat: iron }, { geo: many(bolt, 8, .84, .68, [.075, .075, .1]), mat: chrome }],
+    [{ geo: face(1.04, .82), face: true, mat: flat({ transparent: true, depthWrite: false, map: keep(paint(256, 256, g => { const zig = (w: number, color: string) => { g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'miter'; g.beginPath(); [0, 1, 2, 3, 4, 5, 6].forEach(i => g.lineTo(128 + (i % 2 ? 24 : -24), i * 43)); g.stroke() }; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.clip(); zig(42, INK); zig(22, PAPER) })) }) }],
+  ]
+  return { levels, balls, effects, junk, glass, chrome, rubber, cone, std, flat, time, ink }
 }
 
 /** One picture of each piece for the panels, drawn with the same models. */
