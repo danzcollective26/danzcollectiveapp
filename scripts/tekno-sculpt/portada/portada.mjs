@@ -1,6 +1,6 @@
 /**
  * The cover of TEKNO K.O.: two boxing gloves meeting in front of a broken record, ray marched (frag.glsl, gl.html) and
- * then lit and titled (comp.html). Needs Python with numpy and Pillow. About a minute and a half.
+ * the flower stamped in gold on both, then lit and titled (comp.html). Needs Python with numpy and Pillow. About a minute and a half.
  *   node scripts/tekno-sculpt/portada/portada.mjs
  */
 import { createRequire } from 'node:module'

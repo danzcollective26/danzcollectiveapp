@@ -38,7 +38,7 @@ vec2 glove(vec3 p){
  r=mn(r,vec2(length(vec2(p.x+1.10,q-.515))-.036,3.));r=mn(r,vec2(length(vec2(p.x+1.95,q-.585))-.036,3.));
  r=mn(r,vec2(cap(p,vec3(-1.6,0,0),vec3(-3.6,-.05,0),.42,.5)+.012*sin(p.x*26.+3.*sin(atan(p.y,p.z))),4.));
  return r;}
-const float TL=-.10;
+const float TL=-.10;const vec2 FC=vec2(.13,.465);const float FR=.205;
 vec3 fold2(vec3 p){p.y-=.02;float c=cos(TL),k=sin(TL);p.xy=mat2(c,k,-k,c)*p.xy;return p;}
 vec2 map(vec3 p){p=fold2(p);p.x=-abs(p.x);return glove(transpose(G)*(p-Gp)/SC)*vec2(SC*.8,1.);}
 vec3 nor(vec3 p){vec2 e=vec2(.0012,-.0012);return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}
@@ -55,6 +55,8 @@ Hit disc(vec3 ro,vec3 rd,float mx){Hit h;h.t=mx;h.id=-1;for(int i=0;i<N;i++){vec
    if(k>0){vec2 g=vec2(texture(cells,uv+vec2(.004,0)).g-texture(cells,uv-vec2(.004,0)).g,texture(cells,uv+vec2(0,.004)).g-texture(cells,uv-vec2(0,.004)).g);h.n=normalize(rot[i]*vec3(-normalize(g+1e-5),.15));}
    break;}}
  return h;}
+// the collective's flower: six rings and a full centre, 1 = its outer edge
+float flower(vec2 p){float d=length(p)-.384;for(int i=0;i<6;i++){float a=1.0472*float(i)+.5236;d=min(d,abs(length(p-.6*vec2(cos(a),sin(a)))-.356)-.05);}return d;}
 float rnd1(inout vec3 s){s+=vec3(.137,.731,.419);return hash(s*61.7);}
 float shadow(vec3 p,vec3 l,float d){float m;if(march(p,l,d,m)>0.)return 0.;return disc(p,l,d).id>=0?.0:1.;}
 vec3 env(vec3 d){ // softboxes of a club: pink on the left, blue on the right, warm strip above
@@ -65,9 +67,10 @@ vec3 env(vec3 d){ // softboxes of a club: pink on the left, blue on the right, w
  c+=vec3(1.6,.9,.45)*smoothstep(.9,.98,dot(d,normalize(vec3(.35,-.5,.8))))*.6;return c;}
 float ggx(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(3.1416*d*d);}
 vec3 shade(vec3 p,vec3 n,vec3 rd,int kind,Hit h,inout vec3 s,bool deep){
- vec3 alb;float rough,f0=.04;float an=0.;float r_=length(h.q);vec3 tg=vec3(0);
+ vec3 alb;float rough,f0=.04;bool gold=false;float an=0.;float r_=length(h.q);vec3 tg=vec3(0);
  if(kind<10){vec3 pw=fold2(p);bool blue=pw.x>0.;pw.x=-abs(pw.x);vec3 q=transpose(G)*(pw-Gp)/SC;float lea=noise(q*70.)*.6+noise(q*140.)*.4;
-  if(kind==1){alb=(blue?vec3(.008,.055,.50):vec3(.60,.010,.016))*(.75+.5*fbm(q*4.));rough=.36+.14*lea;f0=.06;float st=smoothstep(.008,.0,abs(abs(q.z-.10-.06*sin(q.x*2.+.6))-.035))*step(.35,fract(q.x*22.))*step(-.1,q.y);alb=mix(alb,vec3(.85,.7,.45),st*.9);n=normalize(n+.10*(vec3(noise(q*60.),noise(q*60.+9.),noise(q*60.+21.))-.5));}
+  if(kind==1){alb=(blue?vec3(.008,.055,.50):vec3(.60,.010,.016))*(.75+.5*fbm(q*4.));rough=.36+.14*lea;f0=.06;float st=smoothstep(.008,.0,abs(abs(q.z-.10-.06*sin(q.x*2.+.6))-.035))*step(.35,fract(q.x*22.))*step(-.1,q.y);alb=mix(alb,vec3(.85,.7,.45),st*.9);n=normalize(n+.10*(vec3(noise(q*60.),noise(q*60.+9.),noise(q*60.+21.))-.5));
+   if(q.z>.05){vec2 u=(q.xy-FC)/FR;float fl=flower(u);if(fl<.03){gold=fl<.0;alb=gold?vec3(.80,.40,.07):vec3(.02);rough=.30+.12*lea;f0=gold?.55:.04;}}}
   else if(kind==2){alb=vec3(.03,.025,.03);rough=.35+.1*lea;float a=atan(q.z,q.y);vec2 u=vec2(.5+(q.x+1.52)/.74*(blue?-1.:1.),.5-(a-1.45)/.75);if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){float w=texture(label,vec2(u.x,.0+u.y*.25)).a;alb=mix(alb,vec3(.95,.62,.08),w);}n=normalize(n+.12*(vec3(noise(q*50.),noise(q*50.+9.),noise(q*50.+21.))-.5));}
   else if(kind==3){alb=vec3(.95,.60,.12);rough=.22;f0=.6;}
   else {float wv=noise(q*vec3(120,40,40));alb=vec3(.80,.74,.66)*(.72+.4*wv);rough=.8;}}
@@ -75,7 +78,7 @@ vec3 shade(vec3 p,vec3 n,vec3 rd,int kind,Hit h,inout vec3 s,bool deep){
   else if(r<.74){vec4 lb=texture(label,vec2(h.q/(1.48)+.5)*vec2(1,.75)+vec2(0,.25));alb=lb.rgb*lb.rgb;rough=.45;}
   else{alb=vec3(.012);rough=.16;f0=.09;float gr=sin(r*420.);an=(r<.80||r>2.09||abs(r-1.22)<.014||abs(r-1.66)<.014)?0.:1.;vec2 rr=normalize(h.q);vec3 rad=rot[h.id]*vec3(rr,0);n=normalize(n+rad*gr*.05*an);tg=rot[h.id]*vec3(-rr.y,rr.x,0);}
   float ed=smoothstep(.02,.0,h.e);if(h.side<.5)alb=mix(alb,vec3(.10),ed*.6);}
- vec3 v=-rd;float nv=max(dot(n,v),.02);vec3 F0=kind==3?alb:vec3(f0);vec3 col=vec3(0);
+ vec3 v=-rd;float nv=max(dot(n,v),.02);vec3 F0=kind==3||gold?alb*(gold?.75:1.):vec3(f0);vec3 col=vec3(0);
  vec3 L[4],C[4];L[0]=vec3(-1.2,3.6,4.2);C[0]=vec3(1.,.93,.85)*42.;L[1]=vec3(-4.6,.6,1.2);C[1]=vec3(1.,.10,.5)*22.;L[2]=vec3(4.4,.8,.6);C[2]=vec3(.05,.55,1.)*42.;L[3]=vec3(.0,.35,-.35);C[3]=vec3(1.,.6,.22)*5.;
  for(int i=0;i<4;i++){vec3 lp=L[i]+(vec3(rnd1(s),rnd1(s),rnd1(s))-.5)*(i==0?1.6:1.);vec3 l=lp-p;float d=length(l);l/=d;float nl=dot(n,l);if(nl<=0.)continue;float sh=(deep&&i>0)?1.:shadow(p+n*.006,l,d);if(sh<=0.)continue;vec3 hh=normalize(l+v);float nh=max(dot(n,hh),0.);
   float sp;if(an>.5){float th=dot(tg,hh);sp=(pow(max(0.,sqrt(1.-th*th)),1400.)*1.0+pow(max(0.,sqrt(1.-th*th)),90.)*.026)*smoothstep(-.1,.5,nl)*(.8+.2*sin(r_*150.))*(.7+.3*sin(r_*23.));}else sp=ggx(nh,rough*rough)*.25/max(.1,nv*.5+.5);
