@@ -73,6 +73,8 @@ function malla(id, partes, k, y) {
       for (let i = 0; i < t * 3; i++) I[t0 + i] = ix[i] + v0; v0 += n; t0 += t * 3;
     }
     const g = new T3.BufferGeometry(), a = new T3.BufferAttribute(N, 3); g.setAttribute('position', new T3.BufferAttribute(P, 3)); g.setAttribute('normal', a); g.setAttribute('on', a); g.setAttribute('color', new T3.BufferAttribute(C, 3)); g.setIndex(new T3.BufferAttribute(I, 1)); g.computeBoundingSphere(); b.hecha = g;
+    // Peso de cada punto para mover los brazos al bailar: hombros y manos sí, pecho y cabeza no
+    if (y) { const R = new Float32Array(nv * 3), e = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; for (let i = 0; i < nv; i++) { const x = Math.abs(P[i * 3]), Yy = P[i * 3 + 1], z = P[i * 3 + 2], w = Math.max(e(.4, .6, x), e(.24, .36, x) * e(.24, .34, z) * e(.62, .5, Yy)) * e(.92, .74, Yy); R[i * 3] = 1; R[i * 3 + 2] = 2 + w; } g.setAttribute('rd', new T3.BufferAttribute(R, 3)); }
   };
 }
 const CON_PELO = { chichabass: 1, ron007: 1, monolito: 1, bauldozer: 1 };   // con disfraz, solo estos conservan su pelo
@@ -86,7 +88,7 @@ function escultura(p) {   // [piezas con contorno, piezas finas, ojos]
   if (!MALLA[p.cabeza || p.id]) { pideCabeza(p.cabeza || p.id); return [[geo('liso', b => persona(b, { ...P('', '', '', {}, '', '', ''), c1: 11, pelo: 0 }))], null, null, 1.05]; }
   if (p.vestido && !p.oro && !trajeDe[p.cabeza || p.id]) pideCabeza(p.cabeza || p.id, true);
   const id = p.cabeza || p.id, v = p.vestido && MALLA[id].length > 6, K = .62, Y = 1.05, ge = (n, l, y = Y) => l.some(i => MALLA[id][i]) ? geo('m' + n + id, malla(id, l, K, y)) : null;
-  const l = [v ? ge('t', [0, ...(CON_PELO[id] ? [1] : []), 6, 8]) : ge('c', [0, 1, 2])]; if (p.extra > 4 && (!v || id === 'jokannon')) l.push(geo('mm' + p.extra, b => { soloMano = true; try { persona(b, p); } finally { soloMano = false; } }));
+  const l = [v ? ge('t', [0, ...(CON_PELO[id] ? [1] : []), 6, 8]) : ge('c', [0, 1, 2])]; if (p.extra > 4 && (!v || id === 'jokannon')) l.push(geo('mm' + p.extra, b => { soloMano = true; try { persona(b, p); } finally { soloMano = false; } }, g => { const n = g.attributes.position, R = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) { R[i * 3] = 1; R[i * 3 + 2] = 3; } g.setAttribute('rd', new T3.BufferAttribute(R, 3)); }));
   const f = ge(v ? 'u' : 'f', v ? [3, 7, 9] : [3, 4]); return [p.oro ? l.map((g, i) => dora('oro' + i + id, g)) : l, p.oro && f ? dora('orof' + id, f) : f, ge('o', [5], 0), Y];
 }
 const TANQUES = ['pura', 'kiko', 'blanca', 'gambin'], CAMPOS = ['base', 'piel', 'pelo', 'cpelo', 'barba', 'gafas', 'gorro', 'cgorro', 'ropa', 'c1', 'c2', 'extra', 'muni', 'baile', 'voz', 'boca'];

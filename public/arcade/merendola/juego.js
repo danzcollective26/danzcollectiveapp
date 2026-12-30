@@ -38,7 +38,7 @@ let parada = false; addEventListener('resize', size); size();
 
 // ---------- Sonido ----------
 // Tres mandos: música, efectos y motor. Un compresor al final para que un momento con mucho ruido no sature
-let ac = null, out, noise, eng, engG, canal = 'fx', sinMusica = mem.get('sinmusica', mem.get('mute', false)), sinEfectos = mem.get('sinefectos', mem.get('mute', false)); const bus = {}, NIVEL = { mus: .62, fx: .74, voz: 1 };
+let ac = null, out, noise, eng, engG, canal = 'fx', sinMusica = mem.get('sinmusica', mem.get('mute', false)), sinEfectos = mem.get('sinefectos', mem.get('mute', false)); const bus = {}, NIVEL = { mus: 1.05, fx: .6, voz: 1 };
 const volumen = () => { if (!ac) return; bus.mus.gain.value = sinMusica ? 0 : NIVEL.mus; bus.fx.gain.value = sinEfectos ? 0 : NIVEL.fx; bus.voz.gain.value = sinEfectos ? 0 : NIVEL.voz; };
 function audio() {
   if (ac) { if (ac.state !== 'running') ac.resume(); return; }
@@ -49,39 +49,62 @@ function audio() {
     eng = ac.createOscillator(); eng.type = 'sawtooth'; const f = ac.createBiquadFilter(); f.frequency.value = 260; engG = ac.createGain(); engG.gain.value = 0; eng.connect(f); f.connect(engG); engG.connect(bus.fx); eng.start();
   } catch { ac = null; }
 }
-function tone(f0, f1, t, vol = .2, type = 'triangle', at = 0) { if (!ac) return; const n = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), n + t); g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + t); o.connect(g); g.connect(bus[canal]); o.start(n); o.stop(n + t + .02); }
-function puff(freq, t, vol = .3, at = 0) { if (!ac) return; const n = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, n); f.frequency.exponentialRampToValueAtTime(80, n + t); g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + t); s.connect(f); f.connect(g); g.connect(bus[canal]); s.start(n); s.stop(n + t); }
+// De qué lado llega cada ruido, según hacia dónde se mira. Solo se nota con auriculares
+let pan = 0; const lado = p => state !== 'play' || !me || p === me ? 0 : -Math.sin(wrap(Math.atan2(p.x - cam.position.x, p.z - cam.position.z) - view.yaw)) * .7, desde = (p, f) => { pan = p && p.x !== undefined ? lado(p) : 0; f(); pan = 0; };
+const sale = g => { if (Math.abs(pan) > .06 && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(pan, -.7, .7); g.connect(p); p.connect(bus[canal]); } else g.connect(bus[canal]); };
+function tone(f0, f1, t, vol = .2, type = 'triangle', at = 0) { if (!ac) return; const n = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), n + t); g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + t); o.connect(g); sale(g); o.start(n); o.stop(n + t + .02); }
+function puff(freq, t, vol = .3, at = 0) { if (!ac) return; const n = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, n); f.frequency.exponentialRampToValueAtTime(80, n + t); g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + t); s.connect(f); f.connect(g); sale(g); s.start(n, Math.random() * .9); s.stop(n + t); }
+// Ruido por encima de una frecuencia (platos), dentro de una franja (chasquidos) o que sube (antes del DROP)
+function soplo(tipo, f0, f1, t, vol, at = 0, crece) { if (!ac) return; const n = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = tipo; f.Q.value = tipo === 'bandpass' ? .8 : .5; f.frequency.setValueAtTime(f0, n); f.frequency.exponentialRampToValueAtTime(f1, n + t); g.gain.setValueAtTime(crece ? .001 : vol, n); g.gain.exponentialRampToValueAtTime(crece ? vol : .001, n + t); s.connect(f); f.connect(g); sale(g); s.start(n, Math.random() * .9); s.stop(n + t); }
 // Mientras suena una voz, la música baja
 const baja = s => { if (sinMusica) return; const g = bus.mus.gain, n = ac.currentTime; g.cancelScheduledValues(n); g.setTargetAtTime(NIVEL.mus * .4, n, .04); g.setTargetAtTime(NIVEL.mus, n + s, .2); };
 // Frase grabada por la persona: vive en este móvil
 const clips = {}; async function habla(u) { audio(); if (!ac) return; try { const b = clips[u.length + u.slice(-24)] ??= await ac.decodeAudioData(Uint8Array.from(atob(u.slice(u.indexOf(',') + 1)), c => c.charCodeAt(0)).buffer), s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = 1.3; s.connect(g); g.connect(bus.voz); s.start(); baja(b.duration); return b.duration; } catch { return 0; } }
 const near = p => me ? clamp(1.1 - Math.hypot(p.x - me.x, p.z - me.z) / 55, .08, 1) : .3;
 const snd = {
-  shot: (t, v = near(t)) => { tone((120 + 9000 / (t.d.dmg + 14)) * .9, 60, .16, .4 * v); puff(1800, .16, .35 * v); },
-  boom: (p, k = 1, v = near(p)) => { puff(900 * k, .45 * k, .6 * v); tone(140, 34, .35 * k, .5 * v, 'sine'); },
-  hit: v => tone(520, 180, .12, .3 * v, 'square'), acierto: ok => { tone(ok ? 1320 : 880, ok ? 1760 : 620, .07, .42, 'square'); if (ok) tone(1980, 2640, .12, .3, 'triangle', .05); }, clank: v => { tone(1500, 900, .09, .18 * v, 'square'); tone(2300, 1500, .12, .1 * v); },
+  // Cada disparo y cada golpe suenan un poco distintos; el acierto a compás, siempre igual
+  shot: (t, v = near(t)) => desde(t, () => { const k = rnd(1.06, .94), gordo = t.d.dmg > 40; v *= rnd(1.1, .9); tone((120 + 9000 / (t.d.dmg + 14)) * .9 * k, 60, .16, .4 * v); puff(1800 * k, .16, .35 * v); if (gordo) { soplo('bandpass', 2200, 900, .07, .5 * v); tone(400 * k, 150, .25, .22 * v); } }),
+  boom: (p, k = 1, v = near(p)) => desde(p, () => { const q = rnd(1.06, .94); v *= rnd(1.1, .9); puff(900 * k * q, .45 * k, .6 * v); tone(140 * q, 34, .35 * k, .5 * v, 'sine'); soplo('bandpass', 2500, 800, .08, .6 * v); tone(420 * q, 180, .16, .22 * v); }),
+  hit: v => tone(520, 180, .12, .3 * v, 'square'), acierto: ok => { const k = ok > 1 ? 1.5 : 1; tone(ok ? 1320 * k : 880, ok ? 1760 * k : 620, .07, .42, 'square'); if (ok) tone(1980 * k, 2640 * k, .12, .3, 'triangle', .05); }, clank: v => { const k = rnd(1.06, .94); tone(1500 * k, 900, .09, .18 * v, 'square'); tone(2300, 1500, .12, .1 * v); },
   pop: v => tone(300, 1100, .1, .3 * v, 'sine'), heal: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .14, .2, 'triangle', i * .07)),
-  talk: p => { for (let i = 0; i < 5; i++) { const Mu = MUSICA[world.k] || MUSICA.picnic, raiz = Mu.b.find(n => n) % 12, m0 = 69 + 12 * Math.log2(VOZ[p.voz] / 440) - raiz, g0 = Math.round(m0 / 4), nota = g => 12 * Math.floor(g / 3) + [0, 4, 7][(g % 3 + 3) % 3], n = raiz + nota(g0 + pick([0, 1, 2, 3, 2])); tone(hz(n), hz(n) * rnd(1.06, .94), .075, .26, 'square', i * .085); } },
+  // Murmullo propio: cuántas sílabas, a qué velocidad y con qué dibujo sale del nombre. Sube al entrar, acaba en nota larga al rematar y se desinfla al caer
+  talk: (p, tipo) => { let h = 7; for (const c of p.id || 'x') h = h * 31 + c.charCodeAt(0) >>> 0; const Mu = MUSICA[world.k] || MUSICA.picnic, raiz = Mu.b.find(n => n) % 12, g0 = Math.round((69 + 12 * Math.log2(VOZ[p.voz] / 440) - raiz) / 4), nota = g => hz(raiz + 12 * Math.floor(g / 3) + [0, 4, 7][(g % 3 + 3) % 3]), vel = .06 + (h >> 4) % 7 * .01, forma = (h >> 8) % 4;
+    if (tipo === 'cae') { const f = nota(g0 + 1); tone(f, f / 2, .5, .26, 'square'); tone(f * 1.01, f / 2, .5, .12, 'sawtooth'); return; }
+    const n = tipo === 'remata' ? 4 : 3 + h % 5; for (let i = 0; i < n; i++) { const g = tipo === 'remata' ? [0, 1, 0, 2][i] : tipo === 'entra' ? i : [i, n - i, i % 2 * 2, pick([0, 1, 2])][forma], f = nota(g0 + g), larga = tipo === 'remata' && i === 3; tone(f, f * (larga ? 1 : rnd(1.05, .95)), larga ? .28 : vel * .92, .26, 'square', i * vel); } },
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, .2, .26, 'triangle', i * .13)), lose: () => [392, 370, 349, 262].forEach((f, i) => tone(f, f * .97, .32, .24, 'triangle', i * .26))
 };
 // Cada escenario tiene su base (MUSICA, en locales.js). Sigue el reloj de la partida, cuatro notas por pulso, así el compás es el mismo con o sin sonido.
 // Forma A A B A: la tercera vuelta sube una cuarta. Con el compás encadenado entran más capas; en los menús solo queda el fondo
-let mstep = 0; const hz = n => 440 * 2 ** ((n - 69) / 12);
+// Ocho vueltas de 32 notas: A A B A corte B B A. El último pulso de cada cuatro vueltas lleva relleno de caja
+let mstep = 0, ultT = -1; const hz = n => 440 * 2 ** ((n - 69) / 12), VUELTA = 'AABACBBA';
 function music() {
-  const fuera = FUERA.has(state); if (!ac || sinMusica || state !== 'play' && !fuera && !(state === 'end' && fiesta && fiesta.w)) return; const S = BEAT / 4, here = (now - t0) / S, Mu = MUSICA[world.k] || MUSICA.picnic, sube = ev && ev.on ? 2 : 1, capa = fuera ? 0 : baile || me.combo > 3 ? 3 : me.combo > 1 ? 2 : 1; if (mstep < here - 2) mstep = Math.ceil(here);
+  const fuera = FUERA.has(state); if (!ac || sinMusica || state !== 'play' && !fuera && !(state === 'end' && fiesta && fiesta.w)) return; const S = BEAT / 4, here = (now - t0) / S, Mu = MUSICA[world.k] || MUSICA.picnic, capa = fuera ? 0 : baile || me.combo > 3 ? 3 : me.combo > 1 ? 2 : 1; if (mstep < here - 2) mstep = Math.ceil(here); if (!fuera) fondo();
+  // El último baile: un compás solo de redoble y después todo dos semitonos arriba. El DROP: la base se quita, sube el ruido y cae
+  if (!baile || state !== 'play') ultT = -1; else if (ultT < 0 || ultT > here + 40) ultT = Math.ceil(Math.max(mstep, here) / 4) * 4; const drop = ev && ev.k === 2 && ev.a !== undefined && state === 'play' ? ev.a / S : 0;
   canal = 'mus';
-  while (mstep < here + 1.4) {
-    const at = Math.max(0, (mstep - here) * S), i = mstep++, m = i % 16, sub = (i / 32 | 0) % 4 === 2 ? 5 : 0, bombo = v => { tone(120, 45, .13, v, 'sine', at); tone(1100, 220, .03, v * .5, 'triangle', at); }, caja = v => puff(2600, .11, v, at), plato = v => puff(6200, .05, v, at);
+  while (mstep < here + 3) {
+    const at = Math.max(0, (mstep - here) * S), i = mstep++, m = i % 16, fr = VUELTA[(i / 32 | 0) % 8], B = fr === 'B' && Mu.b2, corte = fr === 'C' && capa < 3, bombo = v => { tone(120, 45, .13, v, 'sine', at); tone(1100, 220, .03, v * .8, 'triangle', at); }, caja = v => { puff(2600, .11, v, at); soplo('bandpass', 1900, 1500, .06, v * .5, at); }, plato = (v, largo) => soplo('highpass', 7200, 7600, largo ? .13 : .04, v * 1.15, at);
+    if (ultT >= 0 && i >= ultT && i < ultT + 16) { const q = i - ultT; caja(.1 + q * .016); if (q > 7) puff(2600, .08, .12 + q * .01, at + S / 2); continue; }
+    if (drop && i >= drop - 17 && i < drop) { const q = i - (drop - 17); if (!q) soplo('bandpass', 400, 8000, 17 * S, .13, at, true); if (q % 2 === 0 || q > 8) caja(.03 + q * .009); if (m % 4 === 0) plato(.07); continue; }
+    const cae = drop && i >= drop && i < drop + 8 / S, ult = ultT >= 0 && i >= ultT + 16; if (drop && i === Math.round(drop)) { tone(90, 30, .5, .6, 'sine', at); puff(3000, .5, .35, at); }
     if (capa) {
-      if (Mu.r === 0) { if (i % 4 === 0) { puff(i % 8 ? 5200 : 700, .09, i % 8 ? .1 : .3, at); if (i % 8 === 0) bombo(.3); } }
-      if (Mu.r === 1) { if (m === 0 || m === 7 || m === 10) bombo(m ? .24 : .34); if (m === 4 || m === 12) caja(.22); if (i % 2 === 0) plato(m % 4 ? .05 : .09); }
-      if (Mu.r === 2) { if (i % 4 === 0) bombo(.34); if (i % 4 === 2) plato(.13); if (m === 4 || m === 12) caja(.12); }
-      if (Mu.r === 3) { if (i % 8 === 0) bombo(.3); if (m === 3 || m === 6 || m === 10 || m === 12) tone(900, 700, .05, .06, 'square', at); if (i % 4 === 0) plato(.09); if (m === 4 || m === 12) caja(.13); }
-      if (capa > 1 && i % 2) plato(.06); if (capa > 2) { if (m % 4 === 0 && Mu.r !== 2) bombo(.2); if (m === 3 || m === 6 || m === 11 || m === 14) caja(.2); }
+      if (Mu.r === 0) { if (i % 4 === 0) { if (i % 8) caja(.17); else bombo(.32); } if (i % 4 === 2) plato(.05); }
+      if (Mu.r === 1) { if (m === 0 || m === 7 || m === 10) bombo(m ? .24 : .34); if (m === 4 || m === 12) caja(.22); if (i % 2 === 0) plato(m % 4 ? .05 : .08); }
+      if (Mu.r === 2) { if (i % 4 === 0) bombo(.34); if (i % 4 === 2) plato(.12, true); if (m === 4 || m === 12) caja(.12); }
+      if (Mu.r === 3) { if (i % 8 === 0) bombo(.3); if (m === 3 || m === 6 || m === 10 || m === 12) tone(900, 700, .05, .06, 'square', at); if (i % 4 === 2) plato(.08, m === 14); if (m === 4 || m === 12) caja(.13); }
+      if ((cae || ult) && i % 4 === 0 && Mu.r !== 2) bombo(.32); if (capa > 1 && i % 2) plato(.05); if (capa > 2) { if (m % 4 === 0 && Mu.r !== 2 && !cae && !ult) bombo(.2); if (m === 3 || m === 6 || m === 11 || m === 14) caja(.17); }
+      if (i % 128 > 123) caja(.1 + i % 4 * .04);
     } else if (i % 8 === 4) plato(.05);
-    const b = i % 2 === 0 && Mu.b[i / 2 % 16], n = Mu.t[i % 32]; if (b) { tone(hz(b + sub), hz(b + sub), .2, .13, 'triangle', at); tone(hz(b + sub + 12), hz(b + sub + 12), .12, .05, 'square', at); } if (n && (capa || i % 64 < 32)) { const f = hz(n + sub) * sube, v = Mu.v * (capa ? 1 : .6); tone(f, f, Mu.r === 2 ? .1 : .14, v, Mu.o, at); if (capa > 2) tone(f * 2, f * 2, .1, v * .5, Mu.o, at); }
+    const mas = ult ? 2 : 0, b = i % 2 === 0 && (B ? Mu.b2 : Mu.b)[i / 2 % 16], n = corte ? 0 : (B ? Mu.t2 : Mu.t)[i % 32]; if (b) { const f = hz(b + mas); tone(f, f, .2, .13, 'triangle', at); tone(f * 2, f * 2, .12, .08, 'square', at); tone(f * 4, f * 4, .09, .035, 'triangle', at); if (cae) { tone(f / 2, f / 2, .32, .34, 'triangle', at); tone(f, f, .3, .07, 'sawtooth', at); } } if (n && (capa || i % 64 < 32)) { const f = hz(n + mas) * (cae ? 2 : 1), v = Mu.v * (capa ? 1 : .6); tone(f, f, Mu.r === 2 ? .1 : .14, v, Mu.o, at); if (capa > 2) tone(f * 2, f * 2, .1, v * .5, Mu.o, at); }
   }
   canal = 'fx';
+}
+// Un detalle suave de cada sitio, cada pocos segundos: un pájaro, una gota, una cuerda, el murmullo
+let fonT = 0;
+function fondo() {
+  if (now < fonT && fonT - now < 10 || state !== 'play') return; fonT = now + rnd(9, 4); pan = rnd(.6, -.6); const k = world.k, v = .035;
+  if (k === 'picnic') for (let i = 0; i < 3; i++) tone(2300 + i * 260, 3000 - i * 200, .07, v, 'sine', i * .11); else if (k === 'cocina') tone(900, 1900, .06, v * 1.3, 'sine'); else if (k === 'juguetes') { for (let i = 0; i < 6; i++) soplo('bandpass', 2600, 2400, .02, v * 1.4, i * .06); tone(1568, 1568, .4, v * .7, 'sine', .42); }
+  else if (k === 'estudio') { tone(100, 100, .9, v * .8, 'sawtooth'); } else if (k === 'club') soplo('bandpass', 700, 500, 1.4, v * 1.6); else { puff(300, .16, v * 4); tone(80, 50, .12, v * 2, 'triangle', .02); } pan = 0;
 }
 // Cada móvil tarda lo suyo entre que se toca y suena: el retraso se aprende de los últimos toques, y se puede ajustar en Pausa
 let aprendido = !!mem.get('afinado', false), desfase = aprendido ? clamp(+mem.get('desfase', 0) || 0, -.05, .45) : 0; const toques = [], fallo = t => { const b = (t - t0) / BEAT; return (b - Math.round(b)) * BEAT; }, yerro = t => fallo(t - desfase), medio = l => l.slice().sort((a, b) => a - b)[l.length >> 1];
@@ -195,7 +218,7 @@ class Tank {
   }
   spawn() { const s = this.team ? 1 : -1, q = this.o.x !== undefined ? this.o : G && R && R.salida && R.salida(G, this); this.x = (this.slot - 1) * 7 * -s + (this.slot > 2 ? -28 * -s : 0); this.z = 39 * s; this.yaw = this.tyaw = s < 0 ? 0 : Math.PI; if (world.salida) { const [x, z, a] = world.salida(this.slot); this.x = x * -s; this.z = z * -s; this.yaw = this.tyaw = wrap(a + (s < 0 ? 0 : Math.PI)); } this.verdugo = null; if (q) { this.x = q.x; this.z = q.z; if (q.yaw !== undefined) this.yaw = this.tyaw = q.yaw; } this.nace = this.t; this.hx = this.hz = 0; this.y = ground(this.x, this.z); Object.assign(this, { hist: [], hp: this.d.hp, v: 0, dead: 0, cool: .5, acd: Math.min(this.acd ?? 5, 6), inv: this.fijo ? 0 : 2, sh: 0, turbo: 0, mega: false, slow: 0, burn: 0, prisa: 0, pasos: 0, pulso: -1, cobrado: false, squash: 1, sv: 0, kick: 0, joy: 0, dizzy: 0, tumba: 0, gx: 0, gz: 0, rx: 0, rz: 0, shotT: -9, pitch: 0, roll: 0, ram: 0, dance: 0, dz: null }); this.ai.path = []; this.ai.goal = null; this.ai.tgt = null; this.m.g.visible = true; this.m.crew.visible = true; if (this.human) { view.yaw = this.yaw; view.pitch = -.15; } }
   hidden() { return now - this.shotT > 2 && LETTUCE.some(l => (this.x - l[0]) ** 2 + (this.z - l[1]) ** 2 < l[2] * l[2]); }
-  say(t, force, voz) { if (!t || !this.human && !this.lab) return; if (!force && this.sayT > now) return; this.sayT = now + 2.4; if (this.bub) this.bub.remove(); const b = this.bub = document.createElement('div'); b.className = 'say'; b.textContent = t; (this.human ? $('me') : this.lab).append(b); if (voz) habla(voz); else if (voz !== 0 && (this.human || this.remata)) snd.talk(this.p); this.remata = false; }
+  say(t, force, voz) { if (!t || !this.human && !this.lab) return; if (!force && this.sayT > now) return; this.sayT = now + 2.4; if (this.bub) this.bub.remove(); const b = this.bub = document.createElement('div'); b.className = 'say'; b.textContent = t; (this.human ? $('me') : this.lab).append(b); if (voz) habla(voz); else if (voz !== 0 && (this.human || this.remata)) snd.talk(this.p, this.remata ? 'remata' : force ? 'entra' : ''); this.remata = false; }
   drive(a, mag, dt) {
     let want = 0; if (mag > .12) { let d = wrap(a - this.yaw), rev = Math.abs(d) > 2; if (rev) d = wrap(d + Math.PI); const st = this.d.turn * (this.turbo > 0 ? 1.4 : 1) * dt; this.yaw += clamp(d, -st, st); want = this.d.speed * mag * Math.max(.12, Math.cos(d)) * (rev ? -.7 : 1); }
     if (this.turbo > 0) want *= 1.9; if (this.slow > 0) want *= .5;
@@ -208,8 +231,8 @@ class Tank {
     // Con el morro pegado a una pared fina, el tiro sale por delante de la pared y no por detrás
     let q = .6; while (q < boca && !solidAt(this.x + sx * q, y, this.z + sz * q)) q += .3; const largo = q < boca ? Math.max(0, q - .3) : boca, x = this.x + sx * largo, z = this.z + sz * largo;
     const D = clamp(Math.hypot(p.x - x, p.z - z), 3, 95), sp = this.mega ? Math.min(40, c.shell) : vuela(this), t = D / sp, m = getShell(this.p.muni); m.scale.setScalar(this.mega ? 3 : beat && this.human ? 1.55 : 1.15); m.position.set(x, y, z);
-    shells.push({ m, id: this.p.muni, beat, by: this, x, y, z, vx: sx * sp, vz: sz * sp, vy: (p.y - y) / t + 7 * t, l: 3, mega: this.mega, prem: beat ? this.human ? premio(c.reload) : 1.25 : pulso ? premio(c.reload) / 1.25 : 1 }); if (!this.o.red && enRed()) RED.tiro(this, p, beat, this.mega);
-    if (beat && this.human) { destello(x, y, z, 1.3); burst(x, y, z, 5, ['#ffd23f', '#fff3b0'], 7, .24); } this.cool = (beat || pulso) && this.human ? Math.min(c.reload, (Math.round((now - t0 - desfase) / BEAT) + pulsos(c.reload)) * BEAT + t0 + desfase - now - .04) : c.reload; this.kick = beat ? 1.5 : 1; this.sv -= 5; this.shotT = now; this.mega = false; this.v -= .9 * Math.cos(this.tyaw - this.yaw); snd.shot(this); smoke(x, y, z, 5, .45, ['#ffffff', '#ffe27a', '#ffb020']);
+    shells.push({ m, id: this.p.muni, beat, by: this, x, y, z, vx: sx * sp, vz: sz * sp, vy: (p.y - y) / t + 7 * t, l: 3, mega: this.mega, prem: beat ? this.human ? premio(c.reload) * (beat > 1 ? 1.1 : 1) : 1.25 : pulso ? premio(c.reload) / 1.25 : 1 }); if (!this.o.red && enRed()) RED.tiro(this, p, beat, this.mega);
+    if (beat && this.human) { destello(x, y, z, beat > 1 ? 2 : 1.3); burst(x, y, z, beat > 1 ? 11 : 5, ['#ffd23f', '#fff3b0'], 7, .24); } this.cool = (beat || pulso) && this.human ? Math.min(c.reload, (Math.round((now - t0 - desfase) / BEAT) + pulsos(c.reload)) * BEAT + t0 + desfase - now - .04) : c.reload; this.kick = beat ? 1.5 : 1; this.sv -= 5; this.shotT = now; this.mega = false; this.v -= .9 * Math.cos(this.tyaw - this.yaw); snd.shot(this); smoke(x, y, z, 5, .45, ['#ffffff', '#ffe27a', '#ffb020']);
     { const g = c.dmg / 54; if (!this.fijo && !this.boss && !this.o.red) { this.rx -= sx * g * .4; this.rz -= sz * g * .4; } if (this.human) { shake = Math.max(shake, .1 + c.dmg / 200); if (!calm) view.culata = .007 + g * .019; } }
   }
   // Prepara el Numerito: la estrella se pone dorada. En directo no, porque el otro móvil no sabría qué ha pasado
@@ -250,7 +273,7 @@ class Tank {
   boom(by) {
     // Si le diste hace nada y lo remata la trampa del sitio, el derribo es tuyo
     const tr = !by && !enRed() && this.ult && now - this.ult.t < 3 && this.ult.by.team !== this.team && world.trampa; if (tr) by = this.ult.by;
-    this.hp = 0; this.dead = this.boss || this.unico ? 1e9 : this.o.espera || (R && R.tres === 'vidas' ? 2.2 : 3); if (this.team) cnt.derribos = (cnt.derribos || 0) + 1; if (this.boss) cnt.jefe = 1; this.deaths++; this.mato = by && by !== this ? by.n : -1; snd.boom(this, 1.5); const cols = [TEAM[this.team], '#ffc233', '#ffffff', '#ff7a1f'], S = this.size; burst(this.x, this.y + 1.5, this.z, 34, cols, 13 * S, .5 * S); smoke(this.x, this.y + 1.4, this.z, 7, 1.1 * S); destello(this.x, this.y + 2, this.z, 3.4 * S); splat(this.x, this.z, 4 * S, '#fff3d2', 12);
+    this.hp = 0; this.dead = this.boss || this.unico ? 1e9 : this.o.espera || (R && R.tres === 'vidas' ? 2.2 : 3); if (this.team) cnt.derribos = (cnt.derribos || 0) + 1; if (this.boss) cnt.jefe = 1; this.deaths++; this.mato = by && by !== this ? by.n : -1; snd.boom(this, 1.5); if (this.human && !me.auto) snd.talk(this.p, 'cae'); const cols = [TEAM[this.team], '#ffc233', '#ffffff', '#ff7a1f'], S = this.size; burst(this.x, this.y + 1.5, this.z, 34, cols, 13 * S, .5 * S); smoke(this.x, this.y + 1.4, this.z, 7, 1.1 * S); destello(this.x, this.y + 2, this.z, 3.4 * S); splat(this.x, this.z, 4 * S, '#fff3d2', 12);
     if (this.boss) { if (!enRed()) lento = .6; for (const t of [.12, .4]) luego.push({ t: now + t, f: () => { burst(this.x + rnd(2, -2), this.y + 3, this.z + rnd(2, -2), 26, cols, 15, .7); snd.boom(this, 1.6); shake = Math.max(shake, .6); } }); }
     // El piloto sale volando
     const f = new T3.Group(), src = this.m.crew; if (!this.fijo && !(R && R.sinBichos)) addDish(this); if (R && R.caida) R.caida(G, this, by); src.children.forEach(c => f.add(c.clone())); f.position.set(this.x, this.y + 2.5, this.z); f.scale.setScalar(S); f.userData.s = S; scene.add(f); flyers.push({ f,  vy: 21, vx: rnd(4, -4), vz: rnd(4, -4), r: rnd(9, 5), l: 3 }); this.m.g.visible = false;
@@ -282,9 +305,19 @@ class Tank {
     this.m.mt.giro.value = (this.m.mt.giro.value + this.v * dt / .55) % 6.2832; const lejos = Math.hypot(this.x - cam.position.x, this.z - cam.position.z) > 35; if (lejos !== this.m.lejos) { this.m.lejos = lejos; for (const o of this.m.lineas) o.visible = !lejos; }
     if (this.tumba > 0) { this.tumba = Math.max(0, this.tumba - dt); const q = this.tumba / .3 * (this.fuerza || .2); body.rotation.x += this.gx * q; body.rotation.z += this.gz * q; } this.m.mt.M.emissive.setScalar(this.tumba > .23 ? .5 : 0);
     if (this.vencido) { body.rotation.z += .34; body.rotation.x += .12; crew.rotation.x += .5; }
-    if (this.dance > 0) { const b = (now - t0) / BEAT * Math.PI, h = Math.abs(Math.sin(b)), k = this.p.baile; body.scale.y *= .9 + h * .2; body.rotation.z += Math.sin(b) * .1; crew.position.y = this.m.seat + h * (k === 0 ? .45 : .3); if (k === 1) crew.rotation.y = b * 2; if (k === 2) crew.rotation.x = h * 1.1 - .3; if (k === 3) { crew.rotation.z = Math.sin(b) * .5; crew.position.x = Math.sin(b) * .45; crew.rotation.y = Math.sin(b / 2) * .8; }
-      // Los guantes van medio pulso por detrás del cuerpo
-      const g2 = b - .8; this.m.manos.forEach((q, i) => { const s = i ? 1 : -1, u = Math.sin(g2 + (k === 3 ? 0 : i * Math.PI)); q.visible = true; q.position.set(s * (k === 1 ? 1.25 : .95), .75 + u * .55, .35 + Math.cos(g2) * .2); q.rotation.z = -s * .5 + u * .4; }); } else if (this.m.manos[0]?.visible) this.m.manos.forEach(q => q.visible = false);
+    const br = this.m.mt.brazo.value, suave = Math.min(1, dt * 14); let b0 = 0, b1 = 0, a0 = 0, a1 = 0;
+    if (this.dance > 0) {
+      // Una frase de ocho pulsos: tres de paso, uno parado, tres al otro lado y pose. Sobre un plato, lo corto: paso, paso y pose
+      const k = this.p.baile, fie = state === 'end', n = (now - t0) / BEAT - (this.cadena || 0), p = fie ? Math.max(0, n - (this.ini ?? 0)) : n, q = fie ? p % 8 : p % 4, f = q % 1, lado = q >= 4 ? -1 : 1, para = q >= 3 && q < 4 || q >= 7, b = p * Math.PI, h = para ? 0 : Math.abs(Math.sin(b)), v = para ? 0 : Math.sin(b), e = para ? Math.min(1, f * 5) : 0, golpe = para ? Math.max(0, 1 - f * 4) : 0;
+      body.scale.y *= para ? 1 - golpe * .12 : .92 + h * .16; body.rotation.z += v * .09; crew.position.y = this.m.seat + .34 + h * .26 - golpe * .16; crew.rotation.set(0, 0, 0);
+      if (para) { crew.rotation.z = -lado * .2 * e; crew.rotation.x = -.12 * e; [b0, b1, a0, a1] = [[1.7, 1.7, .95, .95], [1.6, 1.6, 1.2, 1.2], lado > 0 ? [1.7, .2, .9, .5] : [.2, 1.7, .5, .9], lado > 0 ? [1.4, .9, 1.3, .1] : [.9, 1.4, .1, 1.3]][k]; }
+      else if (k === 0) { b0 = b1 = 1 + h * .8; a0 = a1 = .6 + h * .25; crew.rotation.z = lado * v * .16; }
+      else if (k === 1) { b0 = b1 = 1.4 + v * .3; a0 = a1 = 1; crew.rotation.y = lado * p * Math.PI; }
+      else if (k === 2) { crew.rotation.x = h * .7 - .25; b0 = 1 + v * .9; b1 = 1 - v * .9; a0 = a1 = .6; crew.rotation.y = lado * .25; }
+      else { crew.rotation.z = v * .4; crew.position.x = v * .4; crew.rotation.y = lado * v * .5; b0 = b1 = 1.2; a0 = .7 + v * .55; a1 = .7 - v * .55; }
+      this.m.manos.forEach((q, i) => { const s = i ? 1 : -1, u = i ? b1 : b0, o = i ? a1 : a0; q.visible = true; q.position.set(s * (.8 + o * .4), .3 + u * .55, .45 - u * .15); q.rotation.z = -s * o * .8; });
+    } else { if (this.m.manos[0]?.visible) this.m.manos.forEach(q => q.visible = false); if (this.joy > 0) { b0 = b1 = 1.7 + Math.sin(this.t * 22) * .35; a0 = a1 = .85; } else if (this.dizzy > 0) { b0 = 1 + Math.sin(this.t * 20) * .7; b1 = 1 - Math.sin(this.t * 20) * .7; a0 = a1 = .6; } }
+    br.x += (b0 - br.x) * suave; br.y += (b1 - br.y) * suave; br.z += (a0 - br.z) * suave; br.w += (a1 - br.w) * suave;
     if (this.m.pie) this.m.pie.visible = !sun.castShadow; eyes.scale.y = this.t % 3.4 < .12 ? .1 : this.dizzy ? 1.3 : 1;
     this.shield.visible = this.sh > 0 || this.inv > 0; this.shield.scale.setScalar(1 + Math.sin(this.t * 8) * .03); this.shield.material.opacity = this.sh > 0 ? .42 : .2;
   }
@@ -349,7 +382,7 @@ const remate = p => { const l = !p.vestido && EQUIPO.includes(p) && REMATE[p.id]
 function acierto(s, t, k) {
   const e = $('marca'); e.className.baseVal = ''; void e.getBoundingClientRect(); e.className.baseVal = s.beat ? 'oro' : 'da'; snd.acierto(s.beat); tiembla(15);
   if (k < 1 && frenteT < now) { frenteT = now + 4; num(t.x, t.y + 5.2, t.z, 'De frente aguanta', '#cfe9ff', .7); }
-  if (!s.beat) return; if (!me.auto) aprendio(1); me.combo++; me.beats++; cnt.compas = me.beats; me.sube(.025 * pulsos(me.d.reload)); if (me.combo % 4 === 0) { me.acd = Math.max(0, me.acd - 3); if (msgT < 1) say(me.combo === 4 && !(sabe & 8) && !enRed() ? '¡Compás x4! Así se carga la estrella' : '¡Compás x' + me.combo + '!', me.combo === 4 && !(sabe & 8) ? 2.2 : .9); } else if (msgT <= 0 && me.combo < 4) say('¡A compás!', .6);
+  if (!s.beat) return; if (!me.auto) aprendio(1); me.combo++; me.beats++; cnt.compas = me.beats; me.sube(.025 * pulsos(me.d.reload)); if (me.combo % 4 === 0) { me.acd = Math.max(0, me.acd - 3); if (msgT < 1) say(me.combo === 4 && !(sabe & 8) && !enRed() ? '¡Compás x4! Así se carga la estrella' : '¡Compás x' + me.combo + '!', me.combo === 4 && !(sabe & 8) ? 2.2 : .9); } else if (msgT <= 0 && (me.combo < 4 || s.beat > 1)) say(s.beat > 1 ? '¡CLAVADO!' : '¡A compás!', .6);
 }
 function impact(s, tank) {
   dropShell(s); if (R && R.impacto) R.impacto(G, s); const c = MUNI[s.id][1], big = s.mega;
@@ -436,8 +469,8 @@ const CLASICO = new Set(['red', 'redeq', 'derribos', 'bailes', 'magdalenas', 'je
 function events(dt) {
   if (ev && ev.on) { ev.l -= dt; if (ev.k === 1) for (const c of world.rain) if (c.on) { c.y = Math.max(0, c.y - 17 * dt); c.m.position.y = ground(c.x, c.z) + c.y; c.m.rotation.y += dt * 2; } if (ev.l <= 0) { world.rain.forEach(c => c.on = c.m.visible = false); ev = null; evN = mis && mis.k === 'magdalenas' ? 3 : 21; if (evN === 3) evLast = 0; } return; }
   if (baile || R && (!CLASICO.has(mis.k) || enRed())) return; if (mis && (mis.tipo === 'primera' || mis.tipo === 'camp' && !mis.i)) return; evN -= dt; if (!ev && evN < 3) { let k; do k = Math.random() * 3 | 0; while (k === evLast); if (mis && mis.k === 'magdalenas') k = 1; else if (!nueva && mis.k !== 'puntos') k = 2; // la lluvia y la conga dan puntos, y solo aquí sirven
-    evLast = k; ev = { k, l: EVENT[k].s, on: false }; say(EVENT[k].n, 2.4); tone(660, 660, .12, .2); tone(880, 880, .2, .2, 'triangle', .15); }
-  if (ev && evN <= 0) { ev.on = true; if (ev.k === 1) for (const c of world.rain) { const p = { x: rnd(26, -26), z: rnd(26, -26) }; pushOut(p, 2.5); c.x = p.x; c.z = p.z; c.y = rnd(34, 18); c.on = c.m.visible = true; c.m.position.set(c.x, c.y, c.z); } }
+    evLast = k; ev = { k, l: EVENT[k].s, on: false }; if (k === 2) ev.a = Math.ceil((now - t0 + 3) / (4 * BEAT)) * 4 * BEAT; say(EVENT[k].n, 2.4); tone(660, 660, .12, .2); tone(880, 880, .2, .2, 'triangle', .15); }
+  if (ev && evN <= 0 && (ev.a === undefined || now - t0 >= ev.a)) { ev.on = true; if (ev.k === 2) shake = Math.max(shake, .35); if (ev.k === 1) for (const c of world.rain) { const p = { x: rnd(26, -26), z: rnd(26, -26) }; pushOut(p, 2.5); c.x = p.x; c.z = p.z; c.y = rnd(34, 18); c.on = c.m.visible = true; c.m.position.set(c.x, c.y, c.z); } }
 }
 
 // ---------- Máquina ----------
@@ -497,7 +530,7 @@ function player(t, dt) {
   if (t.dance > .1 && tap && t.pasos < 3) paso(t);
   // Con el botón mantenido, el primer tiro sale ya y los demás caen en el pulso; un toque a tiempo pega más
   const q = ev && ev.on && ev.k === 2 || t.prisa > 0 ? BEAT / 2 : BEAT, nota = n => Math.floor((n - t0 - desfase) / q), suelta = now - t.shotT > (pulsos(t.d.reload) + .6) * BEAT, cae = fuego && (suelta || nota(now) !== nota(now - DT));
-  if ((cae || tap) && !t.cool && !t.dance && Math.abs(wrap(an - t.tyaw)) < .12) { const d = fallo(inp.tap), ok = tap && Math.abs(yerro(inp.tap)) < LEVEL[mis ? mis.lv : level].compas; if (tap) aprende(yerro(inp.tap)); t.shoot(aim, ok, !tap); if (ok) { $('bt').classList.remove('hit'); void $('bt').getBoundingClientRect(); $('bt').classList.add('hit'); } else if (tap) t.combo = 0; inp.tap = -9; } if (inp.abl) { inp.abl = false; if (t.num) { aprendio(8); t.numerito(); } else t.special(); }
+  if ((cae || tap) && !t.cool && !t.dance && Math.abs(wrap(an - t.tyaw)) < .12) { const d = fallo(inp.tap), ok = tap && Math.abs(yerro(inp.tap)) < LEVEL[mis ? mis.lv : level].compas; if (tap) aprende(yerro(inp.tap)); t.shoot(aim, ok && Math.abs(yerro(inp.tap)) < .045 ? 2 : ok, !tap); if (ok) { $('bt').classList.remove('hit'); void $('bt').getBoundingClientRect(); $('bt').classList.add('hit'); } else if (tap) t.combo = 0; inp.tap = -9; } if (inp.abl) { inp.abl = false; if (t.num) { aprendio(8); t.numerito(); } else t.special(); }
 }
 const BUF = new T3.Vector2(); function enfoca(t, y) { ren.getDrawingBufferSize(BUF); cam.updateMatrixWorld(); const d = Math.hypot(t.x - cam.position.x, t.y + y - cam.position.y, t.z - cam.position.z); V3.set(t.x, t.y + y, t.z).project(cam); FOCO.value.set((V3.x + 1) * BUF.x / 2, (V3.y + 1) * BUF.y / 2, .28 * Math.min(BUF.y, BUF.x * 1.3), Math.max(0, d - 2)); }
 function camera(dt) {
@@ -984,10 +1017,10 @@ function finish(ok, por) {
 // Al acabar, el equipo que gana baila mirando a cámara y el que pierde se queda torcido. Un toque lo salta
 function celebra(w) {
   const l = tanks.filter(t => !t.fijo && !(t.unico && !t.boss)), g = l.filter(t => t.team === (w ? 0 : 1)).sort((a, b) => b.human - a.human).slice(0, 3), v = w ? l.filter(t => t.team).slice(0, 2) : [me], c = world.plan ? { x: me.x, z: me.z } : { x: SPOT[0], z: SPOT[1] }, a = world.plan ? me.yaw : SPOT[2], s = Math.sin(a), k = Math.cos(a);
-  const pon = (t, lado, fondo, gana) => { t.x = c.x + k * lado - s * fondo; t.z = c.z - s * lado - k * fondo; t.y = ground(t.x, t.z); t.yaw = t.tyaw = a - lado * .05; Object.assign(t, { dead: 0, v: 0, pitch: 0, inv: 0, sh: 0, turbo: 0, dizzy: 0, joy: 0, dance: gana ? 1 : 0, vencido: !gana }); t.m.g.visible = t.m.crew.visible = true; t.cerca = 1; t.m.g.scale.setScalar(t.size); t.m.g.userData.on = 0; if (t.bub) { t.bub.remove(); t.bub = null; } };
+  const pon = (t, lado, fondo, gana) => { t.x = c.x + k * lado - s * fondo; t.z = c.z - s * lado - k * fondo; t.y = ground(t.x, t.z); t.yaw = t.tyaw = a - lado * .05; Object.assign(t, { dead: 0, v: 0, pitch: 0, inv: 0, sh: 0, turbo: 0, dizzy: 0, joy: 0, dance: gana ? 1 : 0, vencido: !gana, ini: Math.ceil((now - t0) / BEAT), cadena: 0 }); t.m.g.visible = t.m.crew.visible = true; t.cerca = 1; t.m.g.scale.setScalar(t.size); t.m.g.userData.on = 0; if (t.bub) { t.bub.remove(); t.bub = null; } };
   luego = []; lento = 0; shake = 0; for (const p of ps) p.l = 0; for (const e of estrellas) { e.l = 0; e.m.visible = false; } flyers.forEach(f => scene.remove(f.f)); flyers = [];
-  for (const t of tanks) { t.dead = 1e9; t.m.g.visible = false; } shells.forEach(dropShell); shells = []; if (w) { g.forEach((t, i) => pon(t, [0, -3.6, 3.6][i], i ? 1.6 : -1, true)); v.forEach((t, i) => pon(t, i ? 6.5 : -6.5, 7, false)); } else { pon(me, 0, -1.5, false); g.forEach((t, i) => pon(t, [0, -4.6, 4.6][i], 4.5, true)); }
-  fiesta = { x: c.x, z: c.z, a, t: 0, w, fin: calm || pesado ? .7 : w ? 2.6 : 1.5, panel: false }; $('hud').hidden = true; $('gran').textContent = $('et').textContent; $('gran').hidden = false; me.combo = w ? 4 : 0;
+  for (const t of tanks) { t.dead = 1e9; t.m.g.visible = false; } shells.forEach(dropShell); shells = []; if (w) { g.forEach((t, i) => { pon(t, [0, -3.6, 3.6][i], i ? 1.6 : -1, true); t.cadena = i ? .25 : 0; t.p = { ...t.p, baile: g[0].p.baile }; }); v.forEach((t, i) => pon(t, i ? 6.5 : -6.5, 7, false)); } else { pon(me, 0, -1.5, false); g.forEach((t, i) => pon(t, [0, -4.6, 4.6][i], 4.5, true)); }
+  fiesta = { x: c.x, z: c.z, a, t: 0, w, fin: calm || pesado ? .7 : w ? 5.4 : 1.5, panel: false }; $('hud').hidden = true; $('gran').textContent = $('et').textContent; $('gran').hidden = false; me.combo = w ? 4 : 0;
 }
 function muestraFin() { if (!fiesta || fiesta.panel || state !== 'end') return; fiesta.panel = true; $('gran').hidden = true; screen('end'); $('hud').hidden = true; const b = !touch && ['en2', 'ea', 'revancha'].map($).find(q => !q.hidden && !q.disabled); (b || $('et')).focus({ preventScroll: true }); }
 // Foto vertical para compartir: la escena del baile, el resultado y una frase. Sin caras sacadas de fotos
