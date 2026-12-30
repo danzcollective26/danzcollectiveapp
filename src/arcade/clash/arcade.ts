@@ -7,7 +7,7 @@ import { FIGHTER_IDS, type FighterDef } from './fighters.ts'
 import type { ClashStageName } from './scenery.ts'
 
 type FighterId = FighterDef['id']
-export interface Rung { rival: FighterId; /** 0 FÁCIL, 1 NORMAL, 2 DIFÍCIL. */ level: number; difficulty: Difficulty; stage: ClashStageName; boss: boolean }
+export interface Rung { rival: FighterId; /** From 0 to 2, on the scale of the CPU. */ level: number; difficulty: Difficulty; stage: ClashStageName; boss: boolean }
 /** `losses` in a row on this rung, and how many times it has been made softer. Both start again on the next one. */
 export interface Climb { step: number; continues: number; losses?: number; ease?: number }
 /** `cleared` holds the fewest continues used to reach the end with each fighter. */
@@ -16,7 +16,7 @@ export interface ArcadeSave { climbs: Partial<Record<FighterId, Climb>>; cleared
 export const ARCADE_KEY = 'danz-clash-arcade-v1'
 export const ARCADE_STEPS = FIGHTER_IDS.length - 1
 /** Every rival is a little better than the one before. */
-const LEVELS = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.85, 0.95, 1.05, 1.2, 1.4], EASE = 0.3
+const LEVELS = [0, 0.08, 0.16, 0.24, 0.32, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], EASE = 0.3, SLACK = 0.1
 /** Losses on a rung before offering a softer rival. */
 export const PATIENCE = 2
 const START: Climb = { step: 0, continues: 0 }
@@ -46,8 +46,8 @@ export function arcadeResult(save: ArcadeSave, id: FighterId, won: boolean): Arc
   return { climbs, cleared: { ...save.cleared, [id]: Math.min(continues, save.cleared[id] ?? Infinity) } }
 }
 
-/** How hard the current rung really is, once softened. */
-export const rungLevel = (rung: Rung, climb: Climb) => Math.max(0, rung.level - (climb.ease ?? 0) * EASE)
+/** How hard the current rung really is: a little less after each loss in a row, and less still once softened. */
+export const rungLevel = (rung: Rung, climb: Climb) => Math.max(0, rung.level - (climb.ease ?? 0) * EASE - (climb.losses ?? 0) * SLACK)
 /** The same rival, one point softer. */
 export function easeRung(save: ArcadeSave, id: FighterId): ArcadeSave {
   const { step, continues, ease = 0 } = climbOf(save, id)

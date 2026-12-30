@@ -11,7 +11,7 @@ test('the arcade ladder meets the other 11 once and ends at the door with the bo
     const ladder = arcadeLadder(id)
     assert.equal(ladder.length, ARCADE_STEPS)
     assert.deepEqual([id, ...ladder.map(r => r.rival)].sort(), [...FIGHTER_IDS].sort())
-    assert.deepEqual(ladder.filter(r => r.boss), [{ rival: bossFor(id), boss: true, level: 1.4, difficulty: 'dificil', stage: 'puerta' }])
+    assert.deepEqual(ladder.filter(r => r.boss), [{ rival: bossFor(id), boss: true, level: 0.9, difficulty: 'dificil', stage: 'puerta' }])
     assert.ok(ladder.at(-1)!.boss)
     assert.equal(ladder[0].level, 0)
     // Always up, never a jump.
@@ -37,6 +37,7 @@ test('a softer rival is only for this rung', () => {
   save = easeRung(save, 'mesm'); assert.deepEqual(climbOf(save, 'mesm'), { step: 5, continues: 2, ease: 1 })
   const rung = arcadeLadder('mesm')[5]
   assert.ok(Math.abs(rungLevel(rung, climbOf(save, 'mesm')) - (rung.level - 0.3)) < 1e-9)
+  assert.ok(Math.abs(rungLevel(rung, { step: 5, continues: 1, losses: 1 }) - (rung.level - 0.1)) < 1e-9, 'every loss in a row already gives a little')
   save = arcadeResult(save, 'mesm', false); assert.deepEqual(climbOf(save, 'mesm'), { step: 5, continues: 3, losses: 1, ease: 1 }); assert.deepEqual(parseArcade(JSON.stringify(save)), save)
   save = arcadeResult(save, 'mesm', true); assert.deepEqual(climbOf(save, 'mesm'), { step: 6, continues: 3 })
   assert.equal(rungLevel(rung, { step: 5, continues: 9, ease: 9 }), 0)

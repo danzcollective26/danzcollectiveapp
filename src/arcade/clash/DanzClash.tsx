@@ -6,7 +6,7 @@ import { turnText } from '../turno'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { createClashAudio, type ClashAudio } from './audio'
 import { createCpu, cpuInput, dummyInput, levelName, DIFFICULTY_LABEL, LEVEL, type Cpu, type Difficulty, type DummyMode } from './ai'
-import { HYPE_MAX, NO_INPUT, ROUNDS_TO_WIN, ROUND_FRAMES, createClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
+import { FIRST_SIGN, HYPE_MAX, NO_INPUT, ROUNDS_TO_WIN, ROUND_FRAMES, createClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef } from './fighters'
 import { ARCADE_KEY, ARCADE_STEPS, PATIENCE, arcadeLadder, arcadeResult, climbOf, easeRung, rungLevel, parseArcade, type ArcadeSave, type Rung } from './arcade'
 import { DAILY_KEY, RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, parseDaily, shareDaily, startDailyRound, type Daily } from './daily'
@@ -34,15 +34,15 @@ import './clash.css'
 
 type Mode = 'arcade' | 'daily' | 'cpu' | 'versus' | 'online' | 'training'
 type FighterId = FighterDef['id']
-interface Setup { mode: Mode; difficulty: Difficulty; fighters: [FighterId, FighterId]; controls: [ClashControlKind, ClashControlKind]; dummy: DummyMode; muted: boolean; pad: PadSetup; stage: ClashStageName; /** 3D place, or the pixelated arcade look. */ look: '3d' | 'retro' }
+interface Setup { mode: Mode; difficulty: Difficulty; fighters: [FighterId, FighterId]; controls: [ClashControlKind, ClashControlKind]; dummy: DummyMode; muted: boolean; pad: PadSetup; stage: ClashStageName; /** 3D place, or the pixelated arcade look. */ look: '3d' | 'retro'; /** Which stick this choice of controls was made with. */ stick: 2 }
 /** What is on right now: the menu choice, or the rung of the arcade ladder. */
-interface Bout { fighters: Setup['fighters']; /** 0 FÁCIL, 1 NORMAL, 2 DIFÍCIL. */ level: number; stage: ClashStageName; look: Setup['look']; /** The first fight ever is a lesson. */ lesson: boolean; rung: Rung | null; step: number; daily: Daily | null; /** Not a fight but the replay of one, from frame `cue`. */ film?: { tape: Tape; cue: number } }
-interface Held { x: Axis; y: Axis; a: boolean; b: boolean; c: boolean }
+interface Bout { fighters: Setup['fighters']; /** From 0 to 2, on the scale of the CPU. */ level: number; stage: ClashStageName; look: Setup['look']; /** The first fight ever is a lesson. */ lesson: boolean; rung: Rung | null; step: number; daily: Daily | null; /** Not a fight but the replay of one, from frame `cue`. */ film?: { tape: Tape; cue: number } }
+interface Held { x: Axis; y: Axis; /** Frames left of the two taps that start a run. */ run: number; a: boolean; b: boolean; c: boolean }
 
 const SETUP_KEY = 'danz-clash-setup-v1'
 const RECORD_KEY = 'danz-clash-record-v1'
 const LESSON_KEY = 'danz-clash-lesson-v1'
-const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['arrows', 'arrows'], dummy: 'quieto', muted: false, pad: DEFAULT_PAD, stage: 'pista', look: '3d' }
+const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['joystick', 'joystick'], dummy: 'quieto', muted: false, pad: DEFAULT_PAD, stage: 'pista', look: '3d', stick: 2 }
 const POSTERS: (LobbyMode & { id: Mode })[] = [
   { id: 'arcade', name: 'ARCADE', note: 'Escalera hasta el jefe', image: '/arcade/modos/tekno-arcade.webp', at: '14% 50%' },
   { id: 'daily', name: 'EL DE HOY', note: 'Igual para todos', image: '/arcade/modos/tekno-hoy.webp', today: true },
@@ -59,14 +59,14 @@ const HELP = <ul>
     <li><b>¡CORTE!</b> Pulsa atrás justo antes de recibir el golpe: el rival se queda abierto y puedes castigar.</li>
     <li><b>Combo:</b> si aciertas GOLPE, sigue con adelante+GOLPE, después ESPECIAL y remata con DROP.</li>
     <li><b>Repetir no vale:</b> el mismo golpe seguido sale más lento y pega menos. Bloquear siempre rompe tu guardia (barra azul).</li>
-    <li><b>Dos toques</b> adelante o atrás para correr o esquivar. Si te agarran, pulsa GOLPE a la vez para soltarte.</li>
+    <li><b>Dos toques</b> adelante o atrás para correr o esquivar. Con el JOYSTICK también corres empujándolo a tope hacia delante. Si te agarran, pulsa GOLPE a la vez para soltarte.</li>
     <li><b>En el suelo:</b> un toque atrás rueda lejos y un toque abajo espera un poco más.</li>
     <li><b>AL BEAT:</b> dos golpes seguidos o más al ritmo del metrónomo (120 BPM) llenan más HYPE; no hacen más daño.</li>
     <li><b>DROP:</b> con la barra de HYPE llena, el súper de tu personaje.</li>
     <li>Teclado: P1 WASD + F/G/H · P2 flechas + K/L/Ñ · Esc pausa.</li>
   </ul>
 const LOOKS = [{ id: '3d', name: '3D' }, { id: 'retro', name: 'RETRO' }] as const
-const CONTROLS = [{ id: 'arrows', name: 'FLECHAS' }, { id: 'joystick', name: 'JOYSTICK' }] as const
+const CONTROLS = [{ id: 'joystick', name: 'JOYSTICK' }, { id: 'arrows', name: 'FLECHAS' }] as const
 const SOUND = [{ id: 'si', name: 'SÍ' }, { id: 'no', name: 'NO' }] as const
 const DUMMY_LABEL: Record<DummyMode, string> = { quieto: 'SE QUEDA QUIETO', bloquea: 'BLOQUEA TODO', ataca: 'ATACA DESPACIO' }
 const STAGES: Record<ClashStageName, [string, string]> = {
@@ -80,7 +80,8 @@ export function parseClashSetup(raw: string | null): Setup {
     const v = JSON.parse(raw ?? 'null') as Partial<Setup> | null
     if (!v || typeof v !== 'object') return DEFAULT_SETUP
     const fighter = (id: unknown, fallback: FighterId) => (FIGHTER_IDS as string[]).includes(id as string) ? id as FighterId : fallback
-    const control = (c: unknown): ClashControlKind => c === 'joystick' ? 'joystick' : 'arrows'
+    // The new stick replaces the arrows everybody had before it existed; choosing arrows afterwards is respected.
+    const control = (c: unknown): ClashControlKind => c === 'arrows' && v.stick === 2 ? 'arrows' : 'joystick'
     return {
       mode: v.mode === 'daily' || v.mode === 'versus' || v.mode === 'online' || v.mode === 'training' || v.mode === 'cpu' ? v.mode : 'arcade',
       difficulty: v.difficulty === 'facil' || v.difficulty === 'dificil' ? v.difficulty : 'normal',
@@ -91,6 +92,7 @@ export function parseClashSetup(raw: string | null): Setup {
       pad: parsePad(v.pad),
       stage: v.stage === 'estudio' || v.stage === 'puerta' ? v.stage : 'pista',
       look: v.look === 'retro' ? 'retro' : '3d',
+      stick: 2,
     }
   } catch { return DEFAULT_SETUP }
 }
@@ -110,9 +112,13 @@ const verdict = (winner: PlayerId | 'draw', s: ClashState) => {
   return `${FIGHTERS[def].name} GANA — «${talkOf(def, s.fighters[winner ? 0 : 1].def).win}»`
 }
 const continues = (n: number) => n === 0 ? 'ninguna continuación' : n === 1 ? '1 continuación' : `${n} continuaciones`
-const emptyHeld = (): Held => ({ x: 0, y: 0, a: false, b: false, c: false })
+const emptyHeld = (): Held => ({ x: 0, y: 0, run: 0, a: false, b: false, c: false })
 const clampAxis = (v: number): Axis => (v > 0 ? 1 : v < 0 ? -1 : 0)
 
+/** Out, in, out, in: what the engine takes for a run. */
+const RUN_TAPS = 4
+/** How long the VS card stays, in ms. */
+const CARD_MS = 2700
 /** Seconds of the last round shown before the final blow. */
 const CUE = 7 * 60
 const wantsNight = () => { try { return new URLSearchParams(window.location.search).get('pantalla') === 'grande' } catch { return false } }
@@ -157,7 +163,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   // Taps shorter than one frame still count: presses latch until the next engine step reads them.
   const latched = useRef<[Set<'a' | 'b' | 'c'>, Set<'a' | 'b' | 'c'>]>([new Set(), new Set()])
   const pausedRef = useRef(false)
-  /** 3, 2, 1 before going on after a pause. */
+  const menuUp = useRef(false); menuUp.current = paused
+  /** 3, 2, 1 before the first blow and after a pause. */
   const [count, setCount] = useState(0), counting = useRef(0)
   const [panel, setPanel] = useState<'settings' | 'moves' | null>(null)
   const tally = useRef(newTally())
@@ -166,6 +173,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   /** Day of the challenge on screen; after midnight the menu says so before changing the fight. */
   const [day, setDay] = useState(() => dayKey(new Date())), [newDay, setNewDay] = useState(false)
   const settled = useRef(false)
+  /** When the VS card of this fight came up. */
+  const opened = useRef(0)
   const [feel] = useState(() => createFeel())
   const audio = useRef<ClashAudio | null>(null)
   const setupRef = useRef(setup); setupRef.current = setup
@@ -182,18 +191,33 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     pausedRef.current = setupRef.current.mode !== 'online'; setPaused(true); releaseAll()
   }, [releaseAll])
   const stopCount = () => { window.clearInterval(counting.current); counting.current = 0; setCount(0) }
-  const resume = () => {
-    if (setupRef.current.mode === 'online') { pausedRef.current = false; setPaused(false); audio.current?.resume(); return }
-    stopCount(); setPaused(false); setPanel(null); audio.current?.resume(); setCount(3)
+  /** How far the way in has got: the VS card, the count, or already fighting. */
+  const entry = useRef<'card' | 'count' | 'done'>('done')
+  /** Everything stands still for 3, 2, 1. Starting it again starts from 3. */
+  const countDown = () => {
+    stopCount(); pausedRef.current = true; setCount(3)
     let left = 3
-    counting.current = window.setInterval(() => { left -= 1; setCount(left); if (left <= 0) { stopCount(); pausedRef.current = false } }, 500)
+    const beep = () => audio.current?.events([{ type: 'beat', player: 0, x: 700, y: 0, value: 3 - left }], { heat: 0 })
+    beep()
+    counting.current = window.setInterval(() => {
+      left -= 1; setCount(left)
+      if (left > 0) { beep(); return }
+      stopCount(); pausedRef.current = false; if (entry.current === 'count') entry.current = 'done'
+    }, 500)
+  }
+  const resume = () => {
+    setPaused(false); setPanel(null); audio.current?.resume()
+    if (setupRef.current.mode === 'online') { pausedRef.current = false; return }
+    countDown()
   }
   useEffect(() => () => window.clearInterval(counting.current), [])
 
   const inputFor = (player: PlayerId): ClashInput => {
     const t = touch.current[player]
     const latch = latched.current[player]
-    let x = t.x as number, y = t.y as number, a = t.a || latch.has('a'), b = t.b || latch.has('b'), c = t.c || latch.has('c')
+    // Pushing the stick to the edge runs: the engine reads it as the two quick taps it already knows.
+    const held = t.run ? RUN_TAPS - t.run-- : 1
+    let x = held % 2 ? t.x as number : 0, y = t.y as number, a = t.a || latch.has('a'), b = t.b || latch.has('b'), c = t.c || latch.has('c')
     latch.clear()
     const versus = setupRef.current.mode === 'versus'
     for (const code of keys.current) {
@@ -232,7 +256,12 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       if (events.some(e => e.type === 'over') && s.winner !== null) setResult({ winner: s.winner, text: verdict(s.winner, s), tip: '' })
       return events
     }
-    const s = state.current; if (!s) return []
+    const s = state.current; if (!s || pausedRef.current) return []
+    if (entry.current === 'card') {
+      // If the place took longer to load than the VS card, nobody waits for a card that has already gone.
+      if (performance.now() - opened.current > CARD_MS) skipIntroRef.current()
+      if (s.phase !== 'intro' || s.phaseFrame >= FIRST_SIGN - 1) { entry.current = 'count'; countDown(); return [] }
+    }
     const today = boutRef.current?.daily ?? null
     const learning = boutRef.current?.lesson ? FIRST_LESSON : cfg.mode === 'training' ? TRIALS : null, lesson = learning?.[trialRef.current.index]
     const p1 = inputFor(0)
@@ -313,6 +342,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     if (cfg.daily && !cfg.film) startDailyRound(state.current, cfg.daily)
     // The rival of the day thinks the same for everybody.
     cpu.current = mode === 'versus' || mode === 'online' || mode === 'training' || cfg.lesson ? null : createCpu(1, cfg.level, cfg.daily?.seed ?? 0x5eed + matchId * 7919)
+    entry.current = cfg.film || mode === 'online' ? 'done' : 'card'; opened.current = performance.now()
     pausedRef.current = false; settled.current = Boolean(cfg.film); tally.current = newTally(); setPaused(false); setPanel(null); setResult(null); stopCount(); releaseAll()
     let destroy: (() => void) | null = null, cancelled = false
     const open = async (look: Setup['look'] | 'plain') => {
@@ -341,17 +371,26 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     }
     const up = (e: KeyboardEvent) => { if (KEYS[e.code]) { e.preventDefault(); keys.current.delete(e.code) } }
     // A fight against a friend does not stop for a call or a turn of the phone: it only lets the buttons go.
-    const halt = () => { if (setupRef.current.mode === 'online') releaseAll(); else pause() }
-    const hide = () => { if (document.hidden) halt() }
-    // The game itself turns the screen when it starts: that is not a reason to stop.
-    const turn = () => { if (state.current?.phase !== 'intro' || state.current.round > 1) halt() }
+    const online = () => setupRef.current.mode === 'online', filming = () => film.current !== null
+    /** Phones lose the focus for a moment when they go full screen or turn: there, only leaving the app stops the fight. */
+    const blur = () => { if (online()) releaseAll(); else if (entry.current === 'done' && !counting.current && !window.matchMedia?.('(pointer: coarse)').matches) pause() }
+    const hide = () => {
+      if (document.hidden) { if (online()) releaseAll(); else if (entry.current !== 'done') { releaseAll(); if (counting.current) { window.clearInterval(counting.current); counting.current = 0 } } else pause() }
+      else if (entry.current === 'count' && !counting.current && pausedRef.current && !menuUp.current) countDown()
+    }
+    // The screen turns, by itself on the way in or because the person turned it: no menu, just 3, 2, 1 again.
+    const turn = () => {
+      if (online()) { releaseAll(); return }
+      if (menuUp.current || filming() || entry.current === 'card' || !state.current || state.current.phase === 'over') return
+      releaseAll(); countDown()
+    }
     const orientation = window.matchMedia?.('(orientation: portrait)')
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
-    window.addEventListener('blur', halt); document.addEventListener('visibilitychange', hide)
+    window.addEventListener('blur', blur); document.addEventListener('visibilitychange', hide)
     orientation?.addEventListener?.('change', turn)
     return () => {
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up)
-      window.removeEventListener('blur', halt); document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide)
       orientation?.removeEventListener?.('change', turn)
     }
   }, [screen, pause, releaseAll])
@@ -453,7 +492,12 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const toLobby = () => { if (setup.mode === 'online' || setup.mode === 'versus') { leaveRoom(); update({ mode: 'arcade' }) } setScreen('lobby') }
   useBackStep(screen === 'menu' && ending === null, () => { if (online) leaveRoom(); else if (setup.mode === 'versus') update({ mode: 'online' }); else toLobby() })
   useBackStep(screen === 'fight' || ending !== null, () => { if (panel) setPanel(null); else if (screen !== 'fight' || paused || result) toMenu(); else pause() })
-  const setPad = (player: PlayerId) => (v: PadValue) => { touch.current[player].x = v.x; touch.current[player].y = v.y }
+  const setPad = (player: PlayerId) => (v: PadValue) => {
+    const t = touch.current[player]; t.x = v.x; t.y = v.y
+    const s = state.current, me = room.current ? room.current.view.me : player
+    // Only forward: backwards the edge must keep blocking.
+    t.run = v.run && s?.fighters[me].facing === v.x ? RUN_TAPS : v.x && !v.y ? t.run : 0
+  }
   const setButton = (player: PlayerId) => (button: 'a' | 'b' | 'c', held: boolean) => { touch.current[player][button] = held; if (held) latched.current[player].add(button) }
   const update = (patch: Partial<Setup>) => setSetup(prev => ({ ...prev, ...patch }))
   const pickFighter = (player: PlayerId, id: FighterId) => setSetup(prev => { const fighters = [...prev.fighters] as Setup['fighters']; fighters[player] = id; return { ...prev, fighters } })
@@ -556,7 +600,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           <small>{setup.look === '3d' ? 'Luchadores y locales en 3D, con focos, sombras y reflejos.' : 'Recreativa de los 90: dibujo plano y píxel gordo.'}</small>
         </fieldset>}
         {pickers && ([0, 1] as PlayerId[]).filter(p => p === 0 || local).map(player => <fieldset key={`c${player}`} className="clash-field"><legend>CONTROL P{player + 1}</legend>
-          {(['arrows', 'joystick'] as ClashControlKind[]).map(k => <button key={k} type="button" aria-pressed={setup.controls[player] === k} onClick={() => pickControl(player, k)}>{k === 'arrows' ? 'FLECHAS' : 'JOYSTICK'}</button>)}
+          {(['joystick', 'arrows'] as ClashControlKind[]).map(k => <button key={k} type="button" aria-pressed={setup.controls[player] === k} onClick={() => pickControl(player, k)}>{k === 'arrows' ? 'FLECHAS' : 'JOYSTICK'}</button>)}
         </fieldset>)}
       </div>
       <div className="clash-menu-actions">

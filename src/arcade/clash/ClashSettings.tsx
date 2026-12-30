@@ -16,7 +16,7 @@ export function ClashSettings({ pad, control, muted, vibration, onPad, onControl
   </div>
   return <div className="clash-overlay clash-settings" role="dialog" aria-label="Ajustes">
     <h2>AJUSTES</h2>
-    {row('MANDO', control, [['arrows', 'FLECHAS'], ['joystick', 'JOYSTICK']], onControl)}
+    {row('MANDO', control, [['joystick', 'JOYSTICK'], ['arrows', 'FLECHAS']], onControl)}
     {row('TAMAÑO', pad.size, SIZES, size => onPad({ ...pad, size }))}
     {row('SE VEN', pad.see, SEE, see => onPad({ ...pad, see }))}
     {row('GOLPES A LA', pad.left, [[false, 'DERECHA'], [true, 'IZQUIERDA']], left => onPad({ ...pad, left }))}

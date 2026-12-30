@@ -289,7 +289,7 @@ test('mashing one button loses against the hard CPU', () => {
 test('balance: no playable fighter wins under 40% or over 60% of CPU-vs-CPU matches', () => {
   // Fixed seeds, so this is deterministic. Every ordered pairing, both sides, at two
   // CPU levels. It is a proxy for real play, but it catches a fighter that falls off.
-  for (const difficulty of ['dificil', 'normal'] as const) {
+  for (const difficulty of [2, 1]) {
     const points = new Map<string, number>(), games = new Map<string, number>()
     for (const p1 of FIGHTER_IDS) for (const p2 of FIGHTER_IDS) {
       if (p1 === p2) continue
@@ -305,7 +305,7 @@ test('balance: no playable fighter wins under 40% or over 60% of CPU-vs-CPU matc
     }
     for (const id of FIGHTER_IDS) {
       const rate = (points.get(id) ?? 0) / games.get(id)!
-      assert.ok(rate >= 0.4 && rate <= 0.6, `${id} wins ${(rate * 100).toFixed(0)}% on ${difficulty}`)
+      assert.ok(rate >= 0.4 && rate <= 0.6, `${id} wins ${(rate * 100).toFixed(0)}% at level ${difficulty}`)
     }
   }
 })

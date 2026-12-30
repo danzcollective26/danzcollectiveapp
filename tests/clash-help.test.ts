@@ -32,6 +32,6 @@ test('the advice after losing comes from what happened', () => {
 test('every fighter has its full list of moves, and the level goes up without steps', () => {
   for (const id of FIGHTER_IDS) { const list = moveList(id); assert.equal(list.length, 9); assert.ok(list.every(m => m.name && m.how), id) }
   for (let l = 0.1; l <= 2; l += 0.1) { const a = profileAt(l - 0.1), b = profileAt(l); assert.ok(b.delay <= a.delay && b.block >= a.block && b.punish >= a.punish && b.idle <= a.idle) }
-  assert.deepEqual([0, 0.4, 1, 1.4, 2].map(levelName), ['facil', 'facil', 'normal', 'dificil', 'dificil'])
+  assert.deepEqual([0, 0.3, 0.6, 0.9, 2].map(levelName), ['facil', 'facil', 'normal', 'dificil', 'dificil'])
   assert.ok(profileAt(2).delay >= 12, 'nobody reacts faster than a person')
 })

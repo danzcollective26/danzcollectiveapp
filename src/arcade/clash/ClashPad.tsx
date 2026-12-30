@@ -1,6 +1,5 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
-import VersusJoystick from '../VersusJoystick'
-import { eightWay, nearest, type PadValue } from './pad'
+import { STICK_RUN, eightWay, nearest, stickWay, type PadValue } from './pad'
 
 export type { PadValue }
 
@@ -36,9 +35,60 @@ function ArrowPad({ player, active, onChange }: { player: 0 | 1; active: boolean
   </div>
 }
 
+/** Travel of the stick, and how far the thumb can go before the base comes along, in drawing units. */
+const REACH = 38, LEASH = REACH * 1.6
+/**
+ * A real stick: it comes up under the thumb wherever it lands, leans as far as the thumb does and, if
+ * the thumb wanders off, the base follows it. Walking, jumping and crouching blend by angle; pushing it
+ * to the edge forwards runs.
+ */
+function Stick({ player, active, onChange }: { player: 0 | 1; active: boolean; onChange: (v: PadValue) => void }) {
+  const box = useRef<HTMLButtonElement>(null), base = useRef<SVGGElement>(null), ball = useRef<SVGGElement>(null), arm = useRef<SVGLineElement>(null)
+  const owner = useRef<number | null>(null), centre = useRef({ x: 0, y: 0 }), way = useRef<PadValue>({ x: 0, y: 0 }), out = useRef(false)
+  const change = useRef(onChange); change.current = onChange
+  const put = (x: number, y: number) => {
+    const far = Math.max(1, Math.hypot(x, y) / REACH), at = [x / far, y / far].map(v => v.toFixed(1))
+    ball.current?.setAttribute('transform', `translate(${at[0]} ${at[1]})`); arm.current?.setAttribute('x2', at[0]); arm.current?.setAttribute('y2', at[1])
+    base.current?.setAttribute('transform', `translate(${centre.current.x.toFixed(1)} ${centre.current.y.toFixed(1)})`)
+  }
+  const tell = (v: PadValue) => { way.current = v; box.current?.setAttribute('data-dir', `${v.x},${v.y}`); change.current(v) }
+  const reset = () => { owner.current = null; out.current = false; centre.current = { x: 0, y: 0 }; put(0, 0); box.current?.setAttribute('data-engaged', 'false'); tell({ x: 0, y: 0 }) }
+  const resetRef = useRef(reset); resetRef.current = reset
+  useEffect(() => { if (!active) resetRef.current() }, [active])
+  useEffect(() => () => resetRef.current(), [])
+  const point = (e: PointerEvent<HTMLButtonElement>) => { const r = e.currentTarget.getBoundingClientRect(), k = 128 / r.width; return { x: (e.clientX - r.left - r.width / 2) * k, y: (e.clientY - r.top - r.height / 2) * k } }
+  const move = (e: PointerEvent<HTMLButtonElement>) => {
+    if (owner.current !== e.pointerId) return
+    e.preventDefault()
+    const p = point(e), c = centre.current, far = Math.hypot(p.x - c.x, p.y - c.y)
+    if (far > LEASH) { const k = 1 - LEASH / far; c.x += (p.x - c.x) * k; c.y += (p.y - c.y) * k }
+    const dx = (p.x - c.x) / REACH, dy = (p.y - c.y) / REACH, v = stickWay(dx, dy, way.current), past = Math.hypot(dx, dy) >= STICK_RUN
+    const run = past && !out.current && v.x !== 0 && v.y === 0
+    if (past) out.current = true; else if (Math.hypot(dx, dy) < 1) out.current = false
+    put(dx * REACH, dy * REACH)
+    if (run || v.x !== way.current.x || v.y !== way.current.y) tell(run ? { ...v, run } : v)
+  }
+  const down = (e: PointerEvent<HTMLButtonElement>) => {
+    if (!active || owner.current !== null || (e.pointerType === 'mouse' && e.button !== 0)) return
+    e.preventDefault(); owner.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId)
+    // Off the drawing, the base jumps under the thumb; on it, it only gives a little, so touching one side already goes there.
+    const p = point(e), off = Math.hypot(p.x, p.y), give = off > 60 ? 1 : Math.min(1, 22 / Math.max(1, off))
+    centre.current = { x: p.x * give, y: p.y * give }; e.currentTarget.setAttribute('data-engaged', 'true'); move(e)
+  }
+  const up = (e: PointerEvent<HTMLButtonElement>) => { if (owner.current === e.pointerId) reset() }
+  return <div className="clash-stick"><button ref={box} type="button" className="clash-lever" disabled={!active} data-engaged="false" data-dir="0,0" aria-label={`P${player + 1} Joystick`}
+    onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={(e: MouseEvent) => e.preventDefault()}>
+    <svg viewBox="-64 -64 128 128" aria-hidden="true"><g ref={base}>
+      <circle r="60" className="lever-plate" /><circle r="46" className="lever-rim" /><circle r="15" className="lever-hole" />
+      <line ref={arm} x1="0" y1="0" x2="0" y2="0" className="lever-arm" />
+      <g ref={ball}><circle cy="5" r="27" className="lever-shade" /><circle r="26" className="lever-ball" /><ellipse cx="-8" cy="-10" rx="9" ry="6" className="lever-shine" /></g>
+    </g></svg><i className="left" aria-hidden="true">◀</i><i className="right" aria-hidden="true">▶</i>
+  </button></div>
+}
+
 export function ClashDirection({ player, kind, active, onChange }: { player: 0 | 1; kind: ClashControlKind; active: boolean; onChange: (v: PadValue) => void }) {
-  if (kind === 'joystick') return <div className="clash-stick"><VersusJoystick player={player} active={active} keyboardEnabled={false} keyboardHelp="Arrastra: izquierda/derecha para moverte, arriba para saltar, abajo para agacharte." floating onChange={v => onChange(eightWay(v.x, v.y, 0.3))} /></div>
-  return <ArrowPad player={player} active={active} onChange={onChange} />
+  const Kind = kind === 'joystick' ? Stick : ArrowPad
+  return <Kind player={player} active={active} onChange={onChange} />
 }
 
 type Button = 'a' | 'b' | 'c'

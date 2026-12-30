@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createFeel, feelOf } from '../src/arcade/clash/feel.ts'
-import { eightWay, nearest } from '../src/arcade/clash/pad.ts'
+import { eightWay, nearest, stickWay } from '../src/arcade/clash/pad.ts'
 import type { ClashEvent } from '../src/arcade/clash/engine.ts'
 
 const e = (type: ClashEvent['type'], player: 0 | 1, extra: Partial<ClashEvent> = {}): ClashEvent => ({ type, player, x: 0, y: 0, ...extra })
@@ -30,6 +30,17 @@ test('a thumb a little high walks; jumping forward needs a clear diagonal', () =
   assert.deepEqual(at(150), [-1, 0]); assert.deepEqual(at(135), [-1, -1])
   assert.deepEqual(at(-30), [1, 1], 'crouching keeps its wide diagonal, to block low'); assert.deepEqual(at(-90), [0, 1])
   assert.deepEqual(eightWay(0.1, 0.1, 0.22), { x: 0, y: 0 })
+})
+
+test('the stick walks with a little, jumps and crouches when it is meant, and does not flicker', () => {
+  const lean = (degrees: number, far: number, was = { x: 0, y: 0 } as ReturnType<typeof stickWay>) => { const a = degrees * Math.PI / 180, { x, y } = stickWay(Math.cos(a) * far, -Math.sin(a) * far, was); return [x, y] }
+  assert.deepEqual(lean(0, 0.15), [0, 0]); assert.deepEqual(lean(0, 0.3), [1, 0]); assert.deepEqual(lean(180, 1), [-1, 0])
+  assert.deepEqual(lean(30, 1), [1, 0], 'a thumb a little high walks'); assert.deepEqual(lean(50, 1), [1, -1]); assert.deepEqual(lean(130, 1), [-1, -1]); assert.deepEqual(lean(90, 1), [0, -1])
+  assert.deepEqual(lean(90, 0.4), [0, 0], 'half a push up is not a jump'); assert.deepEqual(lean(-90, 0.6), [0, 1]); assert.deepEqual(lean(-145, 1), [-1, 1], 'blocking low')
+  assert.deepEqual(lean(37, 1), [1, 0]); assert.deepEqual(lean(37, 1, { x: 1, y: -1 }), [1, -1], 'on the limit it keeps what it was doing')
+  assert.deepEqual(stickWay(NaN, 0, { x: 0, y: 0 }), { x: 0, y: 0 })
+  // All the way round there is always an answer: no dead angles.
+  for (let d = 0; d < 360; d += 5) assert.notDeepEqual(lean(d, 1), [0, 0], String(d))
 })
 
 test('a touch in the gap between buttons goes to the nearest one', () => {

@@ -61,7 +61,7 @@ test('the library opens TEKNO K.O. and local duel shows one control set per play
   const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
   await page.locator('.lobby-friend').click(); await menu.getByRole('button', { name: 'LOS DOS EN ESTE MÓVIL' }).click()
   await expect(menu.getByText('CONTROL P2')).toBeVisible()
-  await menu.locator('fieldset').filter({ hasText: 'CONTROL P2' }).getByRole('button', { name: 'JOYSTICK' }).click()
+  await menu.locator('fieldset').filter({ hasText: 'CONTROL P1' }).getByRole('button', { name: 'FLECHAS' }).click()
   await menu.getByRole('button', { name: /JUGAR AHORA/ }).click()
   const fight = page.getByRole('region', { name: /TEKNO K\.O\. — DUELO LOCAL/ })
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toBeVisible()
@@ -164,6 +164,47 @@ test('the pause has its own settings and coming back counts 3, 2, 1', async ({ p
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toHaveAttribute('data-held', 'true')
   await page.mouse.up()
   await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toHaveAttribute('data-held', 'false')
+})
+
+test('going in turns the phone and loses the focus: 3, 2, 1 and no pause menu', async ({ page, isMobile }) => {
+  test.setTimeout(60_000)
+  await setup(page)
+  await page.addInitScript(() => { localStorage.setItem('danz-clash-lesson-v1', 'done'); const seen: string[] = []; Object.assign(window, { seen }); new MutationObserver(() => { const n = document.querySelector('.clash-count')?.textContent; if (n && seen.at(-1) !== n) seen.push(n); if (document.querySelector('[role=dialog][aria-label=Pausa]')) seen.push('PAUSA') }).observe(document, { childList: true, subtree: true, characterData: true }) })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await startMode(page, 'CONTRA LA IA')
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  const fight = page.getByRole('region', { name: /TEKNO K\.O\. — CONTRA LA IA/ })
+  await expect(fight.locator('.clash-stage canvas').first()).toBeVisible()
+  if (isMobile) await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(fight.locator('.clash-count')).toBeVisible(FIGHT_WAIT)
+  await page.setViewportSize({ width: 800, height: 390 })
+  await expect.poll(() => fight.locator('[data-timer]').textContent(), FIGHT_WAIT).not.toBe('60')
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen)
+  expect(seen).not.toContain('PAUSA'); expect(seen.slice(-3)).toEqual(['3', '2', '1'])
+  // Turning it in the middle of a fight counts again too.
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(fight.locator('.clash-count')).toBeVisible(); await expect(fight.locator('.clash-count')).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Pausa' })).toHaveCount(0)
+})
+
+test('the stick comes up under the thumb, leans every way and lets go', async ({ page }) => {
+  test.setTimeout(60_000)
+  await setup(page)
+  await page.setViewportSize({ width: 800, height: 390 })
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await startMode(page, 'APRENDE')
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await expect(page.locator('.clash-stage canvas').first()).toBeVisible()
+  await page.locator('.clash-intro').click(); await expect(page.locator('.clash-intro')).toBeHidden()
+  const stick = page.getByRole('button', { name: 'P1 Joystick' }), box = (await stick.boundingBox())!, way = () => stick.getAttribute('data-dir')
+  // Well outside the drawing: the base moves there and nothing happens until the thumb leans it.
+  const x = box.x + box.width + 40, y = box.y + 20
+  await page.mouse.move(x, y); await page.mouse.down()
+  await expect(stick).toHaveAttribute('data-engaged', 'true'); expect(await way()).toBe('0,0')
+  for (const [dx, dy, dir] of [[25, 0, '1,0'], [25, -30, '1,-1'], [0, -40, '0,-1'], [-30, 3, '-1,0'], [-25, 30, '-1,1'], [2, 2, '0,0']] as const) { await page.mouse.move(x + dx, y + dy); expect(await way(), `${dx},${dy}`).toBe(dir) }
+  await page.mouse.move(x + 30, y); await page.mouse.up()
+  expect(await way()).toBe('0,0'); await expect(stick).toHaveAttribute('data-engaged', 'false')
 })
 
 test('a new daily challenge is announced when midnight passes with the menu open', async ({ page }) => {

@@ -6,17 +6,18 @@
  * It blocks what it sees coming, answers right after a block, punishes attacks that miss and
  * learns the rival's habits: the more a move is repeated, the more it expects it.
  *
- * How good it is goes on a continuous scale: 0 is FÁCIL, 1 NORMAL, 2 DIFÍCIL and everything in
- * between exists, so a ladder can climb without steps.
+ * How good it is goes on a continuous scale, from 0 to 2, so a ladder can climb without steps. FÁCIL
+ * is 0 and DIFÍCIL is 2. NORMAL is 0.6: enough for someone who knows the buttons and is still
+ * learning when to press them.
  */
 import { HYPE_MAX, defOf, moveOf, NO_INPUT, type Axis, type ClashInput, type ClashState, type PlayerId } from './engine.ts'
 import { moveLength, type FighterDef, type HitLevel, type MoveSlot } from './fighters.ts'
 
 export type Difficulty = 'facil' | 'normal' | 'dificil'
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { facil: 'FÁCIL', normal: 'NORMAL', dificil: 'DIFÍCIL' }
-export const LEVEL: Record<Difficulty, number> = { facil: 0, normal: 1, dificil: 2 }
+export const LEVEL: Record<Difficulty, number> = { facil: 0, normal: 0.6, dificil: 2 }
 /** Name of the nearest step of the scale. */
-export const levelName = (level: number): Difficulty => level <= 0.4 ? 'facil' : level <= 1 ? 'normal' : 'dificil'
+export const levelName = (level: number): Difficulty => level <= 0.3 ? 'facil' : level <= 0.75 ? 'normal' : 'dificil'
 /** delay: frames of reaction, plus up to `drift` more each time. The rest are chances: block on sight, read a habit, punish, chain a combo, stop a jump. */
 interface Profile { delay: number; drift: number; block: number; read: number; punish: number; combo: number; antiAir: number; aggression: number; idle: number }
 const PROFILES: Profile[] = [
