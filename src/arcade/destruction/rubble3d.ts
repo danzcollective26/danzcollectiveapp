@@ -8,7 +8,7 @@ import { CREAM, type Kit } from './kit3d'
  * their place. Moved by Jolt. Until it has loaded, or where it cannot, `ready` is false and the stage keeps
  * its simple pieces. The rules in engine.ts never see any of this.
  */
-const CHIPS = 110, SETS = 40, STAY = 7
+const CHIPS = 90, SETS = 40, STAY = 4
 type Wall = { size: Vec; at: Vec }
 export type Rubble = {
   ready: () => boolean
@@ -25,7 +25,7 @@ export type Rubble = {
 
 export function createRubble(kit: Kit, scene: THREE.Scene, piece: THREE.BufferGeometry): Rubble {
   let debris: Debris | null = null, gone = false, standing: readonly Wall[] = []
-  loadJolt().then(J => { if (gone) return; debris = createDebris(J, { max: CHIPS + SETS, gravity: 15 }); debris.walls(standing) }).catch(() => { /* The simple pieces are enough. */ })
+  loadJolt().then(J => { if (gone) return; debris = createDebris(J, { max: CHIPS + SETS, gravity: 22 }); debris.walls(standing) }).catch(() => { /* The simple pieces are enough. */ })
   const pool = (m: THREE.Material) => { const o = kit.keep(new THREE.InstancedMesh(piece, m, CHIPS)); o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.count = 0; scene.add(o); return o }
   const body = pool(kit.keep(new THREE.MeshToonMaterial({ color: 0xffffff, side: THREE.DoubleSide }))), rim = pool(kit.shell(CREAM))
   let chips: { id: number; left: number; size: number; color: THREE.Color }[] = [], sets: { id: number; o: THREE.Object3D }[] = []
@@ -41,7 +41,7 @@ export function createRubble(kit: Kit, scene: THREE.Scene, piece: THREE.BufferGe
         if (chips.length >= CHIPS) debris.remove(chips.shift()!.id)
         const a = i / n * Math.PI * 2 + r(.4), v = speed * (.45 + Math.random() * .7), big = size * (.65 + Math.random() * .6)
         q.setFromEuler(new THREE.Euler(r(3), r(3), a))
-        const id = debris.add({ size: [big * .9, big * .8, Math.max(.09, big * .16)], at: [at.x + Math.cos(a) * size * .5, Math.max(.3, at.y + Math.sin(a) * size * .5), Math.min(-5.6, at.z + r(.2))], velocity: [Math.cos(a) * v, Math.sin(a) * v + speed * .45, r(v * .7)], spin: [r(9), r(9), r(9)], turn: [q.x, q.y, q.z, q.w], bounce: .35 })
+        const id = debris.add({ size: [big * .9, big * .8, Math.max(.09, big * .16)], at: [at.x + Math.cos(a) * size * .5, Math.max(.3, at.y + Math.sin(a) * size * .5), Math.min(-5.6, at.z + r(.2))], velocity: [Math.cos(a) * v, Math.sin(a) * v * .7 + speed * .2, -Math.abs(r(v)) - 1], spin: [r(9), r(9), r(9)], turn: [q.x, q.y, q.z, q.w], bounce: .35 })
         chips.push({ id, left: STAY + Math.random() * 2, size: big, color: new THREE.Color(colors[i % colors.length]) })
       }
     },

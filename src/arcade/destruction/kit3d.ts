@@ -13,13 +13,13 @@ export function createKit() {
   const trash: { dispose: () => void }[] = []
   const keep = <T extends { dispose: () => void }>(o: T): T => { trash.push(o); return o }
   const steps = keep(new THREE.DataTexture(new Uint8Array([105, 185, 255]), 3, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
-  const toons = new Map<string, THREE.MeshToonMaterial>(), flats = new Map<number, THREE.MeshBasicMaterial>()
+  const toons = new Map<string, THREE.MeshToonMaterial>(), flats = new Map<number | string, THREE.MeshBasicMaterial>()
   const toon = (color: number | string, emissive: number | string = 0, power = 1) => {
     const key = `${color}|${emissive}|${power}`; let m = toons.get(key)
     if (!m) { m = keep(new THREE.MeshToonMaterial({ color, gradientMap: steps, emissive, emissiveIntensity: power })); toons.set(key, m) }
     return m
   }
-  const shell = (color: number) => { let m = flats.get(color); if (!m) { m = keep(new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })); flats.set(color, m) } return m }
+  const shell = (color: number | string) => { let m = flats.get(color); if (!m) { m = keep(new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })); flats.set(color, m) } return m }
   const light = (color: THREE.ColorRepresentation, opacity: number, map: THREE.Texture | null = null) => keep(new THREE.MeshBasicMaterial({ color, opacity, map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))
   const sticker = (map: THREE.Texture, extra: THREE.MeshBasicMaterialParameters = {}) => keep(new THREE.MeshBasicMaterial({ map, transparent: true, ...extra }))
   const geo = {
@@ -30,7 +30,7 @@ export function createKit() {
   }
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], size: V3, at: V3, parent?: THREE.Object3D) => { const o = new THREE.Mesh(g, m); o.scale.set(...size); o.position.set(...at); parent?.add(o); return o }
   /** A part plus its outline, kept in one group so they turn together. */
-  const solid = (g: THREE.BufferGeometry, color: number | string | THREE.Material, size: V3, at: V3, parent: THREE.Object3D, edge = .06, ink = INK) => {
+  const solid = (g: THREE.BufferGeometry, color: number | string | THREE.Material, size: V3, at: V3, parent: THREE.Object3D, edge = .06, ink: number | string = INK) => {
     const o = new THREE.Group(); o.position.set(...at); parent.add(o)
     mesh(g, color instanceof THREE.Material ? color : toon(color), size, [0, 0, 0], o)
     if (edge) {
