@@ -1,4 +1,4 @@
-import { needed, WILD, type ShotLevel } from './shots.ts'
+import { HEAVY, needed, TWIN, WILD, type ShotLevel } from './shots.ts'
 
 /**
  * The sixty levels of LA BOLA. They were generated and then chosen by throwing a ball from every position: none is impossible, none lets a ball
@@ -28,13 +28,13 @@ const BOARDS: readonly Omit<ShotLevel, 'goal' | 'queue'>[] = [
   {box: {x: 3.22, w: 2.27}, bars: [{x1: 10, y1: 9.03, x2: 5.47, y2: 8.09, r: 0.2}, {x1: 0, y1: 6.83, x2: 4.69, y2: 5.44, r: 0.2}, {x1: 10, y1: 4.91, x2: 4.75, y2: 3.89, r: 0.2}, {x1: 2.73, y1: 2.74, x2: 2.73, y2: 2.74, r: 0.3}]},
   {box: {x: 3.25, w: 1.85}, bars: [{x1: 10, y1: 8.97, x2: 4.3, y2: 8.1, r: 0.2}, {x1: 0, y1: 6.83, x2: 5.32, y2: 5.55, r: 0.2}, {x1: 10, y1: 4.97, x2: 5.18, y2: 3.98, r: 0.2}, {x1: 7.43, y1: 3.19, x2: 7.43, y2: 3.19, r: 0.3}]},
   {box: {x: 8.14, w: 2.29}, bars: [{x1: 3.65, y1: 7.82, x2: 6.35, y2: 7.82, r: 0.24, move: {x: 1.76, y: 0, every: 5.44}}, {x1: 0.88, y1: 4.68, x2: 0.88, y2: 4.68, r: 0.3}, {x1: 3.97, y1: 4.79, x2: 3.97, y2: 4.79, r: 0.3}, {x1: 7.35, y1: 4.7, x2: 7.35, y2: 4.7, r: 0.3}]},
-  {box: {x: 7.06, w: 3.05}, bars: [{x1: 3.76, y1: 8.13, x2: 6.24, y2: 8.13, r: 0.24, move: {x: 1.62, y: 0, every: 4.28}}, {x1: 4.15, y1: 4.75, x2: 4.15, y2: 4.75, r: 0.3}, {x1: 7.23, y1: 4.57, x2: 7.23, y2: 4.57, r: 0.3}]},
+  {box: {x: 4.84, w: 2.99}, bars: [{x1: 3.75, y1: 7.84, x2: 6.26, y2: 7.84, r: 0.24, move: {x: -2.09, y: 0, every: 5.57}}, {x1: 3.74, y1: 4.42, x2: 6.27, y2: 4.42, r: 0.24, move: {x: 2.74, y: 0, every: 4.01}}]},
   {box: {x: 3.5, w: 2.43}, bars: [{x1: 3.72, y1: 8.33, x2: 6.29, y2: 8.33, r: 0.24, move: {x: -2.86, y: 0, every: 5.55}}, {x1: 3.61, y1: 4.24, x2: 6.4, y2: 4.24, r: 0.24, move: {x: -2.75, y: 0, every: 4.6}}]},
   {box: {x: 5.74, w: 2.38}, bars: [{x1: 3.7, y1: 7.96, x2: 6.3, y2: 7.96, r: 0.24, move: {x: 2.83, y: 0, every: 4.45}}, {x1: 3.97, y1: 4.47, x2: 6.03, y2: 4.47, r: 0.24, move: {x: 2.28, y: 0, every: 3.8}}]},
   {box: {x: 3.32, w: 2.27}, bars: [{x1: 3.66, y1: 8.01, x2: 6.34, y2: 8.01, r: 0.24, move: {x: -1.64, y: 0, every: 5.67}}, {x1: 3.7, y1: 4.66, x2: 6.3, y2: 4.66, r: 0.24, move: {x: -2.48, y: 0, every: 3.76}}, {x1: 1.25, y1: 6.56, x2: 1.25, y2: 6.56, r: 0.3}, {x1: 4.14, y1: 6.36, x2: 4.14, y2: 6.36, r: 0.3}, {x1: 7.1, y1: 6.57, x2: 7.1, y2: 6.57, r: 0.3}]},
   {box: {x: 7.67, w: 2.21}, bars: [{x1: 3.64, y1: 7.84, x2: 6.36, y2: 7.84, r: 0.24, move: {x: 2.88, y: 0, every: 5}}, {x1: 3.78, y1: 4.91, x2: 6.23, y2: 4.91, r: 0.24, move: {x: -2.33, y: 0, every: 3.97}}, {x1: 4.27, y1: 6.21, x2: 4.27, y2: 6.21, r: 0.3}, {x1: 7.23, y1: 6.32, x2: 7.23, y2: 6.32, r: 0.3}]},
   {box: {x: 6.81, w: 2.16}, bars: [{x1: 3.88, y1: 8.45, x2: 6.12, y2: 8.45, r: 0.24, move: {x: -1.89, y: 0, every: 5.79}}, {x1: 3.97, y1: 4.94, x2: 6.04, y2: 4.94, r: 0.24, move: {x: -1.73, y: 0, every: 3.87}}, {x1: 1.31, y1: 6.49, x2: 1.31, y2: 6.49, r: 0.3}, {x1: 4.29, y1: 6.28, x2: 4.29, y2: 6.28, r: 0.3}, {x1: 7.32, y1: 6.59, x2: 7.32, y2: 6.59, r: 0.3}]},
-  {box: {x: 4.84, w: 2.99}, bars: [{x1: 3.75, y1: 7.84, x2: 6.26, y2: 7.84, r: 0.24, move: {x: -2.09, y: 0, every: 5.57}}, {x1: 3.74, y1: 4.42, x2: 6.27, y2: 4.42, r: 0.24, move: {x: 2.74, y: 0, every: 4.01}}]},
+  {box: {x: 7.06, w: 3.05}, bars: [{x1: 3.76, y1: 8.13, x2: 6.24, y2: 8.13, r: 0.24, move: {x: 1.62, y: 0, every: 4.28}}, {x1: 4.15, y1: 4.75, x2: 4.15, y2: 4.75, r: 0.3}, {x1: 7.23, y1: 4.57, x2: 7.23, y2: 4.57, r: 0.3}]},
   {box: {x: 3.38, w: 2.1}, bars: [{x1: 3.55, y1: 8.49, x2: 6.46, y2: 8.49, r: 0.24, move: {x: -2.49, y: 0, every: 4.13}}, {x1: 3.85, y1: 4.44, x2: 6.16, y2: 4.44, r: 0.24, move: {x: -1.86, y: 0, every: 4.17}}, {x1: 1.35, y1: 6.39, x2: 1.35, y2: 6.39, r: 0.3}, {x1: 4.04, y1: 6.41, x2: 4.04, y2: 6.41, r: 0.3}, {x1: 7.06, y1: 6.43, x2: 7.06, y2: 6.43, r: 0.3}]},
   {box: {x: 3.35, w: 2.32}, bars: [{x1: 3.88, y1: 8.21, x2: 6.12, y2: 8.21, r: 0.24, move: {x: 2.93, y: 0, every: 4.7}}, {x1: 3.9, y1: 4.39, x2: 6.11, y2: 4.39, r: 0.24, move: {x: 2.09, y: 0, every: 4.25}}, {x1: 3.94, y1: 6.28, x2: 3.94, y2: 6.28, r: 0.3}, {x1: 7.16, y1: 6.48, x2: 7.16, y2: 6.48, r: 0.3}]},
   {box: {x: 5.41, w: 2.12}, bars: [{x1: 2.7, y1: 4.27, x2: 2.7, y2: 4.27, r: 0.5, kick: 9.42}, {x1: 3.97, y1: 8.25, x2: 3.97, y2: 8.25, r: 0.5, kick: 7.41}, {x1: 5.35, y1: 5.83, x2: 5.35, y2: 5.83, r: 0.5, kick: 7.48}, {x1: 8.26, y1: 4.7, x2: 8.26, y2: 4.7, r: 0.5, kick: 7.55}, {x1: 0, y1: 5.9, x2: 2.44, y2: 5.11, r: 0.2}]},
@@ -47,38 +47,54 @@ const BOARDS: readonly Omit<ShotLevel, 'goal' | 'queue'>[] = [
   {box: {x: 7.37, w: 1.77}, bars: [{x1: 1.7, y1: 7.28, x2: 1.7, y2: 7.28, r: 0.5, kick: 9.79}, {x1: 3.91, y1: 4.46, x2: 3.91, y2: 4.46, r: 0.5, kick: 7.25}, {x1: 5.65, y1: 7.95, x2: 5.65, y2: 7.95, r: 0.5, kick: 8.62}, {x1: 8.25, y1: 5.95, x2: 8.25, y2: 5.95, r: 0.5, kick: 8.02}, {x1: 0, y1: 6.45, x2: 2.96, y2: 5.59, r: 0.2}]},
   {box: {x: 7.45, w: 1.67}, bars: [{x1: 2.32, y1: 4.54, x2: 2.32, y2: 4.54, r: 0.5, kick: 9.71}, {x1: 5.6, y1: 7.31, x2: 5.6, y2: 7.31, r: 0.5, kick: 8.59}, {x1: 6.98, y1: 5.99, x2: 6.98, y2: 5.99, r: 0.5, kick: 9.89}]},
   {box: {x: 2.42, w: 1.8}, bars: [{x1: 3.2, y1: 4.57, x2: 3.2, y2: 4.57, r: 0.5, kick: 7.65}, {x1: 6.99, y1: 6.12, x2: 6.99, y2: 6.12, r: 0.5, kick: 9.71}]},
-  {box: {x: 1.36, w: 1.96}, bars: [{x1: 4.56, y1: 7.3, x2: 7.17, y2: 7.3, r: 0.24, spin: -1.77}, {x1: 4.62, y1: 3.83, x2: 6.82, y2: 3.83, r: 0.24, spin: -1.91}, {x1: 1.25, y1: 6.05, x2: 1.25, y2: 6.05, r: 0.3}, {x1: 4.61, y1: 5.74, x2: 4.61, y2: 5.74, r: 0.3}, {x1: 7.68, y1: 5.78, x2: 7.68, y2: 5.78, r: 0.3}]},
+  {box: {x: 3.84, w: 1.87}, bars: [{x1: 2.91, y1: 7.12, x2: 6.39, y2: 7.12, r: 0.24, spin: -1.69}, {x1: 6.01, y1: 4.32, x2: 8.36, y2: 4.32, r: 0.24, spin: 1.1}, {x1: 1.25, y1: 6.05, x2: 1.25, y2: 6.05, r: 0.3}, {x1: 4.62, y1: 5.79, x2: 4.62, y2: 5.79, r: 0.3}, {x1: 8.06, y1: 5.75, x2: 8.06, y2: 5.75, r: 0.3}]},
   {box: {x: 6.72, w: 2.4}, bars: [{x1: 4.46, y1: 7.48, x2: 7.1, y2: 7.48, r: 0.24, spin: 1.42}]},
   {box: {x: 7.2, w: 2.23}, bars: [{x1: 1.69, y1: 7.61, x2: 5.11, y2: 7.61, r: 0.24, spin: 1.78}, {x1: 4.82, y1: 4.42, x2: 7.44, y2: 4.42, r: 0.24, spin: 1.1}]},
   {box: {x: 7.39, w: 2.01}, bars: [{x1: 3.21, y1: 7.28, x2: 6.63, y2: 7.28, r: 0.24, spin: -1.5}, {x1: 3.5, y1: 4.38, x2: 5.75, y2: 4.38, r: 0.24, spin: -1.18}, {x1: 1.29, y1: 6.06, x2: 1.29, y2: 6.06, r: 0.3}, {x1: 7.83, y1: 5.95, x2: 7.83, y2: 5.95, r: 0.3}]},
-  {box: {x: 3.84, w: 1.87}, bars: [{x1: 2.91, y1: 7.12, x2: 6.39, y2: 7.12, r: 0.24, spin: -1.69}, {x1: 6.01, y1: 4.32, x2: 8.36, y2: 4.32, r: 0.24, spin: 1.1}, {x1: 1.25, y1: 6.05, x2: 1.25, y2: 6.05, r: 0.3}, {x1: 4.62, y1: 5.79, x2: 4.62, y2: 5.79, r: 0.3}, {x1: 8.06, y1: 5.75, x2: 8.06, y2: 5.75, r: 0.3}]},
+  {box: {x: 1.36, w: 1.96}, bars: [{x1: 4.56, y1: 7.3, x2: 7.17, y2: 7.3, r: 0.24, spin: -1.77}, {x1: 4.62, y1: 3.83, x2: 6.82, y2: 3.83, r: 0.24, spin: -1.91}, {x1: 1.25, y1: 6.05, x2: 1.25, y2: 6.05, r: 0.3}, {x1: 4.61, y1: 5.74, x2: 4.61, y2: 5.74, r: 0.3}, {x1: 7.68, y1: 5.78, x2: 7.68, y2: 5.78, r: 0.3}]},
   {box: {x: 7.03, w: 2.07}, bars: [{x1: 2.01, y1: 7.19, x2: 5.31, y2: 7.19, r: 0.24, spin: 1.19}, {x1: 1.91, y1: 4.07, x2: 4.84, y2: 4.07, r: 0.24, spin: 1.67}, {x1: 0.52, y1: 6.03, x2: 0.52, y2: 6.03, r: 0.3}, {x1: 3.93, y1: 6.08, x2: 3.93, y2: 6.08, r: 0.3}, {x1: 7.4, y1: 6.05, x2: 7.4, y2: 6.05, r: 0.3}]},
   {box: {x: 3.29, w: 2.34}, bars: [{x1: 2.71, y1: 7.4, x2: 5.96, y2: 7.4, r: 0.24, spin: 1.57}]},
   {box: {x: 7.61, w: 1.9}, bars: [{x1: 3.99, y1: 7.46, x2: 7.07, y2: 7.46, r: 0.24, spin: -1.72}, {x1: 4.46, y1: 4.01, x2: 6.7, y2: 4.01, r: 0.24, spin: -1.38}, {x1: 4.18, y1: 5.96, x2: 4.18, y2: 5.96, r: 0.3}, {x1: 7.34, y1: 5.98, x2: 7.34, y2: 5.98, r: 0.3}]},
   {box: {x: 2.71, w: 2.29}, bars: [{x1: 1.92, y1: 7.72, x2: 4.91, y2: 7.72, r: 0.24, spin: 1.34}]},
   {box: {x: 2.22, w: 1.92}, bars: [{x1: 4.64, y1: 7.02, x2: 8.17, y2: 7.02, r: 0.24, spin: -1.4}, {x1: 1.39, y1: 4.17, x2: 4.21, y2: 4.17, r: 0.24, spin: -1.49}]},
   {box: {x: 4.35, w: 2.36}, bars: [{x1: 0, y1: 8.6, x2: 3.96, y2: 7.6, r: 0.2}, {x1: 10, y1: 5.2, x2: 6.25, y2: 4.2, r: 0.2}], tilt: {power: 10.68, every: 6.25}},
-  {box: {x: 2.74, w: 2.63, move: {x: 1.27, every: 5.62}}, bars: [{x1: 4.23, y1: 7, x2: 7.23, y2: 7, r: 0.24, spin: -1.4}, {x1: 2.2, y1: 4.4, x2: 2.2, y2: 4.4, r: 0.5, kick: 8}, {x1: 7.8, y1: 4.4, x2: 7.8, y2: 4.4, r: 0.5, kick: 8}]},
+  {box: {x: 3.52, w: 2.3, move: {x: 1.81, every: 6.37}}, bars: [{x1: 0.68, y1: 8.39, x2: 0.68, y2: 8.39, r: 0.3}, {x1: 3.72, y1: 8.27, x2: 3.72, y2: 8.27, r: 0.3}, {x1: 2.77, y1: 6.04, x2: 2.77, y2: 6.04, r: 0.3}, {x1: 5.74, y1: 5.87, x2: 5.74, y2: 5.87, r: 0.3}, {x1: 8.39, y1: 5.9, x2: 8.39, y2: 5.9, r: 0.3}, {x1: 3.99, y1: 3.81, x2: 3.99, y2: 3.81, r: 0.3}, {x1: 6.95, y1: 3.91, x2: 6.95, y2: 3.91, r: 0.3}]},
   {box: {x: 3.76, w: 2.24}, bars: [{x1: 0, y1: 8.6, x2: 3.62, y2: 7.6, r: 0.2}, {x1: 10, y1: 5.2, x2: 6.17, y2: 4.2, r: 0.2}], tilt: {power: 7.33, every: 5.22}},
   {box: {x: 3.37, w: 2.42, move: {x: 1.77, every: 5.33}}, bars: [{x1: 0.74, y1: 8.06, x2: 0.74, y2: 8.06, r: 0.3}, {x1: 3.76, y1: 8.08, x2: 3.76, y2: 8.08, r: 0.3}, {x1: 6.73, y1: 8.19, x2: 6.73, y2: 8.19, r: 0.3}, {x1: 2.3, y1: 6.14, x2: 2.3, y2: 6.14, r: 0.3}, {x1: 4.94, y1: 5.99, x2: 4.94, y2: 5.99, r: 0.3}, {x1: 7.88, y1: 6.11, x2: 7.88, y2: 6.11, r: 0.3}, {x1: 0.74, y1: 3.98, x2: 0.74, y2: 3.98, r: 0.3}, {x1: 6.59, y1: 4.04, x2: 6.59, y2: 4.04, r: 0.3}]},
   {box: {x: 4.54, w: 2.23, move: {x: 1.46, every: 7.46}}, bars: [{x1: 3.6, y1: 8.2, x2: 6.4, y2: 8.2, r: 0.24, move: {x: 2.79, y: 0, every: 4.6}}, {x1: 3.8, y1: 5.8, x2: 6.2, y2: 5.8, r: 0.24, move: {x: -2.31, y: 0, every: 3.8}}, {x1: 0.63, y1: 3.57, x2: 0.63, y2: 3.57, r: 0.3}, {x1: 6.6, y1: 3.53, x2: 6.6, y2: 3.53, r: 0.3}]},
   {box: {x: 2.96, w: 2.29, move: {x: 1.39, every: 5.67}}, bars: [{x1: 3.34, y1: 7, x2: 6.34, y2: 7, r: 0.24, spin: -1.4}, {x1: 2.2, y1: 4.4, x2: 2.2, y2: 4.4, r: 0.5, kick: 8}, {x1: 7.8, y1: 4.4, x2: 7.8, y2: 4.4, r: 0.5, kick: 8}]},
   {box: {x: 6.16, w: 2.13, move: {x: 2.35, every: 5.34}}, bars: [{x1: 3.6, y1: 8.2, x2: 6.4, y2: 8.2, r: 0.24, move: {x: -2.43, y: 0, every: 4.6}}, {x1: 3.8, y1: 5.8, x2: 6.2, y2: 5.8, r: 0.24, move: {x: 2.3, y: 0, every: 3.8}}, {x1: 1.26, y1: 3.71, x2: 1.26, y2: 3.71, r: 0.3}, {x1: 4.08, y1: 3.62, x2: 4.08, y2: 3.62, r: 0.3}]},
-  {box: {x: 3.52, w: 2.3, move: {x: 1.81, every: 6.37}}, bars: [{x1: 0.68, y1: 8.39, x2: 0.68, y2: 8.39, r: 0.3}, {x1: 3.72, y1: 8.27, x2: 3.72, y2: 8.27, r: 0.3}, {x1: 2.77, y1: 6.04, x2: 2.77, y2: 6.04, r: 0.3}, {x1: 5.74, y1: 5.87, x2: 5.74, y2: 5.87, r: 0.3}, {x1: 8.39, y1: 5.9, x2: 8.39, y2: 5.9, r: 0.3}, {x1: 3.99, y1: 3.81, x2: 3.99, y2: 3.81, r: 0.3}, {x1: 6.95, y1: 3.91, x2: 6.95, y2: 3.91, r: 0.3}]},
+  {box: {x: 2.74, w: 2.63, move: {x: 1.27, every: 5.62}}, bars: [{x1: 4.23, y1: 7, x2: 7.23, y2: 7, r: 0.24, spin: -1.4}, {x1: 2.2, y1: 4.4, x2: 2.2, y2: 4.4, r: 0.5, kick: 8}, {x1: 7.8, y1: 4.4, x2: 7.8, y2: 4.4, r: 0.5, kick: 8}]},
   {box: {x: 2.76, w: 2.08, move: {x: 1.37, every: 5.12}}, bars: [{x1: 3.3, y1: 7.8, x2: 6.7, y2: 7.8, r: 0.24, spin: 1.2}, {x1: 3.8, y1: 4.6, x2: 6.2, y2: 4.6, r: 0.24, move: {x: -2.57, y: 0, every: 4}}, {x1: 6.48, y1: 6, x2: 6.48, y2: 6, r: 0.5, kick: 8}], tilt: {power: 10.86, every: 6.16}},
   {box: {x: 6.94, w: 2.05, move: {x: 1.49, every: 6.92}}, bars: [{x1: 3.3, y1: 7.8, x2: 6.7, y2: 7.8, r: 0.24, spin: -1.2}, {x1: 3.8, y1: 4.6, x2: 6.2, y2: 4.6, r: 0.24, move: {x: 2.97, y: 0, every: 4}}, {x1: 2.45, y1: 6, x2: 2.45, y2: 6, r: 0.5, kick: 8}], tilt: {power: 7.96, every: 7.67}},
 ]
 /** Balls to spare in each level. With the width of the box, they keep the climb even for a simulated player. */
-const SPARE = '444622266532222262342345426522323343345242242224456445544468'
-/** What each level asks for and the balls it gives, always in the same order: a new colour, or the mirror ball, comes in with a zone. */
-const ORDERS: readonly (readonly [goal: number, balls: readonly number[]])[] = [[1, [0]], [2, [0, 1, 1]], [2, [1, 0, 1]], [2, [0, 1, WILD, 1]], [3, [1, 2, 1, 2]], [3, [1, 2, WILD, 1, 2]]]
-function order(i: number): Pick<ShotLevel, 'goal' | 'queue'> {
+const SPARE = '444222273422222234462245225542222232372222244324264222425352'
+/** Boxes made a little wider or narrower than they were drawn, to take out the peaks of the climb. */
+const WIDTH: Readonly<Record<number, number>> = { 6: 0.88, 13: 0.76, 14: 0.88, 15: 1.3, 17: 0.88, 18: 0.88, 21: 0.76, 22: 1.15, 26: 1.3, 27: 0.88, 29: 0.76, 31: 0.88, 32: 0.88, 33: 0.88, 35: 0.88, 40: 0.76, 41: 0.76, 46: 0.76, 48: 0.76, 50: 1.15, 51: 0.76, 53: 0.76, 55: 0.88, 57: 0.88, 58: 0.88, 59: 1.3 }
+/** Levels with a second box, small and still, where a ball counts as the next colour: where its middle is. */
+const SMALL = 1.7, PLUS: Readonly<Record<number, number>> = { 5: 6.95, 8: 2.4, 13: 2.05, 16: 3.8, 18: 6.6, 21: 7.65, 24: 7.65, 29: 5.9, 32: 6.95, 35: 3.1, 38: 2.75, 40: 1.35, 41: 4.15, 46: 5.9, 48: 5.2, 51: 8, 53: 7.65, 55: 6.95, 57: 7.65, 59: 2.4 }
+export const FIRST_PLUS = 5
+type Order = readonly [goal: number, balls: readonly number[]]
+const H = HEAVY, T = TWIN
+/** What a level asks for and the balls it gives, always in the same order. Each zone brings something new and then mixes it with what came before. */
+const ORDERS: readonly (readonly Order[])[] = [
+  [[1, [0]]],
+  [[2, [0, 1, 1]], [2, [0, 0, 1]], [2, [1, 0, 1]]],
+  [[2, [1, 0, 1]], [2, [H + 1, 0, 1]], [2, [0, H + 1, 1]]],
+  [[2, [0, 1, WILD, 1]], [2, [H, 1, 0, WILD]], [2, [1, WILD, 0, H + 1]]],
+  [[3, [1, 2, 1, 2]], [3, [T + 1, 2, 1]], [3, [2, T, 1, H + 2]]],
+  [[3, [1, 2, WILD, 1, 2]], [3, [T + 1, H + 2, WILD, 1]], [3, [2, T + 1, 1, WILD, H + 2]]],
+]
+/** The first level of each new ball: before it, nobody has seen one. */
+export const FIRST_HEAVY = 22, FIRST_TWIN = 42
+export function order(i: number, spare: number): Pick<ShotLevel, 'goal' | 'queue'> {
   if (i < 3) return { goal: 0, queue: [0, 0, 0, 0, 0] }
-  const [goal, balls] = i === 9 ? [2, [0, 1]] as const : ORDERS[zoneOf(i)], queue: number[] = [], spare = Number(SPARE[i])
-  for (let k = i; queue.length < needed({ goal, queue }) + spare; k++) queue.push(balls[k % balls.length])
+  const list = ORDERS[zoneOf(i)], [goal, balls] = i === 9 ? [2, [0, 1]] as Order : list[i % 10 < 2 ? 0 : (i % 10 - 1) % list.length], queue: number[] = []
+  for (let k = i % 10 === 2 ? 0 : i; queue.length < needed({ goal, queue }) + spare; k++) queue.push(balls[k % balls.length])
   return { goal, queue }
 }
-export const SHOT_LEVELS: readonly ShotLevel[] = BOARDS.map((board, i) => ({ ...board, ...order(i) }))
+export const SHOT_LEVELS: readonly ShotLevel[] = BOARDS.map((board, i) => ({ ...board, box: { ...board.box, w: board.box.w * (WIDTH[i] ?? 1) }, ...PLUS[i] ? { plus: { x: PLUS[i], w: SMALL } } : {}, ...order(i, Number(SPARE[i])) }))
 /** Best stars of each level, kept in this browser. A level opens when the one before has a star. */
 export function parseShots(raw: string | null): number[] {
   let saved: unknown = null; try { saved = JSON.parse(raw ?? 'null') } catch { /* Broken storage starts again. */ }
