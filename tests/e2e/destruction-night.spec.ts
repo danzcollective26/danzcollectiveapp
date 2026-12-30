@@ -36,16 +36,23 @@ test('LA NOCHE fills the screen, breaks what you touch and pauses without losing
   await expect(page.getByRole('dialog', { name: 'Menú de DESTRUCCIÓN', exact: true })).toBeVisible()
   await expect(page.locator('.noche-canvas')).toHaveCount(0)
 })
+test('leaving halfway keeps the record', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => { (window as unknown as { __noche: { game: { score: number } } }).__noche.game.score = 4321 })
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click(); await page.getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Menú de DESTRUCCIÓN', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-destruccion-noche-v1')!).best)).toBeGreaterThanOrEqual(4321)
+})
 test('starting at a later room brings its weapons, and the dock and the DROP answer to touch', async ({ page }) => {
   await open(page, 4)
   const dock = page.getByRole('group', { name: 'Armas' })
-  await expect(dock.getByRole('button', { name: 'Cañón de graves', exact: true })).toBeEnabled(); await expect(dock.getByRole('button', { name: /^Guante de Yeppo, por encontrar/ })).toBeDisabled()
+  await expect(dock.getByRole('button', { name: 'Cañón de graves', exact: true })).toBeEnabled(); await expect(dock.getByRole('button', { name: 'Guante de Yeppo' })).toHaveCount(0)
   await dock.getByRole('button', { name: 'Rayo continuo', exact: true }).click(); await expect(page.locator('.noche')).toHaveAttribute('data-weapon', 'laser')
   await page.evaluate(() => { (window as unknown as { __noche: Probe }).__noche.game.drop = 100 })
   await page.getByRole('button', { name: 'Soltar el DROP' }).dispatchEvent('pointerdown'); await expect(page.locator('.noche')).toHaveAttribute('data-hot', 'true')
   // Read in one go: each question to the page waits for a 3D frame, and CI draws them without a GPU.
   const sizes = await dock.getByRole('button').evaluateAll(all => all.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height] }))
-  expect(sizes).toHaveLength(8); for (const [width, height] of sizes) { expect(width).toBeGreaterThanOrEqual(40); expect(height).toBeGreaterThanOrEqual(44) }
+  expect(sizes).toHaveLength(5); for (const [width, height] of sizes) { expect(width).toBeGreaterThanOrEqual(44); expect(height).toBeGreaterThanOrEqual(44) }
 })
 test('losing every life shows the result and offers the same room again', async ({ page }) => {
   await open(page, 1)

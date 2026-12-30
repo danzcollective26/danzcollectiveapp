@@ -1836,6 +1836,20 @@ Petición del propietario: rehacer los juegos que admitan una revolución real, 
 - **Sin probar:** móvil real, fluidez, sonido y vibración. El navegador de pruebas no tiene tarjeta gráfica.
 - **Fuentes externas:** no se consultaron Hugging Face ni Context7.
 
+## DESTRUCCIÓN: fallos y ocho salas de verdad, 30/12/2026
+
+Decisión del propietario (30/12, tarjeta): «Fallos y salas nuevas (1 y 2)» del examen con el equipo completo, viéndolo antes de publicar.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DX-04 | Doce fallos: récord perdido al salir desde la pausa, título partido, trozos y carteles que tapaban, sala 3, apaisado, botones de armas, medalla de la sala 1, pintura y escopeta, doble menú de RETRO, contraste del jefe y pantalla de 320 px | Hecho y probado en la rama, SIN publicar. Falta el sí del propietario. |
+| DX-05 | Ocho salas distintas, cada una con su trampa (una vez por sala) y su momento; cámara que camina de una a otra; enemigos por los lados, el techo, el suelo y entre el público; EL ABRIGO OLVIDADO y EL AMANECER; tres sorpresas por noche; público con cara | Hecho y probado en la rama, SIN publicar. Falta el sí del propietario. |
+
+- **Código:** `sets3d.ts` construye cada sitio y lo que se rompe; `rooms.ts` tiene trampas, momentos, sorpresas y caminos. Romper lejos paga hasta el doble.
+- **Dificultad:** simulada (40 noches por nivel). El jugador normal acaba 19 de 40 en vertical y 16 de 40 en apaisado (antes 21 y 3). El torpe pasa la sala 3 el 67 y el 70 % de las veces (antes, 3 de 40 en vertical).
+- **Récord:** los puntos han subido, así que los récords y la clasificación anteriores son más fáciles de batir.
+- **Sin probar:** móvil real, fluidez, sonido y vibración.
+
 ## DANZPORTER v12: el sello de club fuera de la pista, 25/12
 
 Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11. Pendiente de prueba en móvil y aprobación.

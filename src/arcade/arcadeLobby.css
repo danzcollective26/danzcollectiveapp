@@ -94,6 +94,8 @@ body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
 .arcade-lobby[data-page=modes] .lobby-blur::before{filter:blur(30px) brightness(.24)}
 .arcade-console-menu.arcade-lobby .lobby-header{position:relative;flex:none;gap:9px;padding:0}
 .arcade-lobby .lobby-header h1{margin:0;font:400 clamp(18px,5.4vw,28px)/1 var(--poster);letter-spacing:.01em;text-align:center;color:#fff}
+.arcade-lobby .lobby-header [data-long] h1{font-size:clamp(14px,4.6vw,28px)}
+@media (max-width:389px){.arcade-console-menu .lobby-header:has([data-long]) .arcade-menu-back{font-size:0;gap:0;padding:0;justify-content:center}.arcade-console-menu .lobby-header:has([data-long]) .arcade-menu-back i{font-size:20px}}
 .arcade-console-menu .lobby-header :is(.lobby-icon,.rank-open){display:grid;place-items:center;flex:none;width:46px;height:46px;min-width:46px;padding:0;border:2px solid #fff;border-radius:14px;background:#0d0818e6;color:#fff;box-shadow:0 4px 0 #000}
 .arcade-console-menu .lobby-header .rank-open{font-size:0}
 .arcade-console-menu .lobby-header .rank-open svg{width:24px;height:24px;margin:0}
