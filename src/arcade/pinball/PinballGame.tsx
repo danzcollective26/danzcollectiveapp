@@ -49,6 +49,10 @@ const LESSONS: Partial<Record<GameEvent, string>> = {
 
 type Table = { pause: (p: boolean) => void; nudge: (dx: number) => void; reset: () => void; destroy: () => void }
 
+/** The flipper drawn on its own button: it swings when the button goes down. */
+const Bat = () => <svg viewBox="0 0 64 40" aria-hidden="true"><g><path d="M12 9.5 50 14.5a5.5 5.5 0 0 1 0 11L12 30.5a10.5 10.5 0 0 1 0-21Z"/><circle cx="12.5" cy="20" r="4"/></g></svg>
+const Chevron = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>
+
 /** ARCADANZ PINBALL · one table per venue of the collective. Local practice, no DANZPOINTS. */
 export default function PinballGame({ onBack }: { onBack: () => void }) {
   const [bests, setBests] = useState(() => Object.fromEntries(TABLES.map(t => [t.id, readPinballBest(t.id)])) as Record<TableId, number>)
@@ -359,7 +363,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (!game.guided || !running) { setTip(''); return }
     if (game.phase === 'launch' && game.ball === 1 && !game.shootAgain) setTip('Mantén LANZAR y suelta.')
-    else if (game.phase === 'playing' && !taught.current.has('flip')) { taught.current.add('flip'); setTip('Pulsa el FLIPPER justo cuando la bola llegue a la pala.') }
+    else if (game.phase === 'playing' && !taught.current.has('flip')) { taught.current.add('flip'); setTip('Pulsa el botón de la pala justo cuando le llegue la bola.') }
   }, [game.guided, game.phase, game.ball, game.shootAgain, running])
   useEffect(() => {
     if (!tip || game.phase !== 'playing' || paused) return
@@ -395,7 +399,8 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
   const weekChip = (id: TableId) => { const g = weeklyGoal(id, weekly.week), m = weekly.tables[id], left = daysLeft(Date.now()); return m?.done ? '✓ Reto de la semana conseguido' : `Reto de la semana: ${g.label}${m?.best ? ` · ${fmt(Math.min(m.best, g.target))} de ${fmt(g.target)}` : ''} · ${left === 1 ? 'acaba hoy' : `${left} días`}` }
   const nextTable = shownTables().find(t => t.unlock?.table === def.id)
   const pushes = 3 - Math.min(3, nudgesNow(game, clock.current))
-  const style = { ['--pb-accent' as string]: def.palette.css }
+  const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`
+  const style = { ['--pb-accent' as string]: def.palette.css, ['--pb-two' as string]: css(def.palette.accent2), /* The launch button never shares the colour of the flippers. */ ['--pb-three' as string]: css(css(def.palette.accent3) === def.palette.css ? def.palette.accent2 : def.palette.accent3), ['--pb-base' as string]: css(def.palette.floor) }
   const place = [def.venue, def.city].filter(Boolean).join(' · ').toUpperCase()
   return <section ref={section} className="pinball-game" aria-label={`${def.name}, pinball`} data-phase={game.phase} data-score={game.score} data-ball={game.ball} data-table={tableId ?? ''} data-paused={paused || undefined} data-effects={settings.effects} style={style}>
     {/* One compact row (exit, score display, pause) so the table gets almost the whole screen. */}
@@ -421,17 +426,17 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
       {game.phase === 'over' && !ended && <p className="pinball-count is-end">FIN DE LA SESIÓN</p>}
     </div>
     {running && <div className="pinball-actions">
-      <button type="button" className="pinball-flip" data-flip="left" data-pressed={pressed.left || undefined} aria-label="Flipper izquierdo">◀<small>FLIPPER</small></button>
+      <button type="button" className="pinball-flip" data-flip="left" data-pressed={pressed.left || undefined} aria-label="Flipper izquierdo"><Bat/></button>
       {game.phase === 'launch'
         ? <button type="button" className="pinball-plunger" data-charging={charge > 0 || undefined} disabled={game.shootAgain || loading || failed} onPointerDown={startCharge} onPointerUp={releaseCharge} onPointerCancel={releaseCharge}
             onKeyDown={e => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); startCharge() } }} onKeyUp={e => { if (e.key === 'Enter') releaseCharge() }}
-            onClick={e => { if (e.detail === 0 && chargeStart.current === null && state.current.phase === 'launch' && !state.current.shootAgain && !pausedRef.current) shoot(0.85) }} style={{ ['--charge' as string]: charge }}><span>LANZAR</span><small>{game.shootAgain ? 'sale sola' : 'mantén y suelta'}</small></button>
+            onClick={e => { if (e.detail === 0 && chargeStart.current === null && state.current.phase === 'launch' && !state.current.shootAgain && !pausedRef.current) shoot(0.85) }} style={{ ['--charge' as string]: charge }}><span>LANZAR</span><small>{game.shootAgain ? 'sale sola' : 'mantén y suelta'}</small><i aria-hidden="true"/></button>
         : <div className="pinball-nudge" role="group" aria-label="Empujar la mesa">
-            <button type="button" data-nudge="-2.5" onClick={() => clickNudge(-2.5)} aria-label="Empujar a la izquierda">◀</button>
-            <span>EMPUJE<small>{pushes ? `${pushes} antes del TILT` : 'PARA: hay TILT'}</small></span>
-            <button type="button" data-nudge="2.5" onClick={() => clickNudge(2.5)} aria-label="Empujar a la derecha">▶</button>
+            <button type="button" data-nudge="-2.5" onClick={() => clickNudge(-2.5)} aria-label="Empujar a la izquierda"><Chevron/></button>
+            <span><b>{pushes ? 'EMPUJE' : '¡PARA!'}</b><i aria-hidden="true">{[1, 2, 3].map(n => <s key={n} data-on={n <= pushes || undefined}/>)}</i><small className="pinball-sr">{pushes ? `${pushes} antes del TILT` : 'PARA: hay TILT'}</small></span>
+            <button type="button" data-nudge="2.5" onClick={() => clickNudge(2.5)} aria-label="Empujar a la derecha"><Chevron/></button>
           </div>}
-      <button type="button" className="pinball-flip" data-flip="right" data-pressed={pressed.right || undefined} aria-label="Flipper derecho">▶<small>FLIPPER</small></button>
+      <button type="button" className="pinball-flip" data-flip="right" data-pressed={pressed.right || undefined} aria-label="Flipper derecho"><Bat/></button>
     </div>}
     {choosing && (() => {
       const choice = tableById(lobbyId)
@@ -447,7 +452,7 @@ export default function PinballGame({ onBack }: { onBack: () => void }) {
         summary={`${choice.size} · dificultad ${['suave', 'media', 'alta'][choice.tier]} · récord ${fmt(bests[choice.id] ?? 0)}`}
         event={<p className="pinball-week-chip">{weekChip(choice.id)}</p>}
         settings={<>{weekCard(choice)}<SettingsPanel value={settings} onChange={changeSettings} onGuide={() => setGuideSeen(false)}/></>}
-        help={<><p>Pulsa los botones FLIPPER o toca la mitad izquierda o derecha de la mesa. Mantén LANZAR y suelta.</p><p>Las flechas de la mesa dicen a qué tirar: <b>naranja</b> suma para el modo, <b>azul</b> guarda la bola y <b>blanca</b> es JACKPOT.</p><p>MULTIBALL son tres bolas a la vez. TILT es pasarse empujando la mesa: pierdes esa bola.</p><p>Consigue PLATA en una mesa, o tres de sus misiones en las partidas que quieras, para abrir la siguiente. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</p><p>Cada mesa tiene un <b>reto de la semana</b>, el mismo para todo el mundo. Cambia los lunes y se suma partida a partida; si pide puntos, cuenta tu mejor partida.</p><p>La clasificación no da DANZPOINTS.</p></>}
+        help={<><p>Pulsa los botones de las palas o toca la mitad izquierda o derecha de la mesa. Mantén LANZAR y suelta.</p><p>Las flechas de la mesa dicen a qué tirar: <b>naranja</b> suma para el modo, <b>azul</b> guarda la bola y <b>blanca</b> es JACKPOT.</p><p>MULTIBALL son tres bolas a la vez. TILT es pasarse empujando la mesa: pierdes esa bola.</p><p>Consigue PLATA en una mesa, o tres de sus misiones en las partidas que quieras, para abrir la siguiente. Teclado: Z / M flippers · Espacio lanzar · X C B empujar.</p><p>Cada mesa tiene un <b>reto de la semana</b>, el mismo para todo el mundo. Cambia los lunes y se suma partida a partida; si pide puntos, cuenta tu mejor partida.</p><p>La clasificación no da DANZPOINTS.</p></>}
         onBack={onBack} ranking={{ boards: BOARDS_SHARED, start: isBoard(`pinball-${choice.id}`) ? `pinball-${choice.id}` as BoardId : undefined }} action={{ label: 'JUGAR AHORA', hint: `${choice.name} · 3 bolas`, onClick: () => playTable(choice), disabled: !unlocked(choice) }} />
     })()}
     {sideways && tableId && <div className="pinball-turn" role="alert"><b>Gira el móvil</b><span>El pinball se juega en vertical.</span></div>}
