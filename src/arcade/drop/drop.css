@@ -248,3 +248,10 @@
 .drop-opened{border-color:#d9ff6b}
 @media (orientation:landscape) and (min-width:900px) and (min-height:541px){.drop-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .drop-sheet-preview img.is-whole{position:static;width:100%;height:100%;object-fit:contain}
+
+/* Block 3: the risk of calling early, the moments of waves 7 to 9, pairs of defenses and the blackout. */
+.drop-next small{display:block;font:900 11px/1.1 Arial,sans-serif;letter-spacing:.06em}
+.drop-preview em.is-moment{background:#5ff0ff}
+.drop-combo{margin:0;padding:6px 10px;border-radius:8px;background:#5ff0ff1f;border:1px solid #5ff0ff;color:#d6fbff;font-size:13px;line-height:1.3}
+.drop-game:not(.is-3d).is-dark .drop-board{box-shadow:inset 0 0 0 999px #04020a99}
+.drop-preview em.is-moment{font-size:10px;letter-spacing:.02em}
