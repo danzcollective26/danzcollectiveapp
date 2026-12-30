@@ -33,7 +33,7 @@ const EPI_FAMOSOS = {
 Media merienda|Prometí dejar la mesa a la mitad. Empiezo por las magdalenas.|magdalenas|p|2|troncoso,mapachin|14
 Soy inevitable|El Capitán Paraguas dice que él también. Solo cabe uno.|duelo|p|2|paraguas|3`],
   paraguas: ['Alerta por lluvia', `Todos bajo techo|Caen chuzos. Aguanta el tipo y el paraguas.|aguanta|p|1|bocachancla,mapachin,pulpo|45
-El escudo es la tarta|No se moja. No se toca. No se negocia.|defiende|c|2|zanahorios,troncoso,mapachin|60
+Que no se moje la tarta|No se moja. No se toca. No se negocia.|defiende|c|2|zanahorios,troncoso,mapachin|60
 Podría estar así todo el día|Zanahorios lleva aquí desde el desayuno. Yo también.|duelo|j|2|zanahorios|3`],
   pantera: ['El rey del bloque', `Las llaves del barrio|Cinco juegos de llaves tirados por ahí. Sin despertar a la vecina.|sigilo|b|1||5
 Carrera de portales|Del chino a la plaza en doce aros. Yo salgo el último.|carrera|f|2|gengiscan,mapachin,guiri|12

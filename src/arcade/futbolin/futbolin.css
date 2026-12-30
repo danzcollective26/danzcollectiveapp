@@ -1,0 +1,2 @@
+.futbolin-game{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:#101011;overflow:hidden;touch-action:none}
+.futbolin-game iframe{display:block;width:100%;height:100%;border:0}

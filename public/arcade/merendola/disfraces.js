@@ -6,6 +6,18 @@ const PODER = {
   dulce: { n: 'Goloso', t: 'las magdalenas le curan' }, carga: { n: 'Enchufado', t: 'su especial carga antes' }, aguanta: { n: 'Duro de roer', t: 'tiene más vida' }, cerca: { n: 'Cara a cara', t: 'pega más de cerca' },
   embiste: { n: 'Cabezón', t: 'hace daño al chocar' }, cura: { n: 'Se regenera', t: 'se cura solo poco a poco' }, furia: { n: 'Mal genio', t: 'pega más con poca vida' }, vista: { n: 'Buen ojo', t: 've a quien se esconde' }
 };
+// En un duelo, algunos rivales traen lo suyo. Se dice antes de empezar. mod: locura del sitio; los números multiplican
+const MANIA = {
+  cubito: { t: 'El Conde ha congelado el suelo.', mod: 'hielo' }, zapatilla: { t: 'Madre Zapatilla ha apagado la luz.', mod: 'noche' }, gomialien: { t: 'Gomialien os ha encogido a los dos.', mod: 'mini' },
+  troncoso: { t: 'Troncoso ha crecido: es enorme y lento.', size: 1.4, hp: 1.15, speed: .8 }, tutankamion: { t: 'Tutankamión viene con remolque: aguanta más y corre menos.', size: 1.2, hp: 1.15, speed: .85 }, becario: { t: 'El Becario va hasta arriba de café: corre mucho y aguanta poco.', hp: .85, speed: 1.3 },
+  bocachancla: { t: 'El Bocachancla repite especial en la mitad de tiempo.', cd: .5 }, extrarradio: { t: 'El Dr. Extrarradio repite especial en la mitad de tiempo.', cd: .5 }, mapachin: { t: 'Mapachín ha trucado su cañón: recarga antes.', reload: .85 }, gengiscan: { t: 'Gengis Can sale a la carrera.', speed: 1.25 }, momirollo: { t: 'Momirollo lleva triple capa: aguanta más.', hp: 1.25 }
+}, mania = m => m.k === 'duelo' && !m.gente ? MANIA[(m.rival ? m.rival.p.id : (m.foes || [])[0])] : undefined;
+// El Numerito: con ocho aciertos a compás, o un bailazo, la estrella se vuelve dorada y lanza esto una vez
+const NUMERO = {
+  frena: ['¡Todo pringado!', 'frena a los rivales cercanos'], compas: ['¡Música, maestro!', 'todo el equipo recarga al doble'], recarga: ['¡Manos locas!', 'recarga al doble un buen rato'], corre: ['¡A toda mecha!', 'sale disparado y embiste'],
+  dulce: ['¡Barra libre!', 'recupera mucha vida'], carga: ['¡Doble enchufe!', 'dos especiales seguidos'], aguanta: ['¡Ni un rasguño!', 'nada le hace daño unos segundos'], cerca: ['¡Aire!', 'una onda golpea a los que tiene cerca'],
+  embiste: ['¡Cabezazo!', 'embiste con escudo'], cura: ['¡Merienda para todos!', 'cura a todo el equipo'], furia: ['¡Se acabó la broma!', 'un disparo gigante'], vista: ['¡Os veo a todos!', 'descubre a los rivales']
+};
 {
   const cono = (r, h, s = 8) => new T3.ConeGeometry(r, h, s), caja = (w, h, d, r = .06) => rbox(w, h, d, r, 2), LADOS = [-1, 1];
   // Nombre, poder y frases de cada disfraz. La ropa está esculpida en gente/<id>-traje.js
