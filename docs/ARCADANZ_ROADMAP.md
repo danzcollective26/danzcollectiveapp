@@ -436,6 +436,10 @@ Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en p�
 
 Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo propio, carrera, copa, reto diario y liga por jornadas con partidos en directo. Publicación pedida por el propietario el 27/12. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=rey-del-cano`. Pendiente: probarlo en dos móviles reales, aprobar la portada, torneo mensual con equipos de fuera y dos jugadores en la misma pantalla.
 
+## Futbolín Backstage (FB01), 29/12
+
+Futbolín en 3D por parejas, petición del propietario: ocho mesas con diseño propio, La gira, Modo Marrón, doce desafíos, camiseta y mesa personalizables, dos en un móvil y online de hasta cuatro. Portada con manos y la flor, sin caras. En rama y **sin publicar**; fluidez, tacto y online pendientes de probar en móviles reales. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=futbolin-backstage`. Detalle en el registro (FB01).
+
 ## HOTEL DANZ — sala común estilo hotel de píxeles (HD01), 27/12
 
 Prueba jugable aparte del Idle Studio y de EL EDIFICIO: un hotel de 14 salas y un barrio de cinco sitios en directo con chat, nueve juegos de grupo, cine, feria, playa, recreativas, trabajos y habitación propia para decorar. Todas las salas están llenas de objetos y todos hacen algo al tocarlos (HD05 y HD06). Código en `src/arcade/hotel/`. Pendiente de probar entre dos móviles y de aprobación. Ver `docs/HOTEL_DANZ.md`.
