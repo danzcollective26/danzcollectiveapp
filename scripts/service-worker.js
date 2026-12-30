@@ -10,6 +10,8 @@ function publicGameNavigation(url) {
   if (new Set(params.keys()).size !== [...params].length) return false
   if (params.get('seccion') !== 'arcade') return false
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
+  // PÍCALE: the whole challenge travels in the address, letters, digits and dashes only.
+  if (['witzmi', 'butano'].includes(params.get('juego')) && /^[0-9A-Za-z-]{1,2700}$/.test(params.get('pique') ?? '')) params.delete('pique')
   return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta', 'operacion-bafle'].includes(params.get('juego')))
 }
 

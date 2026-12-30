@@ -12,7 +12,7 @@
 .butano-card>em{color:#8c8ca8;animation:butano-ready 1s steps(2,jump-none) infinite}
 .butano-game.is-lefty .butano-controls{flex-direction:row-reverse}.butano-game.is-lefty .butano-actions{flex-direction:row-reverse}
 .butano-brief{color:#fcdc34}.butano-lesson{color:#fcdc34}.butano-time{text-align:center;color:#3cdcfc}
-.butano-goals{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:6px;margin:0;padding:0;list-style:none;font-size:9px;color:#6c6480}.butano-goals .is-on{color:#fcdc34}
+.butano-goals{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:6px;margin:0;padding:0;list-style:none;font-size:11px;color:#a8a0bc}.butano-goals li{display:grid;justify-items:center;gap:4px;text-align:center}.butano-goals i{font:700 15px/1 system-ui,sans-serif}.butano-goals .is-on{color:#fcdc34}
 /* Square-edged arrows, drawn with a stepped polygon. */
 .butano-arrow{display:block;width:16px;height:16px;background:currentColor;clip-path:polygon(0 37.5%,25% 37.5%,25% 25%,37.5% 25%,37.5% 12.5%,50% 12.5%,50% 0,62.5% 0,62.5% 100%,50% 100%,50% 87.5%,37.5% 87.5%,37.5% 75%,25% 75%,25% 62.5%,0 62.5%)}
 .butano-top .butano-arrow.is-left{translate:-2px 0}.butano-arrow.is-right{transform:scaleX(-1)}.butano-arrow.is-up{transform:rotate(90deg)}.butano-arrow.is-down{transform:rotate(-90deg)}
@@ -28,7 +28,7 @@
 .butano-stage{position:relative;min-height:0;min-width:0;display:grid;place-items:center}
 .butano-canvas{display:block;image-rendering:pixelated;border-radius:10px;box-shadow:0 0 0 4px #1c1c28,0 0 0 6px #44445c}
 .butano-card{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:12px;width:max-content;max-width:84%;box-sizing:border-box;padding:18px 16px;background:#000;border:4px solid #3c50b8;outline:4px solid #000;pointer-events:none;text-align:center}
-.butano-card small{color:#fc4c5c}.butano-card strong{font:400 21px/1.25 var(--bt);color:#fcfcfc}.butano-card>span:not(.butano-stars){color:#fcdc34;line-height:1.6}
+.butano-card small{color:#fc4c5c}.butano-card strong{font:400 21px/1.25 var(--bt);color:#fcfcfc}.butano-card>span:not(.butano-stars,.butano-rule){color:#fcdc34;line-height:1.6}
 .butano-card.is-over{border-color:#f82c3c}
 .butano-stars{display:inline-flex;gap:4px;font:400 22px/1 system-ui,sans-serif}.butano-stars i{font-style:normal;color:#3c3048}.butano-stars i.is-on{color:#fcdc34}
 .butano-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 4px 0}
@@ -65,7 +65,9 @@
 .butano-overlay p{margin:0;line-height:1.7}.butano-overlay>.butano-outcome,.butano-overlay>.butano-pause{max-height:100%;overflow-y:auto}.butano-outcome .butano-stars{justify-content:center;font-size:34px}
 .butano-talk{display:grid;grid-template-columns:72px 1fr;align-items:end;gap:12px}.butano-talk svg{width:72px;height:auto}.butano-talk p{padding:12px;background:#fcfcfc;color:#000}.butano-talk p b{display:block;color:#c0182c}
 .butano-more{display:grid;gap:14px}
-.butano-versus{text-align:center;color:#d8fc5c}.butano-sent{text-align:center;color:#3cdcfc}.butano-game .butano-rule{color:#d8fc5c}
+.butano-versus{text-align:center;color:#d8fc5c}.butano-sent{text-align:center;color:#3cdcfc}.butano-game .butano-rule{color:#d8fc5c;line-height:1.6}
+.butano-outcome[inert]{cursor:default}.butano-outcome[inert] button{opacity:.55}
+.lobby-settings .butano-today{display:grid;gap:8px;padding:14px;border:4px solid #34344c;background:#000;color:#fcfcfc}.lobby-settings .butano-today h4{margin:0;font:400 13px/1.5 'Butano Pixel',monospace;color:#d8fc5c}.butano-today p,.butano-today ol{margin:0;font-size:15px;line-height:1.45}.butano-today ol{padding-left:22px;font-weight:750}
 .butano-rounds{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lobby-settings .butano-rounds button{min-height:48px;border-radius:0;border:4px solid #34344c;background:#000;color:#fcfcfc;font-weight:750}.lobby-settings .butano-rounds button[aria-pressed=true]{border-color:#fcdc34;background:#1c1838}
 .butano-fiera{color:#d8fc5c;text-align:center;font-size:16px}
 .butano-prize{padding:10px;background:#d8fc5c;color:#000;text-align:center}
