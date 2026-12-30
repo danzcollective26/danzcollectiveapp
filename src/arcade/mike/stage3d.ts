@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { MAP, type Obstacle } from './cities.ts'
-import { orbiters, seeded, WAVE_SPEED, BURST_WARN, TAICHI_DASH, TAICHI_WARN, type Enemy, type Game, type GameEvent } from './engine.ts'
+import { orbiters, seeded, WAVE_SPEED, DROP_HOLD, BURST_WARN, TAICHI_DASH, TAICHI_WARN, type Enemy, type Game, type GameEvent } from './engine.ts'
 import { Batch, CARD, DISC, ghostMaterials, GLOW, haloMaterials, ink, modelMaterials, PUFF, RING, SHADE, Sprites, STAR, type Shared } from './batch3d.ts'
 import { buildGround, groundAt, type Ground } from './ground3d.ts'
 import { createPost, type Grade } from './post3d.ts'
@@ -18,7 +18,7 @@ export type Stage3D = {
   /** Returns how much street the camera sees, so the crowd walks in from outside it. */
   resize: (w: number, h: number, top: number) => { w: number; h: number }
   consume: (events: GameEvent[]) => void
-  draw: (g: Game, dt: number, now: number, view: { shakeX: number; shakeY: number; cine: number; top: number }) => void
+  draw: (g: Game, dt: number, now: number, view: { shakeX: number; shakeY: number; cine: number; top: number; flow: number }) => void
   /** Screen position, in CSS pixels, of a point `height` units above the street. */
   project: (x: number, y: number, height?: number) => { x: number; y: number }
   inView: (x: number, y: number) => boolean
@@ -60,6 +60,8 @@ const COVERS = new Set(['mochila', 'tapon', 'tapon-rojo', 'dragon', 'seg-a', 'se
 const MIKE = 1.1
 /** The DROP's bodyguards: how many run out, how far and for how long. */
 const RUNNERS = 8, RUN = 430, RUN_TIME = .75, SHOUT = .8
+/** Seconds Mike takes to end up sitting on the street when a run is lost. */
+export const FALL = .85
 
 export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Model>, options: { reduced: boolean; onHonk?: () => void; onLost?: () => void; onBack?: () => void }): Stage3D | null {
   let renderer: THREE.WebGLRenderer
@@ -159,15 +161,20 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   function consume(events: GameEvent[]) {
     for (const e of events) {
       const big = (e.r ?? 12) > 30
+      if (e.type === 'kill' && e.id !== undefined) blows.set(e.id, { x: e.fromX ?? mx, y: e.fromY ?? my, blast: Boolean(e.blast) })
       if (e.type === 'kill') { spray(PUFF, e.x, e.y, 20, big ? 12 : 4, 70, 60, .5, (e.r ?? 12) * .8, one('#e9f3d2')); spray(CARD, e.x, e.y, 30, big ? 26 : 6, big ? 260 : 150, 240, .8, 4, party); spray(GLOW, e.x, e.y, 26, big ? 10 : 3, 180, 170, .35, 9, one('#fff0b0')); if (rings.length < 14) rings.push({ x: e.x, y: e.y, r: (e.r ?? 12) * 2.2, t: 0, life: .3, color: WHITE }) }
       else if (e.type === 'hit') spray(GLOW, e.x, e.y, 34, 2, 220, 120, .2, 8, one('#fff3b0'))
       else if (e.type === 'pickup') spray(STAR, e.x, e.y, 24, 3, 60, 170, .45, 6, one('#ffe27a'))
       else if (e.type === 'chest') { rings.push({ x: e.x, y: e.y, r: 170, t: 0, life: .8, color: GOLD }); spray(DISC, e.x, e.y, 20, 26, 190, 420, 1, 5, one('#ffd23f')); spray(CARD, e.x, e.y, 20, 26, 230, 420, 1.2, 5, party) }
       else if (e.type === 'boom') { const c = C(e.color ?? '#ffd23f'); rings.push({ x: e.x, y: e.y, r: e.r ?? 60, t: 0, life: .42, color: c }); spray(GLOW, e.x, e.y, 14, 10, 320, 180, .34, 12, () => c); if ((e.r ?? 0) >= 60) { spray(PUFF, e.x, e.y, 14, 8, 150, 90, .7, 24, one('#fff0cf')); spray(DISC, e.x, e.y, 14, 9, 220, 320, .8, 5, one('#ffd23f')) } }
-      else if (e.type === 'hurt') { hurtAt = clock; hurtA = Math.atan2(my - e.y, mx - e.x); spray(STAR, mx, my, 60, 4, 130, 160, .4, 7, one('#ff8a8a')) }
+      else if (e.type === 'hurt') { hurtAt = clock; hurtA = Math.atan2(my - e.y, mx - e.x); spray(STAR, mx, my, 60, 4, 130, 160, .4, 7, one('#ff8a8a'))
+        // Whoever stands where the blow came from is the one who lunges.
+        for (const [id, s] of seen) if (Math.hypot(s.x - e.x, s.y - e.y) < 14) { strikes.set(id, clock); culprit = id; break }
+      }
+      else if (e.type === 'lose') { loseAt = clock; spray(CARD, mx, my, 70, 22, 260, 430, 1.6, 11, () => MINT, true); spray(STAR, mx, my, 80, 8, 150, 240, .7, 8, one('#ffe27a')) }
       else if (e.type === 'win') winAt = clock
       else if (e.type === 'level') { rings.push({ x: mx, y: my, r: 130, t: 0, life: .7, color: GOLD }); spray(STAR, mx, my, 40, 16, 160, 330, .9, 7, one('#ffe27a')) }
-      else if (e.type === 'drop') { dropAt = clock; dropX = e.x; dropY = e.y; spray(CARD, e.x, e.y, 60, 40, 420, 420, 1.3, 5, party); spray(STAR, e.x, e.y, 50, 14, 260, 300, .8, 8, one('#ffe27a')); rain = reduced ? 0 : 1.1 }
+      else if (e.type === 'drop') { dropAt = clock; dropX = e.x; dropY = e.y; rain = reduced ? 0 : 1.1 }
       else if (e.type === 'ready') { rings.push({ x: mx, y: my, r: 110, t: 0, life: .6, color: GOLD }); spray(STAR, mx, my, 60, 10, 120, 260, .7, 7, one('#ffe27a')) }
       else if (e.type === 'rage') spray(GLOW, e.x, e.y, 50, 20, 300, 260, .6, 14, one('#ff6a4a'))
       else if (e.type === 'bossdown') { spray(CARD, e.x, e.y, 60, 60, 330, 620, 1.9, 11, () => MINT, true); spray(CARD, e.x, e.y, 60, 30, 420, 480, 1.4, 6, party); spray(PUFF, e.x, e.y, 30, 16, 200, 120, .9, 40, one('#fff0cf')); rings.push({ x: e.x, y: e.y, r: 320, t: 0, life: .7, color: WHITE }) }
@@ -176,8 +183,11 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   }
 
   // ── Characters ──
+  /** Who dealt each death, for the way they fall, and when each zombi last hit Mike. */
+  const blows = new Map<number, { x: number; y: number; blast: boolean }>(), strikes = new Map<number, number>(); let culprit = -1, loseAt = 1e12, thud = false
+  type Way = 'fly' | 'blast' | 'slump'
   type Seen = { x: number; y: number; yaw: number; kind: string; size: number; r: number; tint?: THREE.Color; tick: number; phase: number }
-  const flashed = new Map<number, number>(), seen = new Map<number, Seen>(), fallen: (Seen & { t: number; dx: number; dy: number })[] = [], labels: Label[] = []; let tick = 0, yawMike = 0, walk = 0, pace = 0, throwK = 0, lastTurn = 0
+  const flashed = new Map<number, number>(), seen = new Map<number, Seen>(), fallen: (Seen & { t: number; dx: number; dy: number; way: Way; down: boolean })[] = [], labels: Label[] = []; let tick = 0, yawMike = 0, walk = 0, pace = 0, throwK = 0, lastTurn = 0
   const nameOf = (e: Enemy) => e.kind !== 'boss' ? e.kind : e.state === 'segment' ? (e.segment ?? 0) % 2 ? 'seg-b' : 'seg-a' : e.boss === 'tapon' ? e.state === 'charge' ? 'tapon-rojo' : 'tapon' : e.boss === 'dragon' ? 'dragon' : e.boss === 'banderin' ? 'guia' : 'foto'
   const spot = (x: number, y: number, r: number, h = 0) => { floorFx.add(SHADE, x, groundAt(x, y) + 1.4, y, r * 1.15, r * 1.15, BLACK, (quality ? .2 : .46) * Math.max(.3, 1 - h / 160)) }
   const meter = (x: number, y: number, h: number, w: number, k: number, color: THREE.Color) => { const base = groundAt(x, y) + h; top.add(CARD, x, base, y, w / 2 + 2, 4.4, BLACK, 1); top.add(CARD, x - w / 2 * (1 - k), base, y, Math.max(.01, w / 2 * k), 2.8, color, 1) }
@@ -186,7 +196,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   const blinks = (id: number, now: number) => { const t = flashed.get(id) ?? -1e9; if (now - t > 250) { flashed.set(id, now); return true } return now - t < 70 }
 
   function enemies(g: Game, now: number, dt: number) {
-    const m = g.mike; tick++
+    const m = g.mike, lost = g.phase === 'lost'; tick++
     for (const e of g.enemies) {
       let s = seen.get(e.id); const boss = e.kind === 'boss', name = nameOf(e), rides = e.kind === 'patinete' || e.kind === 'timbre', dragon = e.boss === 'dragon' || e.state === 'segment'
       const leader = e.state === 'segment' ? g.enemies.find(b => b.kind === 'boss' && b.segment === (e.segment ?? 0) - 1) ?? g.enemies.find(b => b.id === e.leader) : undefined
@@ -196,9 +206,11 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
       s.yaw = turn(s.yaw, aim, ease(boss ? 7 : 9, dt)); s.x = e.x; s.y = e.y; s.kind = name; s.tick = tick; s.size = size
       s.phase += dt * (boss ? e.state === 'charge' ? 4.5 : 1.7 : rides ? 1.2 : Math.min(2.6, .75 + e.speed / 75))
       if (Math.abs(e.x - look.x) > visW * .5 + 120 || e.y < look.z - farAway - 60 || e.y > look.z + near + 160) continue
-      const d = Math.hypot(e.x - m.x, e.y - m.y) || 1, hit = e.flash > 0 && (!boss || blinks(e.id, now)) ? Math.min(1, e.flash / .08) : 0, kick = boss ? 2 : 7 * hit, x = e.x + (e.x - m.x) / d * kick, y = e.y + (e.y - m.y) / d * kick
-      const h = dragon ? 46 + Math.sin(now / 260 - (e.segment ?? -1) * .55) * (reduced ? 0 : 14) : groundAt(e.x, e.y), f = at(clips[name], reduced ? 0 : s.phase)
-      batch(name, boss ? 30 : CROWD).add(x, h, y, s.yaw + (name === 'dragon' || e.state === 'segment' ? 0 : 0), size, { ...f, flash: hit * (boss ? .16 : .7), squash: 1 - hit * .16, tint: s.tint, pitch: hit * -.12, roll: rides && !reduced ? Math.sin(now / 160 + e.id) * .07 : 0 })
+      const d = Math.hypot(e.x - m.x, e.y - m.y) || 1, hit = e.flash > 0 && (!boss || blinks(e.id, now)) ? Math.min(1, e.flash / .08) : 0, // Up close he rears back, and when he does hurt Mike he throws his whole body at him.
+        hitAgo = (now - (strikes.get(e.id) ?? -1e9)) / 240, lunge = reduced || hitAgo >= 1 ? 0 : Math.sin(Math.PI * hitAgo), rear = reduced || boss || rides ? 0 : Math.max(0, Math.min(1, 1 - (d - e.r - 20) / 52)) * (1 - lunge),
+        kick = (boss ? 2 : 7 * hit) - lunge * (boss ? 6 : 13), x = e.x + (e.x - m.x) / d * kick, y = e.y + (e.y - m.y) / d * kick
+      const h = lost && !dragon && !reduced ? groundAt(e.x, e.y) + Math.abs(Math.sin(now / 130 + e.id)) * 16 : dragon ? 46 + Math.sin(now / 260 - (e.segment ?? -1) * .55) * (reduced ? 0 : 14) : groundAt(e.x, e.y), f = at(clips[name], reduced ? 0 : s.phase)
+      batch(name, boss ? 30 : CROWD).add(x, h, y, s.yaw, size, { ...f, flash: hit * (boss ? .16 : .7), squash: 1 - hit * .16 + lunge * .12, tint: s.tint, pitch: hit * -.12 + (dragon ? 0 : lunge * (boss ? .16 : .5)) - rear * .22, roll: rides && !reduced ? Math.sin(now / 160 + e.id) * .07 : 0 })
       spot(x, y, e.r * (dragon ? 1.5 : boss ? 1.7 : 1.35), dragon ? 60 : 0)
       const tall = models.get(name)!.height * size
       if (boss && e.state !== 'segment') { const p = reduced ? .5 : .5 + .5 * Math.sin(now / 220), r = e.r * (1.75 + p * .15); floorFx.add(RING, e.x, groundAt(e.x, e.y) + 1.6, e.y, r, r, RED, .35 + p * .3) }
@@ -207,17 +219,25 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
         if (e.state === 'charge' && !reduced && Math.random() < .5) spray(PUFF, e.x - Math.sin(s.yaw) * e.r * 1.8, e.y - Math.cos(s.yaw) * e.r * 1.8, 16, 1, 50, 50, .6, 24, one('#e6e0ec'))
         if (!reduced && Math.sin(now / 90) > .5) labels.push({ text: '¡PIIII!', x: e.x, y: e.y, h: tall + 16, size: 20, color: '#ffd23f' })
       }
+      if (lost && e.id === culprit) { const p = .5 + .5 * Math.sin(now / 90); floorFx.add(RING, e.x, groundAt(e.x, e.y) + 2, e.y, e.r * 1.9 + p * 5, e.r * 1.9 + p * 5, RED, .95) }
       if (e.kind === 'prestame') labels.push({ text: e.state === 'flee' ? '€' : '?', x: e.x, y: e.y, h: tall + 18, size: 17, color: '#ffd23f' })
       if (e.kind === 'selfi' && e.state === 'aim') air.add(GLOW, e.x + Math.sin(s.yaw) * 16, 44, e.y + Math.cos(s.yaw) * 16, 26 + Math.sin(now / 50) * 8, 26, WHITE, 0, .9)
       if (rides) floorFx.add(GLOW, e.x + Math.sin(s.yaw) * 44, groundAt(e.x, e.y) + 1.8, e.y + Math.cos(s.yaw) * 44, 36, 36, C('#fff3b0'), 0, .3)
       if (!boss && e.maxHp > 40 && e.hp < e.maxHp) meter(e.x, e.y, tall + 12, 34, Math.max(0, e.hp / e.maxHp), C('#ff5fa2'))
     }
-    // The ones that are gone fly off spinning, cartoon style.
-    for (const [id, s] of seen) if (s.tick !== tick) { seen.delete(id); if (!reduced && fallen.length < 40) { const d = Math.hypot(s.x - m.x, s.y - m.y) || 1; fallen.push({ ...s, t: 0, dx: (s.x - m.x) / d, dy: (s.y - m.y) / d }) } }
+    // Three ways to go: light ones fly off spinning, an explosion throws them from its middle, and a heavy one totters and drops flat.
+    for (const [id, s] of seen) if (s.tick !== tick) { seen.delete(id); strikes.delete(id); if (!reduced && fallen.length < 40) { const b = blows.get(id), ox = b?.x ?? m.x, oy = b?.y ?? m.y, d = Math.hypot(s.x - ox, s.y - oy) || 1; fallen.push({ ...s, t: 0, dx: (s.x - ox) / d, dy: (s.y - oy) / d, way: b?.blast ? 'blast' : s.kind === 'mochila' ? 'slump' : 'fly', down: false }) } }
+    blows.clear()
     for (let i = fallen.length - 1; i >= 0; i--) {
-      const c = fallen[i], life = c.kind.startsWith('tapon') || c.kind === 'dragon' ? 1.3 : .75; c.t += dt; const k = c.t / life; if (k >= 1) { fallen.splice(i, 1); continue }
-      const far = 110 * k, h = Math.sin(k * Math.PI * .94) * 72, x = c.x + c.dx * far, y = c.y + c.dy * far
-      batch(c.kind, 30).add(x, h + 14 * k, y, c.yaw, c.size * (1 - k ** 4), { a: clips[c.kind][0], b: clips[c.kind][0], pitch: -k * 7.5, tint: c.tint }); spot(x, y, c.r * 1.2, h)
+      const c = fallen[i], life = c.kind.startsWith('tapon') || c.kind === 'dragon' ? 1.3 : c.way === 'slump' ? 1.2 : c.way === 'blast' ? .85 : .75; c.t += dt; const k = c.t / life; if (k >= 1) { fallen.splice(i, 1); continue }
+      if (c.way === 'slump') {
+        const q = Math.max(0, Math.min(1, (c.t - .24) / .26)) ** 2, land = c.t - .5, x = c.x + c.dx * 34 * q, y = c.y + c.dy * 34 * q
+        if (land >= 0 && !c.down) { c.down = true; spray(PUFF, x + c.dx * 30, y + c.dy * 30, 8, 12, 130, 50, .7, 22, one('#f3dfc0')); rings.push({ x: x + c.dx * 26, y: y + c.dy * 26, r: 62, t: 0, life: .35, color: C('#fff1c8') }) }
+        batch(c.kind, 30).add(x, groundAt(x, y) + 9 * q + (land > 0 && land < .16 ? Math.sin(land / .16 * Math.PI) * 7 : 0), y, c.yaw, c.size * (1 - Math.max(0, (k - .82) / .18) ** 2), { a: clips[c.kind][0], b: clips[c.kind][0], pitch: -1.45 * q, roll: c.t < .24 ? Math.sin(c.t * 38) * .2 : 0, tint: c.tint }); spot(x, y, c.r * 1.4)
+        continue
+      }
+      const blast = c.way === 'blast', far = (blast ? 200 : Math.max(105, 175 - (c.r - 11) * 20)) * (1 - (1 - k) ** 1.6), h = Math.sin(k * Math.PI * .94) * (blast ? 125 : 72), x = c.x + c.dx * far, y = c.y + c.dy * far
+      batch(c.kind, 30).add(x, h + 14 * k, y, c.yaw, c.size * (1 - k ** 4), { a: clips[c.kind][0], b: clips[c.kind][0], pitch: -k * (blast ? 11 : 7.5), tint: c.tint }); spot(x, y, c.r * 1.2, h)
       if (k < .7) for (let j = 0; j < 3; j++) { const a = c.t * 11 + j * 2.09; air.add(STAR, x + Math.cos(a) * 15, h + 40, y + Math.sin(a) * 15, 5, 5, C('#ffe27a'), 1, 1, a) }
     }
   }
@@ -232,21 +252,26 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     const due = g.weapons.find(w => w.id === 'fajo')?.cd ?? 1, winding = fresh > 200 && fresh < 900 && due < .07, busy = fresh < 170 || winding
     throwK += ((busy ? 1 : 0) - throwK) * ease(busy ? 45 : 12, dt)
     // He looks where he walks; standing still, at whoever gets the next bill; after a win, at you.
-    const want = won ? 0 : moving ? Math.atan2(g.input.x, g.input.y) : fresh < 1400 ? Math.atan2(Math.cos(throwA), Math.sin(throwA)) : yawMike
-    const before = yawMike; yawMike = turn(yawMike, want, ease(15, dt)); if (dt) lastTurn += (Math.max(-1, Math.min(1, (yawMike - before) / dt / 9)) - lastTurn) * ease(10, dt)
+    const fell = Math.max(0, now - loseAt) / 1000, lost = g.phase === 'lost' && fell > 0, shout = (now - dropAt) / 1000 / SHOUT, roars = shout < 1 && !won && !lost
+    // The DROP and the fall are for you: he turns to the camera.
+    const want = won || lost || roars ? 0 : moving ? Math.atan2(g.input.x, g.input.y) : fresh < 1400 ? Math.atan2(Math.cos(throwA), Math.sin(throwA)) : yawMike
+    const before = yawMike; yawMike = turn(yawMike, want, ease(roars ? 26 : 15, dt)); if (dt) lastTurn += (Math.max(-1, Math.min(1, (yawMike - before) / dt / 9)) - lastTurn) * ease(10, dt)
     if (moving) walk += dt * m.speed / 105; heroRow.fill(0)
     const blend = (clip: Clip, t: number, k: number, hips = k) => { if (k < .002 && hips < .002) return; const f = at(clip, t); mixRow(heroRow, f.a, k * (1 - f.mix), hips * (1 - f.mix)); mixRow(heroRow, f.b, k * f.mix, hips * f.mix) }
     // The DROP takes over his whole body: he crouches, bursts open and holds it, once.
-    const shout = (now - dropAt) / 1000 / SHOUT, d = shout < 1 && !won ? Math.min(1, shout * 9, (1 - shout) * 6) : 0
-    const c = hero.clips, w = Math.max(won ? 1 : 0, d), upper = throwK * (1 - w)
+    const d = roars ? Math.min(1, shout * 9, (1 - shout) * 6) : 0
+    const c = hero.clips, w = Math.max(won || lost ? 1 : 0, d), upper = throwK * (1 - w)
     if (d) { const [row, n] = c.drop, f = Math.min(n - 1.001, shout * n), i = Math.floor(f); mixRow(heroRow, row + i, d * (1 - f + i)); mixRow(heroRow, row + i + 1, d * (f - i)) }
-    else blend(c.win, now / 760, w)
-     blend(c.walk, walk, (1 - w) * pace * (1 - upper * .75), (1 - w) * pace); blend(c.idle, reduced ? 0 : now / 1500, (1 - w) * (1 - pace) * (1 - upper * .85)); 
+    else if (lost) {
+      const [row, n] = c.fall ?? c.idle, f = reduced ? n - 1.001 : Math.min(n - 1.001, fell / FALL * n), i = Math.floor(f); mixRow(heroRow, row + i, 1 - f + i); mixRow(heroRow, row + i + 1, f - i)
+      if (!reduced && !thud && fell > FALL * .6) { thud = true; spray(PUFF, m.x, m.y, 8, 12, 120, 50, .7, 20, one('#f3dfc0')); rings.push({ x: m.x, y: m.y, r: 80, t: 0, life: .4, color: C('#fff1c8') }) }
+    } else blend(c.win, now / 760, w)
+    blend(c.walk, walk, (1 - w) * pace * (1 - upper * .75), (1 - w) * pace); blend(c.idle, reduced ? 0 : now / 1500, (1 - w) * (1 - pace) * (1 - upper * .85)); 
     const arm = (1 - w) * upper * (pace * .75 + (1 - pace) * .85), lunge = (1 - w) * upper * (1 - pace) * .85, follow = winding ? 0 : Math.max(0, Math.min(1, (fresh - 50) / 90)), first = c.throw[0]
     if (winding) mixRow(heroRow, first, arm, lunge); else { mixRow(heroRow, first + 1, arm * (1 - follow), lunge * (1 - follow)); mixRow(heroRow, first + 2, arm * follow, lunge * follow) }
     // Packed as three texels per bone.
     heroData.set(heroRow); heroTexture.needsUpdate = true
-    const hurt = Math.max(0, 1 - (now - hurtAt) / 250), ox = Math.cos(hurtA) * 9 * hurt, oy = Math.sin(hurtA) * 9 * hurt, blink = m.invuln > 0 && !g.wave && !reduced && Math.floor(now / 70) % 2 === 0, x = m.x + ox, y = m.y + oy, h = groundAt(x, y)
+    const hurt = Math.max(0, 1 - (now - hurtAt) / 250), ox = Math.cos(hurtA) * 9 * hurt, oy = Math.sin(hurtA) * 9 * hurt, blink = m.invuln > 0 && g.phase === 'playing' && !g.wave && !reduced && Math.floor(now / 70) % 2 === 0, x = m.x + ox, y = m.y + oy, h = groundAt(x, y)
     const pose = { flash: hurt > .2 ? -hurt * .7 : blink ? .14 : 0, pitch: pace * .06 - hurt * .3, roll: reduced ? 0 : -lastTurn * .16 * pace, squash: 1 - hurt * .12 }; for (const b of [mikeBatch, ghost, halo]) b.add(x, h, y, yawMike, MIKE, pose)
     const pulse = reduced ? 1 : 1 + Math.sin(now / 300) * .06; spot(x, y, 26)
     floorFx.add(GLOW, x, h + 1.7, y, 92 * pulse, 92 * pulse, GOLD, 0, .42); floorFx.add(RING, x, h + 1.8, y, 37 * pulse, 37 * pulse, GOLD, .75)
@@ -258,10 +283,11 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     V.set(m.x, h + 10, m.y + 24).project(camera); shared.uHole.value.set(px, py, 92 * ratio * Math.sqrt(W * H / 340000), V.z * .5 + .5)
   }
 
-  function draw(g: Game, dt: number, now: number, view: { shakeX: number; shakeY: number; cine: number; top: number }) {
+  function draw(g: Game, dt: number, now: number, view: { shakeX: number; shakeY: number; cine: number; top: number; flow: number }) {
     if (city !== g.city.id) build(g)
     clock = now; measure(dt, now)
-    const m = g.mike; mx = m.x; my = m.y; labels.length = 0; shared.uTime.value = now / 1000
+    // Camera and Mike live in real time; the street, the crowd and the bits in the air follow the pace of the game.
+    const flow = dt * view.flow, m = g.mike; mx = m.x; my = m.y; labels.length = 0; shared.uTime.value = now / 1000
     for (const b of batches.values()) b.reset(); floorFx.reset(); danger.reset(); air.reset(); top.reset()
     // Camera: ahead of Mike's walk, and swinging to a boss when it arrives.
     if (!reduced && g.phase === 'playing') { const k = ease(2.5, dt); leadX += (g.input.x * 46 - leadX) * k; leadY += (g.input.y * 60 - leadY) * k }
@@ -290,7 +316,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
 
     // Street life.
     if (street) {
-      const honks = stepStreet(street, g.phase === 'playing' || g.phase === 'levelup' ? dt : 0, m.x, m.y); if (honks.some(h => inView(h.x, h.y))) options.onHonk?.()
+      const honks = stepStreet(street, g.phase === 'playing' || g.phase === 'levelup' ? flow : 0, m.x, m.y); if (honks.some(h => inView(h.x, h.y))) options.onHonk?.()
       for (const c of street.cars) {
         const { x, y } = carXY(c); if (x < left - 140 || x > right + 140 || y < back - 90 || y > front + 140) continue
         const yaw = c.axis === 'h' ? c.dir > 0 ? 0 : Math.PI : c.dir > 0 ? -Math.PI / 2 : Math.PI / 2, dx = c.axis === 'h' ? c.dir : 0, dy = c.axis === 'v' ? c.dir : 0
@@ -299,15 +325,17 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
       for (const p of street.pigeons) { if (p.x < left - 40 || p.x > right + 40 || p.y < back || p.y > front + 160) continue; const f = p.fly ? at(fly, now / 130 + p.ph) : at(clips.paloma, now / 1400 + p.ph); batch('paloma', 90).add(p.x, groundAt(p.x, p.y) + p.z, p.y, p.fly ? Math.atan2(p.vx, p.vy) : p.face * 1.2 + p.ph, 1.15, { ...f, tint: PIGEONS[p.tone] }) }
     }
 
-    enemies(g, now, dt); mike(g, now, dt)
+    enemies(g, now, flow); mike(g, now, dt)
     for (const o of orbiters(g)) {
       if (o.kind === 'guarda') { const a = Math.atan2(o.y - m.y, o.x - m.x); batch('guarda', 16).add(o.x, groundAt(o.x, o.y), o.y, Math.atan2(-Math.sin(a), Math.cos(a)), .98, at(clips.guarda, reduced ? 0 : now / 560)); spot(o.x, o.y, 26) }
       else { batch('cadena', 6).add(o.x, 34, o.y, now / 130, 1.05, { pitch: .5 }); air.add(GLOW, o.x, 34, o.y, 44, 44, GOLD, 0, .4); spot(o.x, o.y, 16, 40) }
     }
     // The DROP: bodyguards burst out in a star behind the golden front that sweeps the street.
-    const since = (now - dropAt) / 1000
-    if (since < .6) { const reach = Math.max(8, since * WAVE_SPEED), a = 1 - (since / .6) ** 3, h = groundAt(dropX, dropY) + 4; danger.add(GLOW, dropX, h, dropY, reach * 1.25, reach * 1.25, GOLD, 0, .55 * a); danger.add(RING, dropX, h + .2, dropY, reach, reach, GOLD, a) }
-    if (since < RUN_TIME && !reduced) for (let i = 0; i < RUNNERS; i++) {
+    const since = (now - dropAt) / 1000 - (reduced ? 0 : DROP_HOLD)
+    if (since >= 0 && since < .6) { const reach = Math.max(8, since * WAVE_SPEED), a = 1 - (since / .6) ** 3, h = groundAt(dropX, dropY) + 4; danger.add(GLOW, dropX, h, dropY, reach * 1.25, reach * 1.25, GOLD, 0, .3 * a); danger.add(RING, dropX, h + .2, dropY, reach, reach, GOLD, a) }
+    // The party is born in the front, not on top of Mike.
+    if (since >= 0 && since < .42 && !reduced) for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, reach = since * WAVE_SPEED, x = dropX + Math.cos(a) * reach, y = dropY + Math.sin(a) * reach; if (inView(x, y)) { spray(CARD, x, y, 24, 2, 150, 400, 1.2, 5, party); if (!i) spray(STAR, x, y, 30, 1, 120, 320, .8, 8, one('#ffe27a')) } }
+    if (since >= 0 && since < RUN_TIME && !reduced) for (let i = 0; i < RUNNERS; i++) {
       const a = (i + .5) / RUNNERS * TAU, k = since / RUN_TIME, far = 24 + RUN * (1 - (1 - k) ** 2), x = dropX + Math.cos(a) * far, y = dropY + Math.sin(a) * far
       batch('guarda', 16).add(x, groundAt(x, y), y, Math.atan2(Math.cos(a), Math.sin(a)), 1.1 * Math.min(1, k * 8, (1 - k) * 5), { ...at(clips.guarda, since * 4), pitch: .3 }); spot(x, y, 24)
       if (Math.random() < .35) spray(PUFF, x, y, 8, 1, 40, 40, .5, 16, one('#fff0cf'))
@@ -327,7 +355,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
     }
     shots(g, now)
     // Boss attacks: one red language for all of them, filling up as they charge.
-    for (const w of g.warnings) { const h = groundAt(w.x, w.y) + 2, k = Math.min(1, w.t / w.total); danger.add(DISC, w.x, h, w.y, w.r, w.r, RED, .16); danger.add(DISC, w.x, h + .2, w.y, w.r * k, w.r * k, RED, .36); danger.add(RING, w.x, h + .4, w.y, w.r, w.r, RED, .95) }
+    for (const w of g.warnings) { const h = groundAt(w.x, w.y) + 2, k = Math.min(1, w.t / w.total); danger.add(DISC, w.x, h, w.y, w.r, w.r, RED, .16); danger.add(DISC, w.x, h + .2, w.y, w.r * k, w.r * k, RED, .36); danger.add(RING, w.x, h + .3, w.y, w.r + 5, w.r + 5, C('#fff1c8'), .85); danger.add(RING, w.x, h + .4, w.y, w.r, w.r, RED, .95) }
     for (const e of g.enemies) {
       const h = groundAt(e.x, e.y) + 2.2
       // A burst about to leave: a red ring closes on the boss; the guide's fan also shows where it goes.
@@ -343,7 +371,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
       for (const [len, alpha] of [[run, .2], [run * k, .36]]) danger.add(CARD, e.x + dx * len / 2, 2.4, e.y + dy * len / 2, len / 2, wide, RED, alpha, alpha, a)
       for (const side of [-1, 1]) danger.add(CARD, e.x + dx * run / 2 - dy * side * wide, 2.6, e.y + dy * run / 2 + dx * side * wide, run / 2, 2.6, C('#fff1c8'), .8, .8, a) }
 
-    particles(dt, now, g)
+    particles(flow, now, g)
     for (const b of batches.values()) b.flush(quality > 1 || b.cast)
     floorFx.flush(); danger.flush(); air.flush(); top.flush(); if (quality > 1) post.render(scene, camera); else renderer.render(scene, camera)
   }
@@ -353,7 +381,7 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
       const a = Math.atan2(s.vx, s.vy), sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, h = groundAt(s.x, s.y) + 36
       if (s.kind === 'billete') { batch('billete', 200, true, false, 'billete-tiro').add(s.x, h, s.y, a + Math.PI / 2, 1.35, { pitch: reduced ? 0 : Math.sin(now / 60 + s.id) * .7, roll: .1 }); if (quality) for (let i = 1; i < 4; i++) air.add(GLOW, s.x - ux * i * 13, h + 6, s.y - uy * i * 13, 15 - i * 3, 11 - i * 2, MINT, 0, .5 - i * .12) }
       else if (s.kind === 'moneda') { batch('moneda', 60).add(s.x, h, s.y, now / 60 + s.id, 1.35); air.add(GLOW, s.x, h, s.y, 24, 24, GOLD, 0, .5) }
-      else if (s.kind === 'maletin') { const k = s.t && s.total ? s.t / s.total : 0, up = Math.sin(k * Math.PI) * 90; batch('maletin', 12).add(s.x, up + 14, s.y, now / 300, 1.4, { pitch: reduced ? 0 : k * 6 }); spot(s.x, s.y, 22, up); if (s.tx !== undefined && s.ty !== undefined) floorFx.add(RING, s.tx, groundAt(s.tx, s.ty) + 2, s.ty, s.radius ?? 60, s.radius ?? 60, GOLD, .5) }
+      else if (s.kind === 'maletin') { const k = s.t && s.total ? s.t / s.total : 0, up = Math.sin(k * Math.PI) * 90; batch('maletin', 12).add(s.x, up + 14, s.y, now / 300, 1.4, { pitch: reduced ? 0 : k * 6 }); spot(s.x, s.y, 22, up); if (s.tx !== undefined && s.ty !== undefined) floorFx.add(RING, s.tx, groundAt(s.tx, s.ty) + 2, s.ty, s.radius ?? 60, s.radius ?? 60, GOLD, .26) }
       if (s.from !== 'zombi') continue
       // Whatever a zombi throws carries the same red ring, in the air and on the street: red hurts, gold and green are yours.
       danger.add(DISC, s.x, h - 34, s.y, 15, 15, RED, .3); danger.add(RING, s.x, h - 34, s.y, 16, 16, RED, .95); air.add(GLOW, s.x, h, s.y, 40, 40, RED, 0, .55)
@@ -391,8 +419,9 @@ export function createStage3D(canvas: HTMLCanvasElement, models: Map<string, Mod
   function measure(dt: number, now: number) {
     const gap = (now - last) / 1000; last = now
     if (!dt) return
-    const to = fixed ? null : meter3d.sample(gap)
-    if (to !== null) { quality = to; saveLevel(to); applyQuality(); snap = (sun.shadow.camera.right * 2) / sun.shadow.mapSize.x }
+    const to = meter3d.sample(gap)
+    if (to !== null && !fixed) { quality = to; saveLevel(to); applyQuality(); snap = (sun.shadow.camera.right * 2) / sun.shadow.mapSize.x }
+    const run = meter3d.run; if (run) canvas.dataset.run = `${run.fps} ${run.low} ${run.hitches}`
     if (!fixed) canvas.dataset.fps = String(meter3d.fps)
   }
   return {

@@ -112,3 +112,37 @@ test('a slow phone keeps the 3D look, and a lost picture pauses the run and come
   await expect.poll(async () => Number(await game.getAttribute('data-time')), { timeout: 15000 }).toBeGreaterThan(before)
   await expect(game).toHaveAttribute('data-look', 'diorama')
 })
+
+test('the Fund has its own door on the cover, and a purchase stays bought', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done'); if (!localStorage.getItem('danz-mike-money-fondo-v1')) localStorage.setItem('danz-mike-money-fondo-v1', JSON.stringify({ money: 130, perks: {} })) })
+  await page.goto('/?seccion=arcade&juego=mike-money')
+  await page.locator('.mike-fund-chip').click()
+  const shop = page.getByRole('dialog', { name: 'El fondo de Mike' })
+  await shop.getByRole('button', { name: /^Chaleco forrado/ }).click()
+  await expect(shop.locator('header b')).toHaveText('10 €')
+  await shop.getByRole('button', { name: 'VOLVER' }).click()
+  await expect(page.locator('.mike-fund-chip')).toContainText('10 €')
+  await page.reload(); await expect(page.locator('.mike-fund-chip')).toContainText('10 €')
+})
+
+test('a card says what changes and shows the team; losing shows the fall first and then what is missing', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
+  await page.route('**/diorama-v3.bin', route => route.abort())
+  // A first card at once, every card about the bills, and one blow from losing after it.
+  await page.route('**/arcade/mike/engine.ts*', async route => {
+    const r = await route.fetch(), body = (await r.text()).replace(/\bxpNext: 8\b/, 'xpNext: 1').replace(/\bhp: life\b/, 'hp: 4').replace(/\bspawnAcc: 6\b/, 'spawnAcc: 40')
+    await route.fulfill({ response: r, body })
+  })
+  await page.goto('/?seccion=arcade&juego=mike-money')
+  await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.locator('.mike-game')
+  await expect(page.locator('.mike-choice').first()).toBeVisible({ timeout: 20000 })
+  await expect(page.locator('.mike-choice .mike-gains').first()).toContainText(/\d/)
+  await expect(page.getByRole('region', { name: 'TU EQUIPO' }).getByRole('listitem', { name: 'Fajo de billetes, nivel 1 de 5' })).toBeVisible()
+  for (let i = 0; i < 40 && await game.getAttribute('data-phase') !== 'lost'; i++) { await page.keyboard.press('1'); await page.waitForTimeout(500) }
+  await expect(game).toHaveAttribute('data-phase', 'lost')
+  await expect(page.locator('.mike-goal')).toContainText(/Te faltan \d+ € para «Cartera magnética»/)
+  await page.locator('.mike-goal').click(); await expect(page.locator('.mike-fund')).toBeVisible()
+  await page.getByRole('button', { name: 'OTRA VEZ' }).click(); await expect(game).toHaveAttribute('data-phase', /playing|levelup/)
+})

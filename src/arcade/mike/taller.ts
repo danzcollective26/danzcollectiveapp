@@ -17,6 +17,12 @@ export const PERK_IDS = Object.keys(PERKS) as PerkId[]
 export const NO_PERKS: Perks = { chaleco: 0, fajos: 0, suelas: 0, cartera: 0, fianza: 0 }
 export const costOf = (fund: Fund, id: PerkId): number | null => PERKS[id].costs[fund.perks[id]] ?? null
 export const canBuy = (fund: Fund, id: PerkId) => { const cost = costOf(fund, id); return cost !== null && fund.money >= cost }
+/** The cheapest upgrade still for sale and what is missing for it; null when everything is bought. */
+export function nextUpgrade(fund: Fund): { id: PerkId; cost: number; missing: number } | null {
+  let best: { id: PerkId; cost: number; missing: number } | null = null
+  for (const id of PERK_IDS) { const cost = costOf(fund, id); if (cost !== null && (!best || cost < best.cost)) best = { id, cost, missing: Math.max(0, cost - fund.money) } }
+  return best
+}
 export function buy(fund: Fund, id: PerkId): Fund {
   const cost = costOf(fund, id)
   if (cost === null || fund.money < cost) return fund

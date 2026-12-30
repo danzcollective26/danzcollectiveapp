@@ -42,3 +42,15 @@ test('the slowest phone stays in 3D at the lowest level', () => {
 test('pauses, calls and hidden tabs are not slow frames', () => {
   const q = createQuality(); for (let i = 0; i < 200; i++) { q.sample(5); q.sample(0) } assert.equal(q.level, 3)
 })
+
+test('the meter tells the real average, the worst moments and the stutters', () => {
+  const q = createQuality(); assert.equal(q.run, null)
+  play(q, 60, (_, t) => t % 2 < 1 / 60 ? .1 : 1 / 60)
+  const run = q.run!
+  assert.ok(run.fps >= 57 && run.fps < 60, `average ${run.fps}`); assert.ok(run.low < 50, `worst ${run.low}`); assert.ok(run.hitches >= 27 && run.hitches <= 31, `stutters ${run.hitches}`)
+})
+
+test('stutter after stutter takes the look down, never below «ligera», and it tries again less and less', () => {
+  const q = createQuality(), path = play(q, 240, (_, t) => t % .4 < 1 / 60 ? .08 : 1 / 60)
+  assert.equal(q.level, 1); assert.deepEqual(path.slice(0, 2), [2, 1]); assert.ok(path.length <= 6, `it flickers: ${path}`)
+})

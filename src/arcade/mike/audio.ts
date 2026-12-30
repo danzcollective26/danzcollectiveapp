@@ -96,7 +96,8 @@ export function createMikeAudio(): MikeAudio {
       if (muted) return
       for (const e of list) switch (e.type) {
         case 'hit': if (gate('hit', 0.07)) tone(320 + Math.random() * 80, 160, 0.06, 0.12, 'triangle'); break
-        case 'kill': if (gate((e.r ?? 12) > 30 ? 'fall' : 'kill', 0.06)) { const big = (e.r ?? 12) > 30; tone(big ? 300 : 620 + Math.random() * 120, big ? 60 : 1100, big ? 0.4 : 0.09, big ? 0.4 : 0.16, big ? 'sawtooth' : 'square'); burst(big ? 0.35 : 0.06, big ? 0.5 : 0.18, big ? 600 : 2600) } break
+        case 'kill': if (e.kind === 'mochila') { if (gate('thud', 0.12)) { tone(210, 48, 0.24, 0.42, 'sine'); burst(0.1, 0.4, 420, 0, master, 'lowpass'); burst(0.14, 0.3, 300, 0.42, master, 'lowpass'); tone(120, 42, 0.16, 0.34, 'sine', 0.42) } break }
+          if (gate((e.r ?? 12) > 30 ? 'fall' : 'kill', 0.06)) { const big = (e.r ?? 12) > 30; tone(big ? 300 : 620 + Math.random() * 120, big ? 60 : 1100, big ? 0.4 : 0.09, big ? 0.4 : 0.16, big ? 'sawtooth' : 'square'); burst(big ? 0.35 : 0.06, big ? 0.5 : 0.18, big ? 600 : 2600) } break
         case 'pickup': {
           // Ka-ching: bills picked up in a row climb the scale.
           const c = ensure(); if (!c || !gate('cash', 0.035)) break

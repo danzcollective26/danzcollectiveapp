@@ -1,5 +1,5 @@
 import { barrioName, inPark, MAP, PARKS, ROADS, ROAD_HALF, WALK, type Obstacle } from './cities.ts'
-import { BURST_WARN, orbiters, seeded, TAICHI_DASH, TAICHI_WARN, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
+import { BURST_WARN, DROP_HOLD, orbiters, seeded, TAICHI_DASH, TAICHI_WARN, type Enemy, type Game, type GameEvent, type Shot } from './engine.ts'
 import type { Stage3D } from './stage3d.ts'
 import { PROPS, PROPS_PX_PER_UNIT, PROPS_URL } from './props3d.ts'
 import { carXY, makeStreet, stepStreet, type Car, type Pigeon, type Street } from './street.ts'
@@ -320,6 +320,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     parts.push({ kind, x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, t: 0, life: life * (0.7 + Math.random() * 0.6), size, color, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 12 })
   }
 
+  /** A heavy blow stops the street for a blink, once every 0.4 s at most so a crowd never turns into stutter. */
+  const weigh = (seconds: number) => { const t = performance.now(); if (reduced || t - weighedAt < 400) return; weighedAt = t; freeze = Math.max(freeze, seconds) }
   function consume(events: GameEvent[]) {
     stage?.consume(events)
     for (const e of events) {
@@ -334,13 +336,13 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         // MM41: one speech bubble at a time, never within about one Mike-height of him.
         if (e.type === 'quip' && (fx.some(f => f.kind === 'text' && !f.big) || Math.hypot(e.x - g0x, e.y - g0y) < 110)) continue
         if (e.type === 'drop') { for (const f of fx.filter(f => f.kind === 'text')) fx.splice(fx.indexOf(f), 1); fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.25) / zoom, t: 0, life: 1.3, text: e.text, color: '#ffd23f', r: 0, big: true, mike: true }) }
-        else if (e.type === 'level') { fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.08, color: 'rgba(255,255,255,.25)', r: 0 }); fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.22) / zoom, t: 0, life: 0.9, text: e.text, color: '#ffd23f', r: 0, big: true }) }
-        else fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: e.type === 'quip' ? 2.5 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
+        else if (e.type === 'level') { fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.22) / zoom, t: 0, life: 0.9, text: e.text, color: '#ffd23f', r: 0, big: true }) }
+        else fx.push({ kind: 'text', x: e.x, y: e.type === 'lose' ? e.y - (cssH * 0.24) / zoom : e.y, t: 0, life: e.type === 'quip' ? 2.5 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
       }
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
-        if (big && !reduced) freeze = 0.04
-        combo = comboT > 0 ? combo + 1 : 1; comboT = 2.5; comboPop = 0; if (combo % 10 === 0 && !reduced) shake = Math.max(shake, 0.1)
+        if (e.kind === 'mochila') weigh(0.05)
+        combo = comboT > 0 ? combo + 1 : 1; comboT = 2.5; comboPop = 0;
         for (let i = 0; i < (big ? 14 : 4); i++) particle('smoke', e.x, e.y, 40, 0.6, (e.r ?? 12) * 0.5, 'rgba(190,220,170,0.7)')
         // Poof: a quick white ring and a couple of bills jumping out.
         if (!reduced && fx.filter(f => f.kind === 'ring').length < 6) fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.28, color: '#ffffff', r: (e.r ?? 12) * 1.8 })
@@ -365,16 +367,17 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         for (let i = 0; i < 6; i++) particle('smoke', e.x, e.y, 120, 0.7, 14, 'rgba(255,230,170,0.6)')
       }
       if (e.type === 'boom') {
+        if ((e.n ?? 0) >= 5) weigh(0.05)
         fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.4, color: e.color ?? '#ffd23f', r: e.r ?? 60 })
         if (!reduced) for (let i = 0; i < 10; i++) particle('spark', e.x, e.y, 320, 0.3, 2.5, e.color ?? '#ffd23f')
       }
       if (e.type === 'hurt') { hurtAt = performance.now(); hurtA = Math.atan2(g0y - e.y, g0x - e.x); if (!reduced) { shake = 0.18; shakeAmp = 9 } }
       if (e.type === 'win') winAt = performance.now()
       if (e.type === 'drop') {
-        fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.25, color: 'rgba(255,210,63,.6)', r: 0 })
+        // A held breath while he gathers himself; the flash and the shake come when he opens up.
+        fx.push({ kind: 'flash', x: 0, y: 0, t: reduced ? 0 : -DROP_HOLD, life: 0.25, color: 'rgba(255,210,63,.45)', r: 0 })
         if (!reduced) {
-          // A held breath, then the street shakes while the wave goes out.
-          freeze = 0.08; shake = 0.4; shakeAmp = 10
+          freeze = DROP_HOLD; opens = DROP_HOLD
           if (!stage) fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.45, color: '#ffd23f', r: 480 })
           for (let i = 0; i < 40; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
           // Money rain: bills tumble down across the whole screen.
@@ -394,9 +397,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       }
       if (e.type === 'bossdown') {
         // The fall: 0.3x for 600 ms, an 8 px shake, a white pop and a fountain of 60 bills.
-        fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.15, color: 'rgba(255,255,255,.5)', r: 0 })
+        fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.15, color: 'rgba(255,240,200,.32)', r: 0 })
         if (!reduced) {
-          slow = 0.6; slowK = 0.3; shake = 0.5; shakeAmp = 16
+          weigh(0.12); slow = 0.6; slowK = 0.3; shake = 0.5; shakeAmp = 16
           for (let i = 0; i < 60; i++) { const p0 = parts.length; particle('bill', e.x, e.y - (e.r ?? 40) * 0.5, 0, 1.6, 1, '#5ef2a0'); const p = parts[p0]; if (p) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 260 + Math.random() * 420; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.life = 1.2 + Math.random() * 0.8 } }
           for (let i = 0; i < 24; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
         }
@@ -432,7 +435,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (stage) {
       if (cine > 0) cine = Math.max(0, cine - dt)
       g0x = m.x; g0y = m.y
-      stage.draw(g, dt, now, { shakeX: sx, shakeY: sy, cine, top: hudBottom(now) })
+      stage.draw(g, dt, now, { shakeX: sx, shakeY: sy, cine, top: hudBottom(now), flow: g.phase === 'playing' ? flow : 1 })
       overlay(g, dt, now, anim, 0, 0, 0, 0, stage.inView)
       return
     }
@@ -656,7 +659,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     if (banner) bossBanner(dt)
     if (barrioToast && !banner) districtToast(dt)
     comboMeter(dt)
-    for (const f of fx) if (f.kind === 'flash') { ctx.globalAlpha = Math.max(0, 0.6 * (1 - f.t / f.life)); ctx.fillStyle = f.color; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
+    for (const f of fx) if (f.kind === 'flash' && f.t >= 0) { ctx.globalAlpha = Math.max(0, 0.6 * (1 - f.t / f.life)); ctx.fillStyle = f.color; ctx.fillRect(0, 0, cssW, cssH); ctx.globalAlpha = 1 }
     for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t >= fx[i].life) fx.splice(i, 1)
     ctx = main
   }
@@ -1042,9 +1045,9 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     ctx.restore()
   }
 
-  let mikeHidden = false, mikeBlit: Blit | null = null, freeze = 0
+  let mikeHidden = false, mikeBlit: Blit | null = null, freeze = 0, weighedAt = -1e9, opens = 0
   // MM43 boss beats: slow motion (game time x slowK) and the entrance shot (camera on the boss, black bars).
-  let slow = 0, slowK = 1, cine = 0, shakeAmp = 9
+  let flow = 1, slow = 0, slowK = 1, cine = 0, shakeAmp = 9
   // MM47: the city blocks, trees and lamps were re-rendered taller, so they hide Mike from further away.
   const TALL: Record<string, number> = { casa_m1: 130, casa_m2: 130, casa_m3: 130, casa_p1: 60, casa_p2: 90, casa_p3: 90, arbol: 50, farola: 40, farolillo: 30 }
   let see = 1 // opacity of the obstacle being drawn: below 1 while it hides Mike (MM39)
@@ -1603,6 +1606,12 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   }
 
   /** Game time to advance this frame: zero while a hit-stop is running (reduced motion: never). */
-  function hitStop(dt: number) { if (freeze > 0) { freeze -= dt; return 0 } if (slow > 0) { slow -= dt; return dt * slowK } return dt }
+  /** Real seconds in, seconds of game out. Whatever is drawn moves at that same pace. */
+  function hitStop(dt: number) {
+    if (opens > 0 && (opens -= dt) <= 0) { shake = 0.4; shakeAmp = 10 }
+    if (freeze > 0) { freeze -= dt; return flow = 0 }
+    if (slow > 0) { slow -= dt; flow = slowK; return dt * slowK }
+    flow = 1; return dt
+  }
   return { resize, consume, draw, destroy, hitStop }
 }

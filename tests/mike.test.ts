@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BOSS_INFO, CITIES, CITY_QUIPS, cityById, MAP, MIKE_LINES, QUIPS, ROAD_HALF, ROADS } from '../src/arcade/mike/cities.ts'
-import { bosses, BURST_WARN, choose, createGame, fireDrop, MAX_PICKUPS, MAX_SLOTS, step, TAICHI_WARN, upgradeOptions, type Game } from '../src/arcade/mike/engine.ts'
+import { bosses, BURST_WARN, CARD_BREATH, choose, createGame, fireDrop, FUSION_LEVEL, gainsOf, MAX_LEVEL, MAX_PICKUPS, MAX_SLOTS, step, TAICHI_WARN, upgradeOptions, WEAPONS, type Game, type WeaponId } from '../src/arcade/mike/engine.ts'
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
   const end = g.time + seconds
@@ -287,7 +287,7 @@ test('the 3D models of the diorama are complete and light enough for a phone', a
   const file = readFileSync(new URL('../public/arcade/mike-money/diorama-v3.bin', import.meta.url))
   assert.ok(file.length < 1.2e6, `${file.length} bytes`)
   const models = parseModels(new Uint8Array(file))
-  for (const clip of ['idle', 'walk', 'throw', 'win']) assert.ok(models.get('mike')?.clips[clip], `Mike can ${clip}`)
+  for (const clip of ['idle', 'walk', 'throw', 'win', 'drop', 'fall']) assert.ok(models.get('mike')?.clips[clip], `Mike can ${clip}`)
   for (const [name, m] of models) {
     assert.ok(m.tris > 0 && m.height > 0 && m.height < 700, `${name} has a sane size`)
     assert.ok(m.bones <= MAX_BONES, `${name} fits in the bone texture`)
@@ -340,4 +340,42 @@ test('the cards favour what Mike already carries', () => {
   }
   // Three plain cards out of the whole deck would show it about one time in four.
   assert.ok(owned / rounds > 0.33 && owned / rounds < 0.65, `${owned / rounds}`)
+})
+
+test('the cards say what really changes, with the numbers of the run', () => {
+  const g = createGame('madrid', 3)
+  g.weapons[0].level = 2
+  assert.deepEqual(gainsOf(g, 'fajo'), [{ label: 'Billetes', from: '1', to: '2' }, { label: 'Daño', from: '14', to: '16' }])
+  g.passives.push({ id: 'inversion', level: 1 })
+  assert.deepEqual(gainsOf(g, 'fajo')[1], { label: 'Daño', from: '16', to: '18' }, 'what Mike carries counts')
+  assert.deepEqual(gainsOf(g, 'inversion'), [{ label: 'Daño de todo', from: '+12 %', to: '+24 %' }])
+  // The next shots are the ones that were promised.
+  g.weapons[0].level = 3; g.enemies.length = 0; g.weapons[0].cd = 0
+  g.enemies.push({ id: 900, kind: 'pesado', x: g.mike.x + 200, y: g.mike.y, vx: 0, vy: 0, r: 13, hp: 999, maxHp: 999, speed: 0, dmg: 0, age: 0, cd: 9, state: 'go', timer: 0, hits: {}, value: 1, flash: 0 })
+  step(g)
+  const bills = g.shots.filter(s => s.kind === 'billete'); assert.equal(bills.length, 2); assert.equal(Math.round(bills[0].dmg), 18)
+  for (const id of Object.keys(WEAPONS) as WeaponId[]) for (let level = 0; level < FUSION_LEVEL; level++) {
+    const x = createGame('madrid', 4); x.weapons = level ? [{ id, level, cd: 1 }] : []
+    const gains = gainsOf(x, id); assert.ok(gains.length > 0 && gains.length <= 2, `${id} ${level}`)
+    for (const n of gains) assert.notEqual(n.from, n.to, `${id} ${level} ${n.label}`)
+    if (level === MAX_LEVEL) assert.ok(gains.every(n => n.from !== undefined))
+  }
+})
+
+test('a blow says who fell and where it came from, and a briefcase counts its victims', () => {
+  const g = createGame('madrid', 5); immortal(g); g.enemies.length = 0; g.spawnAcc = -999; g.weapons = []
+  const x = g.mike.x + 200, y = g.mike.y
+  for (let i = 0; i < 6; i++) g.enemies.push({ id: 900 + i, kind: i ? 'pesado' : 'mochila', x: x + i * 6, y, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, speed: 0, dmg: 0, age: 0, cd: 9, state: 'go', timer: 0, hits: {}, value: 1, flash: 0 })
+  g.shots.push({ id: 800, from: 'mike', kind: 'maletin', x, y, vx: 0, vy: 0, r: 10, dmg: 50, life: 1, pierce: 99, bounces: 0, hit: [], tx: x, ty: y, t: 0.64, total: 0.65, radius: 80 })
+  g.events.length = 0; for (let i = 0; i < 3; i++) step(g)
+  const kills = g.events.filter(e => e.type === 'kill')
+  assert.equal(kills.length, 6); assert.ok(kills.every(k => k.blast && Math.hypot(k.fromX! - x, k.fromY! - y) < 2)); assert.equal(kills.find(k => k.id === 900)?.kind, 'mochila')
+  assert.equal(g.events.find(e => e.type === 'boom')?.n, 6)
+})
+
+test('after a card Mike has a breath, and no card opens once the last boss is down', () => {
+  const g = createGame('madrid', 6); g.mike.xp = g.mike.xpNext; step(g); assert.equal(g.phase, 'levelup')
+  choose(g, g.choices[0]); assert.equal(g.phase, 'playing'); assert.ok(g.mike.invuln >= CARD_BREATH)
+  g.winAt = g.time + 0.5; g.mike.xp = g.mike.xpNext; step(g); assert.equal(g.phase, 'playing')
+  run(g, 1); assert.equal(g.phase, 'won')
 })

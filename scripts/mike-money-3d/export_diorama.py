@@ -187,6 +187,14 @@ def bend_mike(h, clip, t):
         for th, sh, q in ((tl, sl, -1), (tr, sr, 1)): E(th, mix(0.3, 0.34) * q, mix(-0.72, -0.1 - 0.35 * hop), 0); E(sh, 0, mix(1.0, 0.15 + 0.7 * hop), 0)
         E(ul, mix(-0.1, -0.5), mix(-0.9, -2.75), 0); E(fl, 0, mix(-1.7, -0.12), 0); E(ur, mix(0.1, 0.95), mix(-0.9, -1.75), 0); E(fr, 0, mix(-1.7, -0.25), 0)
         E(tl, mix(-0.3, -0.3), mix(-0.72, -0.15 - 0.75 * hop), 0); E(sl, 0, mix(1.0, 0.2 + 1.1 * hop), 0); h['body'].rotation_euler.z = 0.22 * u; h['head'].rotation_euler.z = -0.2 * u
+    elif clip == 'fall':
+        # The end of a run: he staggers back, his feet go and he lands sitting on the street, dazed. The game plays it once and holds it.
+        ease = lambda a, b: (lambda q: q * q * (3 - 2 * q))(max(0, min(1, (t - a) / (b - a))))
+        reel, sit = ease(0, 0.28), ease(0.28, 0.62); bump = math.sin(math.pi * max(0, min(1, (t - 0.62) / 0.2))); mix = lambda low, high: low * reel * (1 - sit) + high * sit; talk = reel * (1 - 0.5 * sit)
+        h['hips'].location.z = 0.42 + 0.03 * reel * (1 - sit) - 0.29 * sit + 0.05 * bump; h['hips'].location.x = -0.05 * reel - 0.1 * sit
+        E(h['body'], 0, mix(-0.4, -0.16) + 0.1 * bump, 0.1 * sit); E(h['head'], 0.2 * sit, mix(-0.3, -0.26) + 0.22 * bump, 0)
+        E(tl, -0.3 * sit, mix(-0.9, -1.5) - 0.25 * bump, 0); E(sl, 0, mix(0.5, 0.18), 0); E(tr, 0.34 * sit, mix(0.15, -1.38) - 0.2 * bump, 0); E(sr, 0, mix(0.2, 0.5), 0)
+        E(ul, mix(-1.3, -0.5), mix(-1.2, 0.72), 0); E(fl, 0, mix(-0.4, -0.15), 0); E(ur, mix(1.3, 0.5), mix(-1.2, 0.72), 0); E(fr, 0, mix(-0.4, -0.15), 0)
     if h.get('mouth'): h['mouth'].scale = (1, 1, max(0.02, talk)); h['mouth'].location.x = h['shut'] + 0.045 * talk
 
 
@@ -340,7 +348,7 @@ def add(name, build, basis, clips=None, **kw):
 
 def main():
     look = B.arg('--mike', 'calle')
-    add('mike', build_mike if look == 'viejo' else lambda: hero.build(look, part, pivot, paint, B.new_root), C, lambda h: [(n, f, (lambda t, n=n: pose_mike(h, n, t))) for n, f in (('idle', 12), ('walk', 12), ('throw', 3), ('win', 12), ('drop', 12))], tint='noglow')
+    add('mike', build_mike if look == 'viejo' else lambda: hero.build(look, part, pivot, paint, B.new_root), C, lambda h: [(n, f, (lambda t, n=n: pose_mike(h, n, t))) for n, f in (('idle', 12), ('walk', 12), ('throw', 3), ('win', 12), ('drop', 12), ('fall', 12))], tint='noglow')
     def cast(kind):
         def f():
             r = B.build_guard() if kind == 'guarda' else B.build_zombi(kind); return r

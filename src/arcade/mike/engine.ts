@@ -55,7 +55,11 @@ export type Warning = { x: number; y: number; r: number; t: number; total: numbe
 /** The DROP on its way out from where Mike fired it: everything it reaches is swept once. */
 export type Wave = { x: number; y: number; t: number; rx: number; ry: number; bosses: number[] }
 /** `mike` marks the lines he says himself. */
-export type GameEvent = { mike?: boolean; type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'rage' | 'bossdown' | 'situation' | 'legend' | 'level' | 'ready' | 'windup' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[] }
+export type GameEvent = { mike?: boolean; type: 'kill' | 'hit' | 'hurt' | 'quip' | 'boss' | 'rage' | 'bossdown' | 'situation' | 'legend' | 'level' | 'ready' | 'windup' | 'drop' | 'boom' | 'pickup' | 'chest' | 'win' | 'lose'; x: number; y: number; text?: string; color?: string; r?: number; items?: UpgradeId[]
+  /** A fallen zombi: who it was and where the blow came from; `blast` for an explosion. */
+  id?: number; kind?: Enemy['kind']; fromX?: number; fromY?: number; blast?: boolean
+  /** How many an explosion took down. */
+  n?: number }
 
 export type Game = {
   city: City; rnd: () => number; time: number; phase: 'playing' | 'levelup' | 'won' | 'lost'
@@ -286,6 +290,17 @@ function nearest(g: Game, x: number, y: number, range: number, skip: number[] = 
 
 /* ───────────── Weapons ───────────── */
 
+/** What each weapon does at levels 1 to 5 and in its special version. The game and the cards read the same numbers. */
+export const STATS = {
+  fajo: { n: [1, 1, 2, 2, 3, 5], dmg: [12, 14, 16, 18, 21, 24], pierce: [0, 0, 0, 1, 1, 3] },
+  lluvia: { n: [6, 7, 8, 10, 12, 16], dmg: [7, 8, 9, 11, 13, 16], every: [1.9, 1.75, 1.6, 1.45, 1.3, 0.9] },
+  cadena: { n: [1, 2, 3, 3, 4, 5], dmg: [8, 10, 12, 14, 17, 24], reach: [72, 72, 72, 84, 84, 98] },
+  monedas: { n: [1, 1, 1, 1, 1, 3], dmg: [10, 12, 14, 16, 19, 21], bounces: [2, 3, 4, 5, 6, 9], every: [1.5, 1.4, 1.3, 1.2, 1.05, 0.95] },
+  impresora: { n: [1, 1, 1, 1, 1, 3], dmg: [6, 7, 8, 9, 11, 13], life: [4, 4.5, 5, 5.5, 6.5, 7], every: [7.5, 7, 6.5, 6, 5.5, 5] },
+  maletin: { dmg: [20, 24, 28, 32, 38, 56], reach: [62, 70, 78, 86, 96, 150], every: [2.5, 2.3, 2.1, 1.9, 1.7, 1.5] },
+  guardas: { n: [2, 2, 3, 3, 4, 5], dmg: [11, 13, 15, 18, 22, 32] },
+} as const
+
 function shoot(g: Game, s: Omit<Shot, 'id' | 'hit'>) { g.shots.push({ ...s, id: g.nextId++, hit: [] }) }
 
 function fireWeapons(g: Game, dt: number) {
@@ -299,24 +314,24 @@ function fireWeapons(g: Game, dt: number) {
     if (w.id === 'fajo') {
       const t = nearest(g, m.x, m.y, 460); w.cd = 0.5 * cdm
       if (!t) { w.cd = 0.1; continue }
-      const n = [1, 1, 2, 2, 3, 5][L - 1], base = Math.atan2(t.y - m.y, t.x - m.x)
-      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.16; shoot(g, { from: 'mike', kind: 'billete', x: m.x, y: m.y, vx: Math.cos(a) * 540, vy: Math.sin(a) * 540, r: 7, dmg: [12, 14, 16, 18, 21, 24][L - 1] * dm, life: 1, pierce: L >= FUSION_LEVEL ? 3 : L >= 4 ? 1 : 0, bounces: 0 }) }
+      const n = STATS.fajo.n[L - 1], base = Math.atan2(t.y - m.y, t.x - m.x)
+      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.16; shoot(g, { from: 'mike', kind: 'billete', x: m.x, y: m.y, vx: Math.cos(a) * 540, vy: Math.sin(a) * 540, r: 7, dmg: STATS.fajo.dmg[L - 1] * dm, life: 1, pierce: STATS.fajo.pierce[L - 1], bounces: 0 }) }
     } else if (w.id === 'lluvia') {
-      w.cd = [1.9, 1.75, 1.6, 1.45, 1.3, 0.9][L - 1] * cdm
-      const n = [6, 7, 8, 10, 12, 16][L - 1], off = g.rnd() * Math.PI
-      for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; shoot(g, { from: 'mike', kind: 'billete', x: m.x, y: m.y, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, r: 7, dmg: [7, 8, 9, 11, 13, 16][L - 1] * dm, life: 0.75, pierce: L >= FUSION_LEVEL ? 1 : 0, bounces: 0 }) }
+      w.cd = STATS.lluvia.every[L - 1] * cdm
+      const n = STATS.lluvia.n[L - 1], off = g.rnd() * Math.PI
+      for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; shoot(g, { from: 'mike', kind: 'billete', x: m.x, y: m.y, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, r: 7, dmg: STATS.lluvia.dmg[L - 1] * dm, life: 0.75, pierce: L >= FUSION_LEVEL ? 1 : 0, bounces: 0 }) }
     } else if (w.id === 'monedas') {
-      const t = nearest(g, m.x, m.y, 420); w.cd = [1.5, 1.4, 1.3, 1.2, 1.05, 0.95][L - 1] * cdm
+      const t = nearest(g, m.x, m.y, 420); w.cd = STATS.monedas.every[L - 1] * cdm
       if (!t) { w.cd = 0.2; continue }
-      const base = Math.atan2(t.y - m.y, t.x - m.x), n = L >= FUSION_LEVEL ? 3 : 1
-      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.35; shoot(g, { from: 'mike', kind: 'moneda', x: m.x, y: m.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 6, dmg: [10, 12, 14, 16, 19, 21][L - 1] * dm, life: 1.4, pierce: 0, bounces: [2, 3, 4, 5, 6, 9][L - 1] }) }
+      const base = Math.atan2(t.y - m.y, t.x - m.x), n = STATS.monedas.n[L - 1]
+      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.35; shoot(g, { from: 'mike', kind: 'moneda', x: m.x, y: m.y, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, r: 6, dmg: STATS.monedas.dmg[L - 1] * dm, life: 1.4, pierce: 0, bounces: STATS.monedas.bounces[L - 1] }) }
     } else if (w.id === 'impresora') {
-      w.cd = [7.5, 7, 6.5, 6, 5.5, 5][L - 1] * cdm
-      g.turrets.push({ x: m.x, y: m.y, life: [4, 4.5, 5, 5.5, 6.5, 7][L - 1], cd: 0 })
+      w.cd = STATS.impresora.every[L - 1] * cdm
+      g.turrets.push({ x: m.x, y: m.y, life: STATS.impresora.life[L - 1], cd: 0 })
     } else if (w.id === 'maletin') {
-      const t = nearest(g, m.x, m.y, 380); w.cd = [2.5, 2.3, 2.1, 1.9, 1.7, 1.5][L - 1] * cdm
+      const t = nearest(g, m.x, m.y, 380); w.cd = STATS.maletin.every[L - 1] * cdm
       if (!t) { w.cd = 0.3; continue }
-      shoot(g, { from: 'mike', kind: 'maletin', x: m.x, y: m.y, vx: 0, vy: 0, r: 10, dmg: [20, 24, 28, 32, 38, 56][L - 1] * dm, life: 0.65, pierce: 99, bounces: 0, tx: t.x, ty: t.y, t: 0, total: 0.65, radius: [62, 70, 78, 86, 96, 150][L - 1] })
+      shoot(g, { from: 'mike', kind: 'maletin', x: m.x, y: m.y, vx: 0, vy: 0, r: 10, dmg: STATS.maletin.dmg[L - 1] * dm, life: 0.65, pierce: 99, bounces: 0, tx: t.x, ty: t.y, t: 0, total: 0.65, radius: STATS.maletin.reach[L - 1] })
     }
   }
   // Printers shoot like a small fajo.
@@ -326,8 +341,8 @@ function fireWeapons(g: Game, dt: number) {
     const lv = g.weapons.find(w => w.id === 'impresora')?.level ?? 1, t = nearest(g, tu.x, tu.y, 380)
     tu.cd = 0.36
     if (!t) continue
-    const base = Math.atan2(t.y - tu.y, t.x - tu.x), n = lv >= FUSION_LEVEL ? 3 : 1
-    for (let i = 0; i < n; i++) { const a = base + (i / n) * Math.PI * 2; shoot(g, { from: 'mike', kind: 'billete', x: tu.x, y: tu.y, vx: Math.cos(a) * 500, vy: Math.sin(a) * 500, r: 6, dmg: [6, 7, 8, 9, 11, 13][lv - 1] * dm, life: 0.9, pierce: 0, bounces: 0 }) }
+    const base = Math.atan2(t.y - tu.y, t.x - tu.x), n = STATS.impresora.n[lv - 1]
+    for (let i = 0; i < n; i++) { const a = base + (i / n) * Math.PI * 2; shoot(g, { from: 'mike', kind: 'billete', x: tu.x, y: tu.y, vx: Math.cos(a) * 500, vy: Math.sin(a) * 500, r: 6, dmg: STATS.impresora.dmg[lv - 1] * dm, life: 0.9, pierce: 0, bounces: 0 }) }
   }
   g.turrets = g.turrets.filter(t => t.life > 0)
 }
@@ -336,22 +351,22 @@ function fireWeapons(g: Game, dt: number) {
 export function orbiters(g: Game) {
   const out: { x: number; y: number; r: number; kind: 'cadena' | 'guarda'; dmg: number }[] = [], dm = damageMult(g)
   for (const w of g.weapons) {
-    if (w.id === 'cadena') { const n = [1, 2, 3, 3, 4, 5][w.level - 1], rad = w.level >= FUSION_LEVEL ? 98 : w.level >= 4 ? 84 : 72; for (let i = 0; i < n; i++) { const a = g.chainAngle + (i / n) * Math.PI * 2; out.push({ x: g.mike.x + Math.cos(a) * rad, y: g.mike.y + Math.sin(a) * rad, r: 15, kind: 'cadena', dmg: [8, 10, 12, 14, 17, 24][w.level - 1] * dm }) } }
-    if (w.id === 'guardas') { const n = [2, 2, 3, 3, 4, 5][w.level - 1]; for (let i = 0; i < n; i++) { const a = g.guardAngle + (i / n) * Math.PI * 2; out.push({ x: g.mike.x + Math.cos(a) * 118, y: g.mike.y + Math.sin(a) * 118, r: 20, kind: 'guarda', dmg: [11, 13, 15, 18, 22, 32][w.level - 1] * dm }) } }
+    if (w.id === 'cadena') { const n = STATS.cadena.n[w.level - 1], rad = STATS.cadena.reach[w.level - 1]; for (let i = 0; i < n; i++) { const a = g.chainAngle + (i / n) * Math.PI * 2; out.push({ x: g.mike.x + Math.cos(a) * rad, y: g.mike.y + Math.sin(a) * rad, r: 15, kind: 'cadena', dmg: STATS.cadena.dmg[w.level - 1] * dm }) } }
+    if (w.id === 'guardas') { const n = STATS.guardas.n[w.level - 1]; for (let i = 0; i < n; i++) { const a = g.guardAngle + (i / n) * Math.PI * 2; out.push({ x: g.mike.x + Math.cos(a) * 118, y: g.mike.y + Math.sin(a) * 118, r: 20, kind: 'guarda', dmg: STATS.guardas.dmg[w.level - 1] * dm }) } }
   }
   return out
 }
 
 /* ───────────── Damage ───────────── */
 
-function damage(g: Game, e: Enemy, amount: number, push = 0, fromX = g.mike.x, fromY = g.mike.y) {
+function damage(g: Game, e: Enemy, amount: number, push = 0, fromX = g.mike.x, fromY = g.mike.y, blast = false) {
   if (e.hp <= 0) return
   // Dragon segments pass half the damage to the head.
-  if (e.state === 'segment') { const head = g.enemies.find(h => h.id === e.leader); if (head) { e.flash = 0.08; damage(g, head, amount * 0.5) } return }
+  if (e.state === 'segment') { const head = g.enemies.find(h => h.id === e.leader); if (head) { e.flash = 0.08; damage(g, head, amount * 0.5, 0, fromX, fromY, blast) } return }
   e.hp -= amount; e.flash = 0.08
   if (push && e.kind !== 'boss') { const a = Math.atan2(e.y - fromY, e.x - fromX); e.x += Math.cos(a) * push; e.y += Math.sin(a) * push }
   if (e.kind === 'boss') charge(g, amount * 0.02)
-  if (e.hp <= 0) kill(g, e)
+  if (e.hp <= 0) kill(g, e, fromX, fromY, blast)
 }
 
 /** Fills the DROP and says so once, when it gets to the top. */
@@ -360,9 +375,9 @@ function charge(g: Game, amount: number) {
   if (before < 100 && g.drop >= 100) g.events.push({ type: 'ready', x: g.mike.x, y: g.mike.y })
 }
 
-function kill(g: Game, e: Enemy) {
+function kill(g: Game, e: Enemy, fromX: number, fromY: number, blast: boolean) {
   g.kills++; charge(g, e.kind === 'boss' ? 25 : 1.1)
-  g.events.push({ type: 'kill', x: e.x, y: e.y, color: e.kind === 'boss' ? '#ffd23f' : '#9be564', r: e.r })
+  g.events.push({ type: 'kill', x: e.x, y: e.y, color: e.kind === 'boss' ? '#ffd23f' : '#9be564', r: e.r, id: e.id, kind: e.kind, fromX, fromY, blast })
   const value = e.value
   if (e.kind === 'boss') {
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; g.pickups.push({ id: g.nextId++, kind: 'billete', x: e.x + Math.cos(a) * 40, y: e.y + Math.sin(a) * 40, value: 4 }) }
@@ -370,12 +385,12 @@ function kill(g: Game, e: Enemy) {
     // Intermediate bosses leave a safe full of upgrades.
     if (e.boss !== g.city.boss) g.pickups.push({ id: g.nextId++, kind: 'caja', x: e.x, y: e.y + 30, value: 1 })
     if (e.boss === 'dragon') for (const s of g.enemies) if (s.leader === e.id && s.state === 'segment') s.hp = 0
-    g.events.push({ type: 'bossdown', x: e.x, y: e.y, r: e.r })
+    g.events.push({ type: 'bossdown', x: e.x, y: e.y, r: e.r, id: e.id })
     // MM43: the final boss's fall gets a beat of its own: the street drops with it, Mike can't be hurt,
     // and the win screen waits 1.2 s so the slow motion and the money rain play out.
     if (e.boss === g.city.boss) {
       g.bossAlive = false; g.winAt = g.time + 1.2; g.mike.invuln = 9
-      for (const z of g.enemies) if (z.hp > 0 && z.kind !== 'boss') { z.hp = 0; g.events.push({ type: 'kill', x: z.x, y: z.y, color: '#9be564', r: z.r }) }
+      for (const z of g.enemies) if (z.hp > 0 && z.kind !== 'boss') { z.hp = 0; g.events.push({ type: 'kill', x: z.x, y: z.y, color: '#9be564', r: z.r, id: z.id, kind: z.kind, fromX: e.x, fromY: e.y, blast: true }) }
     }
     return
   }
@@ -614,7 +629,8 @@ export function step(g: Game, dt = STEP) {
 
   // Level up. MM41: the crowd is ~1.7x denser, so each level needs 1.4x the experience.
   while (m.xp >= m.xpNext) { m.xp -= m.xpNext; m.level++; m.xpNext = Math.round((3 + m.level * 2.5 + m.level * m.level * 0.15) * 1.4); g.pendingLevels++ }
-  if (g.pendingLevels > 0 && g.phase === 'playing') openLevelUp(g)
+  // Once the final boss is down the run is won: no card gets in the way of his fall.
+  if (g.pendingLevels > 0 && g.phase === 'playing' && !g.winAt) openLevelUp(g)
 }
 
 /** Too much on the street: the oldest bills join the pile next to them. Nothing is lost, and safes and water stay. */
@@ -662,8 +678,9 @@ function updateShots(g: Game, dt: number) {
       s.y += ((s.ty ?? s.y) - s.y) * Math.min(1, dt / Math.max(0.01, (s.total ?? 1) - s.t + dt))
       if (k >= 1) {
         s.life = -1
-        g.events.push({ type: 'boom', x: s.x, y: s.y, color: '#ffd23f', r: s.radius })
-        for (const e of g.enemies) if (Math.hypot(e.x - s.x, e.y - s.y) < (s.radius ?? 60) + e.r) damage(g, e, s.dmg, 28, s.x, s.y)
+        const before = g.kills
+        for (const e of g.enemies) if (Math.hypot(e.x - s.x, e.y - s.y) < (s.radius ?? 60) + e.r) damage(g, e, s.dmg, 28, s.x, s.y, true)
+        g.events.push({ type: 'boom', x: s.x, y: s.y, color: '#ffd23f', r: s.radius, n: g.kills - before })
       }
       continue
     }
@@ -752,17 +769,52 @@ function applyUpgrade(g: Game, id: UpgradeId) {
   }
 }
 
+/** One line of a card: what changes and from what to what. Without `from` it is new. */
+export type Gain = { label: string; from?: string; to: string }
+/** What the next level of an upgrade really changes, with the same numbers the run uses. */
+export function gainsOf(g: Game, id: UpgradeId): Gain[] {
+  const L = levelOf(g, id), num = (v: number) => String(Math.round(v * 100) / 100).replace('.', ','), out: Gain[] = []
+  const line = (label: string, table: readonly number[], show = num) => { const to = show(table[L]), from = L ? show(table[L - 1]) : undefined; if (from !== to && !(L === 0 && table[0] === 0)) out.push({ label, from, to }) }
+  const dmg = (v: number) => num(Math.round(v * damageMult(g))), secs = (v: number) => `${num(v * cooldownMult(g))} s`
+  if (id in WEAPONS) {
+    if (L >= FUSION_LEVEL) return []
+    const s = STATS[id as WeaponId], what = { fajo: 'Billetes', lluvia: 'Billetes', cadena: 'Eslabones', monedas: 'Monedas', impresora: 'Disparos', guardas: 'Escoltas', maletin: '' }[id as WeaponId]
+    if ('n' in s && (L || s.n[0] > 1 || id === 'cadena')) line(what, s.n)
+    line('Daño', s.dmg, dmg)
+    if ('bounces' in s) line('Rebotes', s.bounces)
+    if ('pierce' in s) line('Atraviesa', s.pierce)
+    if ('life' in s) line('Dura', s.life, v => `${num(v)} s`)
+    if ('reach' in s) line(id === 'maletin' ? 'Explosión' : 'Alcance', s.reach)
+    if ('every' in s) line('Cada', s.every, secs)
+    return out.slice(0, 2)
+  }
+  const more = (label: string, each: number, sign = '+') => [{ label, from: L ? `${sign}${each * L} %` : undefined, to: `${sign}${each * (L + 1)} %` }]
+  switch (id as PassiveId) {
+    case 'reloj': return more('Espera entre disparos', 8, '−')
+    case 'zapatillas': return more('Velocidad', 8)
+    case 'iman': return more('Recoges más lejos', 30)
+    case 'inversion': return more('Daño de todo', 12)
+    case 'agua': return [{ label: 'Vida máxima', from: String(g.mike.maxHp), to: String(g.mike.maxHp + 20) }, { label: 'Te cura', to: '30' }]
+  }
+}
+
 export function levelOf(g: Game, id: UpgradeId) { return g.weapons.find(w => w.id === id)?.level ?? g.passives.find(p => p.id === id)?.level ?? 0 }
 
+/** Seconds nobody can hurt Mike after a card. */
+export const CARD_BREATH = 0.6
 export function choose(g: Game, id: UpgradeId) {
   if (g.phase !== 'levelup' || !g.choices.includes(id)) return
   applyUpgrade(g, id)
   g.pendingLevels--; g.choices = []; g.phase = 'playing'
   if (g.pendingLevels > 0) openLevelUp(g)
+  // The thumb left the stick to choose: a breath to grab it again.
+  else g.mike.invuln = Math.max(g.mike.invuln, CARD_BREATH)
 }
 
 /** How fast the DROP sweeps the street, in units per second. */
 export const WAVE_SPEED = 1100
+/** The street holds its breath this long, in real seconds, while Mike gathers himself for it. */
+export const DROP_HOLD = 0.16
 /** DROP · «Lo compro todo»: a wave of bodyguards clears every normal zombi on screen and slaps the bosses. */
 export function fireDrop(g: Game) {
   if (g.drop < 100 || g.phase !== 'playing') return false
@@ -779,7 +831,7 @@ function sweep(g: Game, w: Wave, dt: number) {
   const reach = w.t * WAVE_SPEED, inside = (x: number, y: number) => Math.abs(x - w.x) <= w.rx && Math.abs(y - w.y) <= w.ry && Math.hypot(x - w.x, y - w.y) <= reach
   for (const e of g.enemies) {
     if (e.hp <= 0 || e.state === 'segment' || !inside(e.x, e.y)) continue
-    if (e.kind !== 'boss') damage(g, e, 99999)
+    if (e.kind !== 'boss') damage(g, e, 99999, 0, w.x, w.y, true)
     else if (!w.bosses.includes(e.id)) { w.bosses.push(e.id); damage(g, e, e.maxHp * 0.12) }
   }
   g.shots = g.shots.filter(s => s.from === 'mike' || !inside(s.x, s.y))
