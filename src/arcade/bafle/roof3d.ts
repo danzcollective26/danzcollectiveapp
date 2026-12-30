@@ -35,7 +35,7 @@ function stack(s: Body, x: number, z: number, c: string, h: number) { s.box(c, 9
 
 function details(s: Body, glow: Body, level: Level) {
   const z = -210
-  for (const [x, h, c] of [[420, 190, '#d89a6a'], [2560, 230, '#d89a6a'], [3650, 170, '#c8a07a'], [6480, 180, '#a8bcc4'], [10150, 200, '#3f9aa8'], [11650, 210, '#a85a50'], [13280, 180, '#a85a50']] as const) stack(s, x, z, c, h)
+  for (const [x, h, c] of [[420, 190, '#8d93a6'], [2560, 230, '#8d93a6'], [3650, 170, '#9298a4'], [6480, 180, '#a8bcc4'], [10150, 200, '#3f9aa8'], [11650, 210, '#6f6a86'], [13280, 180, '#6f6a86']] as const) stack(s, x, z, c, h)
   for (const [x, h] of [[1500, 330], [3480, 420], [5480, 300], [10920, 460], [11300, 360], [12250, 520], [12620, 400], [13220, 460], [14150, 380]] as const) aerial(s, x, z - 20, h, hash(x))
   for (const [x, r] of [[680, 44], [1960, 36], [6750, 40], [11050, 60], [12980, 52], [14600, 46]] as const) dish(s, x, z, r)
   line(s, 4050, 4560, z + 30, 3); line(s, 5000, 5520, z + 10, 8); line(s, 5900, 6420, z + 30, 14); line(s, 1010, 1420, z + 10, 20); line(s, 10980, 11480, z + 30, 27)
@@ -48,7 +48,7 @@ function details(s: Body, glow: Body, level: Level) {
   const pad = 16150; s.add(new THREE.CylinderGeometry(560, 560, 3, 44), '#5f6278', pad, 1, -100, 0, 0, 0, 1, 1, .37).add(new THREE.TorusGeometry(510, 13, 4, 50), '#f0b52c', pad, 3, -100, Math.PI / 2, 0, 0, 1, .37); for (const d of [-90, 90]) s.box('#f4f0e8', 36, 3, 230, pad + d, 3, -100, 0); s.box('#f4f0e8', 180, 3, 44, pad, 3, -100, 0)
   for (let x = 14500; x < 17400; x += 240) { s.tube('#2a2c38', 12, 10, 24, x, 12, z + 6); glow.ball(x / 240 % 2 < 1 ? '#ff5a4a' : '#ffd070', 10, x, 30, z + 6) }
   // The bafles, all of them, stacked behind the helipad: what this was about.
-  for (let i = 0; i < 12; i++) { const x = 15000 + (i % 6) * 420 + (i > 5 ? 90 : 0), y = i > 5 ? 226 : 0; if (i > 5 && i % 2) continue; s.box('#5a3a28', 160, 224, 110, x, y + 112, z - 60, 5).box('#3a251a', 166, 10, 116, x, y + 220, z - 60, 1); for (const [q, r] of [[74, 56], [170, 30]] as const) s.add(new THREE.CylinderGeometry(r, r, 8, 22), '#17131a', x, y + q, z - 4, Math.PI / 2).add(new THREE.TorusGeometry(r, 5, 6, 24), '#d8d2c4', x, y + q, z).ball('#d8202c', r * .7, x, y + q, z - 2, 1, 1, .3).ball('#17131a', r * .26, x, y + q, z + 10) }
+  for (let i = 0; i < 12; i++) { const x = 15000 + (i % 6) * 420 + (i > 5 ? 90 : 0), y = i > 5 ? 226 : 0; if (i > 5 && i % 2) continue; s.box('#5a3a28', 160, 224, 110, x, y + 112, z - 60, 5).box('#3a251a', 166, 10, 116, x, y + 220, z - 60, 1); for (const [q, r] of [[74, 56], [170, 30]] as const) s.add(new THREE.CylinderGeometry(r, r, 8, 22), '#17131a', x, y + q, z - 4, Math.PI / 2).add(new THREE.TorusGeometry(r, 5, 6, 24), '#d8d2c4', x, y + q, z).ball('#6a3a52', r * .7, x, y + q, z - 2, 1, 1, .3).ball('#17131a', r * .26, x, y + q, z + 10) }
   for (const v of level.vents) s.box('#5a6070', 90, 26, 90, v.x * 100, 0, 0, 3).box('#2a2c38', 70, 28, 70, v.x * 100, 0, 0, 1)
 }
 /** Buildings around, further and lower: their windows are the equaliser. */

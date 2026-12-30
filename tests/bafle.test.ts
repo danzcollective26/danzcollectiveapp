@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { DANCES, danceAt } from '../src/arcade/bafle/dances.ts'
 import assert from 'node:assert/strict'
 import { GARAGE, LEVELS, METRO, ROOF, STREET, type Level } from '../src/arcade/bafle/level.ts'
 import { scan } from '../src/arcade/bafle/bosses.ts'
@@ -353,4 +354,19 @@ for (const rule of RULES.filter(r => r.id !== 'unavida')) test(`order of the day
     }
     assert.equal(g.phase, 'win', `${base.id} stuck at ${g.hero.x.toFixed(1)}, boss ${g.boss?.hp}`); console.log(`${rule.id} ${base.id}: ${Math.round(t)} s, ${g.continues} continues`)
   }
+})
+
+test('dances: every pose is within reach, each beat lands on its own and nobody sinks into the ground', () => {
+  for (const [n, steps] of DANCES.entries()) {
+    for (const f of steps) for (const [hand, side] of [[f.l, 1], [f.r, -1]] as const) assert.ok(Math.hypot(hand[0] - side * 30, hand[1] - 60) < 112, `dance ${n}`)
+    const seen = new Set<string>()
+    for (let i = 0; i < steps.length * 20; i++) { const { row, whirl } = danceAt(n, i / 20); assert.ok(row.length === 17 && row.every(Number.isFinite)); assert.ok(row[12] >= 0 && row[15] >= 0 && whirl >= 0 && whirl <= 1); if (i % 20 === 10) seen.add(row.map(Math.round).join()) }
+    assert.ok(seen.size >= 2, `dance ${n} moves`)
+  }
+})
+
+test('whoever leaves goes up and out of the picture, and never comes back down', () => {
+  const g = empty(), f = spawnFoe(g, 'vecino', g.hero.x + 4); f.hp = .1; f.wait = 9; run(g, 1, { fire: true }); let top = f.y
+  for (let i = 0; i < 180 && g.foes.includes(f); i++) { step(g, NO_INPUT); assert.ok(f.y >= top - 1e-6); top = f.y }
+  assert.ok(!g.foes.includes(f)); assert.ok(top > 7)
 })

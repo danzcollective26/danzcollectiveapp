@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 import { scan } from './bosses'
-import { guarding, BOSS_BOX, GUST, SWEEP, VENT, barrier, blowing, dark, drill, wading, gust, jet, live, stuck, windAt, windup, type EnemyKind, type Foe, type Fx, type Game, type HeroId, type WeaponId } from './engine'
+import { guarding, BOSS_BOX, GROOVE, GUST, SWEEP, VENT, barrier, blowing, dark, drill, wading, gust, jet, live, stuck, windAt, windup, type EnemyKind, type Foe, type Fx, type Game, type HeroId, type WeaponId } from './engine'
 import { Person, castReady, crowdInk, releaseCasts, type Who, type PoseIn } from './crowd3d'
 import { buildGarage } from './garage3d'
 import type { LevelId, SweepKind } from './level'
@@ -29,6 +29,10 @@ const FOV = 22, TAN = Math.tan(FOV / 2 * Math.PI / 180), PIXEL_ROWS = 208, PUFFS
 const FORCE: Record<WeaponId, number> = { plato: .3, casete: .3, laser: .2, vinilo: .6, confeti: .9, humo: .15, graves: 1, cohete: 1 }
 /** What leaves the mouth of each weapon: its own colour, never the red of what hurts. */
 const MUZZLE: Record<WeaponId | 'bajo', string[]> = { plato: ['#fff3b0', '#ffd23f'], casete: ['#ffffff', '#ff8ad0'], laser: ['#ffffff', '#5fd8ff'], vinilo: ['#fff3d8', '#b98aff'], confeti: ['#d9fa69', '#ff8ad0', '#5fd8ff', '#ffd23f'], humo: ['#ffffff', '#cfc6ee'], graves: ['#ffd08a', '#ff7a2a'], cohete: ['#ffffff', '#ff9a3c'], bajo: ['#ffd08a', '#ff9a3a'] }
+/** What each neighbour lets go of when the beat hits them; whoever carries something big lets go of that. */
+const DROPS: Partial<Record<EnemyKind, string>> = { vecino: 'zapatilla', senora: 'maceta', portero: 'llaves', abogada: 'burofax', socorrista: 'flotador', revisor: 'multa' }
+/** Seconds folded by the blow, and gathering strength to leave. */
+const FOLD = .13, GATHER = .13
 const FLOAT_COLORS = ['#ffb04a', '#ff5a4a', '#e8e0d0']
 
 export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; look: LookId; reduced: boolean; onLost: () => void }): Stage | null {
@@ -77,6 +81,9 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   if (chief === 'tuneladora') { const mill = solid(T.cutterGeometry()); cutter.add(mill); cutter.position.set(-1.05, 2.15, 0); digger.add(solid(T.diggerGeometry()), cutter); digger.rotation.y = .5; bit.add(solid(T.drillGeometry())); scene.add(digger, bit) }
   else if (chief === 'fotocopiadora') { copier.add(solid(T.copierGeometry())); scene.add(copier) }
   else if (chief === 'helicoptero') { blades.add(solid(T.bladeGeometry())); blades.position.set(-.3, 2.24, 0); copter.add(solid(T.helicopterGeometry()), blades); scene.add(copter) }
+  // Bosses come apart: a hole at two thirds, another at one third, and plates that fly each time.
+  const paintwork = ({ barredora: ['#f2eee0', '#ff5a1f'], tuneladora: ['#d8402f', '#f0b52c'], fotocopiadora: ['#dcdcd2', '#3f6f9e'], helicoptero: ['#eef2f0', '#12a3a0'] } as const)[chief], hull = ({ barredora: boss, tuneladora: digger, fotocopiadora: copier, helicoptero: copter } as const)[chief]
+  const plates = paintwork.map(c => keep(T.panelGeometry(c))), holes = ({ barredora: [[1.72, 2.5, .88], [-1.15, 1.5, .84]], tuneladora: [[2.2, 1.5, 1.02], [.2, 2.7, 1.72]], fotocopiadora: [[1.3, 1.55, .97], [-.45, 1.75, .97]], helicoptero: [[-.1, 1.1, .8], [1.5, 1.4, .24]] } as const)[chief].map(([x, y, z], i) => { const w = solid(T.woundGeometry(paintwork[i])); w.position.set(x, y, z); w.rotation.z = i * 1.9; w.visible = false; hull.add(w); return w })
   /** The light of the copier, and the searchlight of the helicopter. */
   const ray = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ color: '#fff3b8', transparent: true, opacity: .34, depthWrite: false }))); ray.visible = false; scene.add(ray)
   const wings = keep(T.wingGeometry()), pigeonG = keep(T.pigeonGeometry()), birds = new Map<number, THREE.Group>()
@@ -89,6 +96,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const pool = keep(new THREE.MeshBasicMaterial({ color: '#7fd0b0', transparent: true, opacity: .34, depthWrite: false }))
   if (o.game.level.flood) { const [a, b] = o.game.level.flood, cuts = [a, ...o.game.level.holes.filter(h => h[0] > a && h[1] < b).flat(), b]; for (let i = 0; i < cuts.length; i += 2) { const w = cuts[i + 1] - cuts[i], m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, .16, 4.6)), pool); m.position.set(cuts[i] + w / 2, .08, -1.05); scene.add(m) } }
   const other = o.game.level.winds?.some(w => w.train) ? solid(T.passingGeometry()) : null; if (other) { other.visible = false; scene.add(other) }
+  const guests = [...new Set([...o.game.level.spawns.map(s => s.kind), ...o.game.level.ambushes.flatMap(a => a.waves.flat().map(e => e.kind))])].filter(k => !THINGS.has(k) && k !== 'paloma' && k !== 'yogui') as Who[]
   const chairG = keep(T.chairGeometry()), ropeG = keep(T.ropeGeometry()), cardG = keep(T.postcardGeometry())
   const seats = o.game.captives.map(c => { const s = solid(chairG), rope = solid(ropeG), card = c.away ? solid(cardG) : null; if (card) s.add(card); else s.add(rope); s.position.set(c.x, c.y, -.55); scene.add(s); return { s, rope } })
 
@@ -108,10 +116,13 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   type Puff = { /** 1 burns, 0 is only smoke. */ heat?: number; seed?: number; x: number; y: number; z: number; vx: number; vy: number; r: number; age: number; life: number; color: string }
   type Bit = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; age: number; life: number; color: string; note?: boolean }
   let marks: { x: number; age: number }[] = []
+  /** Brooms, folders and slippers that fly off when their owner is hit. */
+  type Loose = { shape?: string; body?: THREE.Group; x: number; y: number; z: number; vx: number; vy: number; turn: number; spin: number; age: number }
+  let loose: Loose[] = []; /** Who has been hit, and whether they stayed to dance. */ const struck = new Map<number, boolean>()
   type Ring = { x: number; y: number; z: number; from: number; to: number; age: number; life: number; color: string }
   /** Everything that bursts here is a loudspeaker: rings of pressure, not fire. */
   const ring = (x: number, y: number, from: number, to: number, life: number, color: string, late = 0, z = -.6) => { rings.push({ x, y, z, from, to, age: -late, life, color }); if (rings.length > 14) rings.shift() }
-  let smoke: Puff[] = [], dust: Bit[] = [], shake = 0, time = 0, noteAt = 0, kick = 0, blast = 0, wide = 0, framed = 0, rings: Ring[] = []
+  let smoke: Puff[] = [], dust: Bit[] = [], shake = 0, time = 0, noteAt = 0, kick = 0, blast = 0, wide = 0, framed = 0, near = 0, closing = 0, rings: Ring[] = []
   const rnd = (a = 1) => (Math.random() - .5) * 2 * a
   const place = (m: THREE.InstancedMesh, x: number, y: number, z: number, rx: number, ry: number, rz: number, sx: number, sy = sx, sz = sx, color?: string) => { if (m.count >= m.instanceMatrix.count) return; at.compose(pos.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), size.set(sx, sy, sz)); m.setMatrixAt(m.count, at); if (color) m.setColorAt(m.count, tint.set(color)); m.count++ }
   const pop = (x: number, y: number, n: number, colors: string[], speed: number, note = false) => { for (let i = 0; i < n; i++) dust.push({ x, y, z: rnd(.3) + .3, vx: rnd(speed), vy: Math.random() * speed, vz: rnd(1.4), s: note ? .5 : .07 + Math.random() * .1, age: 0, life: note ? 1.1 + Math.random() * .6 : .35 + Math.random() * .3, color: colors[i % colors.length], note }) }
@@ -190,17 +201,19 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     render(g, dt, beats) {
       if (refit) { refit = false; fit() }
       time += dt; dt_ = dt; blast = Math.max(0, blast - dt * .8); wide += ((g.boss ? 1 : 0) - wide) * Math.min(1, dt * 2.5); if (Math.abs(wide - framed) > .004 || (g.boss ? wide > .99 && framed !== 1 : false)) { if (g.boss && wide > .99) wide = 1; framed = wide; frame() }
+      // The last party is seen from closer.
+      closing += ((g.phase === 'win' && g.level.id === 'azotea' && g.since > 1 ? 1 : 0) - closing) * Math.min(1, dt * 1.8); if (Math.abs(closing - near) > .003) { near = closing; frame() }
       const count = o.reduced ? 0 : beats ?? time * 2.3, beat = o.reduced ? 0 : Math.exp(-4 * (count - Math.floor(count)))
       street.listen(g.boss ? g.phase === 'win' ? 999 : g.level.boss.from - 1 + 26 * (1 - g.boss.hp / g.boss.max) : g.hero.x, count, Math.max(blast, g.phase === 'win' ? 1 : 0)); kick = Math.max(0, kick - dt * 9); shake = Math.max(0, shake - dt * .9)
       const amount = o.reduced ? 0 : shake, dist = tall / 2 / TAN, high = Math.max(0, g.hero.y + 3.1 - (base + tall)); lift += (high - lift) * Math.min(1, dt * 5)
-      const cy = base + tall / 2 + lift, cx = g.cam + rnd(amount) * .5
+      const cy = base + tall / 2 + lift, cx = g.cam + (g.hero.x - g.cam) * near + rnd(amount) * .5
       camera.position.set(cx, cy + 1.5 + rnd(amount) * .5, dist); camera.lookAt(cx, cy, 0); camera.updateMatrixWorld()
       const fog = scene.fog as THREE.Fog; fog.near = dist + 5; fog.far = dist + 58; sun.position.set(g.cam + 7, 13, 11); sun.target.position.set(g.cam, 1, 0); const hour = street.follow(g.cam, dt); hemi.color.copy(hour.sky); hemi.groundColor.copy(hour.ground); sun.color.copy(hour.sun); fog.color.copy(hour.fog); AIR.value.copy(hour.fog); CLUB.value.set(g.boss ? (g.phase === 'win' ? 999 : g.level.boss.from - 1 + 26 * (1 - g.boss.hp / g.boss.max)) : g.hero.x, count, o.reduced ? 0 : 1)
       for (const m of [beam, wave, hush, lit, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) m.count = 0
       used.clear()
       // Hero
       const h = g.hero, blink = h.safe > 0 && g.phase === 'play' && Math.floor(time * 10) % 3 === 0, me = person('hero', o.hero), dead = g.phase === 'dead', won = g.phase === 'win' && !h.inVan, party = g.phase === 'win' && g.level.id === 'azotea' && g.since > 1, batting = h.melee > 0 && !dead && !won && !h.inVan
-      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? party ? 'dance' : 'cheer' : batting ? 'bat' : 'gun', swing: batting ? 1 - h.melee / .25 : h.throwing > 0 ? h.throwing / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : 0, beat, load: h.load, force: FORCE[h.weapon], ouch: Math.max(0, Math.min(1, (h.hurt - .1) * 5)) }
+      const hero: PoseIn = { x: h.x, y: h.y, z: party ? .7 : 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? party ? 'dance' : 'cheer' : batting ? 'bat' : 'gun', swing: batting ? 1 - h.melee / .25 : h.throwing > 0 ? h.throwing / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : 0, beat, load: h.load, force: FORCE[h.weapon], ouch: Math.max(0, Math.min(1, (h.hurt - .1) * 5)) }
       if (h.inVan) { me.group.visible = false; gun.visible = club.visible = false }
       else { const hand = me.pose(hero, dt); gun.matrix.copy(hand); club.matrix.copy(hand); club.visible = batting; if (batting && h.melee < .2) { const k = 1 - h.melee / .25; place(wave, h.x + h.face * .5, h.y + (h.crouch ? .7 : 1.2), .5, 0, h.face < 0 ? Math.PI : 0, 1.2 - k * 2.2, 1.1 + k * .3, 1.1 + k * .3, .5, h.homer > 0 ? '#ffd23f' : '#ffffff') } me.group.visible = !blink || o.reduced; for (const [i, cone] of me.cones.entries()) { const k = Math.min(1, h.load / 4), full = h.load >= 4; if (k > .2 && lit.count < 4) { lit.setMatrixAt(lit.count, cone); lit.setColorAt(lit.count++, tint.set(full ? '#ffb347' : '#ff6a1e').multiplyScalar(k * (full ? 1.5 + beat * 1.3 : .6 + beat * .3) * (i ? .9 : 1))) } } gun.visible = !dead && !won && !batting && me.group.visible; shade(h.x, Math.max(0, floorOf(g, h.x, h.y)), 0, 1.1) }
 
@@ -209,29 +222,40 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
         if (Math.abs(f.x - g.cam) > api.view / 2 + 2.5) continue
         if (f.kind === 'paloma') { bird(f); shade(f.x, 0, 0, .7); continue }
         if (THINGS.has(f.kind)) { thingFoe(f, f.kind as ThingKind); shade(f.x, 0, 0, f.kind === 'megafono' ? 1.5 : .9); continue }
-        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind as Person['who']), grooving = (f.groove ?? 0) > 0, back = dancing ? Math.min(1.2, f.act * 3) : f.kind === 'senora' ? .3 : 0, wind = windup(f.kind)
+        const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind as Person['who']), wind = windup(f.kind)
         const swing = f.state === 'windup' ? .65 * (1 - Math.max(0, f.act) / wind) + .05 : f.state === 'recover' && f.kind !== 'escoba' && f.kind !== 'paraguas' || f.state === 'lunge' ? .85 : 0
-        const act: PoseIn['act'] = grooving ? 'dance' : dancing ? 'cheer' : f.state === 'scared' ? 'panic' : f.kind === 'yogui' ? 'lotus' : f.kind === 'paraguas' ? f.ground ? 'broom' : 'umbrella' : f.kind === 'escoba' ? 'broom' : f.kind === 'obrero' ? 'drill' : f.kind === 'presidente' && f.shield > 0 || f.state === 'walk' && guarding(g, f) ? 'shield' : 'walk'
-        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, count, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, ouch: dancing ? 0 : Math.max(0, Math.min(1, f.hurt / .12)), spin: dancing && !o.reduced ? -f.face * f.act * 4.5 : 0, size: dancing ? 1 - Math.max(0, f.act - .8) * .8 : 1 }, dt)
+        // The blow folds them, they dance on the spot, gather strength and leave through the front, never through the balconies.
+        const spot = f.groove ?? 0, since = spot > 0 ? GROOVE - spot : struck.get(f.id) ? 9 : f.act, away = f.vx < 0 ? -1 : 1, folded = dancing && since < FOLD, off = dancing && !folded && spot <= 0, ready = spot > 0 && spot < GATHER ? 1 - spot / GATHER : 0
+        if (dancing && !struck.has(f.id)) { struck.set(f.id, spot > 0); letGo(f, away) }
+        const z = !dancing ? f.kind === 'senora' ? -.3 : 0 : off ? Math.min(1.5, f.act * 5) - .35 : -.35
+        const act: PoseIn['act'] = folded ? 'struck' : off ? 'star' : dancing ? 'dance' : f.state === 'scared' ? 'panic' : f.kind === 'yogui' ? 'lotus' : f.kind === 'paraguas' ? f.ground ? 'broom' : 'umbrella' : f.kind === 'escoba' ? 'broom' : f.kind === 'obrero' ? 'drill' : f.kind === 'presidente' && f.shield > 0 || f.state === 'walk' && guarding(g, f) ? 'shield' : 'walk'
+        const m = p.pose({ x: f.x + (folded ? away * .12 : 0), y: f.y, z, face: dancing ? -away : f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: dancing ? 0 : f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, count: o.reduced ? 0 : count, style: f.id % 7, flash: folded ? 1.9 * (1 - since / FOLD) : f.hurt > 0 && !dancing ? 1 : 0, ouch: dancing ? 0 : Math.max(0, Math.min(1, f.hurt / .12)), spin: off && !o.reduced ? Math.max(0, f.act - .12) * 7.5 : 0, squash: o.reduced ? 1 : ready ? 1 - ready * .3 : off ? 1 + .3 * Math.max(0, 1 - f.act * 4) : folded ? .92 : 1 }, dt)
         // What is about to fly is seen in the hand first.
         const hand = f.state === 'windup' ? ({ vecino: 'zapatilla', senora: 'maceta', portero: 'llaves', abogada: 'burofax', socorrista: 'flotador' } as Partial<Record<EnemyKind, string>>)[f.kind] : undefined; if (hand) for (const i of shotG[hand]) place(i, m.elements[12], m.elements[13] + .12, m.elements[14], 0, 0, f.kind === 'vecino' ? .6 : 0, 1.15)
-        if (!dancing) shade(f.x, f.y > .1 && f.ground ? f.y : Math.max(0, floorOf(g, f.x, f.y)), -back, 1)
+        if (!off) shade(f.x, f.y > .1 && f.ground ? f.y : Math.max(0, floorOf(g, f.x, f.y)), z, 1)
         if (!dancing && armed(f)) { const t = prop(f); t.matrix.copy(m); t.visible = true; paint(t, f.hurt > 0) }
       }
-      for (const [id, t] of held) if (!g.foes.some(f => f.id === id && f.state !== 'dance' && armed(f))) { t.removeFromParent(); held.delete(id) }
+      for (const [id, t] of held) if (!g.foes.some(f => f.id === id && armed(f))) { t.removeFromParent(); held.delete(id) }
       for (const map of [objects, birds]) for (const [id, t] of map) if (!g.foes.some(f => f.id === id)) { t.removeFromParent(); map.delete(id) }
+
+      flying(dt)
 
       // The crew: tied to a chair until you get there, then a dance.
       g.captives.forEach((c, i) => {
         const near = Math.abs(c.x - g.cam) < api.view / 2 + 2; seats[i].s.visible = near; seats[i].rope.visible = !c.free; seats[i].s.position.z = c.free ? -1 : -.45
         // On the roof, whoever you set free comes to dance round the hero: in from the sides, one after the other.
         if (party && c.free && !c.away) {
-          const side = i % 2 ? 1 : -1, to = h.x + side * (1.5 + Math.floor(i / 2) * 1.35), k = Math.min(1, Math.max(0, (g.since - 1 - i * .3) / 1.1)), x = to + side * (1 - k) * 9
-          const p = person(`c${i}`, c.who); p.pose({ x, y: h.y, z: .1 + (i % 3) * .12, face: k < 1 ? -side : i % 2 ? -1 : 1, stride: x * 1.6, pace: k < 1 ? 1 : 0, ground: true, vy: 0, crouch: 0, act: k < 1 ? 'walk' : 'dance', swing: 0, aim: 0, recoil: 0, time, count, style: i * 2 + 1, flash: 0 }, dt); shade(x, h.y, .1, 1.2); return
+          const side = i % 2 ? 1 : -1, to = h.x + side * (1.75 + Math.floor(i / 2) * 1.5), k = Math.min(1, Math.max(0, (g.since - 1 - i * .3) / 1.1)), x = to + side * (1 - k) * 9
+          const p = person(`c${i}`, c.who); p.pose({ x, y: h.y, z: .4 + (i % 3) * .08, face: k < 1 ? -side : i % 2 ? -1 : 1, stride: x * 1.6, pace: k < 1 ? 1 : 0, ground: true, vy: 0, crouch: 0, act: k < 1 ? 'walk' : 'dance', swing: 0, aim: 0, recoil: 0, time, count, style: i, flash: 0 }, dt); shade(x, h.y, .4, 1.2); return
         }
         if (!near || c.away) return
-        const p = person(`c${i}`, c.who); p.pose({ x: c.x + (c.free ? Math.min(.9, c.age * 2) : 0), y: c.y, z: c.free ? -.5 : -.4, face: h.x < c.x && !c.free ? -1 : 1, stride: 0, pace: 0, ground: true, vy: 0, crouch: 0, act: c.free ? (c.age < 1.2 ? 'cheer' : 'dance') : 'tied', swing: 0, aim: 0, recoil: 0, time, count, style: i * 2 + 1, flash: 0 }, dt); shade(c.x, c.y, -.4, 1.2)
+        const p = person(`c${i}`, c.who); p.pose({ x: c.x + (c.free ? Math.min(1.7, c.age * 4) : 0), y: c.y, z: c.free ? -.85 : -.4, face: h.x < c.x && !c.free ? -1 : 1, stride: 0, pace: 0, ground: true, vy: 0, crouch: 0, act: c.free ? (c.age < 1.2 ? 'cheer' : 'dance') : 'tied', swing: 0, aim: 0, recoil: 0, time, count, style: i, flash: 0 }, dt); shade(c.x + (c.free ? Math.min(1.7, c.age * 4) : 0), c.y, c.free ? -.85 : -.4, 1.2)
       })
+      // And the neighbours, behind: they came to complain and stay to dance.
+      if (party && !lite) for (let i = 0; i < Math.min(guests.length, dim ? 4 : 8); i++) {
+        const side = i % 2 ? 1 : -1, to = h.x + side * (.95 + Math.floor(i / 2) * 1.5), k = Math.min(1, Math.max(0, (g.since - 1.7 - i * .16) / 1.2)); if (!k) continue
+        const x = to + side * (1 - k) * 8, z = .06 + (i % 3) * .06, p = person(`n${i}`, guests[i % guests.length]); p.pose({ x, y: h.y, z, face: k < 1 ? -side : side, stride: x, pace: k < 1 ? 1 : 0, ground: true, vy: 0, crouch: 0, act: k < 1 ? 'walk' : 'dance', swing: 0, aim: 0, recoil: 0, time, count, style: i + 1, flash: 0 }, dt); shade(x, h.y, z, 1)
+      }
       // Bodies are heavy: whoever is out of the picture goes.
       for (const [key, p] of people) if (!used.has(key)) { p.dispose(); people.delete(key) }
 
@@ -247,7 +271,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       const night = dark(g); hemi.intensity = 1.7 * (1 - night * .74); sun.intensity = 2.6 * (1 - night * .82); (scene.fog as THREE.Fog).color.multiplyScalar(1 - night * .7)
       const v = g.van; van.visible = !v.gone && Math.abs(v.x - g.cam) < api.view / 2 + 3
       if (van.visible) { const drive = h.inVan ? 1 : 0, bump = Math.sin(time * 26) * .018 * drive + Math.abs(Math.sin(time * 6.6)) * .05; van.position.set(v.x, v.y + bump, -.1); van.rotation.z = -v.vx * .006 + (v.ground ? 0 : v.vy * .012); van.scale.set(1, 1 + Math.abs(Math.sin(time * 6.6)) * .018, 1); cannon.rotation.set(0, h.face < 0 && drive ? Math.PI : 0, drive ? v.aim : .25); cannon.scale.setScalar(1 + v.recoil * .13); paint(van, v.hurt > 0); shade(v.x, 0, 0, 3.8) }
-      drawBoss(g)
+      drawBoss(g); wounds(g)
       o.game.level.buckets.forEach((b, i) => { const t = (g.time + b.phase) % 2.6, pail = pails[i]; pail.visible = Math.abs(b.x - g.cam) < api.view / 2 + 1; if (!pail.visible) return; pail.position.set(b.x - .3, 4.75, -1.45); pail.rotation.z = t < .87 ? -t * .9 : Math.min(0, -2.1 + (t - .87) * 2); if (t < .87 && !g.boss) { if (Math.random() < .5) dust.push({ x: b.x + rnd(.12), y: 4.5, z: 0, vx: 0, vy: -1, vz: 0, s: .1, age: 0, life: .6, color: '#8fe4ff' }); place(blobs, b.x, .04, 0, -Math.PI / 2, 0, 0, 1.2, .6, 1) } })
       sync(g.crates, crates, c => crateG[c.kind], (t, c) => { t.position.set(c.x, c.y, -.15); t.rotation.z = c.hurt > 0 ? .05 : 0; paint(t, c.hurt > 0) }, g.cam)
       sync(g.pickups, gifts, p => giftG[p.gift], (t, p) => { t.position.set(p.x, p.y + .12 + Math.sin(time * 4) * .07, .25); t.rotation.y = Math.sin(time * 2.4) * .7; t.scale.setScalar(1.15) }, g.cam)
@@ -301,8 +325,8 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   }
   /** How much street fits; against the machine an upright phone steps back until both are in the picture. */
   const frame = () => {
-    const aspect = W / H, least = 9.6 + 5.4 * framed; tall = aspect > 1.2 ? 8.5 : 9.4; if (tall * aspect < least) tall = least / aspect; if (tall * aspect > 18.5) tall = 18.5 / aspect
-    base = aspect > 1.2 ? -2.6 : -1.5; api.view = tall * aspect
+    const aspect = W / H, least = 9.6 + 5.4 * framed * (1 - near); tall = aspect > 1.2 ? 8.5 + (chief === 'helicoptero' ? 1.2 * framed : 0) : 9.4; if (tall * aspect < least) tall = least / aspect; { const most = 18.5 + (chief === 'helicoptero' ? 2 * framed : 0); if (tall * aspect > most) tall = most / aspect } tall *= 1 - .26 * near
+    base = (aspect > 1.2 ? -2.1 + (chief === 'helicoptero' ? .7 : -.2) * framed : -1.5) + .75 * near; api.view = tall * aspect
   }
   const fit = () => {
     if (look === 'pixel') { const rows = Math.round(PIXEL_ROWS * Math.max(1, tall / 8)), cols = Math.round(rows * W / H); small.setSize(cols, rows); post.uniforms.size.value.set(cols, rows); renderer.setPixelRatio(lite ? .5 : Math.min(2, window.devicePixelRatio || 1)) } else renderer.setPixelRatio(ratio)
@@ -334,6 +358,30 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     else t.scale.setScalar(1 + (f.state === 'windup' ? Math.sin(time * 50) * .05 : 0))
     paint(t, f.hurt > 0 || kind === 'robot' && f.state === 'windup' && Math.floor(time * 14) % 2 === 0)
   }
+  const letGo = (f: Foe, away: number) => {
+    if (o.reduced) return
+    const body = held.get(f.id), shape = DROPS[f.kind], fly = { vx: away * (2.5 + Math.random() * 2), vy: 9 + Math.random() * 2, spin: away * -(9 + Math.random() * 5), age: 0 }
+    if (body) { held.delete(f.id); body.matrixAutoUpdate = true; body.matrix.decompose(body.position, body.quaternion, body.scale); paint(body, false); loose.push({ body, x: body.position.x, y: body.position.y, z: .5, turn: body.rotation.z, ...fly }) } else if (shape) loose.push({ shape, x: f.x, y: f.y + 1.2, z: .5, turn: 0, ...fly })
+    ring(f.x, f.y + .9, .2, 1.15, .16, '#fff3d8', 0, .4)
+  }
+  /** Plates off the machine. */
+  const burst = (x: number, y: number, n: number) => { if (!o.reduced) for (let i = 0; i < n; i++) { const body = solid(plates[i % plates.length]); scene.add(body); loose.push({ body, x: x + rnd(1.2), y: y + rnd(.7), z: .8, vx: rnd(7), vy: 7 + Math.random() * 6, turn: rnd(3), spin: rnd(13), age: 0 }) } }
+  let torn = 0, fallen = 0
+  /** Two wounds while it fights; three blows, each one lower, when it gives up. */
+  const wounds = (g: Game) => {
+    const b = g.boss; if (!b) { torn = fallen = 0; holes.forEach(h => { h.visible = false }); return }
+    const now = b.hp <= b.max / 3 ? 2 : b.hp <= b.max * 2 / 3 ? 1 : 0, y = b.y + 2
+    if (now > torn && b.move !== 'enter') { burst(b.x, y, 4); shake = Math.max(shake, .4); ring(b.x, y, .5, 3.4, .3, '#fff3d8', 0, 1); flare(b.x, y, 2.6) } torn = now; holes.forEach((h, i) => { h.visible = i < now })
+    if (b.move !== 'fuera') { fallen = 0; return }
+    const blow = b.t > 2.2 ? 3 : b.t > 1.2 ? 2 : b.t > .2 ? 1 : 0; if (blow > fallen) { fallen = blow; burst(b.x, y, 3 + blow); shake = Math.max(shake, .3 + blow * .12); for (let i = 0; i < blow; i++) ring(b.x, y - blow * .3, .5, 1.8 + blow * .5, .36, i % 2 ? '#ffa53c' : '#fff3d8', i * .08, 1); if (blow > 1) flare(b.x, y, 1.2 + blow * .6) }
+    if (!o.reduced) { hull.rotation.z -= fallen * .055; hull.position.y -= fallen * .1 }
+  }
+  /** Up, over and off the bottom of the picture. */
+  const flying = (dt: number) => { loose = loose.filter(l => {
+    l.age += dt; if (l.age > 1.1) { l.body?.removeFromParent(); return false } l.vy -= 24 * dt; l.x += l.vx * dt; l.y += l.vy * dt; l.z += dt * 1.6; l.turn += l.spin * dt
+    if (l.body) { l.body.position.set(l.x, l.y, l.z); l.body.rotation.z = l.turn } else for (const m of shotG[l.shape!]) place(m, l.x, l.y, l.z, 0, .4, l.turn, 1.1)
+    return true
+  }) }
   const bird = (f: Foe) => {
     let t = birds.get(f.id); if (!t) { t = solid(pigeonG); for (const d of [1, -1]) { const w = new THREE.Mesh(wings, toon); w.position.set(0, .34, d * .12); w.scale.z = d; t.add(w) } birds.set(f.id, t); scene.add(t) }
     t.position.set(f.x, f.y, 0); t.rotation.set(0, f.face < 0 ? Math.PI : 0, f.state === 'lunge' ? -.45 + (1 - f.act / 1.15) * .9 : 0); t.scale.setScalar(.85)

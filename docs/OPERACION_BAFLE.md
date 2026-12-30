@@ -222,4 +222,17 @@ Los mismos ocho expertos simulados sobre la versión con las tres tandas: media 
 - La nitidez cambia antes de pintar (dejaba un fotograma negro). Un móvil fijo a 30 imágenes recupera la nitidez si quitarla no ayuda.
 - Un guardado con campos dañados ya no impide abrir el juego. E y Q no cambian de arma en pausa.
 
-Propuesto y sin decidir: rehacer golpe, baile y salida y separar fondos; vecinos que aprieten; sonido para altavoz de móvil; clasificación del reto diario.
+Propuesto entonces: rehacer golpe, baile y salida y separar fondos (elegido, sección siguiente); vecinos que aprieten; sonido para altavoz de móvil; clasificación del reto diario (sin decidir).
+
+## Golpe, baile, salida y fondos (30/12)
+
+Elegido por el propietario en tarjeta: «Seguir con lo visual». En rama, sin publicar.
+
+- **Golpe:** el vecino se dobla hacia atrás, destella y suelta lo que llevaba (escoba, zapatilla, maceta, llaves…), que sale volando.
+- **Baile** (`dances.ts`): cuatro bailes de cuerpo entero, una postura marcada por tiempo de la música, con cadera, rodillas, giro completo y la cara siempre a la vista. Dura 1,1 s (antes 0,87); siguen siendo tres a la vez como mucho.
+- **Salida:** se agacha, salta en estrella y se va por arriba y por delante del decorado. Ya no vuelve a caer ni atraviesa balcones.
+- **Fondos:** paredes del fondo con menos color y escaparates con género y menos luz; conos de los altavoces de la azotea en ciruela y chimeneas gris azulado; el rojo vivo queda sobre todo para COSA y lo que hace daño. Borde de luz más fuerte en COSA. Al apuntar arriba, el arma ya no le tapa la cara. El colega liberado se aparta.
+- **Jefes:** pierden chapa a dos tercios y a un tercio de energía y se rinden en tres golpes. El Moscardón ya no queda tapado por su barra, y esa barra no pisa el botón de cambiar de arma.
+- **Final en la azotea:** cámara más cerca y hasta siete vecinos bailando con el grupo (cuatro si el móvil va justo).
+- Con «menos movimiento» no vuelan objetos ni chapas y no hay aplastamientos ni vueltas en el aire.
+- **Sin comprobar:** fluidez en un móvil real, sobre todo en el final, que dibuja más cuerpos.

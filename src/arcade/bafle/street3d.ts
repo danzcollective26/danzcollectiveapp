@@ -82,7 +82,7 @@ function facade(s: Body, glow: Body, panes: Body, x0: number, w: number, n: numb
     const x = x0 + bay * (b + .5), k = hash(n * 7 + b)
     if (k < .55) { s.box(mix(own.base, '#7c8090', .55), bay * .72, 220, 8, x, 118, z + 4, 0); for (let i = 0; i < 9; i++) s.box(mix(own.base, '#4c5060', .6), bay * .72, 5, 12, x, 24 + i * 24, z + 5, 0); s.box(TRIM, bay * .8, 14, 20, x, 236, z + 4, 0); if (k < .16) graffiti(s, x, z + 11, bay * .6, n * 5 + b) }
     else if (k < .8) { s.box('#33221c', bay * .44, 236, 12, x, 118, z + 2, 0).box('#432d25', bay * .16, 84, 16, x - bay * .1, 168, z + 3, 0).box('#432d25', bay * .16, 84, 16, x + bay * .1, 168, z + 3, 0).box('#432d25', bay * .16, 74, 16, x - bay * .1, 66, z + 3, 0).box('#432d25', bay * .16, 74, 16, x + bay * .1, 66, z + 3, 0).box(TRIM, bay * .54, 16, 22, x, 244, z + 4, 0) }
-    else { glow.box('#d99a48', bay * .7, 150, 6, x, 150, z + 2, 0); s.box(IRON, bay * .74, 10, 12, x, 72, z + 4, 0).box(IRON, 8, 150, 12, x, 150, z + 5, 0).box(IRON, bay * .74, 10, 12, x, 228, z + 4, 0) }
+    else { glow.box('#8a5a34', bay * .7, 150, 6, x, 150, z + 2, 0); for (const y of [112, 158]) { s.box('#4a2f26', bay * .62, 5, 8, x, y, z + 5, 0); for (let i = 0; i < 6; i++) s.box(['#5f7a6a', '#7a4a4a', '#8a7a4a'][Math.floor(hash(n + b + i + y) * 3)], 11, 16 + hash(n * i + y) * 16, 7, x - bay * .26 + i * bay * .104, y + 14, z + 5, 1) } s.box(IRON, bay * .74, 10, 12, x, 72, z + 4, 0).box(IRON, 8, 150, 12, x, 150, z + 5, 0).box(IRON, bay * .74, 10, 12, x, 228, z + 4, 0) }
     for (let f = 0; f < floors; f++) {
       const y = 330 + f * 290 + 128, lit = hash(n * 13 + b * 5 + f) < .16, open = hash(n + b * 3 + f * 11)
       s.box(TRIM, 118, 196, 8, x, y, z + 1, 0); if (lit) glow.box('#e8ab58', 88, 168, 6, x, y, z + 5, 0); else panes.box(new THREE.Color().setRGB(Math.floor(hash(Math.round(x / 130)) * 64) / 64, f / 8, 0, THREE.LinearSRGBColorSpace), 88, 168, 6, x, y, z + 5, 0)
@@ -194,7 +194,9 @@ export function buildStreet(level: Level, steps: THREE.Texture, ink: THREE.Mater
     }), toon)
     if (any) for (const [b, m] of [[lights, light], [panes, windows]] as const) { const g = b.build(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.scale(.01, .01, .01); put(g, m) }
   }
-  { const lights = new Body(); lights.on('hips'); put(thing(s => landmarks(s, lights)), toon); const g = lights.build(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.scale(.01, .01, .01); put(g, light) }
+  // Shop windows shine less than whoever passes in front.
+  const windowLight = keep(new THREE.MeshBasicMaterial({ vertexColors: true, color: '#8a8a94' }))
+  { const lights = new Body(); lights.on('hips'); put(thing(s => landmarks(s, lights)), toon); const g = lights.build(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.scale(.01, .01, .01); put(g, windowLight) }
   // Parked cars, always behind the action.
   put(thing(s => { [['#5c2229', 15], ['#2e463e', 97.5]].forEach(([color, at]) => car(s, Number(at) * 100, String(color), -178)) }), toon)
 

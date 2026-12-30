@@ -34,7 +34,7 @@ float lx = mod(vAt.x - ${lamps.first.toFixed(2)} + ${(lamps.every / 2).toFixed(2
 float pool = floorish ? exp(-lx * lx * .32) * (.75 + .5 * bn(vec2(bp.x * 9., bp.y * 1.3))) : exp(-lx * lx * .3 / (1. + max(0., ${lamps.high.toFixed(1)} - vAt.y) * .35)) * smoothstep(${(lamps.high + 1.4).toFixed(1)}, ${(lamps.high - .6).toFixed(1)}, vAt.y) * (.45 + .55 * smoothstep(-.5, ${lamps.high.toFixed(1)}, vAt.y));
 diffuseColor.rgb *= 1. - .2 * uLamp * (1. - pool) * .7; diffuseColor.rgb += diffuseColor.rgb * vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * pool * uLamp * .85;
 // Three planes: the wall steps back into the air, the kerb below the ground goes dark, and the action keeps the full colour.
-float far = floorish ? 0. : smoothstep(-1.5, -2.6, vAt.z); vec3 wall = diffuseColor.rgb; wall = mix(vec3(dot(wall, vec3(.3, .59, .11))), wall, .8);
+float far = floorish ? 0. : smoothstep(-1.5, -2.6, vAt.z); vec3 wall = diffuseColor.rgb; wall = mix(vec3(dot(wall, vec3(.3, .59, .11))), wall, .7);
 wall = mix(wall, uAir * .9 + .02, .2) * .74; diffuseColor.rgb = mix(diffuseColor.rgb, wall, far);
 // Where the music has been the street is a club: three moving heads sweep the wall and the ground. Ahead, silence.
 float club = smoothstep(uClub.x + 1.5, uClub.x - 2.5, vAt.x), hit = .72 + .28 * exp(-4. * fract(uClub.y)); vec3 show = vec3(0.);
@@ -42,10 +42,10 @@ for (int i = 0; i < 3; i++) { float n = float(i), sway = sin(uClub.y * .39 + n *
   vec3 tint = i == 0 ? vec3(1., .12, .55) : i == 1 ? vec3(.1, .75, 1.) : vec3(1., .55, .08); show += tint * smoothstep(w, w * .55, abs(cx)); }
 // Pale walls step back too, or the colours would drown in them.
 float quiet = mix(.6, 1. - .55 * smoothstep(.18, .75, dot(diffuseColor.rgb, vec3(.3, .59, .11))), club); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * quiet, max(far, floorish ? .6 : 0.));
-diffuseColor.rgb += show * (diffuseColor.rgb * 2.2 + .17) * club * hit * uClub.z * max(far, floorish ? .55 : 0.);
+diffuseColor.rgb += show * (diffuseColor.rgb * 1.9 + .13) * club * hit * uClub.z * max(far, floorish ? .55 : 0.);
 diffuseColor.rgb *= mix(1., .42, smoothstep(-.05, -.5, vAt.y));`)
   }
-  material.customProgramCacheKey = () => `bafle-worn3-${lamps.every}-${lamps.first}-${lamps.high}-${lamps.color}`
+  material.customProgramCacheKey = () => `bafle-worn4-${lamps.every}-${lamps.first}-${lamps.high}-${lamps.color}`
   return material
 }
 

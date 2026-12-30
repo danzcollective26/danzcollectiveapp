@@ -139,7 +139,8 @@ export const conga = (g: Game) => Math.max(1, g.conga <= 5 ? g.conga : Math.min(
 /** A swallowed blow, a home run or a rescue keeps the row going. */
 const keepConga = (g: Game) => { if (g.conga) g.congaTime = TUNING.conga }
 /** How long somebody dances on the spot before leaving, and how many may do it at once: more would clutter the street. */
-const GROOVE = .87, GROOVERS = 3
+export const GROOVE = 1.1, LEAVE = .95
+const GROOVERS = 3
 /** Everybody complains in their own words, and never twice the same thing in a row. */
 const SHOUTS: Partial<Record<EnemyKind, readonly string[]>> = {
   vecino: ['¡Que madrugo!', '¡Son las siete!', '¡Bájalo un poquito!', '¡Hay niños!'], escoba: ['¡Lo acabo de fregar!', '¡Fuera de mi portal!', '¡A la cama!'], senora: ['¡Te conozco!', '¡Se lo digo a tu madre!', '¡Mi colada!'],
@@ -157,7 +158,7 @@ function dance(g: Game, f: Foe) {
   g.conga++; g.congaTime = TUNING.conga; g.lull = 0; g.heat = Math.min(8, g.heat + 1)
   const points = FOE[f.kind].points * conga(g); g.tally.top = Math.max(g.tally.top, conga(g))
   f.groove = f.ground && !FLIES.has(f.kind) && g.foes.filter(o => (o.groove ?? 0) > 0).length < GROOVERS ? GROOVE : 0
-  f.state = 'dance'; f.act = 0; f.vx = (f.x < g.hero.x ? -1 : 1) * 8; f.vy = 13; f.ground = f.groove > 0; g.score += points; g.danced++
+  f.state = 'dance'; f.act = 0; f.vx = (f.x < g.hero.x ? -1 : 1) * 6.5; f.vy = 14; f.ground = f.groove > 0; g.score += points; g.danced++
   // One in six says something on the way out, never over a boss.
   if (!g.boss && !MUTE.has(f.kind) && random(g) < .17) g.fx.push({ type: 'say', x: f.x, y: f.y + 2.3, line: THANKS_OWN[f.kind] ?? pick(g, THANKS) })
   g.fx.push({ type: 'dance', x: f.x, y: f.y + FOE[f.kind].height * .6, points, kind: f.kind })
@@ -350,7 +351,7 @@ const ROOM = 1.5, FLIES: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['dron', 'p
 function moveFoe(g: Game, f: Foe) {
   const t = target(g), dx = t.x - f.x, far = Math.abs(dx), side = dx > 0 ? 1 : -1
   f.age += STEP; f.hurt -= STEP; f.wait -= STEP; f.act -= STEP
-  if (f.state === 'dance') { if (f.groove && (f.groove -= STEP) > 0) { f.act = 0; return } f.groove = 0; f.ground = false; f.act += 2 * STEP; f.vy -= TUNING.gravity * STEP; f.x += f.vx * STEP; f.y += f.vy * STEP; return }
+  if (f.state === 'dance') { if (f.groove && (f.groove -= STEP) > 0) { f.act = 0; return } f.groove = 0; f.ground = false; f.act += 2 * STEP; { const k = Math.min(1, .2 + f.act * 4) * STEP; f.x += f.vx * k; f.y += f.vy * k } return }
   if (g.phase !== 'play') { f.state = 'walk'; f.vx = 0; if (!FLIES.has(f.kind)) fall(g, f); return }
   if (f.kind === 'dron') {
     f.face = side; const goal = t.x + Math.sin(f.age * .9) * 3.4; if (f.state !== 'windup') f.vx += clamp(goal - f.x, -3, 3) * STEP * 3; else f.vx *= .9; f.vx *= .985; f.x += f.vx * STEP; f.y += (Math.max(4.5, t.y + 2) + Math.sin(f.age * 2.3) * .35 - f.y) * .05
@@ -585,7 +586,8 @@ export function step(g: Game, input: Input) {
   const w = g.view / 2, follow = g.boss ? h.x * .45 + (g.boss.x - 1) * .55 : h.x + h.face * g.view * .18, slack = g.ambush && !g.boss ? w * .5 : 0, goal = clamp(clamp(follow, h.x - w + 1.2, h.x + w - 1.2), (lock?.from ?? g.back) + w - slack, Math.max((lock?.from ?? g.back) + w, (lock?.to ?? L.length) - w) + slack); g.cam += (goal - g.cam) * .07
   g.back = Math.max(g.back, g.cam - w - 7)
 
-  g.foes = g.foes.filter(f => f.state !== 'dance' || !(f.vy < 0 && f.y < 1))
+  // Up and out of the picture: nobody comes down again.
+  g.foes = g.foes.filter(f => f.state !== 'dance' || f.act < LEAVE)
   if (g.phase === 'play') {
     if (g.congaTime > 0) { g.congaTime -= STEP; if (g.congaTime <= 0) g.conga = 0 } g.heat = Math.max(0, g.heat - STEP * .3)
     for (const b of L.buckets) if (!g.boss && near(b.x, g.cam, w)) { const t = (g.time + b.phase) % 2.6; if (t < STEP) g.fx.push({ type: 'drip', x: b.x, y: 4.4 }); else if (t >= .87 && t - STEP < .87) { addShot(g, { kind: 'cubo', mine: false, x: b.x, y: 4.6, vx: 0, vy: -3, g: 16, size: .42 }); g.fx.push({ type: 'throw', kind: 'cubo', x: b.x, y: 4.6 }) } }
