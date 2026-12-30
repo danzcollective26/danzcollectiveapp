@@ -56,7 +56,7 @@
 .fuga-card dt{font-size:12px;font-weight:650;color:#c9bff0}.fuga-card dd{margin:0;font:400 25px/1 var(--display)}
 .fuga-failed{display:grid;place-content:center;gap:14px;padding:24px;text-align:center}.fuga-failed h2{margin:0;font:400 34px/1.05 var(--display)}
 /* Five sockets on a narrow phone still fit on one row. */
-.fuga-devices[data-many=true]{gap:4px}.fuga-devices[data-many=true] span{padding:5px 5px 8px}.fuga-devices[data-many=true] b{font-size:clamp(10px,2.9vw,13px);letter-spacing:0}.fuga-devices[data-many=true] small{font-size:clamp(9px,2.7vw,12px)}
+.fuga-devices[data-many=true]{gap:4px}.fuga-devices[data-many=true] span{padding:5px 5px 8px}.fuga-devices[data-many=true] b{font-size:clamp(10px,2.9vw,13px);letter-spacing:0}.fuga-devices[data-many=true] small{font:400 clamp(10px,2.9vw,13px)/1 var(--display)}
 .fuga-prize{padding:9px 12px;border-radius:9px;background:#d9ff3d;color:#0b0716!important;font:400 17px/1.15 var(--display)!important}
 .fuga-over[data-won=true]{border-color:#d9ff3d}
 .fuga-over:has(.fuga-prize){gap:9px}
@@ -102,7 +102,7 @@
  .fuga-line{flex-wrap:wrap;gap:9px}.fuga-score{flex:0 0 100%;order:3}.fuga-score strong{font-size:28px}.fuga-devices{flex-direction:column;gap:5px}
  .fuga-bottom{left:auto;top:0;width:132px;align-content:center}.fuga-cargo{white-space:normal;flex-wrap:wrap;justify-content:center;text-align:center}
  .fuga-power{position:static;white-space:normal}.fuga-pad{display:grid;grid-template-columns:1fr 1fr}.fuga .fuga-pad button{width:54px;min-height:54px}
- .fuga[data-hand] .fuga-pad{justify-self:center}.fuga-devices[data-many=true] b{font-size:13px}.fuga-devices[data-many=true] small{font-size:12px}
+ .fuga[data-hand] .fuga-pad{justify-self:center}.fuga-devices[data-many=true] b{font-size:13px}.fuga-devices[data-many=true] small{font-size:13px}
  .game-panel.is-immersive.has-hud .jack-line.game-heading{grid-column:2;grid-row:1;flex-wrap:wrap;align-content:start}.has-hud .jack-line .jack-record{flex:0 0 100%;order:4;text-align:left}.has-hud .jack-goal{grid-column:2;grid-row:2}.has-hud .controls[data-hand]{align-self:end;margin:0}.fuga-card{width:min(100%,460px)}.fuga-card.fuga-over{width:min(100%,690px);grid-template-columns:1fr 1fr;grid-auto-flow:dense;column-gap:16px;align-items:center}.fuga-over>:is(h2,strong,p,dl){grid-column:1}.fuga-over>:is(button,.fuga-pair){grid-column:2}.fuga-over .fuga-prize{font-size:15px!important}.jack-tech{display:none}.fuga-card h2,.game-panel.has-hud .fuga-card .game-overlay-title{font-size:30px}
  .fuga-hint{font-size:15px;padding:9px}.fuga-over{margin-top:0;padding-top:18px}.fuga-over img{display:none}.fuga-card{gap:8px;padding:14px}.fuga-total{font-size:42px}
 }
