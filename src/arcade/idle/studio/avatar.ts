@@ -270,9 +270,9 @@ function drawBack(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   const sit = pose === "sit"
   const top = 2 + (sit ? 6 : 0) + bob
   if (sit) {
-    r(ctx, 7, 27, 9, 6, s.pants)
-    r(ctx, 7, 33, 4, 3, s.shoes)
-    r(ctx, 12, 33, 4, 3, shade(s.shoes, -0.12))
+    // de espaldas, los pies quedan delante: no se ven
+    r(ctx, 7, 27, 9, 7, s.pants)
+    r(ctx, 8, 34, 7, 1, pantsD)
   } else {
     r(ctx, 7, 24 + bob, 8, 3, s.pants)
     r(ctx, 7, 27 + bob, 3, 9 - Math.max(0, step), pantsD)

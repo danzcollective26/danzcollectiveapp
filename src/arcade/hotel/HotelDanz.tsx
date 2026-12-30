@@ -6,7 +6,7 @@ import { loadNights, nightDay, nightPlace } from "../../events/nights"
 import { loadLook as loadIdleLook } from "../idle/doll-look.ts"
 import { useBackStep } from "../backStep.ts"
 import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, SIN_CUENTA, type Bolsillo, type Event } from "./bolsillo.ts"
-import { abre, elige, Guardado, loadCopia, saveCopia, vacia, type Ficha, type Portal } from "./cuenta.ts"
+import { abre, elige, Guardado, loadCopia, loadPendiente, saveCopia, savePendiente, vacia, type Ficha, type Portal } from "./cuenta.ts"
 import { GAMES } from "./Marcador.tsx"
 import { horaDanz } from "./hora.ts"
 import { bloquea, junta, loadBloqueo, saveBloqueo, type Bloqueado } from "./bloqueo.ts"
@@ -29,7 +29,7 @@ function load(): Saved {
   const fresh = { wins: 0, sound: true, musica: true, vibra: true, open: false, home: false }
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null
-    if (raw) return { name: cleanName(raw.name), look: parseLook(raw.look) ?? DEFAULT_LOOK, wins: Number.isInteger(raw.wins) && raw.wins! >= 0 ? raw.wins! : 0, sound: raw.sound !== false, musica: raw.musica !== false, vibra: raw.vibra !== false, open: raw.open === true, home: raw.home === true }
+    if (raw) return { name: cleanName(raw.name), look: parseLook(raw.look) ?? DEFAULT_LOOK, wins: Number.isInteger(raw.wins) && raw.wins! >= 0 ? raw.wins! : 0, sound: raw.sound !== false, musica: raw.musica !== false, vibra: raw.vibra !== false, open: raw.open === true, home: raw.home === true, ...(typeof raw.de === "string" ? { de: raw.de } : {}) }
     // quien ya jugaba al Idle Studio entra con su misma cara
     const d = loadIdleLook(localStorage)
     return { name: "", look: parseLook([d.skin, d.hair, d.cut, d.tee, d.gender, 0, 0]) ?? DEFAULT_LOOK, ...fresh }
@@ -38,10 +38,10 @@ function load(): Saved {
 const save = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* sigue sin guardar */ } }
 
 /** Con qué se entra: quién eres para los demás, tu bolsillo y dónde se guarda. */
-type Llave = { key: number; id: string; portal: Portal; pocket: Bolsillo; caja: Guardado | null; otra: Ficha | null; ilegible: boolean }
+type Llave = { key: number; id: string; portal: Portal; pocket: Bolsillo; caja: Guardado | null; otra: Ficha | null; /** La otra partida viene de esta misma cuenta, jugada aquí sin conexión. */ propia: boolean; ilegible: boolean }
 
 /** La cuenta se consulta mientras se elige el personaje, para no esperar en la puerta. */
-function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha) => void) {
+function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha | null, de: string | null) => void) {
   const { client, user, loading } = useAuth()
   // al volver a la pestaña la sesión se comprueba otra vez: mientras tanto sigues siendo quien eras
   const [who, setWho] = useState<string | null | undefined>(undefined)
@@ -53,19 +53,24 @@ function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha
     if (who === undefined) return
     let on = true, caja: Guardado | null = null
     setLlave(null)
-    const suelto = (portal: Portal, ilegible = false) => setLlave({ key: Math.random(), id: portal.me ?? crypto.randomUUID(), portal, pocket: loadBolsillo(localStorage), caja: null, otra: null, ilegible })
+    const suelto = (portal: Portal, ilegible = false) => setLlave({ key: Math.random(), id: portal.me ?? crypto.randomUUID(), portal, pocket: loadBolsillo(localStorage), caja: null, otra: null, propia: false, ilegible })
+    if (!who) fichaRef.current(null, null)
     if (!who || !client) { suelto({ me: null, why: who ? "red" : "cuenta" }); return }
     void abre(client).then(({ portal, rev, ficha, ok, ilegible }) => {
       if (!on) return
       if (ilegible) { suelto(portal, true); return }
-      const copia = loadCopia(localStorage, who), { name, look, wins } = saved.current
+      const copia = loadCopia(localStorage, who), s = saved.current
+      // el mote, la cara y las coronas de otra cuenta no pasan a esta
+      const { name, look, wins } = s.de && s.de !== who ? { name: "", look: DEFAULT_LOOK, wins: 0 } : s
       if (!ok && !copia) { suelto(portal); return }
       const e = ok ? elige({ rev, ficha }, copia, { b: loadBolsillo(localStorage), name, look, wins }) : { copia: copia!, otra: null, gasta: false }
+      if (e.otra && copia) savePendiente(localStorage, who, e.otra)
+      const pendiente = e.otra ? null : loadPendiente(localStorage, who), propia = Boolean((e.otra && copia) || pendiente)
       saveCopia(localStorage, who, e.copia)
       if (e.gasta) vacia(localStorage)
       caja = new Guardado(client, who, e.copia)
-      fichaRef.current(e.copia)
-      setLlave({ key: Math.random(), id: portal.me ?? crypto.randomUUID(), portal, pocket: e.copia.b, caja, otra: e.otra, ilegible: false })
+      fichaRef.current(e.copia, who)
+      setLlave({ key: Math.random(), id: portal.me ?? crypto.randomUUID(), portal, pocket: e.copia.b, caja, otra: e.otra ?? pendiente, propia, ilegible: false })
     })
     return () => { on = false; caja?.close() }
   }, [who, client, saved, intento])
@@ -96,9 +101,11 @@ export default function HotelDanz({ onBack, onAccount: toAccount }: { onBack: ()
   useBackStep(inside, () => { setFicha(null); setInside(false) })
   const savedRef = useRef(saved); savedRef.current = saved
   const [intento, setIntento] = useState(0)
-  const [llave, setLlave] = useLlave(savedRef, intento, (f) => {
+  const [llave, setLlave] = useLlave(savedRef, intento, (f, de) => {
     const s = savedRef.current
-    if (f.wins > s.wins) store({ ...s, wins: f.wins })
+    // al salir de una cuenta, sus coronas se quedan en ella
+    if (!f || !de) { if (s.de && s.wins) store({ ...s, wins: 0 }); return }
+    if (f.wins !== s.wins || s.de !== de) store({ ...s, wins: f.wins, de })
     setFicha(f)
   })
   // lo ganado sigue aquí al salir a la entrada y volver a entrar
@@ -122,7 +129,7 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
   now.current = { name, look }
   useEffect(() => {
     if (!ficha || now.current.name !== start.current.name || now.current.look !== start.current.look) return
-    if (ficha.name) setName(ficha.name)
+    setName(ficha.name)
     if (ficha.look) setLook(ficha.look)
   }, [ficha])
   const ok = cleanName(name), malo = ok ? moteMalo(ok) : null
@@ -147,7 +154,7 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
     </div>
     <footer><button type="submit" className="hd-main" disabled={!ok || malo !== null}>{malo ?? (ok ? "ENTRAR AL HOTEL" : "Pon un mote para entrar")}</button>{portal?.why === "cuenta"
       ? <small>Sin cuenta puedes jugar, trabajar y decorar, pero no verás a nadie. <button type="button" className="hd-link" onClick={onAccount}>Entrar en mi cuenta</button></small>
-      : portal?.why === "cerrado" ? <small>El hotel en directo todavía no está abierto. De momento entras tú solo.</small>
+      : portal?.why === "cerrado" ? <small>El hotel en directo todavía no está abierto. De momento entras a solas.</small>
       : <small>Quien esté en tu sala verá tu mote, tu personaje y lo que escribas. Los mensajes se borran a los tres días, salvo los que acompañen a una denuncia.</small>}</footer>
   </form>
 }
@@ -348,12 +355,23 @@ function Hotel({ asked, llave, lleva, saved, store, onExit: leave, onAccount }: 
   const [normas, setNormas] = useState(() => live && !leidas())
   const aceptar = () => { try { localStorage.setItem(LEIDAS, "1") } catch { /* volverán a salir */ } setNormas(false) }
 
-  const api: HotelApi = { id, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, noches, setSeeking, chat: aviso.chat || mod, muted, bloqueados: bloqueo.list, bloquear, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, lista, onExit, onAccount }
+  const corona = useRef(false), idos = useRef<HotelApi["idos"]["current"]>([])
+  /** Con cuál de las dos partidas se sigue. */
+  const elegida = (local: boolean) => {
+    if (local && otra) {
+      if (llave.propia) { const s = savedRef.current; savedRef.current = { ...s, name: otra.name || s.name, look: otra.look ?? s.look, wins: otra.wins }; store(savedRef.current) }
+      setPocket(openCaja(otra.b).b)
+      if (!llave.propia) vacia(localStorage)
+    }
+    if (llave.propia && auth.user) savePendiente(localStorage, auth.user.id, null)
+    setOtra(null)
+  }
+  const api: HotelApi = { id, corona, idos, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, noches, setSeeking, chat: aviso.chat || mod, muted, bloqueados: bloqueo.list, bloquear, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, lista, onExit, onAccount }
   return <>
     <Sala key={stop.key} arrival={stop.at} hotel={api} />
     {normas && !otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Normas del hotel"><section><h2>Antes de pasar</h2><ol className="hd-normas">{NORMAS.map((n) => <li key={n}>{n}</li>)}</ol><button type="button" className="hd-main" onClick={aceptar}>De acuerdo</button></section></div>}
-    {otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Dos partidas"><section><h2>Tienes dos partidas</h2><p>En este dispositivo habías jugado sin cuenta. ¿Con cuál sigues? La otra se pierde.</p>
-      {([["De tu cuenta", pocket, () => setOtra(null)], ["De este dispositivo", otra.b, () => { setPocket(openCaja(otra.b).b); vacia(localStorage); setOtra(null) }]] as const).map(([what, b, pick]) => <button key={what} type="button" className="hd-main" onClick={pick}><b>{what}</b><small>{b.coins} fichas · {b.casa.items.length + Object.values(b.inv).reduce((n, v) => n + v, 0)} objetos · {b.done.length} desafíos</small></button>)}
+    {otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Dos partidas"><section><h2>Tienes dos partidas</h2><p>{llave.propia ? "Aquí jugaste sin conexión y luego seguiste en otro móvil." : "En este dispositivo habías jugado sin cuenta."} ¿Con cuál sigues? La otra se pierde.</p>
+      {([["De tu cuenta", pocket, () => elegida(false)], ["De este dispositivo", otra.b, () => elegida(true)]] as const).map(([what, b, pick]) => <button key={what} type="button" className="hd-main" onClick={pick}><b>{what}</b><small>{b.coins} fichas · {b.casa.items.length + Object.values(b.inv).reduce((n, v) => n + v, 0)} objetos · {b.done.length} desafíos</small></button>)}
     </section></div>}
     <div className="hd-toasts" aria-live="polite">{toasts.map((t) => <p key={t.key}>{t.text}{t.go && t.go !== here && !working && <button type="button" onClick={() => { setToasts((v) => v.filter((q) => q.key !== t.key)); travel({ room: t.go!, via: null }) }}>Ir</button>}</p>)}</div>
     <div className="hd-dark" data-on={dark} aria-hidden="true" />

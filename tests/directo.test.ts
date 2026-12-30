@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 import { directo } from '../src/arcade/directo.ts'
 // @ts-expect-error the server is plain JavaScript
-import { Portero } from '../cloudflare/salas/worker.js'
+import { Portero, Sala } from '../cloudflare/salas/worker.js'
 
 const { salas: SALAS, peticiones: PETICIONES } = Portero.topes
 
@@ -105,4 +105,21 @@ test('the hotel never takes more than half of the free plan', async () => {
   assert.equal(await ask('/abre?sala=hotel-otra'), false); assert.equal(await ask('/abre?sala=clash-uno'), true)
   await ask('/gasta?sala=hotel-1&m=0&s=0&fin=1'); await ask(`/gasta?sala=hotel-2&m=${PETICIONES * 10}&s=60&fin=0`)
   assert.equal(await ask('/abre?sala=hotel-tarde'), false); assert.equal(await ask('/abre?sala=clash-dos'), true)
+})
+
+test('una sala que se duerme entre mensajes no pierde la cuenta de lo gastado', async () => {
+  Object.assign(globalThis, { WebSocketRequestResponsePair: class {} })
+  const box = new Map<string, unknown>(), pedido: string[] = []
+  const ws = { readyState: 1, send() {}, close() {}, deserializeAttachment: () => 'hotel-abc' }
+  const env = { PORTERO: { idFromName: () => 1, get: () => ({ fetch: async (u: string) => { pedido.push(u); return Response.json({ si: true }) } }) } }
+  const despierta = async () => { let p: Promise<unknown> = Promise.resolve(); const s = new Sala({ storage: { get: async (k: string) => box.get(k), put: async (k: string, v: unknown) => void box.set(k, v) }, getWebSockets: () => [ws], setWebSocketAutoResponse() {}, blockConcurrencyWhile: (f: () => Promise<unknown>) => { p = f() } } as any, env as any); await p; return s }
+  const ahora = Date.now; let t = ahora(); Date.now = () => t
+  try {
+    let s = await despierta()
+    for (let i = 0; i < 40; i++) { t += 100; await s.webSocketMessage(ws as any, 'x') }
+    // a los 90 s de silencio despierta otra sala, sin memoria
+    t += 90_000; s = await despierta(); await s.webSocketMessage(ws as any, 'x')
+  } finally { Date.now = ahora }
+  assert.equal(pedido.length, 1); const q = new URL(pedido[0]!).searchParams
+  assert.equal(q.get('m'), '41'); assert.equal(q.get('fin'), '0'); assert.ok(Number(q.get('s')) >= 4 && Number(q.get('s')) <= 20)
 })

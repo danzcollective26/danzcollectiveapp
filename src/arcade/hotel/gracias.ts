@@ -246,7 +246,7 @@ export const GRACIAS: Record<string, Gracia> = {
   muralla: g("Muralla de bafles", "late", "bombo", { echa: "notas", don: { t: "gesto", e: "😱" }, dice: ["PUM. PUM. PUM.", "Lo has notado en los empastes."] }),
   mesaluces: g("Mesa de luces", "late", "laser", { estados: 6, echa: "chispas", dice: ["Todo a azul.", "Todo a rosa.", "Todo a la vez.", "Has tocado el botón que no se toca.", "Goyo hace como que no ha visto nada.", "Todo a negro. Era broma."] }),
   bidon: g("Bidón con fuego", "tiembla", "fuego", { echa: "chispas", dice: ["Calienta y da ambiente.", "Una nube. ¿Alguien tiene nubes?"] }),
-  pale: g("Palé", "salta", "madera", { echa: "polvo", cabe: true, dice: ["Cajas para Tomy. Todas pone «frágil». Todas suenan a roto."] }),
+  pale: g("Palé", "salta", "madera", { echa: "polvo", cabe: true, dice: ["Cajas para Tomy. En todas pone «frágil». Todas suenan a roto."] }),
   toro: g("Carretilla elevadora", "tiembla", "motor", { estados: 2, cabe: true, dice: ["Abajo.", "Arriba. León quiere subirse."] }),
   torreluz: g("Torre de luces", "tiembla", "clic", { estados: 6, dice: ["Color fijo.", "Mezcla cálida.", "Color frío.", "Mezcla rara.", "Color de atardecer.", "Mezcla de fiesta."] }),
   humareda: g("Máquina de humo", "tiembla", "vapor", { echa: "humo", dice: ["¡Fsssss! ¿Hay alguien ahí?", "Ahora sí que parece una nave."] }),
@@ -289,7 +289,7 @@ export function frase(kind: string, gr: Gracia, n: number, cuando = new Date()):
   if (gr.abre === "pulso") return veredicto(kind, n)
   if (!gr.dice?.length || gr.abre) return null
   const t = gr.dice[n % gr.dice.length]!
-  if (t === "HORA") return `Son las ${cuando.getHours()}:${String(cuando.getMinutes()).padStart(2, "0")}. ${cuando.getHours() < 7 ? "¿No duermes?" : cuando.getHours() < 14 ? "Pronto para todo." : cuando.getHours() < 21 ? "Hora de merendar." : "Hora de bailar."}`
+  if (t === "HORA") return `${cuando.getHours() === 1 ? "Es la" : "Son las"} ${cuando.getHours()}:${String(cuando.getMinutes()).padStart(2, "0")}. ${cuando.getHours() < 7 ? "¿No duermes?" : cuando.getHours() < 14 ? "Pronto para todo." : cuando.getHours() < 21 ? "Hora de merendar." : "Hora de bailar."}`
   return t === "FORTUNA" ? FORTUNAS[(cuando.getMinutes() + n * 3) % FORTUNAS.length]! : t
 }
 /** Resultado de las pruebas: de 0 a 10. */
@@ -297,7 +297,7 @@ export function veredicto(kind: string, n: number): string {
   if (n >= 10) return { martillo: "¡CAMPANA! Diez de diez", canasta: "¡Triple limpio!", diana: "¡En todo el centro!", saco: "¡El saco pide perdón!", patitos: "¡Pleno! Todos abajo" }[kind] ?? "¡Diez!"
   if (n >= 7) return { martillo: `${n} de 10. Casi suena`, canasta: "Dentro, con toque de aro", diana: `${n} puntos. Buen pulso`, saco: `${n} de 10. Eso ha dolido`, patitos: `${n} patitos` }[kind] ?? `${n}`
   if (n >= 4) return { martillo: `${n} de 10. Se puede más`, canasta: "Al aro… y fuera", diana: `${n} puntos`, saco: `${n} de 10. Un empujoncito`, patitos: `${n} patitos` }[kind] ?? `${n}`
-  return { martillo: "Eso ha sido una caricia", canasta: "Ni aro", diana: "En el marco también cuenta. No", saco: "El saco ni se ha enterado", patitos: "Los patitos se ríen" }[kind] ?? `${n}`
+  return { martillo: "Eso ha sido una caricia", canasta: "Ni aro", diana: "Al marco. El marco no cuenta", saco: "El saco ni se ha enterado", patitos: "Los patitos se ríen" }[kind] ?? `${n}`
 }
 /** Aguja que va y viene: k de 0 a 1. Diez, justo en el centro. */
 export const punteria = (k: number) => Math.max(0, Math.min(10, Math.round(10.6 - Math.abs(k - 0.5) * 26)))

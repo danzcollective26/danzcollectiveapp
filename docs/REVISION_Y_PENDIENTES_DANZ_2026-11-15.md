@@ -1993,8 +1993,8 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 ### HD11 — Mejoras de HOTEL DANZ tras la revisión, 28/12/2026
 
-- **Pedido**: «Vamos con las mejoras».
-- **Implementado en rama, sin publicar**:
+- **Pedido**: «Vamos con las mejoras». **Publicado** el 30/12 por orden del propietario (PR 202), con su migración aplicada.
+- **Hecho**:
   - Jugar juntos: quién busca gente, otra ronda sin salir, apuntarse a la siguiente, bots mientras se espera y La Hora DANZ.
   - Chat: normas al entrar, bloqueo que sigue a la cuenta, filtro de insultos y de arrobas, motes reservados, denuncias que guardan la primera prueba, y en Administración un interruptor para cerrar el chat.
   - Noche en El Club y La Nave, tres bailes, siluetas y sonido propio del hotel.
@@ -2003,9 +2003,21 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
   - La llave de la 207, el rastro de Luismi y las noches reales de la agenda en los carteles.
   - Fondos ya pintados y menos fotogramas en reposo.
 - **Directo por Cloudflare** (`linea.ts`): escrito y probado con el código del servidor en local y dos móviles simulados. Falta actualizar el servidor publicado `danz-salas`; mientras, el hotel sigue por Supabase.
-- **Migración sin aplicar**: `20261228210000_danz_hotel_safe.sql`. Sin ella el hotel funciona, pero no se puede cerrar el chat ni llevar los bloqueos en la cuenta.
 - **Decide el propietario**: quién vigila el chat, día y hora de La Hora DANZ, y los textos nuevos.
 - **Pendiente**: dos móviles reales, sonido de oído, equilibrio de precios con gente y revisión legal para menores.
+
+### HD12 — Fallos del examen completo de HOTEL DANZ, 30/12/2026
+
+- **Pedido**: examen con el equipo completo y «Todo, empezando por los fallos», enseñando cada bloque antes de publicar.
+- **Implementado y probado en rama, sin publicar**:
+  - Premios: ganar deprisa a El Pato paga, la última nota de la 207 suena en el piano, el rastro de Luismi sale a la primera, la corona va con la persona, «12 objetos distintos», y La Hora DANZ se salta las noches de fiesta.
+  - Partidas: cortes de hasta doce segundos, relojes atrasados, finales que no llegan, expulsiones, y dos aparatos con la misma cuenta sin perder ninguna partida.
+  - Pantalla: reglas enteras antes de apuntarse, muñeco y «Ponérmelo» a la vista al vestirse, accesos escondidos con un cartel o panel delante, rótulos sin tapar y foto de cara.
+  - Sonido: sin estampido al volver, más volumen, final propio al perder y baile al compás de lo que suena.
+  - Convivencia, teclado, lector de pantalla y texto al 200 %: ver `docs/HOTEL_DANZ.md`.
+- **Falta permiso**: migración `20261230160000_danz_hotel_care.sql` y subir `worker.js` a `danz-salas`.
+- **Sin comprobar**: dos móviles reales, sonido de oído y un lector de pantalla de verdad.
+- **Después**: los cinco bloques del informe (amigos, sonido, volver, arte, cuidar a la gente).
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 

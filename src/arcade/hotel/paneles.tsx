@@ -4,6 +4,7 @@ import { BOT_PAID, TURNOS, countOf, dealOf, FOREVER, priceOf, todays, type Bolsi
 import { CATALOG, FLOORS, MAX_ITEMS, objIndex, PAPERS, SIZE_PRICE, SIZES, type Group } from "./casa.ts"
 import { calendarioHora, horaDanz } from "./hora.ts"
 import { GAMES } from "./Marcador.tsx"
+import { ultimaNota } from "./llave.ts"
 import { KINDS, type Kind } from "./partida.ts"
 import { objPicture, PLACES } from "./room.ts"
 import { BARRIO, floorName, LIFT_STOPS, METRO_STOPS, placesIn, PUBLIC_ROOMS, roomDef, roomOfKind, type RoomId } from "./salas.ts"
@@ -107,7 +108,7 @@ export function ShopPanel({ pocket, deal, onBuy, onMeta, onClose }: { pocket: Bo
   const [group, setGroup] = useState<Group>("Sentarse"), today = dealOf(pocket.day)
   const item = (i: number, cut: boolean) => {
     const o = CATALOG[i]!, price = priceOf(pocket, i, cut), have = (pocket.inv[o.id] ?? 0) + pocket.casa.items.filter((p) => p.o === i).length
-    return <li key={`${i}${cut}`}><Picture o={i} /><b>{o.name}</b><small>{have ? `Tienes ${have}` : o.won ?? " "}</small>{o.won ? <em>Desafío</em> : price > pocket.coins ? <button type="button" className="hd-buy is-lejos" aria-pressed={pocket.meta === o.id} aria-label={`${o.name}, ${price} fichas: ${pocket.meta === o.id ? "dejar de ahorrar" : "ahorrar para esto"}`} onClick={() => onMeta(i)}><Coins n={price} /><span>{pocket.meta === o.id ? "★ Ahorrando" : `Faltan ${price - pocket.coins}`}</span></button> : <button type="button" className="hd-buy" aria-label={`Comprar ${o.name} por ${price} fichas`} onClick={() => onBuy(i, cut)}><Coins n={price} />{cut && <s>{o.price}</s>}</button>}</li>
+    return <li key={`${i}${cut}`}><Picture o={i} /><b>{o.name}</b><small>{have ? `Tienes ${have}` : o.won ?? " "}</small>{o.won ? <em>Desafío</em> : price > pocket.coins ? <button type="button" className="hd-buy is-lejos" aria-pressed={pocket.meta === o.id} aria-label={`${o.name}, ${price} fichas: ${pocket.meta === o.id ? "dejar de ahorrar" : "ahorrar para esto"}`} onClick={() => onMeta(i)}><Coins n={price} /><span>{pocket.meta === o.id ? "★ Ahorrando" : `${price - pocket.coins === 1 ? "Falta" : "Faltan"} ${price - pocket.coins}`}</span></button> : <button type="button" className="hd-buy" aria-label={`Comprar ${o.name} por ${price} fichas`} onClick={() => onBuy(i, cut)}><Coins n={price} />{cut && <s>{o.price}</s>}</button>}</li>
   }
   return <section className="hd-sheet hd-shop" aria-label="Tienda de Alpi">
     <header><h2>Tienda de Alpi</h2><Coins n={pocket.coins} /><button type="button" className="hd-main" onClick={onClose}>LISTO</button></header>
@@ -141,11 +142,11 @@ export function JobsPanel({ jobs, pocket, here, onStart, onGo }: { jobs: Job[]; 
 }
 
 export function PocketPanel({ pocket, cuenta, busy, onJobs }: { pocket: Bolsillo; cuenta: boolean; /** En un turno o una partida no se cambia de trabajo. */ busy: boolean; onJobs: () => void }) {
-  const line = (c: Challenge, n: number, done: boolean) => <li key={c.id} className="hd-goal" data-done={done}><div><b>{c.name}</b><progress max={c.goal} value={done ? c.goal : n} aria-label={c.name} /></div><small>{done ? "Hecho" : `${Math.min(n, c.goal)} de ${c.goal}`}</small><span>{c.prize && <Picture o={objIndex(c.prize)} />}<Coins n={c.coins} /></span></li>
+  const line = (c: Challenge, n: number, done: boolean) => <li key={c.id} className="hd-goal" data-done={done}><div><b>{c.name}</b><progress max={c.goal} value={done ? c.goal : n} aria-label={c.name} />{c.id === "llave" && !done && ultimaNota(n) && <q>{ultimaNota(n)}</q>}</div><small>{done ? "Hecho" : `${Math.min(n, c.goal)} de ${c.goal}`}</small><span>{c.prize && <Picture o={objIndex(c.prize)} />}<Coins n={c.coins} /></span></li>
   const meta = pocket.meta ? CATALOG[objIndex(pocket.meta)] : undefined
   return <section className="hd-sheet" aria-label="Fichas y desafíos">
-    <h2>Tienes {pocket.coins} fichas</h2>
-    {meta && <p className="hd-meta"><Picture o={objIndex(meta.id)} /><span><b>{meta.name}</b><progress max={meta.price} value={Math.min(meta.price, pocket.coins)} aria-label={`Ahorro para ${meta.name}`} /><small>{pocket.coins >= meta.price ? "Ya te llega: está en la tienda" : `Te faltan ${meta.price - pocket.coins} fichas`}</small></span></p>}
+    <h2>Tienes {pocket.coins} {pocket.coins === 1 ? "ficha" : "fichas"}</h2>
+    {meta && <p className="hd-meta"><Picture o={objIndex(meta.id)} /><span><b>{meta.name}</b><progress max={meta.price} value={Math.min(meta.price, pocket.coins)} aria-label={`Ahorro para ${meta.name}`} /><small>{pocket.coins >= meta.price ? "Ya te llega: está en la tienda" : meta.price - pocket.coins === 1 ? "Te falta 1 ficha" : `Te faltan ${meta.price - pocket.coins} fichas`}</small></span></p>}
     <p>Lo que mejor paga es jugar con gente: 30 por partida y 45 si ganas. Con bots, 4 y 8, hasta {BOT_PAID} partidas al día. Cada día que entras, 40 de regalo.</p>
     <button type="button" className="hd-ghost" disabled={busy} onClick={onJobs}>Buscar trabajo</button>
     <h3>Para hoy</h3><ul>{todays(pocket.day).map((c) => line(c, countOf(pocket.daily[c.id]), countOf(pocket.daily[c.id]) >= c.goal))}</ul>

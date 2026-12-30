@@ -95,16 +95,27 @@ test("la siguiente: se apunta quien mira o quien repite, y al acabar la lista ya
   const llena = lobby(..."abcdefgh"); assert.deepEqual(de(llena, "a", "i").next.map((p) => p.id), ["i"])
 })
 
+test("lo que se promete se puede cumplir: Luismi, decorar y quién lleva la sala", () => {
+  for (const k of RASTROS) assert.ok(GRACIAS[k]?.dice?.some((d) => d.includes("Luismi")), k)
+  // doce objetos distintos: mover el mismo no cuenta, y lo ya hecho con la cuenta antigua se respeta
+  let b: Bolsillo = { ...newBolsillo("2026-01-01"), ever: { decorar: 10 } as never }
+  for (const id of ["silla", "silla", "silla"]) b = happen(b, { e: "place", id }).b
+  assert.equal(b.done.includes("decorar"), false); b = happen(b, { e: "place", id: "mesa" }).b; assert.equal(b.done.includes("decorar"), true)
+  const m = (id: string, at: number, nuevo?: boolean): Member => ({ id, name: id, look: [0, 0, 0, 0, 0, 0, 0], at, away: false, ...(nuevo ? { nuevo } : {}) })
+  assert.equal(hostOf([m("a", 9), m("b", 1, true)]), "a"); assert.equal(hostOf([m("a", 9, true), m("b", 10, true)]), "a"); assert.equal(hostOf([m("a", 9), m("b", 1)]), "b")
+})
+
 test("La Hora DANZ: jueves a las 21:00 de Madrid, en verano y en invierno, y cada semana otro juego", () => {
   const de = (iso: string) => horaDanz(Date.parse(iso)), sale = (iso: string) => new Date(de(iso).empieza).toISOString()
-  assert.equal(sale("2026-12-28T18:00:00Z"), "2026-12-31T20:00:00.000Z"); assert.equal(sale("2027-07-05T10:00:00Z"), "2027-07-08T19:00:00.000Z")
+  // en Nochevieja y demás noches de casa no hay cita: pasa a la semana siguiente
+  assert.equal(sale("2026-12-28T18:00:00Z"), "2027-01-07T20:00:00.000Z"); assert.equal(sale("2026-12-22T18:00:00Z"), "2027-01-07T20:00:00.000Z"); assert.equal(sale("2027-01-11T18:00:00Z"), "2027-01-14T20:00:00.000Z"); assert.equal(sale("2027-07-05T10:00:00Z"), "2027-07-08T19:00:00.000Z")
   // la semana del cambio de hora
   assert.equal(sale("2027-03-26T12:00:00Z"), "2027-04-01T19:00:00.000Z"); assert.equal(sale("2027-10-30T12:00:00Z"), "2027-11-04T20:00:00.000Z")
-  assert.equal(de("2026-12-31T20:10:00Z").ya, true); assert.equal(de("2026-12-31T19:59:00Z").ya, false); assert.equal(de("2026-12-31T19:59:00Z").hoy, true)
-  assert.equal(sale("2026-12-31T20:30:00Z"), "2027-01-07T20:00:00.000Z")
-  assert.equal(new Set(Array.from({ length: KINDS.length }, (_, i) => horaDanz(Date.parse("2026-12-28T18:00:00Z") + i * 7 * 864e5).kind)).size, KINDS.length)
+  assert.equal(de("2027-01-07T20:10:00Z").ya, true); assert.equal(de("2027-01-07T19:59:00Z").ya, false); assert.equal(de("2027-01-07T19:59:00Z").hoy, true); assert.equal(de("2026-12-31T20:10:00Z").ya, false)
+  assert.equal(sale("2027-01-07T20:30:00Z"), "2027-01-14T20:00:00.000Z")
+  assert.equal(new Set(Array.from({ length: KINDS.length }, (_, i) => horaDanz(Date.parse("2027-01-11T18:00:00Z") + i * 7 * 864e5).kind)).size, KINDS.length)
   const h = de("2026-12-28T18:00:00Z"), ics = calendarioHora(h, "La Silla", "El Club", "https://ejemplo.test", 0)
-  assert.match(ics, /DTSTART:20261231T200000Z\r\nDTEND:20261231T203000Z/); assert.match(ics, /LOCATION:HOTEL DANZ\\, El Club/)
+  assert.match(ics, /DTSTART:20270107T200000Z\r\nDTEND:20270107T203000Z/); assert.match(ics, /LOCATION:HOTEL DANZ\\, El Club/)
 })
 
 test("el corro es un camino cerrado y reparte a la gente sin pisarse", () => {
@@ -504,7 +515,9 @@ test("la cuenta manda, salvo lo que este dispositivo no había subido; lo jugado
   assert.deepEqual(parseFicha(JSON.parse(JSON.stringify(packFicha(f(77, ["pato"]))))), f(77, ["pato"])); assert.equal(parseFicha({ b: {} }), null)
   const nueva = elige({ rev: 0, ficha: null }, null, f(300)); assert.equal(nueva.copia.b.coins, 300); assert.ok(nueva.sube && nueva.gasta && nueva.copia.dirty)
   assert.equal(elige({ rev: 0, ficha: null }, { ...f(9), rev: 0, dirty: false }, f(300)).copia.b.coins, 9)
-  const otro = elige({ rev: 4, ficha: f(50) }, { ...f(9), rev: 3, dirty: true }, f(300, ["pato"])); assert.equal(otro.copia.b.coins, 50); assert.equal(otro.otra, null)
+  const otro = elige({ rev: 4, ficha: f(50) }, { ...f(9), rev: 3, dirty: true }, f(300, ["pato"])); assert.equal(otro.copia.b.coins, 50)
+  // lo jugado aquí sin conexión no se tira: se pregunta con cuál seguir
+  assert.deepEqual(otro.otra, f(9)); assert.equal(elige({ rev: 4, ficha: f(9) }, { ...f(9), rev: 3, dirty: true }, f(300)).otra, null); assert.equal(elige({ rev: 4, ficha: f(50) }, { ...f(9), rev: 3, dirty: false }, f(300)).otra, null)
   assert.equal(elige({ rev: 4, ficha: f(50) }, { ...f(9), rev: 4, dirty: true }, f(300)).copia.b.coins, 9)
   assert.equal(elige({ rev: 4, ficha: f(50) }, null, f(300, ["pato"])).otra?.b.coins, 300); assert.equal(elige({ rev: 4, ficha: f(50) }, null, f(150)).otra, null)
 })
