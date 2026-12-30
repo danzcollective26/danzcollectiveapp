@@ -1,3 +1,4 @@
+import { CHEERS, WAVE_GAP, WAVE_SPEED, swell, wave, type CheerKind } from './cues'
 import { CORNERS, paintCorners, paintPlayfield } from './paint'
 import { fontsFor } from './fonts'
 import * as THREE from 'three'
@@ -33,6 +34,8 @@ export type Sync3D = {
   boss?: { x: number; y: number; left: number } | null
   /** Seconds since the last level-up (drives the burst animation). */
   levelAge: number
+  /** Celebration running, its age in milliseconds and where it started. */
+  cheer?: { kind: CheerKind; age: number; x: number; y: number } | null
   /** Multiball running (the room dims for a moment when it starts). */
   multiball?: boolean
   multiplier: number
@@ -302,7 +305,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
 
   // Raised printed plastics on chrome standoffs, the signature of a real table: one over each sling and a strip
   // on top of each upper lane guide. Translucent, with the venue art, a black keyline and screw heads.
-  const flashers: { mat: THREE.MeshPhysicalMaterial; keys: string[] }[] = []
+  const flashers: { mat: THREE.MeshPhysicalMaterial; keys: string[]; x: number; y: number }[] = []
   const hex = (n: number) => '#' + n.toString(16).padStart(6, '0')
   const plasticPiece = (pts: [number, number][], y: number, label: string, tilt = 0) => {
     const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0
@@ -340,7 +343,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     const cup = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.78, 0.86, 0.25, 20)), blackMetal); cup.position.set(W(x), base + 0.12, Z(y)); scene.add(cup)
     const mat = keep(new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.4, roughness: 0.1, clearcoat: 1, transmission: 0, transparent: true, opacity: 0.88 }))
     const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(0.74, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2)), mat); dome.scale.y = 1.3; dome.position.set(W(x), base + 0.24, Z(y)); scene.add(dome)
-    flashers.push({ mat, keys })
+    flashers.push({ mat, keys, x, y })
   }
   if (def.id === 'antro' || def.id === 'amazonia' || fire) {
     const PY = 1.95, mx = (x: number) => 327 - x
@@ -513,14 +516,14 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     jaguar.position.set(W(L.saucer.x), 0, Z(L.saucer.y)); scene.add(jaguar)
   }
   // Inserts: clear domed plastic over the painted lenses, lit from below when their feature is lit.
-  const inserts: { mat: THREE.MeshPhysicalMaterial; kind: 'letter' | 'drop' | 'beat'; i: number }[] = []
+  const inserts: { mat: THREE.MeshPhysicalMaterial; kind: 'letter' | 'drop' | 'beat'; i: number; x: number; y: number }[] = []
   {
     const domeGeo = keep(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)), bezelGeo = keep(new THREE.TorusGeometry(1, 0.08, 6, 24))
     const add = (x: number, y: number, r: number, color: number, kind: 'letter' | 'drop' | 'beat', i: number) => {
       const mat = keep(new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.15, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.88 }))
       const d = new THREE.Mesh(domeGeo, mat); d.scale.set(r / 10, r / 30, r / 10); d.position.set(W(x), 0.02, Z(y)); scene.add(d)
       const b = new THREE.Mesh(bezelGeo, chrome); b.scale.set(r / 10, r / 10, 1); b.rotation.x = Math.PI / 2; b.position.set(W(x), 0.03, Z(y)); scene.add(b)
-      inserts.push({ mat, kind, i })
+      inserts.push({ mat, kind, i, x, y })
     }
     L.letters.at.forEach((t, i) => { const q = inFront(t, 18); add(q.x, q.y, 4.2, P.accent3, 'letter', i) })
     dropSpots(L).forEach((t, i) => { const q = inFront(t, 14); add(q.x, q.y, 3.2, P.accent3, 'drop', i) })
@@ -622,7 +625,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   const arrows = shotSpots(L).map(q => {
     const mat = keep(new THREE.MeshBasicMaterial({ color: 0x3a3540 })), m = new THREE.Mesh(arrowGeo, mat), edge = new THREE.Mesh(arrowGeo, arrowEdge)
     for (const [o, y, k] of [[edge, 0.03, 1.28], [m, 0.05, 1]] as const) { o.rotation.set(-Math.PI / 2, 0, -q.a * Math.PI / 180); o.position.set(W(q.x), y, Z(q.y)); o.scale.setScalar(k); scene.add(o) }
-    return { m, mat, shot: q.shot }
+    return { m, mat, shot: q.shot, x: q.x, y: q.y }
   })
 
   // El Antro's mirror ball, spinning over the playfield. Tinted violet, so nobody takes it for the steel ball.
@@ -894,6 +897,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
   // Level-up burst: a neon ring that sweeps out from the middle of the table.
   const burstMat = keep(new THREE.MeshBasicMaterial({ color: P.accent3, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
   const burst = new THREE.Mesh(keep(new THREE.RingGeometry(0.9, 1.2, 64)), burstMat); burst.rotation.x = -Math.PI / 2; burst.position.set(0, 0.2, Z(400)); scene.add(burst)
+  // Celebrations: a thin line of light on the floor that goes along with the wave through the lamps.
+  const ringMat = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
+  const ring = new THREE.Mesh(keep(new THREE.RingGeometry(0.965, 1, 96)), ringMat); ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring)
 
   // Post-processing: a soft bloom on the lit parts, then tone mapping. Dropped first if the phone runs slow.
   const camera = new THREE.PerspectiveCamera(36, 1, 1, 400)
@@ -954,7 +960,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
     camBase.set(0, restY, restZ + dz); if (!shake) camera.position.copy(camBase)
     key.position.z = 26 + dz; key.target.position.z = -2 + dz; gi.forEach(l => { l.position.z = 2 + dz }); wash.position.z = -20 + dz
   }
-  let shake = 0, wasHit = false, modeMix = 0, wasMulti = false, mbAt = -1e9
+  let shake = 0, wasHit = false, modeMix = 0, wasMulti = false, mbAt = -1e9, cheerWash = 0
 
   // Adaptive quality, all the time: each three seconds under 40 fps takes one step down, and the phone remembers it for a
   // week. Resolution goes last, because it is what makes the art look cheap.
@@ -969,7 +975,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
 
   // Everything that never moves is joined by material: a few dozen draws instead of several hundred.
   const still = (g: THREE.BufferGeometry) => { keep(g) }
-  const moving = new Set<THREE.Object3D>([field, lightPlane, streak, plunger, burst, moverRing, ...slings, ...drops, ...guideMeshes, ...pops.map(p => p.cap), ...spinners, ...pumpers, ...beams, ...mirrors, ...dotPlanes, ...bossPips, ...arrows.map(a => a.m)])
+  const moving = new Set<THREE.Object3D>([field, lightPlane, streak, plunger, burst, ring, moverRing, ...slings, ...drops, ...guideMeshes, ...pops.map(p => p.cap), ...spinners, ...pumpers, ...beams, ...mirrors, ...dotPlanes, ...bossPips, ...arrows.map(a => a.m)])
   joinStill(scene, moving, still)
   for (const m of moving) if (m instanceof THREE.Mesh) joinFaces(m, still)
   if (!locked) setQuality(Math.max(readQuality(), events.saver ? 2 : 0))
@@ -994,7 +1000,9 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
         const p = s.balls[i]; b.visible = halos[i].visible = ghosts[i].visible = Boolean(p); if (!p) return
         b.position.set(W(p.x), 0.9 + p.h / 10, Z(p.y)); ghosts[i].position.copy(b.position); halos[i].position.set(W(p.x), 0.07, Z(p.y))
       })
-      arrows.forEach(a => { const kind = s.shots?.[a.shot] ?? null; a.mat.color.setHex(kind ? SHOT_COLORS[kind] : 0x3a3540).multiplyScalar(kind ? s.blink ? 1.5 : 0.45 : 1) })
+      // A big moment runs through the lamps from where it happened; with soft effects only the room light swells.
+      const cheer = s.cheer ?? null, lamp = (x: number, y: number) => cheer && !reduced ? wave(cheer.kind, cheer.age, Math.hypot(x - cheer.x, y - cheer.y)) : 0
+      arrows.forEach(a => { const kind = s.shots?.[a.shot] ?? null, w = lamp(a.x, a.y); if (w > 0.05) { a.mat.color.setHex(CHEERS[cheer!.kind].color).multiplyScalar(0.4 + w * 1.6); return } a.mat.color.setHex(kind ? SHOT_COLORS[kind] : 0x3a3540).multiplyScalar(kind ? s.blink ? 1.5 : 0.45 : 1) })
       ensureFlippers(s.flippers.length, s.flippers.map(f => f.len))
       s.flippers.forEach((f, i) => { const g = flipperMeshes[i]; g.position.set(W(f.px), 0.05, Z(f.py)); g.rotation.y = -Math.atan2(f.cy - f.py, f.cx - f.px) })
       drops.forEach((m, i) => { const target = s.dropsDown[i] ? -0.8 : 0.75; m.position.y += (target - m.position.y) * ease(0.35) })
@@ -1012,7 +1020,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       if (spin > 0.003) { spinner.rotation.x += spin * k60; spin *= 0.97 ** k60 } else { spinner.rotation.x += (Math.round((spinner.rotation.x + 0.7) / Math.PI) * Math.PI - 0.7 - spinner.rotation.x) * 0.1; spin = 0 }
       if (drumMat) drumMat.emissiveIntensity = s.flash('saucer') ? 2.4 : 0.15 + s.beat * 0.35
       if (boothMat) boothMat.emissiveIntensity = s.flash('saucer') ? 2.5 : 0.6 + s.beat * 0.5
-      flashers.forEach(f => { f.mat.emissiveIntensity = f.keys.some(k => s.flash(k)) ? 6 : s.mode ? (s.beat > 0.5 ? 3.5 : 0.4) : 0.9 + s.beat * 0.5 })
+      flashers.forEach(f => { f.mat.emissiveIntensity = f.keys.some(k => s.flash(k)) ? 6 : s.mode ? (s.beat > 0.5 ? 3.5 : 0.4) : 0.9 + s.beat * 0.5; f.mat.emissiveIntensity = Math.max(f.mat.emissiveIntensity, lamp(f.x, f.y) * 6) })
       if (!reduced) mirrors.forEach(m => { m.rotation.y += 0.01 * k60 })
       const tt = performance.now() / 1000
       if (!reduced) {
@@ -1037,7 +1045,7 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       if (mover.visible) { moverRing.rotation.z += reduced ? 0 : 0.08 * k60; moverRing.position.y = 1.0 + (reduced ? 0 : Math.sin(performance.now() / 180) * 0.25); moverMat.emissiveIntensity = s.flash('mover') ? 3 : 0.8 + s.beat * 0.6; if (!reduced) mover.rotation.y = Math.sin(performance.now() / 300) * 0.45 }
       inserts.forEach(n => {
         const on = n.kind === 'letter' ? s.letters[n.i] : n.kind === 'drop' ? s.dropsDown[n.i] : s.multiplier >= n.i + 2
-        n.mat.emissiveIntensity = on ? 2.4 + s.beat * 0.8 : 0.12
+        n.mat.emissiveIntensity = Math.max(on ? 2.4 + s.beat * 0.8 : 0.12, lamp(n.x, n.y) * 4)
       })
       if (jaguar.children.length) {
         const ate = s.flash('saucer')
@@ -1055,7 +1063,18 @@ export function createTable3D(host: HTMLElement, def: TableDef, lights: HTMLCanv
       else if (shake) { shake = 0; camera.position.copy(camBase) }
       const age = s.levelAge
       if (age >= 0 && age < 1.6 && !reduced) { const k = age / 1.6; burst.scale.setScalar(1 + k * 22); burstMat.opacity = (1 - k) * 0.9 } else burstMat.opacity = 0
+      if (cheer) {
+        const c = CHEERS[cheer.kind], up = swell(cheer.kind, cheer.age)
+        // One ring on the floor at a time, following the last wave that left.
+        const from = cheer.age - Math.min(c.waves - 1, Math.floor(cheer.age / WAVE_GAP)) * WAVE_GAP, r = from * WAVE_SPEED / 10
+        ring.visible = !reduced && r < 26
+        if (ring.visible) { ring.position.set(W(cheer.x), 0.2, Z(cheer.y)); ringMat.color.setHex(c.color); ring.scale.setScalar(1 + r); ringMat.opacity = 0.9 * (1 - r / 26) }
+        // The print of the table lights up with it.
+        field.material.emissiveIntensity += up * (cheer.kind === 'jackpot' ? 0.25 : 0.5)
+        cheerWash = up * (cheer.kind === 'jackpot' ? 90 : 190); wash.color.setHex(c.color)
+      } else { cheerWash = 0; wash.color.setHex(P.accent); ring.visible = false }
       wash.intensity = s.mode ? 40 + s.beat * 60 : (age >= 0 && age < 1.2 ? (1.2 - age) * 120 : 0)
+      wash.intensity = Math.max(wash.intensity, cheerWash)
       // Multiball start: the room dims once for a moment and comes back in the table colour. No strobe.
       if (s.multiball && !wasMulti) mbAt = performance.now()
       wasMulti = Boolean(s.multiball)

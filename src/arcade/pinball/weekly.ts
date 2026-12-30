@@ -9,31 +9,31 @@ export type WeeklyGoal = { key: MissionKey | 'score'; target: number; label: str
 export type WeeklyMark = { best: number; done: boolean }
 export type WeeklyRecord = { week: number; tables: Partial<Record<TableId, WeeklyMark>>; /** Challenges finished in all weeks. */ total: number }
 
-/** Every goal asks for one shot again and again, or for a round score: none falls by just keeping the ball alive. */
+/** Every goal asks for one shot again and again, added up over the games of the week, or for a round score in a single game. */
 const POOLS: Record<TableId, readonly WeeklyGoal[]> = {
   antro: [
-    { key: 'saucers', target: 4, label: 'Entra 4 veces en la cabina del DJ' },
-    { key: 'letterSets', target: 3, label: 'Enciende B-P-M tres veces' },
-    { key: 'banks', target: 4, label: 'Vacía la barra cuatro veces' },
+    { key: 'saucers', target: 10, label: 'Entra 10 veces en la cabina del DJ' },
+    { key: 'letterSets', target: 4, label: 'Enciende B-P-M cuatro veces' },
+    { key: 'banks', target: 3, label: 'Vacía la barra tres veces' },
     { key: 'rages', target: 2, label: 'Llega dos veces a la HORA PUNTA' },
     { key: 'multiballs', target: 1, label: 'Desata un MULTIBALL' },
-    { key: 'score', target: 600_000, label: 'Haz 600.000 puntos en una sesión' },
+    { key: 'score', target: 500_000, label: 'Haz 500.000 puntos en una sesión' },
   ],
   amazonia: [
-    { key: 'skyramps', target: 5, label: 'Sube 5 veces por la liana' },
+    { key: 'skyramps', target: 10, label: 'Sube 10 veces por la liana' },
     { key: 'bosses', target: 2, label: 'Vence dos veces a EL CAIMÁN' },
-    { key: 'saucers', target: 4, label: 'Visita 4 veces al jaguar' },
+    { key: 'saucers', target: 12, label: 'Visita 12 veces al jaguar' },
     { key: 'letterSets', target: 3, label: 'Enciende A-M-Z tres veces' },
-    { key: 'multiballs', target: 2, label: 'Desata dos MULTIBALL' },
-    { key: 'score', target: 1_200_000, label: 'Haz 1.200.000 puntos en una sesión' },
+    { key: 'multiballs', target: 1, label: 'Desata un MULTIBALL' },
+    { key: 'score', target: 900_000, label: 'Haz 900.000 puntos en una sesión' },
   ],
   shango: [
-    { key: 'skyramps', target: 6, label: 'Sube 6 veces por las rampas' },
+    { key: 'skyramps', target: 5, label: 'Sube 5 veces por las rampas' },
     { key: 'saucers', target: 5, label: 'Toca 5 veces el TAMBOR' },
     { key: 'bosses', target: 1, label: 'Apaga LA BOLA DE FUEGO' },
     { key: 'ragesDone', target: 1, label: 'Completa la TORMENTA DE FUEGO' },
-    { key: 'multiballs', target: 2, label: 'Desata dos MULTIBALL' },
-    { key: 'score', target: 1_500_000, label: 'Haz 1.500.000 puntos en una sesión' },
+    { key: 'multiballs', target: 1, label: 'Desata un MULTIBALL' },
+    { key: 'score', target: 800_000, label: 'Haz 800.000 puntos en una sesión' },
   ],
   jokano: [{ key: 'score', target: 300_000, label: 'Haz 300.000 puntos en una sesión' }],
 }
@@ -53,6 +53,9 @@ export function weeklyGoal(table: TableId, week: number): WeeklyGoal {
   return pool[(((week + shift) % pool.length) + pool.length) % pool.length]
 }
 export const weeklyProgress = (goal: WeeklyGoal, s: { score: number; counts: Record<MissionKey, number> }) => goal.key === 'score' ? s.score : s.counts[goal.key]
+
+/** Everything but a score adds up from game to game. */
+export const addsUp = (goal: WeeklyGoal) => goal.key !== 'score'
 
 const KEY = 'danz-pinball-semana-v1', TABLE_IDS = Object.keys(POOLS) as TableId[]
 const whole = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
