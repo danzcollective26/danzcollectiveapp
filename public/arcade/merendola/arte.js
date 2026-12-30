@@ -11,9 +11,10 @@ const line = new T3.ShaderMaterial({
   fragmentShader: 'void main(){gl_FragColor=vec4(.17,.10,.18,1.);}'
 });
 // El escenario se deshace en puntos justo delante de la cámara, para que nada tape la pelea
-const TRAMA = 'if(q<5.5&&fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.0058))))>(q-1.5)*.25)discard;';
-const toonE = toon.clone(); toonE.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() {\nfloat q=length(vViewPosition);' + TRAMA); };
-const lineE = new T3.ShaderMaterial({ side: T3.BackSide, vertexShader: line.vertexShader.replace('void main(){', 'varying float q;void main(){').replace('vec3 n=', 'q=length(p.xyz);vec3 n='), fragmentShader: line.fragmentShader.replace('void main(){', 'varying float q;void main(){' + TRAMA) });
+// Solo alrededor del tanque y si está más cerca que él. foco: centro en píxeles, radio y distancia
+const FOCO = { value: new T3.Vector4(0, 0, 1, 0) }, TRAMA = 'if(q<foco.w&&fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.0058))))>.16+max(0.,(length(gl_FragCoord.xy-foco.xy)-foco.z)/(foco.z*.29)))discard;';
+const toonE = toon.clone(); toonE.onBeforeCompile = s => { s.uniforms.foco = FOCO; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec4 foco;\nvoid main() {\nfloat q=length(vViewPosition);' + TRAMA); };
+const lineE = new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { foco: FOCO }, vertexShader: line.vertexShader.replace('void main(){', 'varying float q;void main(){').replace('vec3 n=', 'q=length(p.xyz);vec3 n='), fragmentShader: line.fragmentShader.replace('void main(){', 'uniform vec4 foco;varying float q;void main(){' + TRAMA) });
 // Acabado de los tanques y sus pilotos: dos tonos de borde suave, sombra teñida, brillo y contraluz. El contorno toma el color de lo que rodea
 const ACABADO = `#include <dithering_fragment>
 { vec3 N=normalize(normal),V=normalize(vViewPosition),D=directionalLights[0].direction,b=diffuseColor.rgb;float n=dot(N,D);
