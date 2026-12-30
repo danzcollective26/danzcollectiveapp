@@ -87,7 +87,7 @@ export interface Game {
   score: number; danced: number; rescued: number; continues: number; checkpoint: number; spawned: boolean[]; ambush: { index: number; wave: number } | null; ambushed: boolean[]; fx: Fx[]
   /** LA CONGA: how many in a row are dancing, what is left to keep it going, and how warm the street is (0–8). */ conga: number; congaTime: number; heat: number; reinforced: boolean
   sweeps: Sweep[]; sweepWait: number; /** Seconds of an ambush without anybody dancing. */ lull: number; /** Last complaint heard. */ said: string
-  /** Lives when full. */ most: number; secrets: { x: number; y: number; vy: number; shut: boolean; found: boolean }[]; /** What the seals look at. */ tally: { homers: number; drops: number; top: number; vanLost: boolean; bossHits: number }
+  /** Lives when full. */ most: number; secrets: { x: number; y: number; vy: number; shut: boolean; found: boolean }[]; /** What the seals look at. */ tally: { homers: number; drops: number; top: number; /** Somebody got into the van. */ rode: boolean; vanLost: boolean; bossHits: number }
 }
 const BATTED: ReadonlySet<ShotKind> = new Set<ShotKind>(['zapatilla', 'maceta', 'billete', 'basura', 'multa', 'llaves', 'burofax', 'flotador', 'papel', 'om', 'bote'])
 
@@ -102,7 +102,7 @@ export function createGame(seed = 1, level: Level = STREET, o: { most?: number; 
     level, phase: 'play', time: 0, since: 0, seed: seed % 2147483646 + 1, ids: 100, hero: { ...newHero(level.checkpoints[0], most), ...kit }, van: { ...newVan(level.van), gone: level.van < 0 }, foes: [], shots: [], pickups: [],
     captives: level.captives.map(c => ({ ...c, away: Boolean(c.away), free: false, age: 0 })), crates: level.crates.map(c => ({ ...c, id: ids++, hp: c.kind === 'caja' ? 3 : c.kind === 'torno' ? 5 : 12, hurt: 0 })), boss: null,
     view: 16, cam: 8, back: 0, score, danced: 0, rescued: 0, continues: 0, checkpoint: 0, spawned: level.spawns.map(() => false), ambush: null, ambushed: level.ambushes.map(() => false), fx: [], conga: 0, congaTime: 0, heat: 0, reinforced: false, sweeps: [], sweepWait: 1.5, lull: 0, said: '',
-    most, secrets: level.secrets.map(s => ({ x: s.x, y: s.y, vy: 0, shut: Boolean(s.shut), found: false })), tally: { homers: 0, drops: 0, top: 1, vanLost: false, bossHits: 0 },
+    most, secrets: level.secrets.map(s => ({ x: s.x, y: s.y, vy: 0, shut: Boolean(s.shut), found: false })), tally: { homers: 0, drops: 0, top: 1, rode: false, vanLost: false, bossHits: 0 },
   }
 }
 
@@ -138,7 +138,7 @@ export const conga = (g: Game) => Math.max(1, g.conga <= 5 ? g.conga : Math.min(
 /** A swallowed blow, a home run or a rescue keeps the row going. */
 const keepConga = (g: Game) => { if (g.conga) g.congaTime = TUNING.conga }
 /** How long somebody dances on the spot before leaving, and how many may do it at once: more would clutter the street. */
-const GROOVE = .4, GROOVERS = 3
+const GROOVE = .87, GROOVERS = 3
 /** Everybody complains in their own words, and never twice the same thing in a row. */
 const SHOUTS: Partial<Record<EnemyKind, readonly string[]>> = {
   vecino: ['¡Que madrugo!', '¡Son las siete!', '¡Bájalo un poquito!', '¡Hay niños!'], escoba: ['¡Lo acabo de fregar!', '¡Fuera de mi portal!', '¡A la cama!'], senora: ['¡Te conozco!', '¡Se lo digo a tu madre!', '¡Mi colada!'],
@@ -256,7 +256,7 @@ function moveHero(g: Game, input: Input) {
   if (h.y < -3) { h.x = (g.level.holes.find(([a, b]) => h.x > a - 1 && h.x < b + 1)?.[0] ?? h.x) - 1.8; h.y = 0; h.safe = 0; hurt(g); h.vx = 0; h.vy = 0 }
   const v = g.van
   v.rejoin -= STEP
-  if (!v.gone && v.rejoin <= 0 && h.vy < 0 && near(h.x, v.x, 1.4) && h.y < v.y + 2.3 && h.y > v.y + .3) { h.inVan = true; v.face = 1; g.fx.push({ type: 'vanin', x: v.x, y: v.y + 1.5 }); return }
+  if (!v.gone && v.rejoin <= 0 && h.vy < 0 && near(h.x, v.x, 1.4) && h.y < v.y + 2.3 && h.y > v.y + .3) { h.inVan = true; g.tally.rode = true; v.face = 1; g.fx.push({ type: 'vanin', x: v.x, y: v.y + 1.5 }); return }
   h.wait -= STEP; h.ballWait -= STEP
   h.homer -= STEP
   // A fresh press waits a moment for what is about to arrive, so swinging a bit early still counts.
@@ -612,7 +612,7 @@ export const medal = (g: Game): Medal => g.continues === 0 && g.rescued === g.ca
 export const SEALS: Record<SealId, { name: string; how: string; won: (g: Game) => boolean }> = {
   discos: { name: 'DISCOS DE ORO', how: 'Encuentra los tres', won: g => g.secrets.every(s => s.found) },
   conga: { name: 'CONGA ×8', how: 'Llega a ×8 sin que te den', won: g => g.tally.top >= 8 },
-  furgo: { name: 'FURGO ENTERA', how: 'Que no te la revienten', won: g => !g.tally.vanLost },
+  furgo: { name: 'FURGO ENTERA', how: 'Móntate y que no te la revienten', won: g => g.tally.rode && !g.tally.vanLost },
   bate: { name: 'BATEADOR', how: 'Cinco HOME RUN', won: g => g.tally.homers >= 5 },
   drop: { name: 'TRES DROPS', how: 'Llena el bafle y suéltalo tres veces', won: g => g.tally.drops >= 3 },
   limpio: { name: 'NI ME ROZA', how: 'Al Moscardón, sin que te dé', won: g => g.tally.bossHits === 0 && g.continues === 0 },

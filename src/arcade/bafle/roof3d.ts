@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Body } from '../clash/cast3d'
 import { floors, pane, sceneKit } from './kit3d'
 import { ROOF_PARTS as P, type Level } from './level'
-import type { Lamps } from './paint3d'
+import { CLUB, type Lamps } from './paint3d'
 import { drawPlatform, type Scenery } from './street3d'
 
 type Part = { to: number; floor: string; joint: string; wall: string; trim: string; low: string }
@@ -90,6 +90,14 @@ export function buildRoof(level: Level, steps: THREE.Texture, ink: THREE.Materia
   const skyG = kit.keep(new THREE.PlaneGeometry(190, 60, 1, 3)), paint = new THREE.BufferAttribute(new Float32Array(skyG.attributes.position.count * 3), 3); skyG.setAttribute('color', paint)
   const dome = new THREE.Mesh(skyG, kit.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false }))); dome.position.set(0, 14, -52); dome.renderOrder = -2; kit.group.add(dome)
   const disc = kit.keep(new THREE.MeshBasicMaterial({ color: '#fff6d8', fog: false })), sun = new THREE.Mesh(kit.keep(new THREE.CircleGeometry(2.6, 34)), disc); kit.group.add(sun)
+  // Up here there is no wall to light: the club's lamps cut the sky from behind the skyline, more of them the later it gets.
+  const power = { value: 0 }, beamsG = kit.keep(new THREE.InstancedBufferGeometry()); { const p = new THREE.PlaneGeometry(1, 1); beamsG.index = p.index; beamsG.setAttribute('position', p.attributes.position); beamsG.setAttribute('uv', p.attributes.uv); beamsG.instanceCount = 5; beamsG.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array([-13, 0, -6.5, 1, 0, 2, 6.5, 3, 13, 4]), 2)) }
+  const beams = new THREE.Mesh(beamsG, kit.keep(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { club: CLUB, power }, vertexShader: `attribute vec2 seat; uniform vec3 club; varying vec2 u; varying float n;
+void main(){ u = uv; n = seat.y; float a = sin(club.y * .3927 + seat.y * 1.9) * .34 - seat.x * .012, l = uv.y * 34.; vec2 p = vec2(position.x * mix(.7, 7., uv.y), l); p = vec2(p.x * cos(a) + p.y * sin(a), p.y * cos(a) - p.x * sin(a)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p + vec2(seat.x, -3.), 0., 1.); }`, fragmentShader: `uniform vec3 club; uniform float power; varying vec2 u; varying float n;
+void main(){ vec3 c = n < .5 || n > 2.5 && n < 3.5 ? vec3(1., .16, .5) : n < 1.5 || n > 3.5 ? vec3(.12, .72, 1.) : vec3(1., .62, .12); float edge = smoothstep(0., .16, u.x) * smoothstep(1., .84, u.x), hit = 1. - .35 * club.z * fract(club.y);
+gl_FragColor = vec4(c, edge * (1. - u.y) * power * hit * step(n, power * 9.)); 
+#include <colorspace_fragment>
+}` }))); beams.frustumCulled = false; beams.renderOrder = -1; beams.position.z = -34; kit.group.add(beams)
   const now = { sky: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color(), fog: new THREE.Color() }, band = new THREE.Color(), other = new THREE.Color(), noon = new THREE.Color('#fff6d8'), red = new THREE.Color('#ff6a3c')
   return {
     group: kit.group, listen: kit.eq.listen, dispose: kit.dispose,
@@ -97,7 +105,7 @@ export function buildRoof(level: Level, steps: THREE.Texture, ink: THREE.Materia
       const i = HOURS.findIndex(h => cam < h.x), b = HOURS[i < 0 ? HOURS.length - 1 : i], a = HOURS[i < 0 ? HOURS.length - 1 : Math.max(0, i - 1)], t = a === b ? 0 : (cam - a.x) / (b.x - a.x), late = Math.max(0, Math.min(1, (cam - 80) / 76))
       for (const k of ['sky', 'ground', 'sun', 'fog'] as const) now[k].set(a[k]).lerp(other.set(b[k]), t)
       ;(['top', 'mid', 'low', 'low'] as const).forEach((k, row) => { band.set(a[k]).lerp(other.set(b[k]), t); for (const c of [0, 1]) paint.setXYZ(row * 2 + c, band.r, band.g, band.b) }); paint.needsUpdate = true
-      far.position.x = cam * .86; clouds.position.x = cam * .93; dome.position.x = cam; sun.position.set(cam + 11 - late * 8, 15 - late * 11.5, -47); sun.scale.setScalar(1 + late * .9); disc.color.copy(noon).lerp(red, late); lamps.power.value = late * .8
+      far.position.x = cam * .86; clouds.position.x = cam * .93; dome.position.x = beams.position.x = cam; power.value = .3 + late * .35; sun.position.set(cam + 11 - late * 8, 15 - late * 11.5, -47); sun.scale.setScalar(1 + late * .9); disc.color.copy(noon).lerp(red, late); lamps.power.value = late * .8
       return now
     },
   }

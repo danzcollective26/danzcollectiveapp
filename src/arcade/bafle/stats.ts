@@ -27,13 +27,13 @@ export function createTally(facts: Facts, on: boolean, where = typeof location =
   const place = sentryEnvironment(where)
   if (!on || !place || refuses(navigator)) return { frame() {}, mark() {} }
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
-  let frames = 0, seconds = 0
+  let frames = 0, seconds = 0, late = 0
   return {
     // A long gap is a phone that slept, not a slow one.
-    frame(s) { if (s > 0 && s < .5) { frames++; seconds += s } },
+    frame(s) { if (s > 0 && s < .5) { frames++; seconds += s; if (s > 1 / 40) late++ } },
     mark(what, g, more) {
       send(JSON.stringify({ api_key: KEY, event: `bafle_${what}`, distinct_id: id, properties: {
-        ...facts, ...more, mision: g.level.id, punto: reached(g), segundos: Math.round(g.time), puntos: g.score, vidas: Math.max(0, g.hero.hearts), ...(seconds > 3 ? { fps: Math.round(frames / seconds) } : {}),
+        ...facts, ...more, mision: g.level.id, punto: reached(g), segundos: Math.round(g.time), puntos: g.score, vidas: Math.max(0, g.hero.hearts), ...(seconds > 3 ? { fps: Math.round(frames / seconds), /** Of every hundred pictures, how many came late. */ tirones: Math.round(late / frames * 100) } : {}),
         entorno: place, $process_person_profile: false, $geoip_disable: true, $ip: '0.0.0.0',
       } }))
     },

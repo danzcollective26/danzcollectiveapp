@@ -83,9 +83,9 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
 
   const react = (fx: Fx, g: Game) => {
     stage.current?.effect(fx); audio.current?.effect(fx)
-    // A blow stops the picture for an instant: that is its weight. Bullets never do.
-    const hold = fx.type === 'melee' ? .05 : fx.type === 'hurt' || fx.type === 'drop' || fx.type === 'homer' ? .09 : fx.type === 'boom' && fx.size > 1.2 ? .04 : fx.type === 'win' ? .25 : 0
-    if (hold && (fx.type === 'hurt' || g.time - stopped.current > .15)) { stop.current = hold; stopped.current = g.time }
+    // A blow stops the picture for an instant: that is its weight. The last hit on a neighbour is a blink; other bullets never do.
+    const hold = fx.type === 'melee' ? .05 : fx.type === 'hurt' || fx.type === 'drop' || fx.type === 'homer' ? .09 : fx.type === 'boom' && fx.size > 1.2 ? .04 : fx.type === 'win' ? .25 : fx.type === 'dance' ? .03 : 0
+    if (hold && (fx.type === 'hurt' || g.time - stopped.current > (fx.type === 'dance' ? .4 : .15))) { stop.current = hold; stopped.current = g.time }
     if (fx.type === 'dance') { const n = conga(g); pop(fx.x, fx.y + .8, n > 1 ? `×${n}  +${fx.points}` : `+${fx.points}`, 'points', 700); pulse('tap'); learn({ fire: true }) }
     else if (fx.type === 'windup') pop(fx.x, fx.y + .35, '!', 'warn', 420)
     else if (fx.type === 'homer') { pop(fx.x, fx.y + .9, '¡HOME RUN!', 'boom', 620); pulse('confirm'); learn({ bat: Math.min(3, (live.current.save.learned.bat ?? 0) + 1) }) }
@@ -134,8 +134,12 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
   useEffect(() => {
     const g = game.current, box = host.current
     if (!playing || !g || !box) return
+    // The street takes a while to build and nothing moves meanwhile: say so first.
+    let undo = () => {}; const soon = window.setTimeout(() => { undo = open(g, box) }, 60)
+    return () => { window.clearTimeout(soon); undo() }
+    function open(g: Game, box: HTMLDivElement): () => void {
     const view = createStage(box, { game: g, hero: live.current.save.hero, look: live.current.save.look, reduced: Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), onLost: () => { pause(true); setRun(r => r + 1) } })
-    if (!view) { setFailed(true); setPlaying(false); return }
+    if (!view) { setFailed(true); setPlaying(false); return () => {} }
     stage.current = view
     const fit = () => { const r = box.getBoundingClientRect(); view.resize(r.width, r.height); g.view = view.view }
     fit(); const watch = new ResizeObserver(fit); watch.observe(box)
@@ -177,6 +181,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __bafle?: unknown }).__bafle = { g, view, step: (input: Partial<Input>, n = 1) => { for (let i = 0; i < n; i++) { step(g, { ...NO_INPUT, ...input, jumpPressed: Boolean(input.jumpPressed) && i === 0, ball: Boolean(input.ball) && i === 0 }); for (const fx of takeFx(g)) reactRef.current(fx, g) } setHud(hudOf(g)) }, freeze: () => cancelAnimationFrame(frame) }
     frame = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(frame); watch.disconnect(); view.dispose(); stage.current = null }
+    }
   }, [playing, run, pause])
 
   useEffect(() => {
@@ -204,7 +209,7 @@ export default function BafleGame({ onBack, cabinet = false }: { onBack: () => v
     if (!mounted.current) return
     game.current = createGame(Date.now() % 1e9, level, { most: save.calm ? CALM.most : undefined, carry: on && carryOver(on) }); setFresh([]); pads.current = currentPad() ?? REST; release(); setHud(null); setPops([]); setTip(''); setOuch(0); slowed.current = 0; stop.current = 0; stopped.current = 0; setRecord(false); setPaused(false); setFailed(false)
     tally.current = createTally({ modo: night.current ? 'noche' : 'mision', personaje: save.hero, aspecto: save.look, con_calma: save.calm, sitio: cabinet ? 'hotel' : 'arcade' }, save.tally); gone.current = false; tally.current.mark('empieza', game.current)
-    setRun(r => r + 1); setPlaying(true); say(night.current ? `NOCHE ENTERA · ${night.current.index + 1}/4` : `MISIÓN ${LEVELS.indexOf(level) + 1}`, level.brief, '', 2200)
+    loaded.current = 12; setLoading(12); setRun(r => r + 1); setPlaying(true); say(night.current ? `NOCHE ENTERA · ${night.current.index + 1}/4` : `MISIÓN ${LEVELS.indexOf(level) + 1}`, level.brief, '', 2200)
   }
   const leave = () => { quit('menu'); setPlaying(false); pause(false); audio.current?.hush(true) }
   useBackStep(playing, () => { if (paused || game.current?.phase !== 'play') leave(); else pause(true) })

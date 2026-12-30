@@ -12,7 +12,7 @@ import { buildMetro } from './metro3d'
 import { buildRoof } from './roof3d'
 import { buildStreet, sign } from './street3d'
 import * as T from './things3d'
-import { createGlow, puffMaterial } from './paint3d'
+import { AIR, CLUB, createGlow, puffMaterial } from './paint3d'
 import { createSparks, type Sparks } from '../effekseer'
 
 export type LookId = '3d' | 'pixel'
@@ -27,6 +27,8 @@ const armed = (f: Foe) => f.kind === 'escoba' || f.kind === 'obrero' || f.kind =
 const FOV = 22, TAN = Math.tan(FOV / 2 * Math.PI / 180), PIXEL_ROWS = 208, PUFFS = 90, BITS = 160, NOTES = 40
 /** How hard each weapon pushes back whoever fires it. */
 const FORCE: Record<WeaponId, number> = { plato: .3, casete: .3, laser: .2, vinilo: .6, confeti: .9, humo: .15, graves: 1, cohete: 1 }
+/** What leaves the mouth of each weapon: its own colour, never the red of what hurts. */
+const MUZZLE: Record<WeaponId | 'bajo', string[]> = { plato: ['#fff3b0', '#ffd23f'], casete: ['#ffffff', '#ff8ad0'], laser: ['#ffffff', '#5fd8ff'], vinilo: ['#fff3d8', '#b98aff'], confeti: ['#d9fa69', '#ff8ad0', '#5fd8ff', '#ffd23f'], humo: ['#ffffff', '#cfc6ee'], graves: ['#ffd08a', '#ff7a2a'], cohete: ['#ffffff', '#ff9a3c'], bajo: ['#ffd08a', '#ff9a3a'] }
 const FLOAT_COLORS = ['#ffb04a', '#ff5a4a', '#e8e0d0']
 
 export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; look: LookId; reduced: boolean; onLost: () => void }): Stage | null {
@@ -35,7 +37,8 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), software = /swiftshader|llvmpipe|software|softpipe/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''))
   // Without a graphics card, fewer pixels and no shadows. ?bafle=full forces everything for screenshots.
   const lite = software && new URLSearchParams(location.search).get('bafle') !== 'full'
-  let ratio = lite ? .5 : Math.min(window.matchMedia?.('(pointer: coarse)').matches ? 1.5 : 2, window.devicePixelRatio || 1), look = o.look, slow = 0, frames = 0, spent = 0
+  // A phone starts in the middle: it earns the full sharpness if it holds, and gives it back if it does not.
+  const best = lite ? .5 : Math.min(2, window.devicePixelRatio || 1); let ratio = window.matchMedia?.('(pointer: coarse)').matches ? Math.min(1.5, best) : best, climbs = ratio < best, look = o.look, slow = 0, good = 0, leaving = false, frames = 0, spent = 0
   renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = THREE.PCFShadowMap
   const el = renderer.domElement; el.className = 'bafle-canvas'; el.setAttribute('aria-hidden', 'true'); host.prepend(el)
   const lost = (e: Event) => { e.preventDefault(); o.onLost() }; el.addEventListener('webglcontextlost', lost)
@@ -46,7 +49,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const hemi = new THREE.HemisphereLight('#aab4d8', '#4a3a48', 1.7), sun = new THREE.DirectionalLight('#ffc890', 2.6); sun.castShadow = !lite; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.002; sun.shadow.normalBias = .03
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 12, bottom: -8, near: 1, far: 50 }); scene.add(hemi, sun, sun.target)
   const steps = keep(new THREE.DataTexture(new Uint8Array([92, 150, 212, 255]), 4, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
-  const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), hot = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps, emissive: '#ffffff', emissiveIntensity: .28 }))
+  const toon = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })), hot = keep(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps, emissive: '#ff9a50', emissiveIntensity: .1 }))
   const inkBody = keep(crowdInk(3.4)), inkThing = keep(crowdInk(.028)), inkProp = keep(crowdInk(3.2))
   const chief = o.game.level.boss.kind, street = SCENERY[o.game.level.id](o.game.level, steps, inkThing, !lite); scene.add(street.group)
 
@@ -94,6 +97,8 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, z = 0) => { const i = new THREE.InstancedMesh(g, m, n); i.count = 0; i.frustumCulled = false; i.renderOrder = z; scene.add(i); trash.push(i); return i }
   const shotG = Object.fromEntries(Object.entries(T.SHOTS).map(([k, f]) => { const g = keep(f()); return [k, [many(g, inkThing, 60), many(g, toon, 60)]] })) as unknown as Record<string, THREE.InstancedMesh[]>
   const glow = keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })), beam = many(keep(new THREE.BoxGeometry(1.5, .09, .09)), glow, 60), wave = many(keep(new THREE.TorusGeometry(1, .11, 8, 26, Math.PI * 1.1)), glow, 40), hush = many(keep(new THREE.TorusGeometry(1, .065, 6, 40)), glow, 96)
+  // The cones of the loudspeaker she carries on the back light up with the noise she swallows.
+  const lit = many(keep(new THREE.CylinderGeometry(1, .5, .3, 20).rotateZ(Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: '#ffffff' })), 4)
   const puffG = keep(new THREE.PlaneGeometry(2.9, 2.9)), puffs = many(puffG, keep(puffMaterial()), PUFFS, 5), puffAt = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 3), 3), bits = many(keep(new THREE.BoxGeometry(1, 1, 1)), glow, BITS)
   const noteMap = keep((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.font = '900 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = '#17121f'; x.strokeText('♪', 32, 34); x.fillStyle = '#fff'; x.fillText('♪', 32, 34); return new THREE.CanvasTexture(c) })())
   const notes = many(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: noteMap, transparent: true, alphaTest: .4, fog: false })), NOTES, 6)
@@ -105,7 +110,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   let marks: { x: number; age: number }[] = []
   type Ring = { x: number; y: number; z: number; from: number; to: number; age: number; life: number; color: string }
   /** Everything that bursts here is a loudspeaker: rings of pressure, not fire. */
-  const ring = (x: number, y: number, from: number, to: number, life: number, color: string, late = 0, z = .5) => { rings.push({ x, y, z, from, to, age: -late, life, color }); if (rings.length > 14) rings.shift() }
+  const ring = (x: number, y: number, from: number, to: number, life: number, color: string, late = 0, z = -.6) => { rings.push({ x, y, z, from, to, age: -late, life, color }); if (rings.length > 14) rings.shift() }
   let smoke: Puff[] = [], dust: Bit[] = [], shake = 0, time = 0, noteAt = 0, kick = 0, blast = 0, wide = 0, framed = 0, rings: Ring[] = []
   const rnd = (a = 1) => (Math.random() - .5) * 2 * a
   const place = (m: THREE.InstancedMesh, x: number, y: number, z: number, rx: number, ry: number, rz: number, sx: number, sy = sx, sz = sx, color?: string) => { if (m.count >= m.instanceMatrix.count) return; at.compose(pos.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), size.set(sx, sy, sz)); m.setMatrixAt(m.count, at); if (color) m.setColorAt(m.count, tint.set(color)); m.count++ }
@@ -130,7 +135,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
   // Shadows go by fading them, which needs no shader to be built again. What the phone could not do last time it does not try again today.
   // The map is still drawn once: without one, a phone that starts without shadows paints nothing that takes light.
   const shadeless = () => { dim = true; sun.shadow.intensity = 0; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true }, remember = () => { try { sessionStorage.setItem('danz-bafle-quality', JSON.stringify([ratio, dim, glowing])) } catch { /* Optional. */ } }
-  if (!lite) try { const kept = JSON.parse(sessionStorage.getItem('danz-bafle-quality') ?? 'null') as [number, boolean, boolean] | null; if (kept) { ratio = Math.min(ratio, kept[0]); if (kept[1]) shadeless(); glowing &&= kept[2] } } catch { /* Optional. */ }
+  if (!lite) try { const kept = JSON.parse(sessionStorage.getItem('danz-bafle-quality') ?? 'null') as [number, boolean, boolean] | null; if (kept) { ratio = Math.min(best, kept[0]); climbs = false; if (kept[1]) shadeless(); glowing &&= kept[2] } } catch { /* Optional. */ }
   let ready = false, wanted: Who[] | null = null
   let W = 1, H = 1, tall = 8, base = -1.5, lift = 0
   const api: Stage = {
@@ -142,12 +147,12 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
     setLook(next) { look = next; light(); fit() },
     effect(fx) {
       switch (fx.type) {
-        case 'shot': kick = 1; smoke.push({ x: fx.x, y: fx.y, z: .25, vx: 0, vy: 0, r: fx.weapon === 'graves' || fx.weapon === 'bajo' ? .5 : .24, age: 0, life: .07, color: '#ffffff', heat: 1 }); pop(fx.x, fx.y, fx.weapon === 'graves' || fx.weapon === 'bajo' ? 4 : 1, ['#fff3b0', '#ffd23f'], 3); break
+        case 'shot': kick = 1; smoke.push({ x: fx.x, y: fx.y, z: .25, vx: 0, vy: 0, r: fx.weapon === 'graves' || fx.weapon === 'bajo' ? .5 : .24, age: 0, life: .07, color: '#ffffff', heat: 1 }); pop(fx.x, fx.y, fx.weapon === 'graves' || fx.weapon === 'bajo' ? 4 : 2, MUZZLE[fx.weapon], 3.4); break
         case 'spark': pop(fx.x, fx.y, fx.block ? 2 : 3, fx.block ? ['#ffffff', '#8fb2ff'] : ['#ffffff', '#ffc04a', '#ff7a2a'], 4); break
         case 'melee': pop(fx.x, fx.y, 9, ['#ffffff', '#ff7a2a', '#ffc04a'], 6); shake = Math.max(shake, .1); break
         case 'dance': pop(fx.x, fx.y, 2, FLOAT_COLORS, 2.4, true); break
         case 'boom': {
-          const n = fx.size < 1.25 ? 1 : 3; shake = Math.max(shake, .12 + fx.size * .07); { const s = Math.min(1.9, fx.size); ring(fx.x, fx.y, .2, s * 1.15, .24, '#f4ead0'); ring(fx.x, fx.y, .1, s * .8, .26, '#ffd08a', .05) }
+          const n = fx.size < 1.25 ? 1 : 3; shake = Math.max(shake, .12 + fx.size * .07); { const s = Math.min(1.9, fx.size); ring(fx.x, fx.y, .2, s * 1.15, .16, '#f4ead0') }
           smoke.push({ x: fx.x, y: fx.y, z: .3, vx: 0, vy: 0, r: fx.size * .42, age: 0, life: .11, color: '#ffffff', heat: 1 })
           for (let i = 0; i < n * 2 + 2; i++) { const a = Math.random() * 6.28, r = fx.size * Math.random() * .45; smoke.push({ x: fx.x + Math.cos(a) * r, y: fx.y + Math.sin(a) * r * .8, z: -.35 + i * .02, vx: Math.cos(a) * fx.size * 1.5, vy: Math.sin(a) * fx.size + 1.3, r: Math.min(.95, fx.size * (.26 + Math.random() * .2)), age: -i * .025, life: .34 + Math.random() * .2, color: '#8a6a78', heat: 1 }) }
           for (let i = 0; i < n; i++) { const a = i / n * 6.28, r = fx.size * (.25 + Math.random() * .5); smoke.push({ x: fx.x + Math.cos(a) * r * .5, y: fx.y + Math.sin(a) * r * .5, z: -.6, vx: Math.cos(a) * fx.size * 2.6, vy: Math.sin(a) * fx.size * 2.2 + 1, r: Math.min(.34, fx.size * .16), age: 0, life: .24 + Math.random() * .12, color: '#8a6a78' }) }
@@ -177,7 +182,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       const who = wanted.shift(); if (who) { new Person(who, steps, inkBody, false).dispose(); return wanted.length + 1 }
       // One picture with a bit of everything, far to the left, so that every shader is built before it is needed.
       ready = true; const extras = [water, foam, ray, aim, boss, digger, bit, copier, copter, van, club, gun], shown = extras.map(x => x.visible); extras.forEach(x => { x.visible = true })
-      for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.count = 0; place(m, -900, 0, 0, 0, 0, 0, 1, 1, 1, '#ffffff'); m.visible = true }
+      for (const m of [beam, wave, hush, lit, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.count = 0; place(m, -900, 0, 0, 0, 0, 0, 1, 1, 1, '#ffffff'); m.visible = true }
       if (glowing && look === '3d') after!.compile(scene, camera); else renderer.compile(scene, camera); extras.forEach((x, i) => { x.visible = shown[i] })
       return 0
     },
@@ -188,15 +193,14 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       const amount = o.reduced ? 0 : shake, dist = tall / 2 / TAN, high = Math.max(0, g.hero.y + 3.1 - (base + tall)); lift += (high - lift) * Math.min(1, dt * 5)
       const cy = base + tall / 2 + lift, cx = g.cam + rnd(amount) * .5
       camera.position.set(cx, cy + 1.5 + rnd(amount) * .5, dist); camera.lookAt(cx, cy, 0); camera.updateMatrixWorld()
-      const fog = scene.fog as THREE.Fog; fog.near = dist + 5; fog.far = dist + 58; sun.position.set(g.cam + 7, 13, 11); sun.target.position.set(g.cam, 1, 0); const hour = street.follow(g.cam, dt); hemi.color.copy(hour.sky); hemi.groundColor.copy(hour.ground); sun.color.copy(hour.sun); fog.color.copy(hour.fog)
-      for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) m.count = 0
+      const fog = scene.fog as THREE.Fog; fog.near = dist + 5; fog.far = dist + 58; sun.position.set(g.cam + 7, 13, 11); sun.target.position.set(g.cam, 1, 0); const hour = street.follow(g.cam, dt); hemi.color.copy(hour.sky); hemi.groundColor.copy(hour.ground); sun.color.copy(hour.sun); fog.color.copy(hour.fog); AIR.value.copy(hour.fog); CLUB.value.set(g.boss ? (g.phase === 'win' ? 999 : g.level.boss.from - 1 + 26 * (1 - g.boss.hp / g.boss.max)) : g.hero.x, count, o.reduced ? 0 : 1)
+      for (const m of [beam, wave, hush, lit, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) m.count = 0
       used.clear()
-      
       // Hero
-      const h = g.hero, blink = h.safe > 0 && g.phase === 'play' && Math.floor(time * 16) % 2 === 0, me = person('hero', o.hero), dead = g.phase === 'dead', won = g.phase === 'win' && !h.inVan, batting = h.melee > 0 && !dead && !won && !h.inVan
-      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? 'cheer' : batting ? 'bat' : 'gun', swing: batting ? 1 - h.melee / .25 : h.throwing > 0 ? h.throwing / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : blink ? .3 : 0, beat, load: h.load, force: FORCE[h.weapon], ouch: Math.max(0, Math.min(1, (h.hurt - .1) * 5)) }
+      const h = g.hero, blink = h.safe > 0 && g.phase === 'play' && Math.floor(time * 10) % 3 === 0, me = person('hero', o.hero), dead = g.phase === 'dead', won = g.phase === 'win' && !h.inVan, batting = h.melee > 0 && !dead && !won && !h.inVan
+      const hero: PoseIn = { x: h.x, y: h.y, z: 0, face: h.face, stride: h.stride, pace: Math.abs(h.vx) / 5.8, ground: h.ground, vy: h.vy, crouch: h.crouch ? 1 : 0, act: dead ? 'down' : won ? 'cheer' : batting ? 'bat' : 'gun', swing: batting ? 1 - h.melee / .25 : h.throwing > 0 ? h.throwing / .25 : 0, aim: h.aim, recoil: h.recoil, time, style: 0, flash: h.hurt > .1 ? 2 : 0, beat, load: h.load, force: FORCE[h.weapon], ouch: Math.max(0, Math.min(1, (h.hurt - .1) * 5)) }
       if (h.inVan) { me.group.visible = false; gun.visible = club.visible = false }
-      else { const hand = me.pose(hero, dt); gun.matrix.copy(hand); club.matrix.copy(hand); club.visible = batting; if (batting && h.melee < .2) { const k = 1 - h.melee / .25; place(wave, h.x + h.face * .5, h.y + (h.crouch ? .7 : 1.2), .5, 0, h.face < 0 ? Math.PI : 0, 1.2 - k * 2.2, 1.1 + k * .3, 1.1 + k * .3, .5, h.homer > 0 ? '#ffd23f' : '#ffffff') } me.group.visible = true; if (h.load >= 4 && !o.reduced) { const s = .62 + beat * .3; place(hush, h.x - h.face * .42, h.y + 1.45, -.5, 0, 0, 0, s, s, .4, '#ffb03c') } gun.visible = !dead && !won && !batting; shade(h.x, Math.max(0, floorOf(g, h.x, h.y)), 0, 1.1) }
+      else { const hand = me.pose(hero, dt); gun.matrix.copy(hand); club.matrix.copy(hand); club.visible = batting; if (batting && h.melee < .2) { const k = 1 - h.melee / .25; place(wave, h.x + h.face * .5, h.y + (h.crouch ? .7 : 1.2), .5, 0, h.face < 0 ? Math.PI : 0, 1.2 - k * 2.2, 1.1 + k * .3, 1.1 + k * .3, .5, h.homer > 0 ? '#ffd23f' : '#ffffff') } me.group.visible = !blink || o.reduced; for (const [i, cone] of me.cones.entries()) { const k = Math.min(1, h.load / 4), full = h.load >= 4; if (k > .2 && lit.count < 4) { lit.setMatrixAt(lit.count, cone); lit.setColorAt(lit.count++, tint.set(full ? '#ffb347' : '#ff6a1e').multiplyScalar(k * (full ? 1.5 + beat * 1.3 : .6 + beat * .3) * (i ? .9 : 1))) } } gun.visible = !dead && !won && !batting && me.group.visible; shade(h.x, Math.max(0, floorOf(g, h.x, h.y)), 0, 1.1) }
 
       // Neighbours: awake at the front, dancing at the back.
       for (const f of g.foes) {
@@ -206,7 +210,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
         const dancing = f.state === 'dance', p = person(`f${f.id}`, f.kind as Person['who']), grooving = (f.groove ?? 0) > 0, back = dancing ? Math.min(1.2, f.act * 3) : f.kind === 'senora' ? .3 : 0, wind = windup(f.kind)
         const swing = f.state === 'windup' ? .65 * (1 - Math.max(0, f.act) / wind) + .05 : f.state === 'recover' && f.kind !== 'escoba' && f.kind !== 'paraguas' || f.state === 'lunge' ? .85 : 0
         const act: PoseIn['act'] = grooving ? 'dance' : dancing ? 'cheer' : f.state === 'scared' ? 'panic' : f.kind === 'yogui' ? 'lotus' : f.kind === 'paraguas' ? f.ground ? 'broom' : 'umbrella' : f.kind === 'escoba' ? 'broom' : f.kind === 'obrero' ? 'drill' : f.kind === 'presidente' && f.shield > 0 ? 'shield' : 'walk'
-        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, spin: dancing && !o.reduced ? -f.face * f.act * 4.5 : 0, size: dancing ? 1 - Math.max(0, f.act - .8) * .8 : 1 }, dt)
+        const m = p.pose({ x: f.x, y: f.y, z: -back, face: f.face, stride: f.stride, pace: dancing ? 0 : Math.abs(f.vx) / 3.4, ground: f.ground, vy: f.vy, crouch: 0, act, swing, aim: 0, recoil: 0, time, count, style: f.id % 7, flash: f.hurt > 0 && !dancing ? 1 : 0, ouch: dancing ? 0 : Math.max(0, Math.min(1, f.hurt / .12)), spin: dancing && !o.reduced ? -f.face * f.act * 4.5 : 0, size: dancing ? 1 - Math.max(0, f.act - .8) * .8 : 1 }, dt)
         // What is about to fly is seen in the hand first.
         const hand = f.state === 'windup' ? ({ vecino: 'zapatilla', senora: 'maceta', portero: 'llaves', abogada: 'burofax', socorrista: 'flotador' } as Partial<Record<EnemyKind, string>>)[f.kind] : undefined; if (hand) for (const i of shotG[hand]) place(i, m.elements[12], m.elements[13] + .12, m.elements[14], 0, 0, f.kind === 'vecino' ? .6 : 0, 1.15)
         if (!dancing) shade(f.x, f.y > .1 && f.ground ? f.y : Math.max(0, floorOf(g, f.x, f.y)), -back, 1)
@@ -219,7 +223,7 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       g.captives.forEach((c, i) => {
         const near = Math.abs(c.x - g.cam) < api.view / 2 + 2; seats[i].s.visible = near; seats[i].rope.visible = !c.free; seats[i].s.position.z = c.free ? -1 : -.45
         if (!near || c.away) return
-        const p = person(`c${i}`, c.who); p.pose({ x: c.x + (c.free ? Math.min(.9, c.age * 2) : 0), y: c.y, z: c.free ? -.5 : -.4, face: h.x < c.x && !c.free ? -1 : 1, stride: 0, pace: 0, ground: true, vy: 0, crouch: 0, act: c.free ? (c.age < 1.2 ? 'cheer' : 'dance') : 'tied', swing: 0, aim: 0, recoil: 0, time, style: i * 2 + 1, flash: 0 }, dt); shade(c.x, c.y, -.4, 1.2)
+        const p = person(`c${i}`, c.who); p.pose({ x: c.x + (c.free ? Math.min(.9, c.age * 2) : 0), y: c.y, z: c.free ? -.5 : -.4, face: h.x < c.x && !c.free ? -1 : 1, stride: 0, pace: 0, ground: true, vy: 0, crouch: 0, act: c.free ? (c.age < 1.2 ? 'cheer' : 'dance') : 'tied', swing: 0, aim: 0, recoil: 0, time, count, style: i * 2 + 1, flash: 0 }, dt); shade(c.x, c.y, -.4, 1.2)
       })
       // Bodies are heavy: whoever is out of the picture goes.
       for (const [key, p] of people) if (!used.has(key)) { p.dispose(); people.delete(key) }
@@ -263,15 +267,26 @@ export function createStage(host: HTMLElement, o: { game: Game; hero: HeroId; lo
       if (smoke.length > PUFFS) smoke = smoke.slice(-PUFFS); if (dust.length > BITS) dust = dust.slice(-BITS)
       smoke = smoke.filter(p => { p.age += dt; if (p.age < 0) return true; const k = p.age / p.life; if (k >= 1) return false; p.vx *= .93; p.vy *= .94; p.x += p.vx * dt; p.y += (p.vy + .8) * dt; p.seed ??= Math.random(); if (puffs.count < PUFFS) puffAt.setXYZ(puffs.count, p.seed, k, p.heat ?? 0); place(puffs, p.x, p.y, p.z, 0, 0, 0, p.r * (k < .25 ? .6 + k * 2.4 : 1.2 * (1 - (k - .25) / .75)), undefined, undefined, p.color); return true })
       rings = rings.filter(r => { r.age += dt; if (r.age < 0) return true; const k = r.age / r.life; if (k >= 1) return false; const s = r.from + (r.to - r.from) * (1 - (1 - k) ** 2); place(hush, r.x, r.y, r.z, 0, 0, 0, s, s, .5 * (1 - k * .8), r.color); return true })
-      dust = dust.filter(b => { b.age += dt; const k = b.age / b.life; if (k >= 1) return false; if (!b.note) b.vy -= 15 * dt; else { b.vy *= .97; b.vx = b.vx * .96 + Math.sin(b.age * 6 + b.s * 40) * .06 } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.note) place(notes, b.x, b.y, Math.max(b.z, -1), 0, 0, Math.sin(b.age * 5) * .3, b.s * Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), undefined, 1, b.color); else place(bits, b.x, b.y, b.z, b.age * 9, 0, b.age * 7, b.s * (1 - k * .7), undefined, undefined, b.color); return true })
-      for (const m of [beam, wave, hush, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0 }
+      dust = dust.filter(b => { b.age += dt; const k = b.age / b.life; if (k >= 1) return false; if (!b.note) b.vy -= 15 * dt; else { b.vy *= .97; b.vx = b.vx * .96 + Math.sin(b.age * 6 + b.s * 40) * .06 } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.note) place(notes, b.x, b.y, Math.max(b.z, -1), 0, 0, Math.sin(b.age * 5) * .3, b.s * Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), undefined, 1, b.color); else { const fast = Math.hypot(b.vx, b.vy), s = b.s * (1 - k * .7); if (fast > 1.5) place(bits, b.x, b.y, b.z, 0, 0, Math.atan2(b.vy, b.vx), s * (1 + Math.min(3, fast * .34)), s * .6, s * .6, b.color); else place(bits, b.x, b.y, b.z, b.age * 9, 0, b.age * 7, s, undefined, undefined, b.color) }; return true })
+      if (aim.visible) { aim.position.z = -.75; for (const d of [-1, 1]) place(beam, aim.position.x, aim.position.y + d * aim.scale.y / 2, -.72, 0, 0, 0, aim.scale.x / 1.5, .5, .2, '#ff2f4a') }
+      for (const m of [beam, wave, hush, lit, puffs, bits, notes, blobs, ...Object.values(shotG).flat()]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0 }
       puffAt.needsUpdate = true
 
-      if (aim.visible) { stripes.repeat.set(aim.scale.x / .8, aim.scale.y / .8); stripes.offset.x = o.reduced ? 0 : -time * .6; aim.material.opacity = o.reduced ? .42 : .4 + Math.sin(time * 9) * .1 }
+      if (aim.visible) { stripes.repeat.set(aim.scale.x / .8, aim.scale.y / .8); stripes.offset.x = o.reduced ? 0 : -time * .6; aim.material.opacity = o.reduced ? .32 : .3 + Math.sin(time * 6) * .05 }
       if (look === 'pixel') { renderer.setRenderTarget(small); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat) } else if (glowing) after!.draw(scene, camera); else renderer.render(scene, camera)
       if (look === '3d') sparks?.draw(camera, dt)
       // A phone that cannot keep up gets fewer pixels first and no shadows later.
-      if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 90) { slow = spent / frames > 1 / 42 ? slow + 1 : 0; frames = 0; spent = 0; if (slow >= 2) { slow = 0; if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (!dim) shadeless(); else if (glowing && look === '3d') glowing = false; remember() } } }
+      if (!lite && dt > 0) { frames++; spent += dt; if (frames >= 60) {
+        const each = spent / frames; slow = each > 1 / 46 ? slow + 1 : 0; good = each < 1 / 57 ? good + 1 : 0; frames = 0; spent = 0
+        if (climbs && good >= 4 && look === '3d' && glowing && !dim) { climbs = false; ratio = best; fit(); remember() }
+        else if (slow >= 2 && !leaving) {
+          slow = 0; climbs = false
+          if (look === '3d' && ratio > 1) { ratio = Math.max(1, ratio - .5); fit() } else if (!dim) shadeless()
+          // Painting straight to the screen needs its own shaders: they are built on the side first, and nothing stops.
+          else if (glowing && look === '3d') { leaving = true; void renderer.compileAsync(scene, camera).catch(() => {}).then(() => { leaving = false; glowing = false; remember() }) }
+          remember()
+        }
+      } }
     },
     dispose() { sparks?.dispose(); el.removeEventListener('webglcontextlost', lost); for (const p of people.values()) p.dispose(); street.dispose(); for (const t of trash) t.dispose(); after?.dispose(); releaseCasts(); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove() },
   }

@@ -9,14 +9,18 @@ float bh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); r
 float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bh(i), bh(i + vec2(1., 0.)), f.x), mix(bh(i + vec2(0., 1.)), bh(i + vec2(1., 1.)), f.x), f.y); }`
 
 export interface Lamps { /** One lamp every `every` units, the first at `first`, hanging at `high`. */ every: number; first: number; high: number; color: string; /** 0 by day, 1 at night. */ power: { value: number } }
+/** Air between the wall and the action; the stage sets it from the hour. */
+export const AIR = { value: new THREE.Color('#4a3444') }
+/** How far the music has got, beats played, and how strong (0 with reduced motion). */
+export const CLUB = { value: new THREE.Vector3(0, 0, 1) }
 /** Scenery: stains, drips, dust in the corners and the pool of each lamp. Everything comes from where the point is, so there is nothing to download. */
 export function worn<M extends THREE.Material>(material: M, lamps: Lamps): M {
   const c = new THREE.Color(lamps.color)
   material.onBeforeCompile = s => {
-    s.uniforms.uLamp = lamps.power
+    s.uniforms.uLamp = lamps.power; s.uniforms.uAir = AIR; s.uniforms.uClub = CLUB
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt, vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xyz; vUp = normalize(mat3(modelMatrix) * normal);')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vAt, vUp; uniform float uLamp;${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
+varying vec3 vAt, vUp; uniform float uLamp; uniform vec3 uAir, uClub;${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
 bool floorish = vUp.y > .5; vec2 bp = floorish ? vAt.xz : abs(vUp.z) > .5 ? vAt.xy : vAt.zy;
 float stain = bn(bp * .55 + 7.) * .6 + bn(bp * 2.3) * .4, speck = bn(bp * 19.), drip = floorish ? .5 : bn(vec2(bp.x * 4.5, bp.y * .32 + 3.));
 // Brush strokes: the dirt comes in three flat tones, never as a photograph.
@@ -28,9 +32,20 @@ diffuseColor.rgb *= floorish ? 1. - .42 * smoothstep(-1.9, -3.3, vAt.z) : mix(1.
 diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .62, .76), smoothstep(4.2, 13., vAt.y));
 float lx = mod(vAt.x - ${lamps.first.toFixed(2)} + ${(lamps.every / 2).toFixed(2)}, ${lamps.every.toFixed(2)}) - ${(lamps.every / 2).toFixed(2)};
 float pool = floorish ? exp(-lx * lx * .32) * (.75 + .5 * bn(vec2(bp.x * 9., bp.y * 1.3))) : exp(-lx * lx * .3 / (1. + max(0., ${lamps.high.toFixed(1)} - vAt.y) * .35)) * smoothstep(${(lamps.high + 1.4).toFixed(1)}, ${(lamps.high - .6).toFixed(1)}, vAt.y) * (.45 + .55 * smoothstep(-.5, ${lamps.high.toFixed(1)}, vAt.y));
-diffuseColor.rgb *= 1. - .2 * uLamp * (1. - pool) * .7; diffuseColor.rgb += diffuseColor.rgb * vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * pool * uLamp * .85;`)
+diffuseColor.rgb *= 1. - .2 * uLamp * (1. - pool) * .7; diffuseColor.rgb += diffuseColor.rgb * vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * pool * uLamp * .85;
+// Three planes: the wall steps back into the air, the kerb below the ground goes dark, and the action keeps the full colour.
+float far = floorish ? 0. : smoothstep(-1.5, -2.6, vAt.z); vec3 wall = diffuseColor.rgb; wall = mix(vec3(dot(wall, vec3(.3, .59, .11))), wall, .8);
+wall = mix(wall, uAir * .9 + .02, .2) * .74; diffuseColor.rgb = mix(diffuseColor.rgb, wall, far);
+// Where the music has been the street is a club: three moving heads sweep the wall and the ground. Ahead, silence.
+float club = smoothstep(uClub.x + 1.5, uClub.x - 2.5, vAt.x), hit = .72 + .28 * exp(-4. * fract(uClub.y)); vec3 show = vec3(0.);
+for (int i = 0; i < 3; i++) { float n = float(i), sway = sin(uClub.y * .39 + n * 2.1) * 2.6, cx = mod(vAt.x + sway * (floorish ? 1. : .4 + vAt.y * .16) + n * 5.3, 16.) - 8., w = floorish ? 1.5 : .7 + vAt.y * .17;
+  vec3 tint = i == 0 ? vec3(1., .12, .55) : i == 1 ? vec3(.1, .75, 1.) : vec3(1., .55, .08); show += tint * smoothstep(w, w * .55, abs(cx)); }
+// Pale walls step back too, or the colours would drown in them.
+float quiet = mix(.6, 1. - .55 * smoothstep(.18, .75, dot(diffuseColor.rgb, vec3(.3, .59, .11))), club); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * quiet, max(far, floorish ? .6 : 0.));
+diffuseColor.rgb += show * (diffuseColor.rgb * 2.2 + .17) * club * hit * uClub.z * max(far, floorish ? .55 : 0.);
+diffuseColor.rgb *= mix(1., .42, smoothstep(-.05, -.5, vAt.y));`)
   }
-  material.customProgramCacheKey = () => `bafle-worn-${lamps.every}-${lamps.first}-${lamps.high}-${lamps.color}`
+  material.customProgramCacheKey = () => `bafle-worn3-${lamps.every}-${lamps.first}-${lamps.high}-${lamps.color}`
   return material
 }
 

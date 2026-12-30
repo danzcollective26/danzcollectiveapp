@@ -167,3 +167,18 @@ BrowserStack solo deja pulsar, no arrastrar: la palanca, la fluidez y el sonido 
 - Sin cuenta, nombre, cookies ni nada guardado en el móvil. El identificador es aleatorio, distinto en cada partida, así que no se pueden juntar dos partidas de la misma persona ni saber cuánta gente juega: se cuentan partidas.
 - Sin lugar. La dirección IP llega a PostHog, como a cualquier servidor, y el proyecto está puesto para no guardarla.
 - Callado en local y en pruebas, con «No rastrear» y si se apaga en los ajustes del menú. En las vistas previas de Vercel cuenta como `entorno = preview`.
+
+## Comité de expertos, tanda 1: gráficos (30/12)
+
+El propietario pidió un comité de expertos y eligió en tarjeta «Todo, empezando por gráficos», viendo cada tanda antes de publicar. En rama, sin publicar.
+
+- **La música enciende el sitio.** Por donde ya ha pasado COSA barren tres focos de color a compás; por delante está apagado (`CLUB` en `paint3d.ts`). En la azotea, que no tiene pared, los focos cortan el cielo (`beams` en `roof3d.ts`). El fondo pierde algo de color para que se lean los cuerpos.
+- **COSA como en la portada**: pasamontañas, sin mangas, más ancho y con el bafle más grande. Los conos del bafle se encienden según se carga, en vez de un aro alrededor.
+- **Vecinos** con siluetas distintas, tres bailes a compás (antes salía siempre el mismo) y un gesto al recibir. El último golpe para la imagen 0,03 s.
+- **Se lee mejor**: un solo aro por explosión y por detrás de los cuerpos, franja de peligro detrás y con borde, chispas estiradas, color de boca por arma, jefes sin velo blanco al recibir, protegido parpadea entero y no en gris, y menos rojo en objetos que no hacen daño.
+- **Menos tirones**: la malla de cada persona ya no recalcula su esfera al aparecer; quitar el brillo ya no compila sombreadores a la vista.
+- **Nitidez**: el móvil empieza en 1,5 y sube a 2 si aguanta cuatro segundos seguidos; si luego no puede, baja y no lo intenta más en esa sesión.
+- Aviso «LLAMANDO A LOS VECINOS» desde el principio de la carga. El juego está en la lista de los que se abren sin conexión.
+- FURGO ENTERA pide haberse montado: antes se regalaba. La medición añade `tirones`, el tanto por ciento de imágenes que llegan tarde.
+
+Mirado en capturas de las cuatro misiones con tarjeta gráfica emulada. **Sin comprobar en un móvil real**: fluidez y nitidez con estas luces.

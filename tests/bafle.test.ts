@@ -273,7 +273,7 @@ test('taking it easy starts, continues and heals with five lives', () => {
 })
 test('each mission has three seals and none is won by standing still', () => {
   for (const level of LEVELS) { assert.equal(new Set(sealsOf(level)).size, 3); const g = createGame(1, level); assert.ok(!sealsWon(g).includes('discos')); assert.ok(!sealsWon(g).includes('conga')) }
-  const g = at(STREET, 5); g.secrets.forEach(s => { s.found = true }); assert.ok(sealsWon(g).includes('discos')); g.tally.vanLost = true; assert.equal(SEALS.furgo.won(g), false)
+  const g = at(STREET, 5); g.secrets.forEach(s => { s.found = true }); assert.ok(sealsWon(g).includes('discos')); assert.equal(SEALS.furgo.won(g), false); g.tally.rode = true; assert.ok(SEALS.furgo.won(g)); g.tally.vanLost = true; assert.equal(SEALS.furgo.won(g), false)
 })
 test('the height bar hits whoever stands under it and lets whoever crouches go', () => {
   const under = (down: boolean) => { const g = at(GARAGE, 13); g.time = GATE.every - .05; run(g, 1.6, { down }); return g.hero.hearts }
