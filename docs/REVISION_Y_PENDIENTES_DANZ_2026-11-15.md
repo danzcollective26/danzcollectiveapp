@@ -1591,6 +1591,18 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **Pruebas:** build, 1027 pruebas automáticas y 22 de navegador de MIKE&MONEY (2 no aplican fuera del móvil).
 - **Revertir:** deshacer el commit de MM56; el fichero `diorama-v3.bin` vuelve con él.
 
+### MM57 · MIKE&MONEY: fluido y sin fallos (30/12/2026)
+
+- **Petición:** «Vuelve a presentárselo ahora a los expertos […] Que necesitamos para que se acerque al 10 de 10 lo máximo posible?» (12:33). Siete expertos simulados: media 6,7. Claude empieza por el bloque recomendado, «Fluido y sin fallos»; el propietario no lo ha elegido todavía. Sin publicar.
+- **Antes:** a 90 Hz una imagen de cada tres se repetía y la cámara lenta se movía 21 veces por segundo; el medidor usaba el fotograma central y descartaba los parones de más de 0,4 s; al ganar saltaba el panel sin ver a Mike; atrás dos veces salía de la partida sin preguntar.
+- **Movimiento:** `tween.ts` dibuja todo a medio camino entre dos pasos del motor y lo devuelve a su sitio; las reglas no cambian. Efectos listos antes de empezar.
+- **Medidor y 3D:** media sin el peor 10 %, los parones largos cuentan como tirón, el 3D se reintenta hasta dos veces por visita y, si el dibujo falla cinco veces seguidas, la partida sigue en RETRO.
+- **Finales:** Mike baila 3,4 s al ganar (un toque lo salta) con el récord y el dinero ya guardados; la cámara se acerca al ganar y al perder; los jefes a pie se tambalean y se desploman; al perder contra un jefe se dice con cuánta vida aguantaba.
+- **Fallos:** el sonido y la vibración del DROP salen con la ola, que va al reloj del juego; las bicis de Pekín se marchan en vez de salir volando; el aro del culpable se limpia; las piernas paran en las pausas; el temblor se apaga poco a poco; el DROP sin cargar deja pasar el dedo; atrás en la pausa pide confirmación.
+- **Riesgos:** un móvil que pierda muchos fotogramas bajará ahora de calidad, cuando antes se quedaba en la completa. Las bicis pueden durar más de 10 s, hasta salir de pantalla. Sin probar en un teléfono real y sin oír el sonido.
+- **Pruebas:** build, pruebas automáticas y navegador de MIKE&MONEY (25 pasan, 2 no aplican fuera del móvil).
+- **Revertir:** deshacer el commit de MM57.
+
 - **G12 · 12/12/2026 · Groove Ninja: gráficos, Scratch comprensible y Destrucción nueva.** Estado: implementado en rama `claude/project-thread-ps90fd`, pruebas internas y de navegador en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md` (revisión 12/12).
 - **G13 · 13/12/2026 · Groove Ninja al estilo de los juegos de cortes y Scratch como tapete de baile.** Petición: «fíjate en Fruit Ninja», sin neones ni mezclar con el pinball; girar el plato en el móvil no funciona. Estado: implementado en `claude/project-thread-ps90fd` (PR 153), `npm test` y Playwright de Groove en verde; pendiente de prueba del propietario en el móvil. Detalle en `docs/GROOVE_NINJA_2026-11-12.md`.
 - **G14 · 13/12/2026 · Vinyl Cut en motor 3D real (Three.js).** Petición: «se sigue viendo un poco cutre… llévalo más allá»; el propietario eligió la opción 2 (motor 3D). Estado: implementado en `claude/project-thread-ps90fd` (PR 153); `npm test`, build y Playwright de Groove; pendiente de prueba en el móvil (rendimiento real sin medir). Siguiente paso: si gusta, llevar Scratch Session al mismo motor.

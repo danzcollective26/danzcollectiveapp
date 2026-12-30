@@ -439,6 +439,7 @@ function quip(g: Game, e: Enemy, chance = 1) {
   g.events.push({ type: 'quip', x: e.x, y: e.y - e.r - 14, text: lines[Math.floor(g.rnd() * lines.length)], color: e.kind === 'boss' ? '#ffd23f' : '#f3efe4' })
 }
 
+const outOfSight = (g: Game, e: Enemy) => Math.abs(e.x - g.mike.x) > g.view.w / 2 + 160 || Math.abs(e.y - g.mike.y) > g.view.h / 2 + 160
 function updateEnemy(g: Game, e: Enemy, dt: number, byId: Map<number, Enemy>) {
   const m = g.mike, dist = Math.hypot(m.x - e.x, m.y - e.y)
   e.age += dt; e.cd -= dt; e.timer -= dt; e.flash = Math.max(0, e.flash - dt)
@@ -455,7 +456,7 @@ function updateEnemy(g: Game, e: Enemy, dt: number, byId: Map<number, Enemy>) {
       break
     case 'patinete':
       if (e.state !== 'cross') aimScooter(g, e)
-      if (e.age > 7) e.hp = -1
+      if (e.age > 7 && outOfSight(g, e)) e.hp = -1
       break
     case 'guia': seek(e, m.x + Math.sin(e.age * 1.3) * 120, m.y + Math.cos(e.age * 1.1) * 120); break
     case 'excursion': {
@@ -469,8 +470,9 @@ function updateEnemy(g: Game, e: Enemy, dt: number, byId: Map<number, Enemy>) {
       // Rings round Mike while closing in, then cuts through.
       const a = Math.atan2(e.y - m.y, e.x - m.x), dir = e.state === 'ccw' ? -1 : 1, want = Math.max(40, 180 - e.age * 22)
       const tx = m.x + Math.cos(a + dir * 0.5) * want, ty = m.y + Math.sin(a + dir * 0.5) * want
-      seek(e, tx, ty)
-      if (e.age > 10) e.hp = -1
+      // After ten seconds he rides off for good, and only goes once nobody can see him.
+      if (e.age > 10) { if (e.state !== 'cross') { e.state = 'cross'; seek(e, e.x * 2 - m.x, e.y * 2 - m.y, e.speed * 1.4) } if (outOfSight(g, e) || e.age > 25) e.hp = -1 }
+      else seek(e, tx, ty)
       break
     }
     case 'taichi': {

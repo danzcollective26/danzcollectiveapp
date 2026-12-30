@@ -54,3 +54,13 @@ test('stutter after stutter takes the look down, never below «ligera», and it 
   const q = createQuality(), path = play(q, 240, (_, t) => t % .4 < 1 / 60 ? .08 : 1 / 60)
   assert.equal(q.level, 1); assert.deepEqual(path.slice(0, 2), [2, 1]); assert.ok(path.length <= 6, `it flickers: ${path}`)
 })
+
+test('a phone that loses almost half its frames is not fluid, whatever its middle frame says', () => {
+  const q = createQuality(); let i = 0; const path = play(q, 20, l => (l === 3 ? [1, 2, 1, 2, 1, 2, 1, 2, 1, 1, 2][i++ % 11] : 1) / 60)
+  assert.ok(path.length > 0 && q.level === 2, `it stays at ${q.level}`); assert.ok(q.run!.fps < 60)
+})
+
+test('a freeze of half a second counts as a stutter, and does not cost the look by itself', () => {
+  const q = createQuality(); play(q, 60, (_, t) => t % 5 < 1 / 60 ? .5 : 1 / 60)
+  assert.ok(q.run!.hitches >= 10, `it saw ${q.run!.hitches}`); assert.ok(q.run!.fps < 58); assert.equal(q.level, 3)
+})

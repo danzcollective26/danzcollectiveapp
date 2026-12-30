@@ -379,3 +379,29 @@ test('after a card Mike has a breath, and no card opens once the last boss is do
   g.winAt = g.time + 0.5; g.mike.xp = g.mike.xpNext; step(g); assert.equal(g.phase, 'playing')
   run(g, 1); assert.equal(g.phase, 'won')
 })
+
+test('between two steps everything is shown on the way, at any screen speed, and the game never notices', async () => {
+  const { createTween } = await import('../src/arcade/mike/tween.ts'), { STEP } = await import('../src/arcade/mike/engine.ts')
+  for (const [hz, pace] of [[60, 1], [90, 1], [90, .35], [60, .35]] as const) {
+    const g = createGame('madrid', 5), t = createTween(); g.input = { x: 1, y: 0 }; g.enemies = []; g.obstacles = []; g.spawnAcc = -999
+    let acc = 0, still = 0, back = 0, last = g.mike.x
+    for (let i = 0; i < hz * 2; i++) {
+      acc += pace / hz; while (acc >= STEP - 1e-9) { t.before(g); step(g); acc -= STEP }
+      const real = g.mike.x; let shown = 0; t.show(g, Math.max(0, acc / STEP), () => { shown = g.mike.x })
+      assert.equal(g.mike.x, real, 'the game keeps its own place'); if (i > 4) { if (shown === last) still++; if (shown < last) back++ } last = shown
+    }
+    assert.equal(still, 0, `${hz} Hz at ${pace}: repeated pictures`); assert.equal(back, 0, `${hz} Hz at ${pace}: it goes back`)
+  }
+  // A jump (a boss that comes back) is shown where it lands, and a picture that fails leaves the game as it was.
+  const g = createGame('madrid', 5), t = createTween(), e = g.enemies[0]; t.before(g); const x = e.x += 500
+  t.show(g, .5, () => assert.equal(e.x, x)); g.mike.x += 10; const mx = g.mike.x
+  assert.throws(() => t.show(g, .5, () => { throw new Error('no picture') })); assert.equal(g.mike.x, mx)
+})
+
+test('the bell bikes of Beijing leave the screen before they go', () => {
+  const g = createGame('pekin', 3); g.view = { w: 390, h: 844 }; g.obstacles = []; g.mike.hp = g.mike.maxHp = 1e9
+  const bike = { ...g.enemies[0], id: 9001, kind: 'timbre' as const, x: g.mike.x + 120, y: g.mike.y, speed: 205, hp: 1e9, maxHp: 1e9, hits: {}, state: 'cw' as const, age: 0 }; g.enemies = [bike]
+  let last = bike; for (let i = 0; i < 60 * 30 && g.enemies.some(e => e.id === 9001); i++) { g.patternsDone = 99; g.spawnAcc = -999; while (g.phase === 'levelup') choose(g, g.choices[0]); step(g); last = bike }
+  assert.ok(!g.enemies.some(e => e.id === 9001), 'it leaves'); assert.ok(last.age > 10)
+  assert.ok(Math.abs(last.x - g.mike.x) > g.view.w / 2 || Math.abs(last.y - g.mike.y) > g.view.h / 2, 'nobody sees it go')
+})

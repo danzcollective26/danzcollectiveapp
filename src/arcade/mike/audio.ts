@@ -5,7 +5,7 @@
  */
 import type { GameEvent } from './engine.ts'
 
-export interface MikeAudio { events(list: GameEvent[]): void; honk(): void; setMuted(muted: boolean): void; setRunning(running: boolean): void; setBoss(on: boolean): void; close(): void }
+export interface MikeAudio { /** `hold`: seconds the picture waits before the DROP leaves. */ events(list: GameEvent[], hold?: number): void; honk(): void; setMuted(muted: boolean): void; setRunning(running: boolean): void; setBoss(on: boolean): void; close(): void }
 
 const BPM = 112, STEP = 60 / BPM / 4
 // A minor pentatonic bass riff over two bars, in semitones from A1 (null = rest).
@@ -75,14 +75,14 @@ export function createMikeAudio(): MikeAudio {
     }
   }
   /** The fall: the loop stops, a riser climbs for two beats and everything comes back at once. */
-  const fall = () => {
+  const fall = (hold = 0) => {
     const c = ensure(); if (!c || !music || !noise || muted) return
-    const t = c.currentTime, wait = STEP * 8, src = c.createBufferSource(), filter = c.createBiquadFilter(), gain = c.createGain()
+    const t = c.currentTime, wait = STEP * 8 + hold, src = c.createBufferSource(), filter = c.createBiquadFilter(), gain = c.createGain()
     src.buffer = noise; src.loop = true; filter.type = 'bandpass'; filter.Q.value = 1.4
     filter.frequency.setValueAtTime(400, t); filter.frequency.exponentialRampToValueAtTime(6000, t + wait)
     gain.gain.setValueAtTime(0.02, t); gain.gain.exponentialRampToValueAtTime(0.4, t + wait * 0.95); gain.gain.linearRampToValueAtTime(0.0001, t + wait)
     src.connect(filter).connect(gain).connect(master!); src.start(t); src.stop(t + wait + 0.02)
-    for (let i = 0; i < 8; i++) burst(0.05, 0.12 + i * 0.03, 1700, i * STEP)
+    for (let i = 0; i < 8; i++) burst(0.05, 0.12 + i * 0.03, 1700, hold + i * STEP)
     tone(170, 60, 0.5, 0.7, 'sine', wait); burst(0.35, 0.5, 2600, wait); burst(0.7, 0.3, 7000, wait, master, 'highpass')
     // Notes already queued fade with the bus; the loop starts again from its first step on the downbeat.
     music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(0.0001, t, 0.015); music.gain.setValueAtTime(0.42, t + wait - 0.004)
@@ -92,7 +92,7 @@ export function createMikeAudio(): MikeAudio {
   const stopLoop = () => { if (timer) { window.clearInterval(timer); timer = 0 } }
 
   return {
-    events(list) {
+    events(list, hold = 0) {
       if (muted) return
       for (const e of list) switch (e.type) {
         case 'hit': if (gate('hit', 0.07)) tone(320 + Math.random() * 80, 160, 0.06, 0.12, 'triangle'); break
@@ -109,7 +109,8 @@ export function createMikeAudio(): MikeAudio {
         case 'hurt': if (gate('hurt', 0.3)) { tone(260, 90, 0.18, 0.35, 'sawtooth'); burst(0.1, 0.3, 400) } break
         case 'level': [0, 4, 7, 12].forEach((s, i) => tone(523 * 2 ** (s / 12), 523 * 2 ** (s / 12), 0.16, 0.2, 'square', i * 0.07)); break
         case 'ready': tone(784, 784, 0.12, 0.2, 'square'); tone(1175, 1175, 0.22, 0.2, 'square', 0.11); break
-        case 'drop': tone(180, 60, 0.5, 0.7, 'sine'); burst(0.04, 0.6, 2400); burst(0.45, 0.45, 700, 0, master, 'lowpass'); tone(1200, 200, 0.4, 0.12, 'sawtooth'); fall(); break
+        // He gathers himself with a short rise, and the blow sounds when the wave is seen to leave.
+        case 'drop': if (hold) tone(140, 620, hold, 0.22, 'sawtooth'); tone(180, 60, 0.5, 0.7, 'sine', hold); burst(0.04, 0.6, 2400, hold); burst(0.45, 0.45, 700, hold, master, 'lowpass'); tone(1200, 200, 0.4, 0.12, 'sawtooth', hold); fall(hold); break
         case 'windup': if (gate('windup', 0.25)) { tone(330, 740, 0.5, 0.14, 'sawtooth'); burst(0.4, 0.1, 3000) } break
         case 'rage': [0, 0.12, 0.24].forEach((at, i) => tone(300 + i * 90, 240 + i * 90, 0.14, 0.24, 'sawtooth', at)); break
         case 'bossdown': tone(420, 45, 0.9, 0.5, 'sawtooth'); burst(0.6, 0.5, 900); [0, 7, 12, 19].forEach((s, i) => tone(523 * 2 ** (s / 12), 523 * 2 ** (s / 12), 0.3, 0.16, 'square', 0.35 + i * 0.09)); break

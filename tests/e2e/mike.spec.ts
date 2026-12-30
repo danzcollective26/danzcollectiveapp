@@ -146,3 +146,26 @@ test('a card says what changes and shows the team; losing shows the fall first a
   await page.locator('.mike-goal').click(); await expect(page.locator('.mike-fund')).toBeVisible()
   await page.getByRole('button', { name: 'OTRA VEZ' }).click(); await expect(game).toHaveAttribute('data-phase', /playing|levelup/)
 })
+
+test('after a win Mike dances before the result, and Back asks before leaving a run', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.addInitScript(() => { localStorage.setItem('danz-yeppo-welcome-v1', 'done') })
+  await page.route('**/diorama-v3.bin', route => route.abort())
+  // The run is won three seconds in.
+  await page.route('**/arcade/mike/engine.ts*', async route => {
+    const r = await route.fetch(), body = (await r.text()).replace(/\bwinAt: 0\b/, 'winAt: 3')
+    await route.fulfill({ response: r, body })
+  })
+  await page.goto('/?seccion=arcade&juego=mike-money')
+  await page.getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.locator('.mike-game')
+  await expect.poll(async () => Number(await game.getAttribute('data-time')), { timeout: 20000 }).toBeGreaterThanOrEqual(1)
+  await page.goBack(); await expect(page.getByRole('heading', { name: 'EN PAUSA.' })).toBeVisible()
+  await page.goBack(); await expect(page.getByRole('button', { name: /¿SEGURO\?/ })).toBeVisible()
+  await expect(game).toHaveAttribute('data-phase', 'playing')
+  await page.getByRole('button', { name: 'SEGUIR', exact: true }).last().click()
+  // The city is already saved while he dances, and the result comes by itself.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('danz-mike-money-v1') ?? ''), { timeout: 15000 }).toContain('"beaten":["madrid"]')
+  await expect(game).toHaveAttribute('data-phase', 'playing')
+  await expect(page.getByRole('heading', { name: '¡MADRID LIMPIA!' })).toBeVisible({ timeout: 10000 })
+})

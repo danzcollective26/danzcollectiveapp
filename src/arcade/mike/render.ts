@@ -337,7 +337,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         if (e.type === 'quip' && (fx.some(f => f.kind === 'text' && !f.big) || Math.hypot(e.x - g0x, e.y - g0y) < 110)) continue
         if (e.type === 'drop') { for (const f of fx.filter(f => f.kind === 'text')) fx.splice(fx.indexOf(f), 1); fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.25) / zoom, t: 0, life: 1.3, text: e.text, color: '#ffd23f', r: 0, big: true, mike: true }) }
         else if (e.type === 'level') { fx.push({ kind: 'text', x: g0x, y: g0y - (cssH * 0.22) / zoom, t: 0, life: 0.9, text: e.text, color: '#ffd23f', r: 0, big: true }) }
-        else fx.push({ kind: 'text', x: e.x, y: e.type === 'lose' ? e.y - (cssH * 0.24) / zoom : e.y, t: 0, life: e.type === 'quip' ? 2.5 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
+        else fx.push({ kind: 'text', x: e.x, y: e.type === 'lose' || e.type === 'win' ? e.y - (cssH * 0.24) / zoom : e.y, t: 0, life: e.type === 'quip' ? 2.5 : 2.2, text: e.text, color: e.color ?? '#ffd23f', r: 0, big: e.type !== 'quip' })
       }
       if (e.type === 'kill') {
         const big = (e.r ?? 12) > 30
@@ -371,7 +371,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
         fx.push({ kind: 'ring', x: e.x, y: e.y, t: 0, life: 0.4, color: e.color ?? '#ffd23f', r: e.r ?? 60 })
         if (!reduced) for (let i = 0; i < 10; i++) particle('spark', e.x, e.y, 320, 0.3, 2.5, e.color ?? '#ffd23f')
       }
-      if (e.type === 'hurt') { hurtAt = performance.now(); hurtA = Math.atan2(g0y - e.y, g0x - e.x); if (!reduced) { shake = 0.18; shakeAmp = 9 } }
+      if (e.type === 'hurt') { hurtAt = performance.now(); hurtA = Math.atan2(g0y - e.y, g0x - e.x); if (!reduced) { jolt(0.18, 9) } }
       if (e.type === 'win') winAt = performance.now()
       if (e.type === 'drop') {
         // A held breath while he gathers himself; the flash and the shake come when he opens up.
@@ -388,18 +388,18 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
       if (e.type === 'boss') {
         banner = { text: e.text ?? 'JEFE', t: 0, kicker: 'JEFE', color: '#E8413C' }
         // Entrance: for ~2 s the camera swings to the boss behind black bars while the game runs at a third of its speed.
-        if (!reduced) { shake = 0.35; shakeAmp = 9; cine = 2.2; slow = 1.6; slowK = 0.35 }
+        if (!reduced) { jolt(0.35, 9); cine = 2.2; slow = 1.6; slowK = 0.35 }
       }
       if (e.type === 'rage') {
         banner = { text: '¡SE HA CABREADO!', t: 0, kicker: 'FASE 2', color: '#E8413C' }
         fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.18, color: 'rgba(232,65,60,.45)', r: 0 })
-        if (!reduced) { shake = 0.3; shakeAmp = 10; for (let i = 0; i < 16; i++) particle('spark', e.x, e.y, 300, 0.5, 3, '#ff6a4a') }
+        if (!reduced) { jolt(0.3, 10); for (let i = 0; i < 16; i++) particle('spark', e.x, e.y, 300, 0.5, 3, '#ff6a4a') }
       }
       if (e.type === 'bossdown') {
         // The fall: 0.3x for 600 ms, an 8 px shake, a white pop and a fountain of 60 bills.
         fx.push({ kind: 'flash', x: 0, y: 0, t: 0, life: 0.15, color: 'rgba(255,240,200,.32)', r: 0 })
         if (!reduced) {
-          weigh(0.12); slow = 0.6; slowK = 0.3; shake = 0.5; shakeAmp = 16
+          weigh(0.12); slow = 0.6; slowK = 0.3; jolt(0.5, 16)
           for (let i = 0; i < 60; i++) { const p0 = parts.length; particle('bill', e.x, e.y - (e.r ?? 40) * 0.5, 0, 1.6, 1, '#5ef2a0'); const p = parts[p0]; if (p) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 260 + Math.random() * 420; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.life = 1.2 + Math.random() * 0.8 } }
           for (let i = 0; i < 24; i++) particle('confetti', e.x, e.y, 420, 1.2, 3.5, CONFETTI[i % CONFETTI.length])
         }
@@ -431,7 +431,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
     const m = g.mike, anim = reduced ? 0 : now
     ctx = main
     shake = Math.max(0, shake - dt)
-    const sx = shake ? (Math.random() - 0.5) * shakeAmp : 0, sy = shake ? (Math.random() - 0.5) * shakeAmp : 0
+    // It starts hard and dies away.
+    const amp = shake ? shakeAmp * 1.35 * (shake / shakeFor) ** 1.5 : 0, sx = (Math.random() - 0.5) * amp, sy = (Math.random() - 0.5) * amp
     if (stage) {
       if (cine > 0) cine = Math.max(0, cine - dt)
       g0x = m.x; g0y = m.y
@@ -1047,7 +1048,8 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
 
   let mikeHidden = false, mikeBlit: Blit | null = null, freeze = 0, weighedAt = -1e9, opens = 0
   // MM43 boss beats: slow motion (game time x slowK) and the entrance shot (camera on the boss, black bars).
-  let flow = 1, slow = 0, slowK = 1, cine = 0, shakeAmp = 9
+  let flow = 1, slow = 0, slowK = 1, cine = 0, shakeAmp = 9, shakeFor = 1
+  const jolt = (seconds: number, amp: number) => { shake = shakeFor = seconds; shakeAmp = amp }
   // MM47: the city blocks, trees and lamps were re-rendered taller, so they hide Mike from further away.
   const TALL: Record<string, number> = { casa_m1: 130, casa_m2: 130, casa_m3: 130, casa_p1: 60, casa_p2: 90, casa_p3: 90, arbol: 50, farola: 40, farolillo: 30 }
   let see = 1 // opacity of the obstacle being drawn: below 1 while it hides Mike (MM39)
@@ -1608,7 +1610,7 @@ export function createRenderer(canvas: HTMLCanvasElement, reduced: boolean, onHo
   /** Game time to advance this frame: zero while a hit-stop is running (reduced motion: never). */
   /** Real seconds in, seconds of game out. Whatever is drawn moves at that same pace. */
   function hitStop(dt: number) {
-    if (opens > 0 && (opens -= dt) <= 0) { shake = 0.4; shakeAmp = 10 }
+    if (opens > 0 && (opens -= dt) <= 0) { jolt(0.4, 10) }
     if (freeze > 0) { freeze -= dt; return flow = 0 }
     if (slow > 0) { slow -= dt; flow = slowK; return dt * slowK }
     flow = 1; return dt

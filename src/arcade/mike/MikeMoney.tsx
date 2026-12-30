@@ -4,8 +4,9 @@ import ArcadeLobby from '../ArcadeLobby'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { joystickVector, STICK_REACH } from '../joystick'
 import { BOSS_INFO, CITIES, cityById, type CityId } from './cities.ts'
-import { bosses, choose, createGame, fireDrop, FUSIONS, fusionReady, FUSION_LEVEL, gainsOf, levelOf, MAX_LEVEL, MAX_SLOTS, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId, type WeaponId } from './engine.ts'
+import { bosses, choose, createGame, DROP_HOLD, fireDrop, FUSIONS, fusionReady, FUSION_LEVEL, gainsOf, levelOf, MAX_LEVEL, MAX_SLOTS, PASSIVES, step, STEP, WEAPONS, type Game, type UpgradeId, type WeaponId } from './engine.ts'
 import { QUALITY_NAME } from './quality.ts'
+import { createTween } from './tween.ts'
 import { createMikeAudio, type MikeAudio } from './audio.ts'
 import { loadModels } from './models3d.ts'
 import { createRenderer } from './render.ts'
@@ -24,6 +25,8 @@ const saved = (key: string) => { try { return localStorage.getItem(key) } catch 
 const save = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* Optional preference. */ } }
 /** How long the street is watched after a run is lost: Mike lands sitting and the zombis celebrate. */
 const FALL_MS = 1250
+/** And after a win: he dances for you. A tap goes on once the first steps have been seen. */
+const DANCE_MS = 3400, DANCE_MIN = 900
 /** DIORAMA is the lit 3D city (MM50); RETRO is the sprite look the game had before, also used without WebGL. */
 type Look = 'diorama' | 'retro'
 type Progress = { beaten: CityId[]; best: Partial<Record<CityId, { time: number; kills: number; won: boolean }>> }
@@ -149,7 +152,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   const [chest, setChest] = useState<{ key: number; text: string; items: UpgradeId[] } | null>(null)
   const [paused, setPaused] = useState(false)
   const [quitArmed, setQuitArmed] = useState(false)
-  const levelAt = useRef(0)
+  const levelAt = useRef(0), skip = useRef(false), retries = useRef(0)
   const [recap, setRecap] = useState<{ record: 'first' | 'new' | null; prev?: number; line: string } | null>(null)
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const stage = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null)
@@ -183,7 +186,8 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     const fit = () => { const box = stage.current!.getBoundingClientRect(); g.view = renderer.resize(box.width, box.height); refresh.current = 3 }
     fit()
     const observer = new ResizeObserver(fit); observer.observe(box)
-    let frame = 0, last = performance.now(), acc = 0, lastHud = 0, prevPhase = g.phase, wasLive = true, fellAt = 0
+    let frame = 0, last = performance.now(), acc = 0, lastHud = 0, prevPhase = g.phase, wasLive = true, endedAt = 0, broken = 0
+    const tween = createTween(); skip.current = false
     const tick = (t: number) => {
       frame = requestAnimationFrame(tick)
       // A 120 Hz screen draws every other frame: the street steps 60 times a second, and an even pace looks smoother than extra copies.
@@ -195,20 +199,23 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
         // Hit-stop (MM41): a big kill freezes the simulation for ~40 ms so it lands with weight.
         acc += renderer.hitStop(dt)
         let steps = 0
-        while (acc >= STEP && steps < 5 && g.phase === 'playing') { step(g); acc -= STEP; steps++ }
+        while (acc >= STEP && steps < 5 && g.phase === 'playing') { tween.before(g); step(g); acc -= STEP; steps++ }
         if (steps === 5) acc = 0
       }
       for (const e of g.events) if (e.type === 'hurt') buzz(25); else if (e.type === 'bossdown') buzz([40, 60, 90]); else if (e.type === 'lose') buzz([60, 80, 140]); else if (e.type === 'chest') setChest({ key: t, text: e.text ?? '¡PREMIO!', items: e.items ?? [] })
-      audio.current?.events(g.events); renderer.consume(g.events); g.events.length = 0
+      audio.current?.events(g.events, reduced ? 0 : DROP_HOLD); renderer.consume(g.events); g.events.length = 0
       // Behind the pause and the cards nothing moves: a few frames settle the picture and then the phone rests.
-      // Lost: the money is already safe, and the street stays on screen while Mike goes down.
-      if (g.phase === 'lost' && !fellAt) { fellAt = t; bank(g); release() }
-      const falling = fellAt > 0 && t - fellAt < (reduced ? 700 : FALL_MS)
+      // It is over: record and money are already safe, and the street stays on screen while Mike dances or goes down.
+      if ((g.phase === 'won' || g.phase === 'lost') && !endedAt) { endedAt = t; skip.current = false; finish(g); release() }
+      const seen = t - endedAt, falling = endedAt > 0 && (g.phase === 'won' ? seen < (reduced ? 900 : DANCE_MS) && !(skip.current && seen > DANCE_MIN) : seen < (reduced ? 700 : FALL_MS))
       const live = !pausedRef.current && (g.phase === 'playing' || falling); if (live !== wasLive) { wasLive = live; refresh.current = 3 }
-      if (live || refresh.current > 0) { if (!live) refresh.current--; renderer.draw(g, live ? dt : 0, t) }
+      if (live || refresh.current > 0) { if (!live) refresh.current--
+        // One bad picture is reported and forgotten; if they keep coming, the run goes on without 3D.
+        try { tween.show(g, g.phase === 'playing' ? acc / STEP : 1, () => renderer.draw(g, live ? dt : 0, t)); broken = 0 }
+        catch (error) { if (!broken) reportError(error); if (++broken >= 5 && stage3d) { broken = 0; setNo3d(true) } }
+      }
       if (!falling && (t - lastHud > 150 || g.phase !== prevPhase)) {
         lastHud = t; prevPhase = g.phase; setHud(hudOf(g))
-        if (g.phase === 'won' || g.phase === 'lost') finish(g)
         if (g.phase === 'levelup') release()
       }
     }
@@ -262,6 +269,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase(), g = game.current
       if (!g) return
+      if (g.phase === 'won' && [' ', 'enter'].includes(k)) skip.current = true
       if (k === 'escape' && g.phase === 'playing') { setPaused(true); return }
       if (g.phase === 'levelup' && ['1', '2', '3'].includes(k)) { const id = g.choices[Number(k) - 1]; if (id) { choose(g, id); setHud(hudOf(g)) } return }
       if (map[k] && !pausedRef.current) { e.preventDefault(); keys.current.add(map[k]); setMoved(true) }
@@ -273,22 +281,25 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
   }, [])
 
   const start = (id: CityId = cityId) => {
+    // Whatever kept the last run without 3D may be over: it gets two more chances in this visit.
+    if (no3d && look === 'diorama' && retries.current < 2) { retries.current++; setNo3d(false) }
     game.current = createGame(id, Date.now(), fund.perks)
     if (!audio.current) { audio.current = createMikeAudio(); audio.current.setMuted(muted) }
     audio.current.setRunning(true)
     setCityId(id); release(); setMoved(false); setShop(false); setPaused(false); setHud(hudOf(game.current)); requestArcadeFullscreen()
   }
-  const drop = () => { const g = game.current; if (g && !pausedRef.current && fireDrop(g)) { setHud(hudOf(g)); buzz(40); if (!knowsDrop) { setKnowsDrop(true); save(KNOWS_DROP, '1') } } }
+  const drop = () => { const g = game.current; if (g && !pausedRef.current && fireDrop(g)) { setHud(hudOf(g)); buzz(reduced ? 40 : [12, DROP_HOLD * 1000 - 12, 70]); if (!knowsDrop) { setKnowsDrop(true); save(KNOWS_DROP, '1') } } }
   const quit = () => { setQuitArmed(false); setPaused(false); setHud(null); if (game.current) bank(game.current); game.current = null }
   const toLobby = () => { setShop(false); setHud(null); setRecap(null); game.current = null }
   // One step per press: shop, pause, and only then the menu (the money is already in the fund).
-  useBackStep(hud !== null || shop, () => { if (shop) setShop(false); else if (result) toLobby(); else if (paused) quit(); else setPaused(true) })
+  useBackStep(hud !== null || shop, () => { if (shop) setShop(false); else if (result) toLobby(); else if (paused) { if (quitArmed) quit(); else setQuitArmed(true) } else setPaused(true) })
   const pick = (id: UpgradeId) => { const g = game.current; if (!g) return; choose(g, id); levelAt.current = performance.now(); setHud(hudOf(g)) }
 
   const letGo = (e: React.PointerEvent) => { if (touch.current?.id === e.pointerId) release() }
   // Floating joystick: touch anywhere on the street, drag to move, let go to stop.
   const stickHandlers = {
     onPointerDown: (e: React.PointerEvent) => {
+      skip.current = true
       if (!running || paused || touch.current || hud?.phase !== 'playing') return
       e.preventDefault()
       try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId) } catch { /* Synthetic or finished pointer. */ }
@@ -409,7 +420,7 @@ export default function MikeMoney({ onBack }: { onBack: () => void }) {
         </> : result && <>
           <h1>{result.phase === 'won' ? `¡${city.name} LIMPIA!` : 'TE HAN LIADO.'}</h1>
           {recap && <p className="mike-line">{recap.line}</p>}
-          {result.phase === 'lost' && result.time < city.duration && <p className="mike-close">Te faltaban {clock(city.duration - result.time)} para el jefe.</p>}
+          {result.phase === 'lost' && (result.boss ? <p className="mike-close">{result.boss.name} aguantaba con un {Math.max(1, Math.round(result.boss.hp * 100))} % de vida.</p> : result.time < city.duration && <p className="mike-close">Te faltaban {clock(city.duration - result.time)} para el jefe.</p>)}
           {recap?.record && <span className="mike-record">{recap.record === 'new' ? '¡NUEVO RÉCORD!' : 'PRIMER RÉCORD'}{recap.record === 'new' && recap.prev !== undefined ? ` · antes ${clock(recap.prev)}` : ''}</span>}
           <div className="mike-recap-stats">
             <div><strong>{clock(result.time)}</strong><small>{result.phase === 'won' ? 'TIEMPO' : 'AGUANTANDO'}</small></div>

@@ -227,7 +227,7 @@
 /* DROP: the ring fills round a dark middle; full, the whole button turns gold. */
 .mike-game .mike-drop{width:88px;height:88px;padding:0;color:#f3efe4;background:radial-gradient(closest-side,#18151f 78%,#0b0910 79% 81%,transparent 82%),conic-gradient(#ffd23f calc(var(--fill,0) * 360deg),#4a4256 0)!important}
 .mike-drop b{font-weight:400}
-.mike-drop:disabled{transform:none;opacity:1}
+.mike-drop:disabled{transform:none;opacity:1;pointer-events:none}
 .mike-game .mike-drop:not(:disabled){color:#0b0910;background:radial-gradient(circle at 38% 28%,#fff0a8,#ffd23f 48%,#e0a416)!important}
 .mike-game[data-drop-side] .mike-drop{right:auto;left:12px}
 .mike-tip{position:absolute;right:12px;bottom:calc(116px + env(safe-area-inset-bottom));z-index:6;margin:0;padding:10px 14px;border-radius:14px;background:#fff1c8;color:#0b0910;border:3px solid #0b0910;font:800 15px/1.2 'MM Body',system-ui,sans-serif;pointer-events:none}
