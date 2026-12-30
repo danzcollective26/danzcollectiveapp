@@ -1,4 +1,4 @@
-import { aim, barsOf, CASE, createGame, HAND_Y, left, STEP, tiltAt, win, type Bar, type Game, type Placed, type Twist } from './engine.ts'
+import { aim, barsOf, CASE, createGame, HAND_Y, left, STEP, tiltAt, win, type Ask, type Bar, type Game, type Placed, type Twist } from './engine.ts'
 
 /**
  * LA BOLA: balls of several colours fall through the obstacles into the box at the bottom. Two alike join into the next colour, inside the box or
@@ -14,13 +14,13 @@ export const WILD = 4
 export const HEAVY = 10, TWIN = 20
 export const toneOf = (code: number) => code % 10, effectOf = (code: number) => code - code % 10
 /** `plus`: a second box, small and still, where a ball counts as the next colour. */
-export type ShotLevel = { box: { x: number; w: number; move?: { x: number; every: number } }; plus?: { x: number; w: number }; bars: readonly Bar[]; tilt?: Twist['tilt']; goal: number; queue: readonly number[] }
+export type ShotLevel = { box: { x: number; w: number; move?: { x: number; every: number } }; plus?: { x: number; w: number }; bars: readonly Bar[]; tilt?: Twist['tilt']; goal: number; /** Instead of `goal`. */ ask?: Ask; queue: readonly number[] }
 export const BOX_H = 1.05, POST = .14
 const GRAVITY = -21, FASTEST = 15, BOUNCE = .46, COOLDOWN = .7, LONGEST = 9.8
 
 export function createShots(level: ShotLevel): Game {
   const g = createGame(1, null, [{ bars: level.bars, tilt: level.tilt }])
-  g.current = g.next = 5; g.shots = { queue: level.queue, goal: level.goal, inside: [], size: TONES[toneOf(level.queue[0])].size, box: level.box, plus: level.plus }
+  g.current = g.next = 5; g.shots = { queue: level.queue, goal: level.goal, ask: level.ask, inside: [], row: 0, golds: 0, size: TONES[toneOf(level.queue[0])].size, box: level.box, plus: level.plus }
   return g
 }
 /** The colour two balls make together, or -1 when they do not join. The last colour joins with nothing. */
@@ -35,8 +35,37 @@ export function store(inside: number[], tone: number): number[] {
     inside.splice(at[1], 1); inside.splice(at[0], 1, best); made.push(best)
   }
 }
+/** Whether what is in the box is what was asked for. */
+const holds = (inside: readonly number[], goal: number, ask?: Ask) => ask?.type === 'set' ? ask.tones.every(t => inside.includes(t)) : !ask && inside.some(t => t !== WILD && t >= goal)
+/** How far it is, for the panel: a mark per colour, or how many. */
+export const progress = (s: NonNullable<Game['shots']>, won = false) => s.ask?.type === 'set' ? s.ask.tones.map(t => s.inside.includes(t) ? 1 : 0).join('') : s.ask ? String(Math.min(s.ask.n, s.ask.type === 'row' ? s.row : s.golds)) : won ? '1' : '0'
+export type Move = 'main' | 'plus' | 'skip'
+/**
+ * The fewest of these balls that make what is asked, and what to do with the first one. For several colours at once it is a small puzzle: two alike
+ * become another colour, so sometimes the best thing to do with a ball is to let it go.
+ */
+export function plan(goal: { goal: number; ask?: Ask }, plus: boolean, inside: readonly number[], balls: readonly number[]): { balls: number; move: Move } | null {
+  if (holds(inside, goal.goal, goal.ask)) return { balls: 0, move: 'skip' }
+  let now = new Map<string, { box: number[]; move: Move }>([[inside.join(), { box: [...inside], move: 'skip' }]])
+  for (const [i, code] of balls.entries()) {
+    const next: typeof now = new Map(), copies = effectOf(code) === TWIN ? [1, 2] : [1]
+    for (const { box, move } of now.values()) for (const how of ['main', 'plus', 'skip'] as const) for (const n of how === 'skip' ? [0] : copies) {
+      if (how === 'plus' && !plus) continue
+      const after = [...box]; for (let k = 0; k < n; k++) store(after, how === 'plus' ? raised(toneOf(code)) : toneOf(code))
+      const first = i ? move : how; if (holds(after, goal.goal, goal.ask)) return { balls: i + 1, move: first }
+      after.sort(); const key = after.join(); if (!next.has(key)) next.set(key, { box: after, move: first })
+    }
+    now = next
+  }
+  return null
+}
 /** How many balls the level needs when none is missed. */
-export function needed(level: Pick<ShotLevel, 'goal' | 'queue'>): number { const inside: number[] = []; for (const [i, t] of level.queue.entries()) { store(inside, toneOf(t)); if (inside.some(x => x !== WILD && x >= level.goal)) return i + 1 } return Infinity }
+export function needed(level: Pick<ShotLevel, 'goal' | 'queue' | 'ask'>): number {
+  const ask = level.ask
+  if (ask?.type === 'set') return plan(level, false, [], level.queue)?.balls ?? Infinity
+  if (ask) { let n = 0; for (const [i, code] of level.queue.entries()) { n += effectOf(code) === TWIN ? 2 : 1; if (n >= ask.n) return i + 1 } return Infinity }
+  const inside: number[] = []; for (const [i, t] of level.queue.entries()) { store(inside, toneOf(t)); if (holds(inside, level.goal)) return i + 1 } return Infinity
+}
 /** What a ball is worth in the small box. */
 export const raised = (tone: number) => tone >= WILD - 1 ? tone : tone + 1
 export const boxAt = (g: Pick<Game, 'shots' | 'time'>) => { const b = g.shots!.box; return b.x + (b.move ? b.move.x * Math.sin(g.time / b.move.every * Math.PI * 2) : 0) }
@@ -49,6 +78,7 @@ export function shoot(g: Game): boolean {
 /** Balls that cannot join ignore each other: a level is the same whether you wait or not, except for what moves. */
 export function stepShots(g: Game) {
   g.time += STEP; g.cooldown = Math.max(0, g.cooldown - STEP); const s = g.shots; if (!s) return
+  const before = g.events.length
   const at = boxAt(g), half = s.box.w / 2, drift = s.box.move ? (at - boxAt({ shots: s, time: g.time - STEP })) / STEP : 0, lean = tiltAt(g.twist?.tilt, g.time - g.twistAt)
   const post = (x: number): Placed & { kick?: number } => ({ x1: x, y1: 0, x2: x, y2: BOX_H - POST, r: POST, cx: x, cy: 0, vx: drift, vy: 0, w: 0 })
   const bars: (Placed & { kick?: number })[] = [...barsOf(g).map((b, i) => ({ ...b, kick: g.twist?.bars?.[i].kick })), post(at - half), post(at + half), ...s.plus ? [-1, 1].map(k => ({ ...post(s.plus!.x + k * s.plus!.w / 2), vx: 0 })) : []]
@@ -84,15 +114,19 @@ export function stepShots(g: Game) {
     if (!inside && p.y > BALL && p.age < LONGEST) continue
     g.pieces.splice(g.pieces.indexOf(p), 1)
     g.events.push(inside ? { type: 'in', x: p.x, y: p.y, tone: worth, plus: small } : { type: 'lost', x: p.x, y: p.y })
+    if (inside) { s.row++; if (small) s.golds++ } else s.row = 0
     if (inside) for (const tone of store(s.inside, worth)) g.events.push({ type: 'join', x: at, y: BOX_H, tone })
   }
-  if (g.phase !== 'playing') return
-  if (s.inside.some(t => t !== WILD && t >= s.goal)) win(g)
+  if (g.phase !== 'playing' || !g.events.slice(before).some(e => e.type === 'in' || e.type === 'lost' || e.type === 'join')) return
+  if (s.ask?.type === 'row' ? s.row >= s.ask.n : s.ask?.type === 'gold' ? s.golds >= s.ask.n : holds(s.inside, s.goal, s.ask)) win(g)
   else if (!possible(g)) { g.phase = 'short'; g.events.push({ type: 'short' }) }
 }
-/** Whether the balls in the box, in the air and still to come could make the goal. A mirror ball counts for the most it could be worth. */
+/** Whether the balls in the box, in the air and still to come could make what is asked. A mirror ball counts for the most it could be worth. */
 function possible(g: Game) {
-  const s = g.shots!, worth = (t: number) => t === WILD ? 2 ** Math.max(0, s.goal - 1) : 2 ** t, best = (t: number, effect: number) => worth(s.plus ? raised(t) : t) * (effect === TWIN ? 2 : 1)
+  const s = g.shots!, twin = (effect: number) => effect === TWIN ? 2 : 1
+  if (s.ask?.type === 'set') return Boolean(plan(s, Boolean(s.plus), s.inside, [...g.pieces.map(p => p.tone! + (p.effect ?? 0)), ...s.queue.slice(g.drops)]))
+  if (s.ask) return (s.ask.type === 'row' ? s.row : s.golds) + g.pieces.reduce((n, p) => n + twin(p.effect ?? 0), 0) + s.queue.slice(g.drops).reduce((n, t) => n + twin(effectOf(t)), 0) >= s.ask.n
+  const worth = (t: number) => t === WILD ? 2 ** Math.max(0, s.goal - 1) : 2 ** t, best = (t: number, effect: number) => worth(s.plus ? raised(t) : t) * twin(effect)
   return s.inside.reduce((sum, t) => sum + worth(t), 0) + g.pieces.reduce((sum, p) => sum + best(p.tone!, p.effect ?? 0), 0) + s.queue.slice(g.drops).reduce((sum, t) => sum + best(toneOf(t), effectOf(t)), 0) >= 2 ** s.goal
 }
 /** Three stars forgive one miss, unless that would leave no room for two; two ask for one ball to spare. */

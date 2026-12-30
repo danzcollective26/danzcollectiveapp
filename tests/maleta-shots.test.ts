@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { aim, CASE, HAND_Y, left, takeEvents } from '../src/arcade/maleta/engine.ts'
-import { createShots, HEAVY, joined, needed, shoot, shotStars, stepShots, store, toneOf, TONES, TWIN, WILD, type ShotLevel } from '../src/arcade/maleta/shots.ts'
+import { createShots, HEAVY, joined, needed, plan, shoot, shotStars, stepShots, store, toneOf, TONES, TWIN, WILD, type ShotLevel } from '../src/arcade/maleta/shots.ts'
 import { nextShot, parseShots, SHOT_LEVELS, ZONES } from '../src/arcade/maleta/shotLevels.ts'
 
 /** One ball of a colour from x, waiting `wait` seconds first. Says if it went in and how long it took. */
@@ -12,7 +12,7 @@ function throwOne(level: ShotLevel, tone: number, x: number, wait = 1) {
 }
 
 test('there are ten levels per zone and the ask grows', () => {
-  SHOT_LEVELS.forEach((l, i) => assert.ok(!i || l.goal >= SHOT_LEVELS[i - 1].goal, `level ${i + 1}`)); assert.equal(SHOT_LEVELS[0].goal, 0); assert.equal(SHOT_LEVELS[59].goal, WILD - 1)
+  const plain = SHOT_LEVELS.filter(l => !l.ask); plain.forEach((l, i) => assert.ok(!i || l.goal >= plain[i - 1].goal, `plain level ${i + 1}`)); assert.equal(plain.length, 40); assert.equal(SHOT_LEVELS[0].goal, 0); assert.equal(SHOT_LEVELS[59].goal, WILD - 1)
   assert.equal(SHOT_LEVELS.length, ZONES.length * 10); assert.equal(new Set(SHOT_LEVELS.map(l => JSON.stringify([l.box, l.bars]))).size, SHOT_LEVELS.length)
   for (const l of SHOT_LEVELS) { assert.ok(l.bars.length && l.queue.length >= needed(l) + 2); assert.ok(l.box.x - l.box.w / 2 - (l.box.move?.x ?? 0) > 0 && l.box.x + l.box.w / 2 + (l.box.move?.x ?? 0) < CASE.w) }
 })
@@ -54,7 +54,7 @@ test('one, two and three stars can all be had in every level', () => {
 })
 
 test('the small box is apart from the big one, can be got into, and raises the ball one colour', () => {
-  const two = SHOT_LEVELS.map((level, i) => ({ level, i })).filter(({ level }) => level.plus); assert.equal(two.length, 20)
+  const two = SHOT_LEVELS.map((level, i) => ({ level, i })).filter(({ level }) => level.plus); assert.equal(two.length, 19)
   for (const { level, i } of two) { const p = level.plus!, b = level.box, room = Math.abs(p.x - b.x) - p.w / 2 - b.w / 2 - (b.move?.x ?? 0); assert.ok(room > .28 && p.x - p.w / 2 > .14 && p.x + p.w / 2 < CASE.w - .14, `level ${i + 1}: ${room}`) }
   const g = createShots({ ...open, plus: { x: 8.5, w: 1.7 }, goal: 1, queue: [0, 0, 0] }); aim(g, 8.5); shoot(g); while (g.pieces.length) stepShots(g)
   assert.equal(g.phase, 'won'); assert.deepEqual(g.shots!.inside, [1]); assert.ok(takeEvents(g).some(e => e.type === 'in' && e.plus && e.tone === 1))
@@ -66,4 +66,15 @@ test('PESADA hardly bounces and DOBLE splits into two balls that only join in th
   assert.ok(highest(0) > highest(HEAVY) * 2, `${highest(0)} / ${highest(HEAVY)}`)
   const g = createShots({ ...pin, queue: [TWIN + 1, ...pin.queue] }); aim(g, 5.1); shoot(g); let most = 0; while (g.pieces.length) { stepShots(g); most = Math.max(most, g.pieces.length) }
   const events = takeEvents(g); assert.equal(most, 2); assert.equal(events.filter(e => e.type === 'split').length, 1); assert.equal(events.filter(e => e.type === 'in' || e.type === 'lost').length, 2)
+})
+
+test('some levels ask for several colours, balls in a row or the golden box, and all can be met', () => {
+  const run = (level: ShotLevel, xs: number[]) => { const g = createShots(level); for (const x of xs) { if (g.phase !== 'playing') break; g.cooldown = 0; aim(g, x); shoot(g); while (g.pieces.length) stepShots(g) } return g }
+  const two = { ...open, ask: { type: 'set', tones: [0, 1] }, goal: 1, queue: [0, 0, 0, 0] } as ShotLevel
+  assert.equal(needed(two), 3); assert.equal(run(two, [5, 5, 5]).phase, 'won'); assert.equal(run(two, [5, 5, 1, 5]).phase, 'won'); assert.equal(run(two, [1, 1]).phase, 'short', 'two pink ones cannot be a blue and a pink')
+  // With both colours at hand, a pink one that would undo it is better let go.
+  assert.equal(plan({ goal: 1, ask: { type: 'set', tones: [0, 2] } }, false, [0, 1], [0, 1, 0])?.move, 'skip'); assert.equal(plan({ goal: 2, ask: { type: 'set', tones: [1, 2] } }, false, [1, 0], [0, 0])?.balls ?? null, null)
+  const row = { ...open, ask: { type: 'row', n: 2 }, queue: [0, 0, 0, 0] } as ShotLevel; assert.equal(run(row, [5, 1, 5]).phase, 'playing'); assert.equal(run(row, [5, 1, 5, 5]).phase, 'won'); assert.equal(run(row, [5, 1, 5, 1]).phase, 'short')
+  const gold = { ...open, box: { x: 3, w: 2 }, plus: { x: 7, w: 1.7 }, ask: { type: 'gold', n: 1 }, queue: [0, 0, 0] } as ShotLevel; assert.equal(run(gold, [3, 3]).phase, 'playing'); assert.equal(run(gold, [3, 7]).phase, 'won')
+  for (const l of SHOT_LEVELS) if (l.ask) { assert.ok(Number.isFinite(needed(l))); if (l.ask.type === 'gold') assert.ok(l.plus) }
 })

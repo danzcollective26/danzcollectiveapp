@@ -133,7 +133,7 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
   setPad(0)
 
   // What the mode with obstacles puts inside: pink pins and bars with the same ink and paper edge as the pieces, a belt and a spirit level.
-  const twistBox = new THREE.Group(), barInk = kit.flat({ color: INK }), barPaper = kit.flat({ color: PAPER }), barSide = kit.flat({ color: '#8a1256' }), barBody = kit.std({ color: PINK, roughness: .32, envMapIntensity: .9 }), kickBody = kit.std({ color: '#ffc82e', roughness: .3, envMapIntensity: .9 }), capGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), boxGeo = keep(new THREE.BoxGeometry(1, 1, 1)); flight.add(twistBox)
+  const twistBox = new THREE.Group(), barInk = kit.flat({ color: INK }), barPaper = kit.flat({ color: PAPER }), barSide = kit.flat({ color: '#8a1256' }), barBody = kit.std({ color: PINK, roughness: .32, envMapIntensity: .9 }), kickBody = kit.std({ color: '#ffc82e', roughness: .3, envMapIntensity: .9 }), capGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28).rotateX(Math.PI / 2)), boxGeo = keep(new THREE.BoxGeometry(1, 1, 1)), starGeo = keep(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 20 }, (_, i) => new THREE.Vector2(Math.cos(i * Math.PI / 10), Math.sin(i * Math.PI / 10)).multiplyScalar(i % 2 ? .8 : 1.12))), { depth: 1.1, bevelEnabled: false }).translate(0, 0, -.55)); flight.add(twistBox)
   let twistNow: Twist | null = null, bars: THREE.Group[] = [], beltRun = 0, leaning = 0
   const arrowTex = keep(chevrons()); arrowTex.wrapS = THREE.RepeatWrapping; arrowTex.repeat.x = 9
   const beltMat = kit.flat({ map: arrowTex }), belt = new THREE.Group(); mesh(plane, beltMat, [0, .02, 0], [W, D * 2, 1], belt).rotation.x = -Math.PI / 2; mesh(plane, beltMat, [0, -.12, D + .27], [W + .2, .62, 1], belt); for (const s of [-1, 1]) mesh(capGeo, alu, [s * (W / 2 + .1), -.12, D + .2], [.4, .4, .34], belt); belt.visible = false; flight.add(belt)
@@ -144,6 +144,8 @@ export function createStage(host: HTMLElement, options: { reduced: boolean; onLo
       const o = new THREE.Group(), long = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), deep = 1.1
       // Nested shapes, each one a little closer: dark sides, ink edge, paper inside it and the pink body on top.
       for (const [r, mat, z, d] of [[b.r, barSide, 0, deep], [b.r, barInk, deep / 2 - .01, .06], [b.r - .06, barPaper, .04, deep], [b.r - .11, b.kick ? kickBody : barBody, .07, deep]] as const) { for (const s of long > 0 ? [-1, 1] : [0]) mesh(capGeo, mat, [s * long / 2, 0, z], [r, r, d], o); if (long > 0) mesh(boxGeo, mat, [0, 0, z], [long, r * 2, d], o) }
+      // A trampoline is a spiky star with a pink heart: round and yellow it looked like one more golden ball.
+      if (b.kick) { o.clear(); for (const [r, mat, z] of [[1.36, barSide, -.1], [1.34, barInk, .02], [1.16, barPaper, .1], [1, kickBody, .16]] as const) mesh(starGeo, mat, [0, 0, z], [b.r * r, b.r * r, 1], o); mesh(capGeo, barInk, [0, 0, .24], [b.r * .56, b.r * .56, deep], o); mesh(capGeo, barBody, [0, 0, .28], [b.r * .42, b.r * .42, deep], o) }
       if (b.spin) mesh(capGeo, kit.chrome, [0, 0, .12], [b.r * .62, b.r * .62, deep], o)
       twistBox.add(o); return o
     })

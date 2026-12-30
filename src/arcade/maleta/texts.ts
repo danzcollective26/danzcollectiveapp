@@ -21,13 +21,18 @@ const one = (t: number) => TONES[t].name.toLowerCase()
 export function shotNote(i: number) {
   const { goal } = SHOT_LEVELS[i]
   if (i === FIRST_PLUS) return 'La caja dorada sube la bola un color'; if (i === FIRST_HEAVY) return 'La de hierro pesa: casi no rebota'; if (i === FIRST_TWIN) return 'La doble se parte en dos al primer golpe'
+  const { ask } = SHOT_LEVELS[i], first = ask && SHOT_LEVELS.findIndex(l => l.ask?.type === ask.type) === i
+  if (ask?.type === 'set') return first ? 'Que estén las dos a la vez en la caja' : `Junta ${ask.tones.map(t => `una ${one(t)}`).join(' y ')}`
+  if (ask?.type === 'row') return `${['', '', 'Dos', 'Tres', 'Cuatro'][ask.n]} seguidas dentro. Si fallas, de cero`
+  if (ask) return `Mete ${['', 'una', 'dos', 'tres'][ask.n]} en la caja dorada`
   if (!goal) return 'Mete la bola en la caja'
-  return SHOT_LEVELS.findIndex(l => l.goal === goal) === i ? `Dos bolas ${['rosas', 'azules', 'naranjas'][goal - 1]} hacen una ${one(goal)}` : `Consigue una bola ${one(goal)} en la caja`
+  return SHOT_LEVELS.findIndex(l => !l.ask && l.goal === goal) === i ? `Dos bolas ${['rosas', 'azules', 'naranjas'][goal - 1]} hacen una ${one(goal)}` : `Consigue una bola ${one(goal)} en la caja`
 }
 /** The end of a level: with balls left it is not that you ran out, it is that they do not add up. */
 export function shotEnd(g: Game, i: number): { title: string; text: string } {
-  const rest = left(g), goal = one(SHOT_LEVELS[i].goal)
+  const rest = left(g), { ask } = SHOT_LEVELS[i], goal = ask?.type === 'set' ? ask.tones.map(one).join(' y la ') : one(SHOT_LEVELS[i].goal)
   if (g.phase === 'won') return { title: '', text: rest === 0 ? 'Con la última bola.' : rest === 1 ? 'Te sobra una bola.' : `Te sobran ${rest} bolas.` }
+  if (ask && ask.type !== 'set') { const n = ask.type === 'row' ? g.shots?.row ?? 0 : g.shots?.golds ?? 0; return { title: rest > 0 ? 'YA NO LLEGA' : 'SIN BOLAS', text: `${ask.type === 'row' ? `Eran ${ask.n} seguidas` : `Eran ${ask.n} en la caja dorada`} y llevabas ${n}. ${miss(i + g.drops)}` } }
   return rest > 0 ? { title: 'YA NO LLEGA', text: `${rest === 1 ? 'La bola que queda no da' : `Las ${rest} bolas que quedan no dan`} para la ${goal}.` } : { title: 'SIN BOLAS', text: `Te faltaba la ${goal}. ${miss(i + g.drops + zoneOf(i))}` }
 }
 /** «30 DIC», for LA DE HOY. */

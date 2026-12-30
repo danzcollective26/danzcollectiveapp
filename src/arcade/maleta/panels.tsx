@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { CHANGE } from './obstacles'
 import { mult, PIECES, SHAKE_NEED } from './engine'
 import { nextShot, SHOT_LEVELS, ZONE_LINES, ZONES, zoneOf } from './shotLevels'
-import { TONES, WILD } from './shots'
+import { TONES, WILD, type ShotLevel } from './shots'
 import { isOpen, prizeOf, SKINS, type Skin } from './skins'
 import { stickerPicture, STICKERS } from './stickers'
 import { GIGS, nextGig, type Goal } from './tour'
@@ -16,6 +16,14 @@ export function GoalIcon({ goal, icons }: { goal: Goal; icons: string[] }) {
   return icons[at] ? <img src={icons[at]} alt="" width="44" height="44"/> : null
 }
 export const Stars = ({ n }: { n: number }) => <span className="maleta-stars" role="img" aria-label={`${n} de 3 estrellas`}>{[1, 2, 3].map(i => <i key={i} data-on={i <= n || undefined}/>)}</span>
+
+/** What a level of LA BOLA asks for, with how far it is. */
+export function ShotGoals({ level, at, icons, label }: { level: ShotLevel; at: string; icons: string[]; label: string }) {
+  const { ask, goal } = level, ball = (t: number) => icons[BALLS] && <img src={icons[BALLS + t]} alt="" width="44" height="44"/>
+  if (ask?.type === 'set') return <ul className="maleta-goals is-set" aria-label="Encargo">{ask.tones.map((t, i) => <li key={t} data-done={at[i] === '1' || undefined} aria-label={`Bola ${TONES[t].name.toLowerCase()}: ${at[i] === '1' ? 'dentro' : 'falta'}`}>{ball(t)}</li>)}</ul>
+  if (ask) return <ul className="maleta-goals" aria-label="Encargo"><li data-done={Number(at) >= ask.n || undefined} aria-label={`${ask.type === 'row' ? 'Seguidas' : 'En la caja dorada'}: ${at || 0} de ${ask.n}`}><i className="maleta-ask-mark" data-gold={ask.type === 'gold' || undefined} aria-hidden="true"/><b key={at}>{at || 0}/{ask.n}<small>{ask.type === 'row' ? 'SEGUIDAS' : 'DORADA'}</small></b></li></ul>
+  return <ul className="maleta-goals" aria-label="Encargo"><li data-done={at === '1' || undefined} aria-label={`Consigue la bola ${label} en la caja`}>{ball(goal)}<b>{at === '1' ? 1 : 0}/1</b></li></ul>
+}
 
 /** A small case in the colours of its prize. */
 export const CaseIcon = ({ skin }: { skin: Skin }) => <svg className="maleta-case" viewBox="0 0 64 52" aria-hidden="true" stroke="#120e16" strokeWidth="3" strokeLinejoin="round">

@@ -4,7 +4,7 @@ import type { Game, Piece } from './engine.ts'
  * The games in progress, one per mode and in LA GIRA and LA BOLA one per gig or level, so nothing is lost when the phone rings, the page is reloaded or you go out for a moment. Only what moves is
  * written: the gig, the level or the obstacles are taken again from the code. A change of rules raises `RULES` and old games are not opened.
  */
-export const SAVED = 'danz-maleta-seguir-v1', RULES = 1
+export const SAVED = 'danz-maleta-seguir-v1', RULES = 2
 export type Slot = { rules: number; gig: number; /** AAAAMMDD of LA DE HOY. */ day: number | null; game: Record<string, unknown>; /** The record there was to beat when it began. */ bar?: number; /** When it was left; 0 once you have finished another one: it is still on the map, but the menu does not offer it. */ at?: number }
 const PLAIN = ['time', 'score', 'combo', 'comboAt', 'handX', 'cooldown', 'drops', 'merges', 'best', 'shake', 'shaking', 'ids', 'danger', 'chain', 'thrown', 'doubles', 'idle', 'twistAt', 'current', 'next', 'seed'] as const
 const round = (_: string, v: unknown) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v
@@ -26,7 +26,7 @@ export const writeSlots = (slots: Slots) => JSON.stringify(slots, round)
 /** Only a game that has started and is not over is worth keeping. */
 export function pack(g: Game, gig: number, day: number | null): Slot | null {
   if (g.phase !== 'playing' || !g.drops) return null
-  return { rules: RULES, gig, day, game: { ...Object.fromEntries(PLAIN.map(k => [k, g[k]])), made: g.made, kinds: [g.currentKind, g.nextKind], pieces: g.pieces, inside: g.shots?.inside, size: g.shots?.size, course: g.twist ? g.course.indexOf(g.twist) : -1 } }
+  return { rules: RULES, gig, day, game: { ...Object.fromEntries(PLAIN.map(k => [k, g[k]])), made: g.made, kinds: [g.currentKind, g.nextKind], pieces: g.pieces, inside: g.shots?.inside, size: g.shots?.size, row: g.shots?.row, golds: g.shots?.golds, course: g.twist ? g.course.indexOf(g.twist) : -1 } }
 }
 const NUMBERS = ['id', 'level', 'x', 'y', 'vx', 'vy', 'a', 'w', 'age', 'over', 'squash', 'from'] as const
 const isPiece = (p: unknown): p is Piece => Boolean(p) && typeof p === 'object' && NUMBERS.every(k => Number.isFinite((p as Record<string, unknown>)[k])) && ['plain', 'junk', 'glass'].includes((p as Piece).kind) && Number.isInteger((p as Piece).level) && (p as Piece).level >= 0 && (p as Piece).level <= 6
@@ -39,6 +39,6 @@ export function unpack(slot: Slot | undefined, fresh: Game): Game | null {
   if (![s.current, s.next].every(n => Number.isInteger(n) && Number(n) >= 0 && Number(n) <= 6) || s.kinds !== undefined && !(Array.isArray(s.kinds) && s.kinds.every(k => ['plain', 'junk', 'glass'].includes(k as string)))) return null
   const g = Object.assign(fresh, Object.fromEntries(PLAIN.map(k => [k, s[k]])), { made: [...s.made], pieces: s.pieces.map(p => ({ ...p })) }) as Game, kinds = s.kinds as Game['currentKind'][]
   if (Array.isArray(kinds) && kinds.length === 2) [g.currentKind, g.nextKind] = kinds
-  if (g.shots) { g.shots.inside = [...s.inside as number[]]; g.shots.size = Number(s.size) } else if (g.course.length) g.twist = g.course[Number(s.course)] ?? g.course[0]
+  if (g.shots) { g.shots.inside = [...s.inside as number[]]; g.shots.size = Number(s.size); g.shots.row = Number(s.row) || 0; g.shots.golds = Number(s.golds) || 0 } else if (g.course.length) g.twist = g.course[Number(s.course)] ?? g.course[0]
   return g
 }

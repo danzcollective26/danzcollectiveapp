@@ -69,6 +69,8 @@ export type Event =
   | { type: 'double'; x: number; y: number; points: number; combo: number }
   | { type: 'out'; x: number; y: number } | { type: 'break'; level: Level; x: number; y: number }
   | { type: 'shake' } | { type: 'blow'; n: number } | { type: 'toss'; level: Level; x: number; y: number } | { type: 'ready' } | { type: 'over' } | { type: 'won' } | { type: 'short' } | { type: 'twist'; index: number } | { type: 'in'; x: number; y: number; tone: number; plus?: boolean } | { type: 'split'; x: number; y: number; tone: number } | { type: 'join'; x: number; y: number; tone: number } | { type: 'lost'; x: number; y: number }
+/** What a level of LA BOLA asks for instead of one ball of a colour: several at once in the box, some in a row without a miss, or some in the golden box. */
+export type Ask = { type: 'set'; tones: readonly number[] } | { type: 'row'; n: number } | { type: 'gold'; n: number }
 export type Game = {
   pieces: Piece[]; phase: 'playing' | 'over' | 'won' | 'short'; time: number; score: number; combo: number; comboAt: number
   current: Level; next: Level; handX: number; cooldown: number; drops: number; merges: number; best: Level
@@ -77,7 +79,7 @@ export type Game = {
   /** Obstacles, one after another every `change` pieces. `twistAt` is when the current one came in. */
   course: readonly Twist[]; change: number; twist: Twist | null; twistAt: number
   /** LA BOLA (shots.ts): balls thrown at a box on the floor. */
-  shots?: { queue: readonly number[]; goal: number; inside: number[]; size: number; box: { x: number; w: number; move?: { x: number; every: number } }; plus?: { x: number; w: number } }
+  shots?: { queue: readonly number[]; goal: number; ask?: Ask; inside: number[]; /** Balls in without a miss, and balls in the golden box. */ row: number; golds: number; size: number; box: { x: number; w: number; move?: { x: number; every: number } }; plus?: { x: number; w: number } }
 }
 
 /** The queue depends only on the seed and on how many pieces have been dropped. */
