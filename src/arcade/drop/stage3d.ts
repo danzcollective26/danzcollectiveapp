@@ -10,9 +10,11 @@ import { BRANCH_TONE, CROWD, FOOT, GOLD, LIME, MIKE, THEMES, build, buildTower, 
 export type Insets = { top: number; bottom: number; left: number; right: number }
 /** What the player is doing: pad with its range shown, first-tower hint, whether the chosen defense is affordable. */
 export type StageView = { focus: number | null; hint: boolean; canPay: boolean; /** Empty pad being considered and the defense that would go there. */ plan: { pad: number; type: DefenseType } | null }
+/** The rules move in fixed steps: `before` is where everybody was a step ago and `share` how much of the next one has gone by. */
+export type Pace = { before: Map<number, number>; share: number }
 export type DropStage = {
   resize: (width: number, height: number, insets: Insets) => void
-  render: (game: DropState, view: StageView, now: number, dt: number) => void
+  render: (game: DropState, view: StageView, now: number, dt: number, pace?: Pace) => void
   event: (e: DropEvent, game: DropState) => void
   /** Screen position of a board point, in CSS pixels of the host. */
   project: (p: Point, height?: number) => { x: number; y: number }
@@ -179,6 +181,11 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
 
   // --- The crowd that wants in: one instanced mesh per character ------------------------
   const cast = Object.fromEntries(TYPES.map(t => { const m = model(build(CROWD[t].parts)); return [t, { body: crowdMesh(m.body, paint.body, MAX), edge: crowdMesh(m.edge, paint.edge, MAX), n: 0 }] })) as Record<EnemyType, { body: THREE.InstancedMesh; edge: THREE.InstancedMesh; n: number }>
+  // The bouncer is never lost in his own crowd: he is painted last, over whoever stands in front.
+  for (const [o, order] of [[cast.segurata.body, 22], [cast.segurata.edge, 23]] as const) { const over = keep((o.material as THREE.Material).clone()); over.transparent = true; over.onBeforeCompile = (o.material as THREE.Material).onBeforeCompile; over.customProgramCacheKey = (o.material as THREE.Material).customProgramCacheKey; o.material = over; o.renderOrder = order }
+  cast.segurata.body.onBeforeRender = () => { if (!cast.segurata.body.count) return; renderer.state.buffers.depth.setMask(true); renderer.clearDepth() }
+  const marker = new THREE.Mesh(keep(new THREE.ConeGeometry(.42, .62, 4).rotateX(Math.PI)), keep(new THREE.MeshBasicMaterial({ color: '#ff2f4e', transparent: true, depthTest: false }))), markerEdge = new THREE.Mesh(marker.geometry, keep(new THREE.MeshBasicMaterial({ color: '#fff8e6', transparent: true, depthTest: false })))
+  marker.renderOrder = 25; markerEdge.renderOrder = 24; markerEdge.scale.setScalar(1.35); const pointer = new THREE.Group(); pointer.add(markerEdge, marker); pointer.visible = false; scene.add(pointer)
   const footModel = model(build(FOOT)), feet = crowdMesh(footModel.body, paint.body, MAX * 2), feetEdge = crowdMesh(footModel.edge, paint.edge, MAX * 2)
   const blobs = crowdMesh(flat, glass(0x05030a, .55, soft), MAX * 2, 1), wires = crowdMesh(circle, glass('#7df3ff', .95), MAX, 2)
   const hpBack = crowdMesh(card, keep(new THREE.MeshBasicMaterial({ color: 0x0b0716, transparent: true, depthTest: false, depthWrite: false })), MAX, 20), hpFill = crowdMesh(card, keep(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false })), MAX, 21)
@@ -271,13 +278,14 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
     }
   }
 
-  function drawCrowd(g: DropState, now: number, dt: number) {
+  function drawCrowd(g: DropState, now: number, dt: number, pace?: Pace) {
     tick++; for (const t of TYPES) cast[t].n = 0
-    let foot = 0, blob = 0, wired = 0, bars = 0, jam = 0
+    pointer.visible = false; let foot = 0, blob = 0, wired = 0, bars = 0, jam = 0
     const put = (type: EnemyType, tone: THREE.Color) => { const c = cast[type]; if (c.n >= MAX) return; c.body.setMatrixAt(c.n, M); c.edge.setMatrixAt(c.n, M); c.body.setColorAt(c.n, tone); c.n++ }
     const shadow = (x: number, z: number, r: number) => { if (blob >= MAX * 2) return; M.makeScale(r * 2, 1, r * 2).setPosition(x, .03, z); blobs.setMatrixAt(blob++, M) }
     for (const v of towers.values()) shadow(v.group.position.x + .1, v.group.position.z + .12, 1.35)
-    for (const e of g.enemies) {
+    for (const real of g.enemies) {
+      const was = pace?.before.get(real.id), e = was === undefined ? real : { ...real, distance: was + (real.distance - was) * pace!.share }
       const p = enemyPoint(g, e), ahead = enemyPoint(g, { lane: e.lane, distance: e.distance + 10 }), info = CROWD[e.type], boss = Boolean(ENEMIES[e.type].boss)
       const dx = X(ahead) - X(p), dz = Z(ahead) - Z(p), l = Math.hypot(dx, dz) || 1, side = boss ? 0 : (((e.id * 37) % 15) - 7) / 7 * (e.cheap ? .5 : .3)
       const x = X(p) - dz / l * side, z = Z(p) + dx / l * side, stunned = e.stunUntil > g.elapsed, slowed = e.slowUntil > g.elapsed, want = Math.atan2(dx, dz)
@@ -291,6 +299,7 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
       if (info.step) for (const f of [-1, 1]) { if (foot >= MAX * 2) break; const a = stride + (f > 0 ? Math.PI : 0); F.set(f * .17 * k * (boss ? 1.2 : 1), Math.max(0, Math.sin(a)) * .12 * k * moving, Math.cos(a) * info.step * k * moving).applyAxisAngle(T.set(0, 1, 0), s.yaw); E.set(0, s.yaw, 0); M.compose(T.set(x + F.x, F.y, z + F.z), Q.setFromEuler(E), S.setScalar(k)); feet.setMatrixAt(foot, M); feetEdge.setMatrixAt(foot, M); feet.setColorAt(foot++, shoes[e.type]) }
       shadow(x, z, .55 * k)
       if ((slowed || stunned) && wired < MAX) { M.makeScale(.52 * k, 1, .52 * k).setPosition(x, .05, z); wires.setMatrixAt(wired++, M) }
+      if (boss && !pointer.visible) { pointer.visible = true; pointer.position.set(x, 2.75 * k + (reduced ? 0 : Math.abs(Math.sin(now * 4)) * .25), z) }
       if (boss && jam < jams.length) { const j = jams[jam++]; j.visible = true; j.position.set(x, .07, z); j.children[1].scale.setScalar(reduced ? 1 : .5 + (now * .8 % 1) * .5) }
       if (!boss && e.hp < e.maxHp && !(e.cheap && e.hp > e.maxHp * .5) && bars < MAX) {
         const share = Math.max(0, e.hp / e.maxHp), w = .8 * k, y = 1.72 * k + .12
@@ -353,11 +362,11 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
       else if (e.kind === 'mike') { mikeAt = now; shake = .5; punch = 1.2; for (const [i, s] of [5, 10, 16].entries()) wave(0, 0, i % 2 ? '#ffffff' : '#2fd0ff', s, now + .22 + i * .1, .8); burst(0, .5, 0, 70, PARTY, 8, 7) }
       else if (e.kind === 'clear' || e.kind === 'won') { for (let i = 0; i < (e.kind === 'won' ? 9 : 4); i++) burst((hash(i + 3) - .5) * wide(), 1, (hash(i + 31) - .5) * deep(), 34, PARTY, 5, 9); punch = Math.max(punch, .6) }
     },
-    render(g, view, now, dt) {
+    render(g, view, now, dt, pace) {
       const key = `${g.difficulty}:${turned}`; if (key !== roomKey) { roomKey = key; lastNight = g.difficulty; restoring = true; buildRoom(g.difficulty) }
       clock = now; const map = MAPS[g.difficulty], beat = reduced ? .3 : Math.exp(-((now * BPM / 60) % 1) * 4), mikeOn = g.mikeUntil > g.elapsed && g.phase !== 'won' && g.phase !== 'lost'
       LEAN.setFromAxisAngle(T.set(1, 0, 0), -.42)
-      drawFloor(g, now); drawScreen(g, now); drawTowers(g, now, dt); restoring = false; drawCrowd(g, now, dt); drawShots(now)
+      drawFloor(g, now); drawScreen(g, now); drawTowers(g, now, dt); restoring = false; drawCrowd(g, now, dt, pace); drawShots(now)
       if (pathTex && !reduced) pathTex.offset.x = -(now * .45) % 1
       const theme = THEMES[g.difficulty]; frame?.color.set(theme.rim).multiplyScalar(.82 + beat * .18)
       crowdRows.forEach((o, i) => { o.position.y = .1 + (reduced ? 0 : Math.abs(Math.sin(now * BPM / 60 * Math.PI + i * 1.1)) * .32) })

@@ -1,13 +1,15 @@
 import { useBackStep } from '../backStep'
 import { ScoreRank } from '../ranking/Ranking'
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import ArcadeLobby from '../ArcadeLobby'
 import GameSurface from '../GameSurface'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
-import { delightMuted, setDelightMuted } from '../../feel/sounds'
+import { DROP_MUTE_KEY } from '../../feel/sounds'
+import { keepTabInside, useOnlySurface } from '../menuSurface'
 import { pulse } from '../../feel/haptics'
-import { BOARD, CHALLENGES, DEFENSES, DIFFICULTIES, ENEMIES, HEADLINERS, MAPS, MAX_LEVEL, TUNE, UNLOCKS, WAVES, BRANCHES, aimDefense, canAim, unlocked, type DefenseAim, starLocked, startAfter, towerName, type DefenseLevel, canRush, enemyPoint, jammed, mapOf, buildDefense, callWave, upgradeDefense, createDrop, defenseStats, earlyBonus, mikeNeed, mvpOf, pauseDrop, rushBonus, sellDefense, sellValue, startDrop, starsOf, stepDrop, upgradeCost, useMike, waveSummary, type Defense, type DefenseBranch, type DefenseType, type DropDifficulty, type DropEvent, type DropState, type EnemyType } from './engine'
+import { BOARD, CHALLENGES, STEP, clearedWaves, leaveAfter, DEFENSES, DIFFICULTIES, ENEMIES, HEADLINERS, MAPS, MAX_LEVEL, TUNE, UNLOCKS, WAVES, BRANCHES, aimDefense, canAim, unlocked, type DefenseAim, starLocked, startAfter, towerName, type DefenseLevel, canRush, enemyPoint, jammed, mapOf, buildDefense, callWave, upgradeDefense, createDrop, defenseStats, earlyBonus, mikeNeed, mvpOf, pauseDrop, rushBonus, sellDefense, sellValue, startDrop, starsOf, stepDrop, upgradeCost, useMike, waveSummary, type Defense, type DefenseBranch, type DefenseType, type DropDifficulty, type DropEvent, type DropState, type EnemyType } from './engine'
 import Board3D, { type Board3DHandle } from './Board3D'
+import type { Pace } from './stage3d'
 import './drop.css'
 import './drop3d.css'
 
@@ -35,11 +37,13 @@ function readRecords(): Partial<Record<DropDifficulty, DropRecord>> { try { retu
 function readMode(): DropDifficulty { try { const saved = localStorage.getItem(LAST_MODE); return saved === 'tranquila' || saved === 'lleno' ? saved : 'normal' } catch { return 'normal' } }
 /** Stars per night: saved, half the aforo kept, and the night's own challenge. Older records (no stars stored) keep their aforo-based count. */
 export const starsFor = (r: DropRecord | undefined, mode: DropDifficulty) => !r?.won ? 0 : r.stars ?? (r.lives >= DIFFICULTIES[mode].lives * .75 ? 2 : 1)
-/** A night in progress survives a reload or the browser killing the tab (sessionStorage, this tab only). */
+/** The switch of this game and of no other. */
+const readMuted = () => { try { return localStorage.getItem(DROP_MUTE_KEY) === 'true' } catch { return false } }
+/** A night in progress, or one just saved that can still go on to AFTER HOURS, survives a reload and closing the app. */
 function readSaved(): DropState | null {
-  try { const s = JSON.parse(sessionStorage.getItem(SAVED) ?? 'null') as DropState | null; return s && (s.phase === 'paused' || s.phase === 'build' || s.phase === 'wave') && MODE_ORDER.includes(s.difficulty) ? { ...s, phase: 'paused', resumePhase: s.phase === 'paused' ? s.resumePhase : s.phase, events: [] } : null } catch { return null }
+  try { const s = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as DropState | null; if (s?.phase === 'won' && MODE_ORDER.includes(s.difficulty)) return { ...s, events: [] }; return s && (s.phase === 'paused' || s.phase === 'build' || s.phase === 'wave') && MODE_ORDER.includes(s.difficulty) ? { ...s, phase: 'paused', resumePhase: s.phase === 'paused' ? s.resumePhase : s.phase, events: [] } : null } catch { return null }
 }
-function writeSaved(s: DropState | null) { try { if (s) sessionStorage.setItem(SAVED, JSON.stringify({ ...s, events: [] })); else sessionStorage.removeItem(SAVED) } catch { /* Optional. */ } }
+function writeSaved(s: DropState | null) { try { if (s) localStorage.setItem(SAVED, JSON.stringify({ ...s, events: [] })); else localStorage.removeItem(SAVED) } catch { /* Optional. */ } }
 const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
 const allStars = (records: Partial<Record<DropDifficulty, DropRecord>>) => MODE_ORDER.reduce((sum, id) => sum + starsFor(records[id], id), 0)
 const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
@@ -51,10 +55,10 @@ const WADDLE: Record<EnemyType, number> = { waterparty: 520, guysong: 300, tenta
 const SPEEDS = [1, 2, 3] as const
 const NEXT_MODE: Partial<Record<DropDifficulty, DropDifficulty>> = { tranquila: 'normal', normal: 'lleno' }
 
-/** Tiny synth cues; silent when the app-wide "sonidos" preference is muted. */
+/** Tiny synth cues, with their own switch. */
 let audio: AudioContext | null = null
 function sfx(kind: 'build' | 'kill' | 'leak' | 'wave' | 'clear' | 'mike' | 'won' | 'lost' | 'boss') {
-  if (typeof window === 'undefined' || delightMuted()) return
+  if (typeof window === 'undefined' || readMuted()) return
   const Ctx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!Ctx) return
   try {
@@ -102,7 +106,9 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const is3d = look === '3d' && !failed3d, shown: Look = is3d ? '3d' : 'retro', board = useRef<Board3DHandle>(null), flat = useRef(!is3d); flat.current = !is3d
   const setLook = (next: Look) => { setLookState(next); setFailed3d(false); try { localStorage.setItem(LOOK, next) } catch { /* Optional preference. */ } }
   const hudKey = useRef('')
-  const [muted, setMuted] = useState(delightMuted)
+  // Time already gone by that does not fill a whole step yet, and what the board needs to draw in between.
+  const owed = useRef(0), pace = useRef<Pace>({ before: new Map(), share: 1 })
+  const [muted, setMuted] = useState(readMuted)
   const [reduced] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
   // Tower sheet: tapping a built defense opens it and freezes the night while you decide.
   const [sheetPad, setSheetPad] = useState<number | null>(null)
@@ -149,7 +155,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     if (!flat.current) { const key = hudOf(next); if (!force && key === hudKey.current) return; hudKey.current = key }
     lastCommit.current = now
     // Keep the night across a reload: saved at each phase change, cleared when it ends.
-    if (next.phase !== prevPhase.current) { prevPhase.current = next.phase; writeSaved(next.phase === 'paused' || next.phase === 'build' || next.phase === 'wave' ? next : null) }
+    if (next.phase !== prevPhase.current) { prevPhase.current = next.phase; writeSaved(next.phase === 'ready' || next.phase === 'lost' ? null : next) }
     setGame(next)
   }
   const prevPhase = useRef(game.phase)
@@ -158,15 +164,17 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const start = (pick: DropDifficulty = mode) => { setNewRecord(false); setPlan(null); setOpened([]); commit(startDrop(createDrop(pick), pick)); requestArcadeFullscreen() }
   const goAfter = () => { commit(startAfter(state.current)); requestArcadeFullscreen() }
   const nextNight = () => { const next = NEXT_MODE[state.current.difficulty]; if (!next) return; setMode(next); start(next) }
-  const toMenu = () => { setSheetPad(null); setPlan(null); setFloaters([]); setPops([]); writeSaved(null); commit(createDrop(modeRef.current)) }
+  /** Leaving an AFTER HOURS night ends it with its mark: the results come first, the menu after. */
+  const toMenu = () => { setSheetPad(null); const ended = leaveAfter(state.current); if (ended !== state.current) { setPlan(null); commit(ended); return } setPlan(null); setFloaters([]); setPops([]); writeSaved(null); commit(createDrop(modeRef.current)) }
   useBackStep(game.phase !== 'ready', () => { if (sheetPad !== null) setSheetPad(null); else if (running) pause(); else toMenu() })
   // Save the night once it ends; only a strictly better night counts as a new record.
   useEffect(() => {
     if (game.phase !== 'won' && game.phase !== 'lost') return
     if (game.after) {
+      const survived = clearedWaves(game); if (survived <= WAVES) { setNewRecord(false); return }
       setRecords(old => {
-        const mine = old[game.difficulty]; if (!mine || (mine.after ?? 0) >= game.wave) { setNewRecord(false); return old }
-        setNewRecord(true); const next = { ...old, [game.difficulty]: { ...mine, after: game.wave } }; try { localStorage.setItem(RECORDS, JSON.stringify(next)) } catch { /* Optional record. */ } return next
+        const mine = old[game.difficulty]; if (!mine || (mine.after ?? 0) >= survived) { setNewRecord(false); return old }
+        setNewRecord(true); const next = { ...old, [game.difficulty]: { ...mine, after: survived } }; try { localStorage.setItem(RECORDS, JSON.stringify(next)) } catch { /* Optional record. */ } return next
       }); return
     }
     const result: DropRecord = { won: game.phase === 'won', lives: game.lives, wave: game.wave, stars: starsOf(game) }
@@ -184,10 +192,18 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     if (!running) return
     let frame = 0, last = performance.now()
     const tick = (now: number) => {
-      let remaining = Math.min(500, now - last) * speed.current, next = state.current; last = now
+      const gone = Math.min(500, now - last) * speed.current; let next = state.current; last = now
       const events: DropEvent[] = []
       // The tower sheet freezes the night: deciding an upgrade never costs aforo.
-      if (!sheetOpen.current) while (remaining > 0 && (next.phase === 'build' || next.phase === 'wave')) { const step = Math.min(50, remaining); next = stepDrop(next, step); if (next.events?.length) events.push(...next.events); remaining -= step }
+      if (!sheetOpen.current) {
+        owed.current += gone
+        while (owed.current >= STEP && (next.phase === 'build' || next.phase === 'wave')) {
+          owed.current -= STEP
+          if (owed.current < STEP) pace.current.before = new Map(next.enemies.map(e => [e.id, e.distance]))
+          next = stepDrop(next, STEP); if (next.events?.length) events.push(...next.events)
+        }
+        pace.current.share = Math.min(1, owed.current / STEP)
+      }
       if (next !== state.current) commit({ ...next, events }, false)
       if (state.current.phase === 'build' || state.current.phase === 'wave') frame = requestAnimationFrame(tick)
     }
@@ -198,7 +214,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     const hidden = () => { if (document.hidden) commit(pauseDrop(state.current)) }
     const blur = () => commit(pauseDrop(state.current))
-    const leave = () => { const s = state.current; if (s.phase === 'build' || s.phase === 'wave' || s.phase === 'paused') writeSaved(s) }
+    const leave = () => { const s = state.current; if (s.phase !== 'ready' && s.phase !== 'lost') writeSaved(s) }
     const key = (e: KeyboardEvent) => {
       const s = state.current
       if (s.phase === 'ready') return
@@ -207,7 +223,8 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       if (e.key.toLowerCase() === 'm') commit(useMike(state.current))
       if (e.key.toLowerCase() === 'n') commit(callWave(state.current))
       if (e.key.toLowerCase() === 'f') cycleSpeed()
-      if (e.code === 'Space') { e.preventDefault(); commit(s.phase === 'paused' || s.phase === 'won' || s.phase === 'lost' ? startDrop(s) : pauseDrop(s)) }
+      // Space belongs to whatever the keyboard is on; anywhere else it pauses. It never starts another night.
+      if (e.code === 'Space' && !(e.target instanceof Element && e.target.matches('button:focus-visible,[role=button]:focus-visible'))) { e.preventDefault(); if (s.phase !== 'won' && s.phase !== 'lost') commit(s.phase === 'paused' ? startDrop(s) : pauseDrop(s)) }
     }
     document.addEventListener('visibilitychange', hidden); window.addEventListener('blur', blur); window.addEventListener('keydown', key); window.addEventListener('pagehide', leave)
     return () => { document.removeEventListener('visibilitychange', hidden); window.removeEventListener('blur', blur); window.removeEventListener('keydown', key); window.removeEventListener('pagehide', leave) }
@@ -259,7 +276,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       event={stars > 0 ? <p className="drop-lobby-chip">★ {stars}/{MODE_ORDER.length * 3} estrellas</p> : undefined}
       onBack={onBack}
       ranking={{ boards: TABLES, start: `drop-${mode}` }}
-      action={{ label: 'JUGAR AHORA', hint: 'Clasifica la oleada a la que llegas en AFTER HOURS', onClick: () => start() }}
+      action={{ label: 'JUGAR AHORA', hint: 'Clasifican las oleadas superadas en AFTER HOURS', onClick: () => start() }}
       settings={<div className="drop-lobby-settings">
         <LookPicker look={shown} onLook={setLook}/>
         <p className="drop-lobby-note"><b>{MAPS[mode].name}.</b> {MAPS[mode].note}</p>
@@ -271,12 +288,12 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         <p>Los colados entran por la <b>PUERTA</b> y van a por la <b>ZONA VIP</b>. Cada uno que llega te quita uno de aforo. Si llega a cero, se acabó la noche.</p>
         <p>Elige abajo una defensa y toca una placa <b>✚</b>: verás hasta dónde llega. Tócala <b>otra vez</b> para montarla. La noche no empieza hasta que montas la primera.</p>
         <p>Toca una defensa montada para ver su alcance y sus números, mejorarla o venderla por el 70 % de lo invertido. Mientras la miras, la noche se para. Al cañón y al láser les puedes decir <b>a quién apuntan</b>: al primero, al último, al más duro o al más cercano.</p>
-        <p><b>CAÑÓN BAFLE:</b> mucho daño a uno; el único que tumba a Tentación y al Segurata, pero el afro de los hippies lo amortigua. <b>MORTERO BOMBO:</b> cada golpe es una onda que daña a todos en su radio, aunque las lentejuelas se ríen de él. <b>AMPLI ALAMBRADA:</b> no daña, pero frena a todo el que pasa, menos al patinetero. Con estrellas se abren dos más: el <b>LÁSER DE PISTA</b> ({UNLOCKS.laser} ★), que atraviesa a los que pille en línea, y la <b>TAQUILLA</b> ({UNLOCKS.taquilla} ★), que saca más caja de los que caen a su lado.</p>
+        <p><b>CAÑÓN BAFLE:</b> mucho daño a uno; lo mejor contra Tentación y el Segurata, pero el afro de los hippies lo amortigua. <b>MORTERO BOMBO:</b> cada golpe es una onda que daña a todos en su radio, aunque las lentejuelas se ríen de él. <b>AMPLI ALAMBRADA:</b> no daña, pero frena a todo el que pasa, menos al patinetero. Con estrellas se abren dos más: el <b>LÁSER DE PISTA</b> ({UNLOCKS.laser} ★), que atraviesa a los que pille en línea y tampoco se arruga con el Segurata, y la <b>TAQUILLA</b> ({UNLOCKS.taquilla} ★), que saca más caja de los que caen a su lado.</p>
         <p>En la última oleada llega <b>EL SEGURATA</b>: su walkie apaga las defensas que tiene cerca. Tenlo lejos de tus cañones.</p>
         <p>Cada colado que tumbas carga a <b>MIKE</b>. Suéltalo y los manda de vuelta hacia la puerta, aturdidos y tocados. Viene una vez por oleada como mucho, y cada vez que lo usas sube de nivel y necesita más carga.</p>
         <p>Llamar la oleada antes de tiempo paga en caja los segundos que te ahorras. Cuando ya han entrado todos, puedes llamar la siguiente encima y cobrar ya el bonus.</p>
-        <p>Cada defensa sube hasta el <b>nivel 4, CABEZA DE CARTEL</b>: es caro, pide {TUNE.starCrew} defensas en pista y cambia una regla. Al salvar la noche puedes seguir con lo montado en <b>AFTER HOURS</b>, sin última oleada.</p>
-        <details><summary>TECLADO</summary><small>Del 1 al 5 eligen defensa · N llama la siguiente oleada · M suelta a Mike · F cambia la velocidad (×1, ×2, ×3) · Espacio pausa · Esc pausa o cierra.</small></details></>}/>
+        <p>Cada defensa sube hasta el <b>nivel 4, CABEZA DE CARTEL</b>: es caro, pide {TUNE.starCrew} defensas en pista y cambia una regla. Al salvar la noche puedes seguir con lo montado en <b>AFTER HOURS</b>, sin última oleada. Cuentan las oleadas que superas, no las que llamas, y puedes plantarte cuando quieras sin perder la marca.</p>
+        <details><summary>TECLADO</summary><small>Del 1 al 5 eligen defensa · N llama la siguiente oleada · M suelta a Mike · F cambia la velocidad (×1, ×2, ×3) · Espacio pausa (o pulsa el botón en el que estés) · Esc pausa o cierra.</small></details></>}/>
   }
 
   const nextWave = game.after ? game.wave + 1 : Math.min(WAVES, game.wave + 1)
@@ -296,18 +313,18 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
       <h2 className="drop-sr">DROP DEFENSE · {map.name} · {level.name}</h2>
       <button type="button" className="drop-icon" onClick={() => running ? pause() : toMenu()} aria-label={running ? 'Pausar y ver opciones' : 'Volver al menú de DROP DEFENSE'}>←</button>
       <div className="drop-hud" aria-label="Marcador">
-        <span>{game.phase === 'build' ? 'PRÓXIMA' : 'OLEADA'}<b>{game.phase === 'build' ? nextWave : Math.max(1, game.wave)}<small>/{game.after ? '∞' : WAVES}</small></b></span>
+        <span>{game.phase === 'build' ? 'VIENE' : 'OLEADA'}<b>{game.phase === 'build' ? nextWave : Math.max(1, game.wave)}<small>/{game.after ? '∞' : WAVES}</small></b></span>
         <span>CAJA<b><i className="drop-coin" aria-hidden="true"/>{game.money}</b></span>
         <span className={flashing ? 'is-hit' : undefined}>AFORO<b className={game.lives <= Math.ceil(level.lives / 3) ? 'is-low' : undefined}>{game.lives}<small>/{level.lives}</small></b></span>
         <span className="drop-mike-meter" aria-label={`Mike nivel ${game.mikeLevel}: ${Math.floor(game.mike)} de ${need}`}>MIKE {game.mikeLevel}<i><s style={{ width: `${game.mike / need * 100}%` }}/></i></span>
       </div>
       <div className="drop-top-actions">
-        <button type="button" className="drop-icon drop-sound" aria-pressed={!muted} aria-label={muted ? 'Activar sonido' : 'Silenciar'} onClick={() => { setDelightMuted(!muted); setMuted(!muted) }}>{muted ? '🔇' : '🔊'}</button>
-        <button type="button" className="drop-icon" disabled={!running && game.phase !== 'paused'} onClick={() => running ? pause() : play()} aria-label={game.phase === 'paused' ? 'Seguir' : 'Pausar'}>{game.phase === 'paused' ? '▶' : 'II'}</button>
+        <button type="button" className="drop-icon drop-sound" aria-pressed={!muted} aria-label={muted ? 'Activar sonido' : 'Silenciar'} onClick={() => { try { localStorage.setItem(DROP_MUTE_KEY, String(!muted)) } catch { /* The button still shows the tap. */ } setMuted(!muted) }}>{muted ? '🔇' : '🔊'}</button>
+        <button type="button" className="drop-icon drop-hold" disabled={!running && game.phase !== 'paused'} onClick={() => running ? pause() : play()} aria-label={game.phase === 'paused' ? 'Seguir' : 'Pausar'}>{game.phase === 'paused' ? '▶' : 'II'}</button>
       </div>
     </header>
     {is3d ? <Board3D ref={board} live={state} game={game} view={{ focus: sheetPad ?? (justBuilt && now - justBuilt.at < 1400 ? justBuilt.pad : null), hint: firstTower, canPay: game.money >= DEFENSES[selected].cost, plan: plan === null || !running ? null : { pad: plan, type: selected } }} selected={selected} running={running} reduced={reduced}
-      floaters={floaters} banner={banner && !over ? banner.text : null} mikeOn={mikeOn && game.phase === 'wave'} onPad={tapIfRunning} onFail={() => setFailed3d(true)}/> : <GameSurface ratio={BOARD.w / BOARD.h} className="drop-board-slot">
+      floaters={floaters} banner={banner && !over ? banner.text : null} mikeOn={mikeOn && game.phase === 'wave'} onPad={tapIfRunning} pace={pace} onFail={lost => { setFailed3d(true); if (lost) pause() }}/> : <GameSurface ratio={BOARD.w / BOARD.h} className="drop-board-slot">
       {/* The floor is a CSS background: one decoded bitmap the compositor keeps, not an SVG image repainted every frame. */}
       <svg className="drop-board" viewBox={`0 0 ${BOARD.w} ${BOARD.h}`} style={{ backgroundImage: `url(${ART}${map.floor}.webp)` }} onClick={boardTap} role="group" aria-label={`${map.name}: ${game.defenses.length} defensas y ${game.enemies.length} colados en pista`}>
         {map.pads.map((p, i) => {
@@ -350,7 +367,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         })}
         {game.enemies.filter(e => ENEMIES[e.type].jam).map(e => { const p = enemyPoint(game, e); return <circle key={`jam-${e.id}`} cx={p.x} cy={p.y} r={TUNE.jamRange} className="drop-jam" aria-hidden="true"/> })}
         {/* Drawn back to front so nearer gatecrashers overlap the ones behind. */}
-        {[...game.enemies].sort((a, b) => enemyPoint(game, a).y - enemyPoint(game, b).y).map(e => {
+        {[...game.enemies].sort((a, b) => Number(ENEMIES[a.type].boss ?? 0) - Number(ENEMIES[b.type].boss ?? 0) || enemyPoint(game, a).y - enemyPoint(game, b).y).map(e => {
           const p = enemyPoint(game, e), big = ENEMY_SIZE[e.type], size = big * 7.3, top = big * 0.85 - size * 0.8, head = top + size * 0.1
           // A small fixed sideways step per gatecrasher so a queue reads as a crowd, not one blob.
           const jx = ((e.id * 37) % 15) - 7, jy = ((e.id * 53) % 11) - 5
@@ -399,34 +416,42 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
         <button type="button" className="drop-mike" disabled={game.phase !== 'wave' || game.mike < need || mikeDone} onClick={() => commit(useMike(state.current))}>{mikeDone ? 'MIKE YA VINO' : game.mike >= need ? `MIKE NV${game.mikeLevel} LISTO ⚡` : `MIKE NV${game.mikeLevel} · ${Math.floor(game.mike)}/${need}`}</button>
       </div>
     </div>
-    {sheetTower && running && <TowerSheet tower={sheetTower} money={game.money} look={shown} locked={starLocked(game, sheetTower)} low={map.pads[sheetTower.pad].y > BOARD.h / 2} onUpgrade={upgrade} onAim={aim} onSell={sell} onClose={() => setSheetPad(null)}/>}
-    {!running && <div className="drop-overlay" role="dialog" aria-label="Menú de DROP DEFENSE">
+    {sheetTower && running && <TowerSheet tower={sheetTower} money={game.money} look={shown} locked={starLocked(game, sheetTower)} key={sheetTower.pad} onUpgrade={upgrade} onAim={aim} onSell={sell} onClose={() => setSheetPad(null)}/>}
+    {!running && <Overlay key={over ? 'over' : 'paused'}>
       <div className="drop-card">
-        <span className="drop-kicker">{map.name} · {level.name} · {game.after ? `AFTER HOURS · OLEADA ${game.wave}` : `OLEADA ${Math.max(1, game.wave)}/${WAVES}`}</span>
-        <h1>{game.phase === 'won' ? 'NOCHE SALVADA.' : game.phase === 'lost' ? game.after ? `AGUANTASTE HASTA LA ${game.wave}.` : 'AFORO DESBORDADO.' : 'EN PAUSA.'}</h1>
+        <span className="drop-kicker">{map.name} · {level.name} · {game.after ? game.retired ? 'AFTER HOURS · TE PLANTAS' : `AFTER HOURS · OLEADA ${game.wave}` : `OLEADA ${Math.max(1, game.wave)}/${WAVES}`}</span>
+        <h1>{game.phase === 'won' ? 'NOCHE SALVADA.' : game.phase === 'lost' ? game.after ? `${clearedWaves(game)} OLEADAS SUPERADAS.` : 'AFORO DESBORDADO.' : 'EN PAUSA.'}</h1>
         {game.phase === 'won' && <p className="drop-stars" aria-label={`${stars} estrellas de 3`}>{starText(stars)}</p>}
-        <p>{over ? `${game.kills} colados frenados · ${game.after ? `récord del after: oleada ${records[game.difficulty]?.after ?? game.wave}` : `aforo ${game.lives}/${level.lives}`}${newRecord ? game.after ? ' · ¡nuevo récord!' : ' · ¡nuevo récord en esta noche!' : ''}` : `Aforo ${game.lives}/${level.lives} · caja ${game.money}. La noche espera.`}</p>
+        <p>{over ? `${game.kills} colados frenados · ${game.after ? `tu récord: ${Math.max(records[game.difficulty]?.after ?? 0, clearedWaves(game))} oleadas` : `aforo ${game.lives}/${level.lives}`}${newRecord ? game.after ? ' · ¡nuevo récord!' : ' · ¡nuevo récord en esta noche!' : ''}` : `Aforo ${game.lives}/${level.lives} · caja ${game.money}. La noche espera.`}</p>
         {game.phase !== 'paused' && !game.after && <ul className="drop-goals" aria-label="Estrellas de la noche">
           <li className={game.phase === 'won' ? 'is-done' : undefined}>Salvar la noche</li>
           <li className={game.phase === 'won' && game.lives >= level.lives * .75 ? 'is-done' : undefined}>Guardar tres cuartos del aforo</li>
           <li className={game.phase === 'won' && challenge.done(game) ? 'is-done' : undefined}>Reto: {lower(challenge.label)}</li>
         </ul>}
-        {over && game.after && <ScoreRank board={`drop-${game.difficulty}`} score={game.wave} boards={TABLES}/>}
+        {over && game.after && clearedWaves(game) > WAVES && <ScoreRank board={`drop-${game.difficulty}`} score={clearedWaves(game)} boards={TABLES}/>}
         {opened.map(t => <p key={t} className="drop-mvp drop-opened"><img src={towerArt(t, 1, undefined, shown)} alt="" width="56" height="56"/><span><small>DEFENSA NUEVA</small><b>{DEFENSES[t].name}</b> {DEFENSES[t].note}</span></p>)}
         {mvp && <p className="drop-mvp"><img src={towerArt(mvp.type, mvp.level, mvp.branch, shown)} alt="" width="56" height="56"/><span><small>MVP DE LA NOCHE</small><b>{towerName(mvp)}</b> {Math.round(mvp.dealt ?? 0).toLocaleString('es-ES')} de daño</span></p>}
         {game.phase === 'won' && NEXT_MODE[game.difficulty] && <button type="button" className="drop-play" onClick={nextNight}>SIGUIENTE NOCHE: {DIFFICULTIES[NEXT_MODE[game.difficulty]!].name}</button>}
         {game.phase === 'won' && <button type="button" className={NEXT_MODE[game.difficulty] ? 'drop-after' : 'drop-play'} onClick={goAfter}>SEGUIR EN AFTER HOURS<small>Sin última oleada, con todo lo montado</small></button>}
         <button type="button" className={game.phase === 'won' ? 'drop-again' : 'drop-play'} onClick={play}>{game.phase === 'paused' ? 'SEGUIR LA NOCHE' : game.phase === 'won' ? 'REPETIR ESTA NOCHE' : 'OTRA NOCHE'}</button>
         {game.phase === 'paused' && <LookPicker look={shown} onLook={setLook}/>}
-        <button type="button" className="drop-menu" onClick={toMenu}>{game.phase === 'paused' ? 'DEJAR LA NOCHE Y VOLVER AL MENÚ' : 'CAMBIAR DE NOCHE'}</button>
-        <small className="drop-note">Práctica local. Sin DANZPOINTS.</small>
+        <button type="button" className="drop-menu" onClick={toMenu}>{game.phase === 'paused' ? game.after ? 'PLANTARSE Y GUARDAR LA MARCA' : 'DEJAR LA NOCHE Y VOLVER AL MENÚ' : 'CAMBIAR DE NOCHE'}</button>
+        {!game.after && <small className="drop-note">{over ? 'Las noches no dan DANZPOINTS. La clasificación es la de AFTER HOURS.' : 'La noche se guarda en este móvil aunque cierres la app.'}</small>}
       </div>
-    </div>}
+    </Overlay>}
   </section>
 }
 
 /** Everything the bars show, as one string: while it does not change there is nothing to render. */
 const hudOf = (s: DropState) => { const boss = s.enemies.find(e => ENEMIES[e.type].boss); return [s.phase, s.wave, s.money, s.lives, Math.floor(s.mike), s.mikeLevel, s.mikeUntil > s.elapsed, s.message, s.defenses.map(d => `${d.pad}${d.type}${d.level}`).join(), Math.ceil((s.buildEndsAt - s.elapsed) / 1000), Math.floor(s.elapsed / 500), canRush(s), boss && Math.ceil(boss.hp / boss.maxHp * 60)].join('|') }
+
+/** Pause and results: nothing behind it can be reached, and the keyboard goes back to the night when it closes. */
+function Overlay({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  useOnlySurface(box, '.drop-play')
+  useEffect(() => { const game = box.current?.closest('.drop-game'); return () => { requestAnimationFrame(() => { if (document.activeElement === document.body) game?.querySelector<HTMLElement>('.drop-hold')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions) }) } }, [])
+  return <div ref={box} className="drop-overlay" role="dialog" aria-modal="true" aria-label="Menú de DROP DEFENSE" onKeyDown={e => keepTabInside(e, box.current)}>{children}</div>
+}
 
 function LookPicker({ look, onLook }: { look: Look; onLook: (l: Look) => void }) {
   return <div className="drop-look" role="group" aria-label="Aspecto del juego">{([['3d', 'CLUB 3D'], ['retro', 'ARCADE RETRO']] as const).map(([id, name]) => <button key={id} type="button" aria-pressed={look === id} onClick={() => onLook(id)}>{name}</button>)}</div>
@@ -448,12 +473,21 @@ function statLines(d: Defense, next?: Defense) {
   return rows
 }
 
-function TowerSheet({ tower, money, low, look, locked, onUpgrade, onAim, onSell, onClose }: { tower: Defense; money: number; low: boolean; look: Look; locked: boolean; onUpgrade: (b: DefenseBranch) => void; onAim: (a: DefenseAim) => void; onSell: () => void; onClose: () => void }) {
+function TowerSheet({ tower, money, look, locked, onUpgrade, onAim, onSell, onClose }: { tower: Defense; money: number; look: Look; locked: boolean; onUpgrade: (b: DefenseBranch) => void; onAim: (a: DefenseAim) => void; onSell: () => void; onClose: () => void }) {
   const cost = upgradeCost(tower), maxed = tower.level >= MAX_LEVEL, star = tower.level === 3
   const branches: DefenseBranch[] = tower.branch ? [tower.branch] : ['a', 'b']
-  return <div className={`drop-sheet${low ? ' is-top' : ''}`} role="dialog" aria-label={`${DEFENSES[tower.type].name} nivel ${tower.level}`}>
+  const box = useRef<HTMLDivElement>(null), [top, setTop] = useState(false), [sure, setSure] = useState(0)
+  // It opens where it leaves the defense in sight: below if there is room, above if not.
+  useLayoutEffect(() => {
+    const sheet = box.current!, pad = sheet.closest('.drop-game')?.querySelectorAll<HTMLElement>('.drop-pad')[tower.pad], spot = pad?.querySelector('.drop-pad-hit')
+    const place = () => { if (!spot) return; const p = spot.getBoundingClientRect(), h = sheet.offsetHeight + 14; setTop(Math.max(0, h - (p.top - 30)) < Math.max(0, p.bottom - (window.innerHeight - h))) }
+    place(); const watch = new ResizeObserver(place); watch.observe(sheet); window.addEventListener('resize', place)
+    sheet.focus({ preventScroll: true })
+    return () => { watch.disconnect(); window.removeEventListener('resize', place); pad?.focus({ preventScroll: true, focusVisible: false } as FocusOptions) }
+  }, [tower.pad])
+  return <div ref={box} tabIndex={-1} onKeyDown={e => keepTabInside(e, box.current)} className={`drop-sheet${top ? ' is-top' : ''}`} role="dialog" aria-label={`${DEFENSES[tower.type].name} nivel ${tower.level}`}>
     <header><strong>{DEFENSES[tower.type].name}{tower.branch ? ` · ${towerName(tower)}` : ''}</strong><span>NIVEL {tower.level}/{MAX_LEVEL} · LA NOCHE ESPERA{tower.type === 'taquilla' ? ` · HA SACADO ${tower.earned ?? 0}` : ''}</span></header>
-    {canAim(tower.type) && <div className="drop-aim" role="group" aria-label="A quién apunta"><span>APUNTA AL</span>{AIMS.map(([id, name]) => <button key={id} type="button" aria-pressed={(tower.aim ?? 'primero') === id} onClick={() => onAim(id)}>{name}</button>)}</div>}
+    {canAim(tower.type) && <div className="drop-aim" role="group" aria-label="A quién apunta"><span>APUNTA</span>{AIMS.map(([id, name]) => <button key={id} type="button" aria-pressed={(tower.aim ?? 'primero') === id} onClick={() => onAim(id)}>{name}</button>)}</div>}
     {maxed ? <dl className="drop-stats">{statLines(tower).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       : <div className="drop-sheet-branches">{branches.map(b => {
         const next = { ...tower, level: (tower.level + 1) as DefenseLevel, branch: b }, info = (star ? HEADLINERS : BRANCHES)[tower.type][b]
@@ -465,7 +499,7 @@ function TowerSheet({ tower, money, low, look, locked, onUpgrade, onAim, onSell,
         </button>
       })}</div>}
     <div className="drop-sheet-foot">
-      <button type="button" className="drop-sell" onClick={onSell}>VENDER <i className="drop-coin" aria-hidden="true"/>+{sellValue(tower)}</button>
+      <button type="button" className={`drop-sell${sure ? ' is-sure' : ''}`} onClick={() => { const now = performance.now(); if (!sure) setSure(now); else if (now - sure > 350) onSell() }}>{sure ? '¿SEGURO? VENDER' : 'VENDER'} <i className="drop-coin" aria-hidden="true"/>+{sellValue(tower)}</button>
       <button type="button" className="drop-sheet-close" onClick={onClose}>CERRAR</button>
     </div>
   </div>

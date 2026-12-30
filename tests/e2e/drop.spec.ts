@@ -87,7 +87,9 @@ test('tapping a tower opens its sheet with both branches, upgrades it and can se
   await expect(built).toHaveAttribute('aria-label', /nivel 2/)
   // Selling gives back 70 % of what was spent (50 + 45).
   await built.click()
-  await page.getByRole('dialog', { name: /nivel 2/ }).getByRole('button', { name: /VENDER/ }).click()
+  const sell = page.getByRole('dialog', { name: /nivel 2/ }).getByRole('button', { name: /VENDER/ })
+  await sell.click(); await expect(sell).toContainText('¿SEGURO?'); await expect(page.locator('.drop-pad.is-built')).toHaveCount(1)
+  await page.waitForTimeout(400); await sell.click()
   await expect(page.locator('.drop-pad.is-built')).toHaveCount(0)
   await expect(game).toHaveAttribute('data-money', String(15 + Math.floor(95 * 0.7)))
 })
@@ -165,8 +167,8 @@ test('a saved night offers AFTER HOURS and goes on past wave 10', async ({ page 
   await expect(page.locator('.drop-pad.is-built')).toHaveCount(1)
   // Fast-forward the saved night to an empty last wave: the next step wins it.
   await page.keyboard.press('Escape')
-  const saved = await page.evaluate(() => JSON.stringify({ ...JSON.parse(sessionStorage.getItem('danz-drop-night-v1')!), phase: 'paused', resumePhase: 'wave', wave: 10, queue: [], enemies: [] }))
-  await page.addInitScript(night => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); sessionStorage.setItem('danz-drop-night-v1', night) } }, saved)
+  const saved = await page.evaluate(() => JSON.stringify({ ...JSON.parse(localStorage.getItem('danz-drop-night-v1')!), phase: 'paused', resumePhase: 'wave', wave: 10, queue: [], enemies: [] }))
+  await page.addInitScript(night => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('danz-drop-night-v1', night) } }, saved)
   await page.reload()
   await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
   await page.getByRole('button', { name: /SEGUIR EN AFTER HOURS/ }).click()
@@ -207,4 +209,85 @@ test('the laser and the ticket booth open with stars', async ({ page }) => {
   await page.getByRole('button', { name: /LÁSER DE PISTA/ }).click()
   await page.locator('.drop-pad').first().dblclick()
   await expect(page.locator('.drop-game')).toHaveAttribute('data-money', '40')
+})
+
+/** Opens the game on a night prepared with the real engine, paused. */
+async function openNight(page: import('@playwright/test').Page, make: { mode?: string; wave: number; after?: boolean; phase?: string; pads?: number }) {
+  await page.addInitScript(quiet)
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  await page.locator('.drop-pad').first().dblclick()
+  await page.keyboard.press('Escape')
+  await page.evaluate(o => {
+    const s = JSON.parse(localStorage.getItem('danz-drop-night-v1')!), one = s.defenses[0]
+    const night = { ...s, wave: o.wave, after: o.after, phase: o.phase ?? 'paused', resumePhase: 'wave', queue: [], money: 500, defenses: Array.from({ length: o.pads ?? 1 }, (_, pad) => ({ ...one, pad })),
+      enemies: o.phase === 'won' ? [] : [{ id: 90, type: 'tentacion', wave: o.wave, distance: 0, hp: 9999, maxHp: 9999, slowUntil: 0, stunUntil: 0 }] }
+    window.addEventListener('pagehide', () => localStorage.setItem('danz-drop-night-v1', JSON.stringify(night)))
+  }, make)
+  await page.reload()
+}
+
+test('stopping an AFTER HOURS night from the pause keeps its record', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('danz-drop-records-v1', JSON.stringify({ normal: { won: true, lives: 9, wave: 10, stars: 1 } })))
+  await openNight(page, { wave: 18, after: true })
+  await page.getByRole('button', { name: 'PLANTARSE Y GUARDAR LA MARCA' }).click()
+  await expect(page.locator('.drop-card h1')).toHaveText('17 OLEADAS SUPERADAS.')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-drop-records-v1')!).normal.after)).toBe(17)
+})
+
+test('a saved night waits after closing the app, and Space presses the button it is on', async ({ page }) => {
+  await openNight(page, { wave: 10, phase: 'won' })
+  const after = page.getByRole('button', { name: /SEGUIR EN AFTER HOURS/ }), game = page.locator('.drop-game')
+  await expect(after).toBeVisible()
+  await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab')
+  for (let i = 0; i < 6 && !(await after.evaluate(b => b === document.activeElement)); i++) await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => document.activeElement?.closest('.drop-overlay') !== null)).toBe(true)
+  await page.keyboard.press('Space')
+  await expect(game).toHaveAttribute('data-after', 'true'); await expect(game).toHaveAttribute('data-phase', 'build')
+  await page.keyboard.press('Space'); await expect(game).toHaveAttribute('data-phase', 'paused')
+})
+
+test('with the keyboard, Space on a defense opens its sheet', async ({ page }) => {
+  await openNight(page, { wave: 3 })
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  for (let i = 0; i < 12 && !(await page.evaluate(() => document.activeElement?.classList.contains('drop-pad'))); i++) await page.keyboard.press('Tab')
+  await page.locator('.drop-pad').first().focus(); await page.keyboard.press('Space')
+  await expect(page.locator('.drop-sheet')).toBeVisible(); await expect(page.locator('.drop-game')).toHaveAttribute('data-phase', 'wave')
+})
+
+test('the sheet never hides the defense it is about', async ({ page }) => {
+  test.setTimeout(60_000)
+  await openNight(page, { wave: 3, pads: 12 })
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size); await page.waitForTimeout(400)
+    const hidden: number[] = []
+    for (let i = 0; i < 12; i++) {
+      await page.locator('.drop-pad').nth(i).evaluate(b => (b as HTMLElement).click()); await expect(page.locator('.drop-sheet')).toBeVisible(); await page.waitForTimeout(40)
+      const [pad, sheet] = await page.evaluate(n => [document.querySelectorAll('.drop-pad')[n].getBoundingClientRect(), document.querySelector('.drop-sheet')!.getBoundingClientRect()].map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom })), i)
+      expect(sheet.t).toBeGreaterThanOrEqual(0); expect(sheet.b).toBeLessThanOrEqual(size.height)
+      if (pad.x > sheet.l && pad.x < sheet.r && pad.y > sheet.t && pad.y < sheet.b) hidden.push(i)
+      await page.keyboard.press('Escape')
+    }
+    expect(hidden, `${size.width}x${size.height}`).toEqual([])
+  }
+})
+
+test('muting DROP DEFENSE stays in DROP DEFENSE, and an old mute stops reaching the other games', async ({ page }) => {
+  await page.addInitScript(quiet)
+  await page.addInitScript(() => { if (!sessionStorage.getItem('old')) { sessionStorage.setItem('old', '1'); localStorage.setItem('danz-delight-muted', 'true') } })
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
+  expect(await page.evaluate(() => localStorage.getItem('danz-delight-muted'))).toBeNull()
+  await page.getByRole('button', { name: 'Activar sonido', exact: true }).click()
+  await page.getByRole('button', { name: 'Silenciar', exact: true }).click()
+  expect(await page.evaluate(() => [localStorage.getItem('danz-drop-muted-v1'), localStorage.getItem('danz-delight-muted')])).toEqual(['true', null])
+})
+
+test('losing the 3D in the middle of a wave pauses the night', async ({ page }) => {
+  await openNight(page, { wave: 3 })
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  await expect(page.locator('.drop-game')).toHaveAttribute('data-phase', 'wave')
+  await page.evaluate(() => (document.querySelector('.drop-canvas') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await expect(page.locator('.drop-game')).toHaveAttribute('data-look', 'retro'); await expect(page.locator('.drop-game')).toHaveAttribute('data-phase', 'paused')
 })

@@ -1816,6 +1816,7 @@ Revisión hecha por Claude con la mirada de cada oficio; no hay opiniones de per
 
 - **Código:** modelos en `src/arcade/drop/models3d.ts`, escena en `stage3d.ts`, capa táctil en `Board3D.tsx`. Las reglas siguen en `engine.ts`; noches, estrellas y récords no cambian.
 - **Iconos y portada del menú:** `public/arcade/drop/3d/`, generados con `scripts/drop-art/icons3d.mjs` desde los mismos modelos.
+- **Equipo completo, bloque 1 (30/12, sin publicar):** 108 oficios simulados dejan DROP DEFENSE en 6,4 y el propietario elige «Todo, bloque a bloque», viendo cada bloque antes de publicarlo. Arreglados los 18 fallos: silencio propio (`danz-drop-muted-v1`; el antiguo se retira y deja de callar a SEIS y OPERACIÓN BAFLE), AFTER HOURS cuenta oleadas superadas y no llamadas, plantarse guarda la marca, reglas a paso fijo de 25 ms, noche guardada en `localStorage` también tras ganar, pausa al perder el 3D, ficha que no tapa su defensa, vender en dos toques, letra mínima de 13 px en el marcador en vertical, Segurata por delante del grupo, teclado y textos. Las marcas de AFTER anteriores a este cambio contaban de otra manera. **Sin probar en móvil físico.** Siguen: sonido, que haya que pensar, que se lea, motivos para volver, jugar con otros.
 - **Equilibrio simulado:** dos torres pierden EL CLUB y LA NAVE aunque se mejoren todo lo posible; el AFTER acaba entre las oleadas 11 y 22 según noche y defensa.
 - **Sin WebGL** se abre solo el tablero retro.
 - **Hugging Face:** no se consultó; no se generó ninguna imagen con modelos.
