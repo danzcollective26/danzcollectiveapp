@@ -36,7 +36,9 @@ const TRAMPA = {};
   Object.assign(FONDO, {
     estudio(W) {
       const o = new Build(true), Q = 92; o.add(rbox(260, 1, 260, .2), '#a78c6b', 0, -1.4, 0);
-      for (let i = 0; i < 4; i++) { const put = (g, c, u, y, d) => pared(o, Q, i, g, c, u, y, d); put(rbox(200, 120, 2, .2), '#cfc7bd', 0, 50); for (let j = -5; j < 6; j++) for (let f = 0; f < 3; f++) if ((i + j + f) % 2) put(rbox(14, 14, 2, .8, 2), ['#8d8496', '#a59caa'][f % 2], j * 16, 18 + f * 17, 2); put(rbox(200, 6, 3, .5), '#8a6a4c', 0, 2, 2); }
+      for (let i = 0; i < 4; i++) { const put = (g, c, u, y, d) => pared(o, Q, i, g, c, u, y, d); put(rbox(200, 120, 2, .2), '#cfc7bd', 0, 50); for (let j = -5; j < 6; j++) for (let f = 0; f < 3; f++) if ((i + j + f) % 2 && !(i % 2 && f < 2)) put(rbox(14, 14, 2, .8, 2), ['#8d8496', '#a59caa'][f % 2], j * 16, 18 + f * 17, 2); put(rbox(200, 6, 3, .5), '#8a6a4c', 0, 2, 2); }
+      // Espejo de lado a lado y barra de ballet: es un estudio de baile
+      for (const i of [1, 3]) { const put = (g, c, u, y, d) => pared(o, Q, i, g, c, u, y, d); put(rbox(154, 40, 1.4, .4), '#8a6a4c', 0, 28, 2); for (let j = -2; j < 3; j++) { put(rbox(28.6, 36, 1, .2), '#cfe3ea', j * 29.8, 28, 3); for (const [q, w] of [[-7, 3.4], [-1, 1.4], [6, 2.2]]) put(rbox(w, 34, .5, .1).rotateZ(-.32), '#e9f5f8', j * 29.8 + q, 28, 3.6); } put(cyl(.8, 150, .8, 10).rotateZ(PI / 2), '#c98f55', 0, 15, 8); for (let j = -3; j < 4; j++) put(rbox(1.1, 1.1, 6, .2), '#7d8796', j * 23, 14.6, 5); }
       o.add(rbox(60, 24, 1, .3), '#b9d3dc', 0, 32, 88).add(rbox(64, 3, 3, .5), '#8a6a4c', 0, 19, 88).add(rbox(64, 3, 3, .5), '#8a6a4c', 0, 45, 88); for (const [x, z] of [[-66, 62], [66, -62], [-68, -60], [68, 58]]) o.add(rbox(22, 44, 18, 1), '#6b6474', x, 20, z).add(cyl(7, 1), '#9d94a8', x, 14, z + (z > 0 ? -9.5 : 9.5), PI / 2).add(cyl(4, 1), '#9d94a8', x, 31, z + (z > 0 ? -9.5 : 9.5), PI / 2); W.add(solid(o.geo(), { cast: false, line: false, plano: true }));
     },
     club(W) {
@@ -55,7 +57,7 @@ const TRAMPA = {};
   // monta(W) devuelve paso(T, g). g: tanques, esp (-1 si el mapa se ve girado), hiere, say, tone, snd, burst, shake
   const luz = (c, o) => new T3.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: T3.DoubleSide }), una = (t, k, n) => { if (t.trampa === k + n) return false; t.trampa = k + n; return true; };
   // El estudio: dos bombos en el suelo. Se encienden, y al golpe siguiente empujan y hacen daño si no hay nada en medio
-  TRAMPA.estudio = { n: 'Bombos: cuando se encienden, aléjate o cúbrete.', monta(W) {
+  TRAMPA.estudio = { n: 'Bombos: cuando se encienden, aléjate o cúbrete.', mapa(c, k, T) { c.fillStyle = '#ff7a1f'; c.globalAlpha = T % 8.16 > 6.46 ? .9 : .3; for (const s of [-1, 1]) { c.beginPath(); c.arc(110 - s * 25 * k, 110 + s * 13 * k, 14 * k * (T % 8.16 > 6.46 ? 1 : .5), 0, 7); c.fill(); } c.globalAlpha = 1; }, monta(W) {
     const P = 8.16, R = 14, L = [[25, -13], [-25, 13]].map(([x, z]) => { const y = ground(x, z), m = solid(geo('bombo', b => b.add(lathe([[0, .25], [1.4, .1], [3.2, .45], [3.5, .5], [3.6, 0]], 30), DARK).add(sph(1.1, 14, 8), '#d8d2e2', 0, .15, 0, 0, 0, 0, 1, .5, 1))), a = new T3.Mesh(new T3.RingGeometry(.9, 1, 48), luz('#ffb020', .8)), d = new T3.Mesh(new T3.CircleGeometry(R, 40), luz('#ffb020', .2)); m.position.set(x, y, z); { const q = new T3.Mesh(new T3.RingGeometry(3.7, 4.1, 48), luz('#ffb020', .9)); q.rotation.x = -PI / 2; q.position.set(x, y + .13, z); W.add(q); } for (const o of [a, d]) { o.rotation.x = -PI / 2; o.position.set(x, y + .14, z); o.visible = false; } W.add(m, a, d); return { x, z, y, m, a, d }; }); let av = -1;
     return (T, g) => { const n = Math.floor(T / P), f = T - n * P, w = f > P - 1.7, h = f < .55 && n > 0; if (w && av !== n) { av = n; g.tone(95, 90, .3, .3 * g.oye(L), 'sine'); }
       for (const s of L) { s.d.visible = w; s.d.material.opacity = .2 + .25 * Math.abs(Math.sin(f * 9)); s.m.scale.setScalar(w ? 1 + .05 * Math.sin(f * 40) : h ? 1.15 : 1); s.a.visible = h; const r = 2 + f / .55 * R; s.a.scale.set(r, r, 1); s.a.material.opacity = Math.max(0, .9 - f * 1.4);
@@ -63,7 +65,7 @@ const TRAMPA = {};
       if (h && g.k !== n) { g.k = n; g.tone(110, 32, .5, .5 * g.oye(L), 'sine'); } };
   } };
   // El club: un láser gira alrededor del plato. Las cosas altas lo paran
-  TRAMPA.club = { n: 'Láser: gira alrededor del plato. Cúbrete tras algo alto.', monta(W) {
+  TRAMPA.club = { n: 'Láser: gira alrededor del plato. Cúbrete tras algo alto.', mapa(c, k, T) { const f = T % 13.6; if (f < 4) return; c.strokeStyle = '#ff4f8b'; c.lineWidth = f > 5.5 ? 5 : 2; const a = T * .5; for (const s of [1, -1]) { c.beginPath(); c.moveTo(110 - Math.sin(a) * 12.5 * k * s, 110 - Math.cos(a) * 12.5 * k * s); c.lineTo(110 - Math.sin(a) * 45 * k * s, 110 - Math.cos(a) * 45 * k * s); c.stroke(); } }, monta(W) {
     const P = 13.6, D = 12.5, hz = [0, 1].map(() => { const g = new T3.BoxGeometry(.32, .32, 1); g.translate(0, 0, .5); const m = new T3.Mesh(g, luz('#ff4f8b', .9)), h = new T3.Mesh(g, luz('#ff9dc0', .28)); h.scale.set(4, 4, 1); m.add(h); m.visible = false; W.add(m); return m; }); let av = -1;
     return (T, g) => { const n = Math.floor(T / P), f = T - n * P, on = f > 5.5, w = f > 4 && !on, a = T * .5; if (w && av !== n) { av = n; g.tone(700, 1400, .5, .1, 'sawtooth'); }
       hz.forEach((m, i) => { m.visible = on || w && f * 8 % 1 < .5; if (!m.visible) return; const q = a + i * PI, s = Math.sin(q), c = Math.cos(q); let l = D; for (; l < 46; l += .8) if (g.solidAt(s * l, 1.9, c * l)) break; m.position.set(s * D, 1.9, c * D); m.rotation.y = q; m.scale.z = Math.max(.1, l - D); m.material.opacity = w ? .3 : .9; if (!on) return; if (Math.random() < .5) g.bit(s * l, 1.9, c * l, 0, 3, 0, .3, .3, '#ff9dc0');

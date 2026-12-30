@@ -96,10 +96,6 @@ class Build {
     const g = new T3.BufferGeometry(), f = (k, a) => g.setAttribute(k, new T3.Float32BufferAttribute(a, 3));
     f('position', this.p); f('normal', this.n); f('color', this.c); f('on', this.o); if (this.rueda) f('rd', this.r); g.computeBoundingSphere(); return g;
   }
-  // Lo mismo partido en cuatro, para no dibujar lo que queda a la espalda
-  cuartos() {
-    const q = [0, 1, 2, 3].map(() => new Build()); for (let i = 0; i < this.p.length; i += 9) { const d = q[(this.p[i] > 0 ? 1 : 0) + (this.p[i + 2] > 0 ? 2 : 0)]; for (const k of 'pnco') for (let h = 0; h < 9; h++) d[k].push(this[k][i + h]); } return q.filter(d => d.p.length).map(d => d.geo());
-  }
 }
 function solid(geo, o = {}) {
   const m = new T3.Mesh(geo, o.mat || (o.flat || o.plano ? flat : o.esc ? toonE : toon)); m.castShadow = o.cast !== false && !o.flat; m.receiveShadow = !!o.recv;
