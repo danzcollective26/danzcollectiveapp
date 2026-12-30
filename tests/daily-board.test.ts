@@ -16,8 +16,8 @@ Object.defineProperty(globalThis, 'localStorage', { value: fake, configurable: t
 beforeEach(() => store.clear())
 const of = (id: string) => dailyBoard().find(e => e.id === id)!
 
-test('a fresh browser has eight pending challenges', () => {
-  assert.equal(dailyBoard().length, 8)
+test('a fresh browser has nine pending challenges', () => {
+  assert.equal(dailyBoard().length, 9)
   assert.ok(dailyBoard().every(e => !e.done && e.status === 'Pendiente'))
 })
 
@@ -35,7 +35,8 @@ test('it understands what every game saves today', () => {
   localStorage.setItem('danz-bafle-v3', JSON.stringify({ daily: { day: bafleDay(now), best: 0, tries: 1 } }))
   assert.equal(of('bafle').status, 'Empezado')
   localStorage.setItem('danz-bafle-v3', JSON.stringify({ daily: { day: bafleDay(now), best: 7200, tries: 2 } }))
-  assert.deepEqual(dailyBoard().map(e => e.status), ['1230 puntos', 'Ganado en 14 turnos', '1:23,4', 'Ganado en 42 s', '2 estrellas', '4500 puntos', '2100 puntos', '7200 puntos'])
+  localStorage.setItem('merendola.diario', JSON.stringify({ d: bafleDay(now), m: 1640, i: 1, s: 1, ds: bafleDay(now) }))
+  assert.deepEqual(dailyBoard().map(e => e.status), ['1230 puntos', 'Ganado en 14 turnos', '1:23,4', 'Ganado en 42 s', '2 estrellas', '4500 puntos', '2100 puntos', '7200 puntos', '1640 puntos'])
   assert.ok(dailyBoard().every(e => e.done))
 })
 

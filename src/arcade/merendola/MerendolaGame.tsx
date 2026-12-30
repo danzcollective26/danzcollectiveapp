@@ -31,9 +31,11 @@ export default function MerendolaGame({ onBack }: { onBack: () => void }) {
     const invita = (code: string) => shareInvite('merendola', code), codigo = invited.current, reto = dare.current
     const live = client ? directo(client) : null, ask = live?.ask ?? null, turno: Extras['turno'] = ask && ((size, on) => ask('merendola', size, t => on(turnCode(t)))), aviso = turnText
     invited.current = dare.current = ''
-    const link = `${window.location.origin}/?seccion=arcade&juego=merendola`, open = live?.open ?? null, exit = () => back.current()
+    const link = `${window.location.origin}/merendola`, open = live?.open ?? null, exit = () => back.current()
     game()?.conecta(open, exit, { cabezas: [], enlace: link, codigo, reto, invita, turno, aviso })
     frame.current?.contentWindow?.focus()
+    // Once it has opened, the app keeps the game's files so that it also works with no connection. A moment later: first, the cover and the heads.
+    window.setTimeout(() => navigator.serviceWorker?.controller?.postMessage({ type: 'DANZ_KEEP_GAME', game: 'merendola' }), 6000)
     try {
       const heads = await listHeads()
       if (heads.length) game()?.conecta(open, exit, { cabezas: heads.map(({ name, png }) => ({ name, png })), enlace: link, invita, turno, aviso })

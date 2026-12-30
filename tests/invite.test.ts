@@ -12,6 +12,7 @@ const page = (search = '') => {
 test('the link opens the game inside the room, and the address forgets it once read', () => {
   const w = page('?seccion=arcade&juego=tekno-ko&sala=ABCDE')
   assert.equal(inviteLink('tekno-ko', 'ABCDE'), 'https://danz.example/?seccion=arcade&juego=tekno-ko&sala=ABCDE')
+  assert.equal(inviteLink('merendola', 'ABCDE'), 'https://danz.example/merendola?sala=ABCDE')
   assert.equal(invitedRoom(), 'ABCDE'); forgetInvite(); assert.equal(invitedRoom(), ''); assert.match(w.location.href, /juego=tekno-ko$/)
 })
 

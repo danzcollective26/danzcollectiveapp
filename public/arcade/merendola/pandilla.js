@@ -66,22 +66,25 @@ let soloMano = false;
 // Une partes de la escultura (0 cara, 1 pelo, 2 cuerpo, 3 rasgos, 4 dibujos de la ropa, 5 ojos) ya escaladas al asiento
 function malla(id, partes, k, y) {
   return b => {
-    const l = partes.map(i => MALLA[id][i]).filter(Boolean), nv = l.reduce((a, m) => a + m[0], 0), nt = l.reduce((a, m) => a + m[1], 0), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), I = new Uint16Array(nt * 3); let v0 = 0, t0 = 0;
+    const l = partes.map(i => MALLA[id][i]).filter(Boolean), nv = l.reduce((a, m) => a + m[0], 0), nt = l.reduce((a, m) => a + m[1], 0), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), I = new Uint16Array(nt * 3), sueltas = []; let v0 = 0, t0 = 0;
     for (const [n, t, s] of l) {
       const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)), p = new Int16Array(u.buffer, 0, n * 3), ix = new Uint16Array(u.buffer, n * 6, t * 3), m = new Int8Array(u.buffer, n * 6 + t * 6, n * 3), c = new Uint8Array(u.buffer, n * 9 + t * 6, n * 3);
       for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const o = (v0 + i) * 3 + j; P[o] = p[j * n + i] / 12000 * k + (j === 1 ? y : 0); N[o] = m[j * n + i] / 127; C[o] = c[j * n + i] / 255; }
-      for (let i = 0; i < t * 3; i++) I[t0 + i] = ix[i] + v0; v0 += n; t0 += t * 3;
+      for (let i = 0; i < t * 3; i++) I[t0 + i] = ix[i] + v0;
+      // Trozos de ropa aparte del cuerpo (una puerta, un peine, un martillo): no se doblan, van enteros con el brazo o se quedan quietos
+      if (y && [2, 6].includes(MALLA[id].findIndex(q => q && q[2] === s))) { const r = Int32Array.from({ length: n }, (_, i) => i), f = i => { while (r[i] !== i) i = r[i] = r[r[i]]; return i; }; for (let i = 0; i < t * 3; i += 3) { r[f(ix[i])] = f(ix[i + 1]); r[f(ix[i + 1])] = f(ix[i + 2]); } const g = new Map(), cu = f(0); for (let i = 0; i < n; i++) { const q = f(i); if (q !== cu) (g.get(q) || g.set(q, []).get(q)).push(v0 + i); } sueltas.push(...g.values()); }
+      v0 += n; t0 += t * 3;
     }
     const g = new T3.BufferGeometry(), a = new T3.BufferAttribute(N, 3); g.setAttribute('position', new T3.BufferAttribute(P, 3)); g.setAttribute('normal', a); g.setAttribute('on', a); g.setAttribute('color', new T3.BufferAttribute(C, 3)); g.setIndex(new T3.BufferAttribute(I, 1)); g.computeBoundingSphere(); b.hecha = g;
     // Peso de cada punto para mover los brazos al bailar: hombros y manos sí, pecho y cabeza no
-    if (y) { const R = new Float32Array(nv * 3), e = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; for (let i = 0; i < nv; i++) { const x = Math.abs(P[i * 3]), Yy = P[i * 3 + 1], z = P[i * 3 + 2], w = Math.max(e(.4, .6, x), e(.24, .36, x) * e(.24, .34, z) * e(.62, .5, Yy)) * e(.92, .74, Yy); R[i * 3] = 1; R[i * 3 + 2] = 2 + w; } g.setAttribute('rd', new T3.BufferAttribute(R, 3)); }
+    if (y) { const R = new Float32Array(nv * 3), e = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; for (let i = 0; i < nv; i++) { const x = Math.abs(P[i * 3]), Yy = P[i * 3 + 1], z = P[i * 3 + 2], w = Math.max(e(.4, .6, x), e(.24, .36, x) * e(.24, .34, z) * e(.62, .5, Yy)) * e(.92, .74, Yy); R[i * 3] = 1; R[i * 3 + 2] = 2 + w; } for (const q of sueltas) { let m = 0, cx = 0, cz = 0; for (const i of q) { m += R[i * 3 + 2] - 2; cx += P[i * 3]; cz += P[i * 3 + 2]; } const c = q.length; m = m / c > .55 && cz / c > -.2 && Math.abs(cx / c) > (id !== 'monolito' ? .25 : cz / c > .37 ? .45 : .6) ? 3 : 2; for (const i of q) R[i * 3 + 2] = m; } g.setAttribute('rd', new T3.BufferAttribute(R, 3)); }
   };
 }
 const CON_PELO = { chichabass: 1, ron007: 1, monolito: 1, bauldozer: 1 };   // con disfraz, solo estos conservan su pelo
 // Cada cabeza y cada disfraz va en su archivo y se pide cuando hace falta. Hasta que llega sale un muñeco liso
 const MALLA = {}, pedidas = {}; let llegaCabeza = () => {};
 function pideCabeza(id, traje) {
-  const n = id + (traje ? '-traje' : ''); return pedidas[n] || (pedidas[n] = new Promise(ok => { const s = document.createElement('script'); s.src = 'gente/' + n + '.js?v=4'; s.async = true; s.onload = () => { ok(true); llegaCabeza(id); }; s.onerror = () => { s.remove(); delete pedidas[n]; ok(false); }; document.head.append(s); }));
+  const n = id + (traje ? '-traje' : ''); return pedidas[n] || (pedidas[n] = new Promise(ok => { const s = document.createElement('script'); s.src = 'gente/' + n + '.js?v=5'; s.async = true; s.onload = () => { ok(true); llegaCabeza(id); }; s.onerror = () => { s.remove(); delete pedidas[n]; ok(false); }; document.head.append(s); }));
 }
 const trajeDe = {}, viene = (id, l) => { MALLA[id] = l; if (trajeDe[id]) l.push(...trajeDe[id]); }, vieneTraje = (id, l) => { trajeDe[id] = l; if (MALLA[id]) MALLA[id].push(...l); };
 function escultura(p) {   // [piezas con contorno, piezas finas, ojos]
