@@ -19,13 +19,17 @@ export function drawPhoto(shot: HTMLCanvasElement | null, info: Photo, color: st
   for (const [x, y, a, ink] of [[-w / 2 + 40, -h / 2, -.6, PINK], [w / 2 - 40, -h / 2, .6, ACID]] as const) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = ink; g.fillRect(-100, -26, 200, 52); g.restore() }
   // The hour it was really taken, on the clock of the case.
   g.save(); g.translate(w / 2 - 128, -h / 2 + 84); g.rotate(.05); g.fillStyle = INK; g.beginPath(); g.roundRect(-104, -44, 208, 88, 16); g.fill(); g.strokeStyle = ACID; g.lineWidth = 5; g.stroke(); write(now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }), 0, 4, 66, 180, ACID); g.restore()
+  // The name, for whoever gets the picture without a word.
+  g.save(); g.translate(-w / 2 + 214, -h / 2 + 88); g.rotate(-.04); g.fillStyle = INK; g.fillRect(-212, -58, 424, 116); g.fillStyle = PAPER; g.fillRect(-204, -50, 408, 100); write('LA MALETA', 0, 5, 82, 384, INK); g.restore()
   g.restore()
   g.save(); g.translate(540, 1052); g.transform(1, -.03, -.1, 1, 0, 0); write(info.title, 0, 0, 150, 960, ACID, 30, PINK); g.restore()
   write(info.line, 540, 1160, 40, 940, PAPER, 14); write('¿A TI TE CIERRA?', 540, 1228, 64, 900, PAPER, 18)
-  g.fillStyle = INK; g.fillRect(0, 1280, 1080, 70); write(ADDRESS, 540, 1317, 38, 980, ACID)
+  g.fillStyle = INK; g.fillRect(0, 1270, 1080, 80); flower(g, 50, 1310, 62, ACID, INK, 5); g.textAlign = 'left'; write('DANZ COLLECTIVE', 92, 1313, 36, 330, PAPER); g.textAlign = 'right'; write(ADDRESS, 1054, 1313, 36, 600, ACID); g.textAlign = 'center'
   return c
 }
 export type Shared = 'shared' | 'copied' | 'cancelled' | 'failed'
+/** Whether the phone can send the picture itself. */
+export const sendsPhotos = () => { try { return Boolean(navigator.canShare?.({ files: [new File([''], 'la-maleta.jpg', { type: 'image/jpeg' })] })) } catch { return false } }
 /** From a tap: the picture where the phone takes files, and the text with its link everywhere else. */
 export async function sharePhoto(picture: HTMLCanvasElement | null, text: string, url: string): Promise<Shared> {
   const blob = picture && await new Promise<Blob | null>(done => picture.toBlob(done, 'image/jpeg', .9)), file = blob && new File([blob], 'la-maleta.jpg', { type: 'image/jpeg' })

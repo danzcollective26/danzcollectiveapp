@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aim, beltAt, CASE, createGame, drop, HAND_Y, landing, PIECES, placeBar, radius, shake, step, takeEvents, tiltAt, type Bar, type Game, type Level, type Twist } from '../src/arcade/maleta/engine.ts'
-import { CHANGE, OBSTACLES } from '../src/arcade/maleta/obstacles.ts'
+import { aim, beltAt, CASE, createGame, drop, fall, HAND_Y, landing, PIECES, placeBar, radius, shake, step, takeEvents, tiltAt, type Bar, type Game, type Level, type Twist } from '../src/arcade/maleta/engine.ts'
+import { CHANGE, COURSE, OBSTACLES } from '../src/arcade/maleta/obstacles.ts'
 
 const put = (g: Game, level: Level, x: number, y = PIECES[level].r) => { g.pieces.push({ id: g.ids++, kind: 'plain', level, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 1, over: 0, squash: 0, from: PIECES[level].r }); return g.pieces.at(-1)! }
 const within = (twist: Twist) => createGame(1, null, [twist])
@@ -51,4 +51,25 @@ test('a bar that appears over a piece pushes it aside, and the guide stops on to
   const bar: Bar = { x1: 3, y1: 6, x2: 7, y2: 6, r: .3 }, at = placeBar({ ...bar, spin: 1 }, 1.3); assert.ok(Math.abs(Math.hypot(at.x2 - at.x1, at.y2 - at.y1) - 4) < 1e-9)
   const g = within({ bars: [bar] }), p = put(g, 2, 5, 6.1); let fastest = 0; for (let i = 0; i < 200; i++) { step(g); fastest = Math.max(fastest, Math.hypot(p.vx, p.vy)) } assert.ok(fastest < 25, `${fastest}`)
   g.pieces.length = 0; aim(g, 5); assert.ok(Math.abs(landing(g) - 6 - .3 - PIECES[g.current].r) < 1e-6); aim(g, 1); assert.ok(Math.abs(landing(g) - PIECES[g.current].r) < 1e-6)
+})
+
+test('under every obstacle there is room for a Yeppo and around it for the biggest piece you are dealt', () => {
+  const big = PIECES[3].r * 2, yeppo = PIECES[6].r * 2, apart = (a: Bar, b: Bar) => { let least = Infinity; for (let i = 0; i <= 40; i++) for (let j = 0; j <= 40; j++) least = Math.min(least, Math.hypot(a.x1 + (a.x2 - a.x1) * i / 40 - b.x1 - (b.x2 - b.x1) * j / 40, a.y1 + (a.y2 - a.y1) * i / 40 - b.y1 - (b.y2 - b.y1) * j / 40)); return least - a.r - b.r }
+  for (const o of OBSTACLES) for (const [i, b] of (o.bars ?? []).entries()) {
+    const half = b.spin ? Math.hypot(b.x2 - b.x1, b.y2 - b.y1) / 2 : 0, low = (b.spin ? (b.y1 + b.y2) / 2 - half : Math.min(b.y1, b.y2)) - b.r; assert.ok(low >= yeppo, `${o.name} leaves ${low} under it`)
+    for (const c of o.bars!.slice(i + 1)) assert.ok(apart(b, c) >= big, `${o.name} leaves ${apart(b, c)} between bars`)
+    if (!b.move) for (const wall of [Math.min(b.x1, b.x2), CASE.w - Math.max(b.x1, b.x2)]) assert.ok(wall < .01 || wall - b.r >= big, `${o.name} leaves ${wall - b.r} beside the wall`)
+  }
+})
+test('the second lap brings the same obstacles, harder', () => {
+  assert.equal(COURSE.length, OBSTACLES.length * 2); assert.equal(new Set(COURSE.map(o => o.name)).size, COURSE.length)
+  OBSTACLES.forEach((o, i) => { const h = COURSE[i + OBSTACLES.length]; assert.ok(h.name.startsWith(o.name)); assert.notDeepEqual([h.bars, h.belt, h.tilt], [o.bars, o.belt, o.tilt], o.name) })
+})
+test('the way down follows the lean of the case and waits for the bar where it will be', () => {
+  const g = within({ tilt: { power: 16, every: 7 } }); g.time = 1.2; aim(g, 5); const way = fall(g).at(-1)!, ball = createGame(1, null, [g.twist!]); ball.time = 1.2; aim(ball, 5); drop(ball); const p = ball.pieces[0]
+  while (p.y > PIECES[p.level].r + .05) step(ball)
+  assert.ok(Math.abs(way.x - p.x) < .15, `${way.x} and it fell at ${p.x}`); assert.ok(Math.abs(p.x - 5) > .5)
+})
+test('the guide does not rest on the piece that is still falling', () => {
+  const g = createGame(1); aim(g, 5); drop(g); for (let i = 0; i < 40; i++) step(g); assert.ok(g.pieces[0].y > 4 && g.pieces[0].age > .25); aim(g, 5); assert.equal(landing(g), PIECES[g.current].r)
 })

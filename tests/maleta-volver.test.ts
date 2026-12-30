@@ -8,13 +8,17 @@ import { GIG_PLACES, PLACES } from '../src/arcade/maleta/places.ts'
 import { STICKERS } from '../src/arcade/maleta/stickers.ts'
 import { gigLost } from '../src/arcade/maleta/texts.ts'
 import { GIGS } from '../src/arcade/maleta/tour.ts'
-import { ALL_GIGS, FIRST_MONDAY, isWeek, parseWeeks, WEEKS, weekOf, weeksOpen } from '../src/arcade/maleta/weeks.ts'
+import { ALL_GIGS, FIRST_MONDAY, isWeek, parseWeeks, WEEKS, weekNow, weekOf, weeksOpen } from '../src/arcade/maleta/weeks.ts'
 
 test('a dare says how you play, what you got and the same pieces, and nothing else', () => {
   const list: Dare[] = [{ mode: 'libre', score: 3107, seed: 0xffffffff }, { mode: 'obstaculos', score: 1, seed: 5 }, { mode: 'dia', score: 900, seed: 20261230 }, { mode: 'gira', at: 3, stars: 2 }, { mode: 'gira', at: GIGS.length, stars: 1 }, { mode: 'bola', at: 59, stars: 3 }]
-  for (const d of list) { assert.deepEqual(readDare(writeDare(d)), d); assert.match(writeDare(d), /^[lohgb]\d{1,6}-[0-9a-z]{1,8}$/) }
+  for (const d of list) { assert.deepEqual(readDare(writeDare(d), new Date(2026, 11, 30)), d); assert.match(writeDare(d), /^[lohgb]\d{1,6}-[0-9a-z]{1,8}$/) }
   for (const bad of [null, '', 'x3-1', 'g99-2', 'g1-4', 'g0-1', 'b61-1', 'l0-a', 'l99-zzzzzzzz', 'l9999999-1', 'l5-1&juego=otro', '<b>']) assert.equal(readDare(bad), null, String(bad))
   assert.equal(dareLink(list[0], 'https://x.es'), 'https://x.es/maleta?r=l3107-1z141z3'); assert.match(dareText(list[2], ''), /900 puntos en LA MALETA DE HOY/)
+})
+test('a link does not open the gig of a week that has not come', () => {
+  const last = `g${GIGS.length + 2}-3`; assert.equal(readDare(last, new Date(2026, 11, 30)), null); assert.ok(readDare(last, new Date(2027, 0, 4)))
+  assert.match(dareText({ mode: 'gira', at: 0, stars: 2 }, 'EL GARAJE'), /LA MALETA/)
 })
 test('the one who was dared knows who wins and by how much', () => {
   const d: Dare = { mode: 'libre', score: 1000, seed: 1 }; assert.deepEqual([verdict(d, 1200).won, verdict(d, 1000).won, verdict(d, 999)], [true, true, { won: false, text: 'TE GANA POR 1 PUNTO' }])
@@ -29,7 +33,7 @@ test('the calendar keeps the best of each day and starts from the mark that was 
 test('a gig every Monday, and the ones before stay open', () => {
   assert.equal(FIRST_MONDAY.getDay(), 1); const on = (d: number) => new Date(2026, 11, 28 + d, 23, 59)
   assert.deepEqual([0, 6, 7, 13, 14].map(d => weekOf(on(d))), [0, 0, 1, 1, 2]); assert.equal(weekOf(new Date(2026, 5, 1)), 0); assert.deepEqual(weeksOpen(on(15)), [2, 1, 0])
-  assert.equal(weeksOpen(new Date(2030, 0, 1)).length, WEEKS.length); assert.equal(weekOf(new Date(2027, 2, 29, 0, 5)), 13, 'the change of clock does not move it')
+  assert.equal(weeksOpen(new Date(2030, 0, 1)).length, WEEKS.length); assert.equal(weekNow(new Date(2027, 4, 17)), 0, 'after the last one they come round again'); assert.deepEqual(weeksOpen(new Date(2027, 4, 24)).slice(0, 2), [1, 19]); assert.equal(weekOf(new Date(2027, 2, 29, 0, 5)), 13, 'the change of clock does not move it')
   for (const [i, g] of WEEKS.entries()) { assert.ok(g.place && PLACES[g.place], g.name); assert.ok(g.stars[0] > g.stars[1] && g.stars[1] > 0 && g.pieces > g.stars[0], g.name); assert.ok(isWeek(GIGS.length + i)); assert.equal(ALL_GIGS[GIGS.length + i], g); createGame(g.seed, g) }
   assert.equal(new Set(ALL_GIGS.map(g => g.name)).size, ALL_GIGS.length); assert.deepEqual(parseWeeks('[1,9,null,2]').slice(0, 4), [1, 3, 0, 2])
 })

@@ -53,6 +53,8 @@ export const hourOf = (level: number) => { const m = (level + 1) * 6; return `${
 type G = CanvasRenderingContext2D
 const W = 800, H = 960
 const mix = (a: string, b: string, k: number) => { const n = (s: string, i: number) => parseInt(s.slice(1 + i * 2, 3 + i * 2), 16); return `#${[0, 1, 2].map(i => Math.round(n(a, i) + (n(b, i) - n(a, i)) * k).toString(16).padStart(2, '0')).join('')}` }
+/** The houses of LAS SEIS: the sun is behind them, and so are its rays. */
+const ROOFS = [[0, 640, 130], [130, 560, 90], [220, 690, 110], [330, 740, 140], [470, 670, 90], [560, 600, 120], [680, 700, 120]] as const
 const poly = (g: G, color: string, points: readonly number[]) => { g.fillStyle = color; g.beginPath(); for (let i = 0; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]); g.closePath(); g.fill() }
 const box = (g: G, color: string, x: number, y: number, w: number, h: number, r = 0) => { g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() }
 const disc = (g: G, color: string, x: number, y: number, r: number) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
@@ -98,7 +100,7 @@ const DRAW: Record<PlaceId, (g: G, dark: string, base: string, light: string, gl
   // Six in the morning: the sun comes up behind the roofs and nobody has slept.
   seis(g, dark, base, light, glow) {
     for (let i = 0; i < 9; i++) box(g, mix(mix(base, dark, .5), mix(base, glow, .3), i / 8), 0, i * 80, W, 81); disc(g, mix(base, glow, .52), 400, 624, 210); disc(g, mix(base, glow, .7), 400, 624, 160)
-    const roofs = [[0, 640, 130], [130, 560, 90], [220, 690, 110], [330, 740, 140], [470, 670, 90], [560, 600, 120], [680, 700, 120]]; for (const [x, y, w] of roofs) { box(g, dark, x, y, w + 2, H - y); for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) if ((x + r * 3 + c) % 4 === 1) box(g, mix(base, glow, .4), x + 14 + c * w / 3.4, y + 26 + r * 48, w / 6, 24, 2) }
+    for (const [x, y, w] of ROOFS) { box(g, dark, x, y, w + 2, H - y); for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) if ((x + r * 3 + c) % 4 === 1) box(g, mix(base, glow, .4), x + 14 + c * w / 3.4, y + 26 + r * 48, w / 6, 24, 2) }
     g.strokeStyle = dark; g.lineWidth = 6; for (const [x, y, k] of [[180, 230, 1], [250, 190, .7], [600, 260, 1.1]]) { g.beginPath(); g.arc(x - 22 * k, y, 22 * k, Math.PI * 1.1, Math.PI * 1.95); g.arc(x + 22 * k, y, 22 * k, Math.PI * 1.05, Math.PI * 1.9); g.stroke() } box(g, light, 160, 552, 6, 14); g.strokeStyle = dark; g.beginPath(); g.moveTo(176, 560); g.lineTo(176, 470); g.moveTo(150, 490); g.lineTo(202, 490); g.stroke()
   },
   // Somebody's house: wallpaper, their pictures and a sofa that will never be the same.
@@ -183,6 +185,8 @@ export function placeArt(place: Place) {
   const dark = mix(place.foam, INK, .5), light = mix(place.foam, PAPER, .22)
   const t = paint(W, H, g => { g.fillStyle = place.foam; g.fillRect(0, 0, W, H); DRAW[place.id](g, dark, place.foam, light, '#ffe9b0') }); t.colorSpace = ''; return t
 }
+/** Where the rays of the sun are seen: white is sky. Null when nothing stands in front of them. */
+export const sky = (place: Place) => place.turn?.kind !== 'rays' ? null : paint(W / 4, H / 4, g => { g.scale(.25, .25); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; if (place.id === 'seis') for (const [x, y, w] of ROOFS) g.fillRect(x, y, w + 2, H - y); else g.fillRect(0, 640, W, H) })
 /** Four curved blades of a big fan, or soft spots of light in a ring. White: the stage tints them. */
 export const blades = () => paint(512, 512, g => { g.translate(256, 256); g.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { g.rotate(Math.PI * 2 / 5); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(40, -90, 130, -200, 40, -248); g.bezierCurveTo(-40, -250, -70, -130, 0, 0); g.fill() } g.beginPath(); g.arc(0, 0, 44, 0, 7); g.fill() })
 export const spots = () => paint(512, 512, g => { for (let ring = 0; ring < 4; ring++) for (let i = 0; i < 7 + ring * 4; i++) { const a = i / (7 + ring * 4) * Math.PI * 2 + ring, r = 70 + ring * 52; g.save(); g.translate(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); g.rotate(a); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 0, 13 + ring * 2, 7 + ring, 0, 0, 7); g.fill(); g.restore() } })

@@ -14,8 +14,6 @@
 .maleta-score span{margin-top:5px;padding:3px 9px 4px;border-radius:3px;background:var(--paper);color:var(--ink);font-size:13px;transform:rotate(-1.5deg)}
 .maleta-score span.is-new{background:var(--acid)}
 .maleta-chain{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 84px);margin-left:34px;overflow:hidden;padding:4px 10px 6px;border:3px solid var(--ink);border-radius:8px;background:var(--acid);color:var(--ink);font:400 24px/1 'LM Display',Impact,sans-serif;transform:rotate(7deg);animation:maleta-chain 1.4s linear both}
-.maleta-chain:after{content:'';position:absolute;inset:auto 0 0;height:5px;background:var(--pink);transform-origin:left;animation:maleta-drain 1.4s linear both}
-@keyframes maleta-drain{to{transform:scaleX(0)}}
 @keyframes maleta-chain{0%{transform:rotate(7deg) scale(1.5)}9%,92%{opacity:1;transform:rotate(7deg)}100%{opacity:0;transform:rotate(7deg)}}
 .maleta-next{position:relative;display:grid;justify-items:center;gap:1px;padding:11px 7px 5px;border:3px solid var(--ink);border-radius:9px;background:var(--paper);color:var(--ink);line-height:1;transform:rotate(3deg)}
 .maleta-next:before{content:'';position:absolute;top:3px;width:20px;height:5px;border-radius:9px;background:var(--ink)}
@@ -23,6 +21,7 @@
 .maleta-next img{animation:maleta-next .22s cubic-bezier(.2,.9,.3,1.3)}
 @keyframes maleta-next{from{transform:scale(.3)}}
 .maleta-foot{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:12px;padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));pointer-events:none}
+.maleta-then{display:flex;gap:3px;margin-top:3px;padding-top:3px;border-top:2px dashed var(--ink)}.maleta-then img{animation:none}
 .maleta-foot ol{flex:1;display:flex;justify-content:space-between;align-items:center;min-width:0;margin:0;padding:8px 16px;background:var(--paper);list-style:none;clip-path:polygon(0 0,100% 3%,98.6% 17%,100% 31%,98.4% 46%,99.8% 62%,98.5% 78%,100% 100%,1% 97%,1.6% 82%,0 66%,1.4% 50%,.2% 34%,1.5% 18%);transform:rotate(-.8deg)}
 .maleta-foot li{position:relative;display:grid;place-items:center;line-height:0}
 .maleta-foot li img{width:min(var(--s),8.4vw);height:auto;filter:brightness(0) opacity(.2)}
@@ -51,6 +50,9 @@
 .maleta-hint{position:absolute;left:50%;top:56%;margin:0;padding:11px 20px;border:3px solid var(--ink);border-radius:6px;background:var(--paper);color:var(--ink);font:400 22px/1 'LM Display',Impact,sans-serif;white-space:nowrap;transform:translateX(-50%) rotate(-2deg)}
 .maleta:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 80px #ff2e3d;opacity:0;transition:opacity .2s}
 .maleta.is-danger:after{opacity:.3}
+/* The last three pieces: the edges close in on you, one beat at a time. */
+.maleta.is-last:after{box-shadow:inset 0 0 110px 26px var(--ink);opacity:.75;animation:maleta-last .98s ease-in-out infinite}
+@keyframes maleta-last{0%,60%,100%{opacity:.5}12%{opacity:.95}24%{opacity:.6}36%{opacity:.85}}
 .maleta-sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .maleta-over{position:absolute;inset:0;z-index:5;display:grid;place-items:safe center center;padding:20px;overflow:auto;background:#120e16a8}
 .maleta-over>div{display:grid;justify-items:center;gap:11px;width:min(100%,340px);padding:26px 22px 24px;border:4px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);text-align:center;box-shadow:7px 8px 0 var(--pink),7px 8px 0 4px var(--ink);animation:maleta-card .32s cubic-bezier(.2,.9,.3,1.25)}
@@ -68,7 +70,7 @@
 .maleta-goals img{width:32px;height:32px}
 .maleta-goals li b{font-weight:400}
 .maleta-goals li[data-done]{background:var(--acid)}
-.maleta-goals.is-set{grid-auto-flow:column}.maleta-goals.is-set li{padding:2px 4px}.maleta-goals.is-set li:not([data-done]) img{opacity:.45}
+.maleta-goals.is-set{grid-auto-flow:column}.maleta-goals.is-set li{padding:2px 4px}.maleta-goals.is-set li:not([data-done]){background:#fffaf0;border-style:dashed}
 .maleta-goals li small{display:block;font-size:12px;line-height:1}.maleta-ask-mark{width:22px;height:18px;margin-left:3px;border:3px solid var(--ink);border-top:0;background:linear-gradient(var(--pink),var(--pink)) 50% 30%/8px 8px no-repeat}.maleta-ask-mark[data-gold]{background-color:#ffc82e}
 .maleta-times{display:grid;place-items:center;min-width:32px;font:400 24px/1 'LM Display',Impact,sans-serif;color:var(--ink)}
 .maleta-score b[data-few]{color:var(--pink);filter:drop-shadow(3px 4px 0 var(--paper))}
@@ -84,6 +86,10 @@
 .maleta-stars{display:inline-flex;gap:3px}
 .maleta-stars i{width:16px;height:16px;background:currentColor;opacity:.2;clip-path:polygon(50% 0,63% 33%,98% 36%,71% 59%,80% 94%,50% 75%,20% 94%,29% 59%,2% 36%,37% 33%)}
 .maleta-stars i[data-on]{opacity:1}
+.maleta-map .maleta-stars i,.maleta-week .maleta-stars i{opacity:1;background:var(--ink);position:relative}
+.maleta-map .maleta-stars i:after{content:'';position:absolute;inset:0;clip-path:inherit;background:var(--paper);transform:scale(.62)}
+.maleta-map .maleta-stars i[data-on]:after{background:var(--pink);transform:scale(.8)}
+.maleta-map button:disabled .maleta-stars{opacity:.35}
 .maleta-over .maleta-stars{gap:8px;margin:4px 0;color:var(--ink)}
 .maleta-over .maleta-stars i{width:74px;height:74px}
 .maleta-over .maleta-stars i[data-on]{background:var(--pink);animation:maleta-star .4s cubic-bezier(.2,.9,.3,1.6) both}
@@ -106,8 +112,6 @@
 .maleta-map li button[data-big]{background:var(--acid)}
 .maleta-map li button[data-half]:after{content:'A MEDIAS';position:absolute;right:-6px;top:-9px;z-index:1;padding:3px 6px;background:var(--acid);color:var(--ink);font:400 12px/1 'LM Display',Impact,sans-serif;white-space:nowrap;transform:rotate(4deg);pointer-events:none}
 .maleta-map li button[data-next]{background:var(--pink);animation:maleta-pass .8s ease-in-out infinite alternate}
-.maleta-map li .maleta-stars i[data-on]{background:var(--pink)}
-.maleta-map li button[data-next] .maleta-stars i{background:var(--ink)}
 .maleta-map li button:disabled{outline-color:#6d6078;background:#2b2333;color:#9a8ca8;cursor:default}
 .maleta-map button:focus-visible{outline:4px solid #fff}
 @keyframes maleta-pass{to{outline-color:var(--acid);box-shadow:0 0 0 7px var(--ink),0 0 0 10px var(--acid)}}
@@ -123,6 +127,11 @@
 .maleta-cases .maleta-case{width:46px;height:37px}
 .maleta-map li button{position:relative}
 .maleta-map li .maleta-case{position:absolute;right:-7px;top:-9px;width:44px;height:36px;transform:rotate(9deg)}
+.maleta-lobby .maleta-cases button:disabled{opacity:1;color:#e3d8ee}
+.maleta-spare{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;font-size:15px}.maleta-spare>span{display:inline-flex;align-items:center;gap:5px}.maleta-over .maleta-spare .maleta-stars{gap:1px;margin:0}.maleta-over .maleta-spare .maleta-stars i{width:15px;height:15px;margin:0;animation:none}
+.maleta-fragile{position:relative;display:inline-grid;line-height:0}.maleta-fragile img{grid-area:1/1}
+.maleta-over img.maleta-print{display:block;width:min(100%,250px);height:auto;border:4px solid var(--ink);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+.maleta-save{display:grid;place-items:center;width:100%;min-height:52px;box-sizing:border-box;border:3px solid var(--ink);border-radius:12px;color:var(--ink);text-decoration:none}
 .maleta-prize{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:8px 10px;border-radius:10px;background:var(--ink);color:var(--paper);text-align:left}
 .maleta-prize span{display:grid;gap:2px}
 .maleta-over .maleta-prize small{justify-self:start;color:var(--acid)}
@@ -143,6 +152,10 @@
   /* The lid is out of the picture here: the shout goes under SIGUE. */
   .maleta-banner{right:auto;top:78%;width:clamp(120px,24vw,230px);padding:0 8px}
   .maleta-banner strong{max-width:100%;white-space:normal;font-size:clamp(26px,3.6vw,40px)}
+  /* And the notice of a level leaves what comes next in sight. */
+  .maleta-banner[data-long]{top:auto;bottom:14px;height:auto}
+  .maleta-banner[data-long] span{font-size:15px}
+  .maleta-hint[data-join]{bottom:18px}
   .maleta-over{padding:10px}
   .maleta-over>div{gap:7px;padding:14px 22px}
 }
@@ -156,7 +169,7 @@
   .maleta-fx>b,.maleta-banner,.maleta-banner[data-long]{animation-name:maleta-fade}
   .maleta-flash{display:none}
   .maleta-fx>b{transform:translate(-50%,-70%)}
-  .maleta-score b,.maleta-next img,.maleta-foot li[data-best] img,.maleta-shake[data-ready] span,.maleta-over>div,.maleta-chain:after,.maleta-next>div,.maleta-over .maleta-stars i[data-on],.maleta-prize.is-won svg,.maleta-map li button[data-next]{animation:none}
+  .maleta-score b,.maleta-next img,.maleta-foot li[data-best] img,.maleta-shake[data-ready] span,.maleta-over>div,.maleta-next>div,.maleta-over .maleta-stars i[data-on],.maleta-prize.is-won svg,.maleta-map li button[data-next]{animation:none}
   .maleta-chain{animation-name:maleta-fade}
 }
 @keyframes maleta-fade{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0}}
@@ -165,6 +178,7 @@
 /* CON OBSTÁCULOS: how many pieces until what is inside changes. */
 .maleta-score .maleta-change{background:var(--pink);white-space:nowrap}
 .maleta-hint[data-low]{top:auto;bottom:29%}
+.maleta-hint[data-join]{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 92px)}
 
 /* LA BOLA: a road that climbs, with one knot per level. */
 .maleta-road{flex:1;overflow-y:auto;overscroll-behavior:contain}
@@ -291,6 +305,7 @@
 .maleta-sounds+small{display:block;margin:8px 0 0;padding:0;background:none;color:inherit;font:800 14px/1.3 'LM Body',system-ui,sans-serif;transform:none}
 /* A dare: what they got, over the menu, over the case and at the end. */
 .maleta-dare{display:grid;gap:3px;margin:0 0 10px;padding:11px 14px 12px;border:3px solid #120e16;border-radius:9px;background:#ff3e9e;color:#120e16;text-align:center;font:800 15px/1.25 'LM Body',system-ui,sans-serif;transform:rotate(-1deg)}
+.maleta-dare button{justify-self:center;min-height:44px;margin-top:5px;padding:8px 16px;border:3px solid #120e16;border-radius:10px;background:#120e16;color:#f6e9d2;font:400 16px/1 'LM Display',Impact,sans-serif;cursor:pointer}
 .maleta-dare b{font:400 27px/1 'LM Display',Impact,sans-serif}
 .maleta-over .maleta-verdict{width:100%;padding:9px 10px 10px;border-radius:8px;background:var(--ink);color:var(--paper);font:400 21px/1.05 'LM Display',Impact,sans-serif}.maleta-over .maleta-verdict[data-won]{background:var(--pink);color:var(--ink)}
 .maleta-wall{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 4px}.maleta-wall .maleta-sticker{width:58px;height:58px}
