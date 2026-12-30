@@ -66,6 +66,7 @@ test('OPERACIÓN BAFLE: al caer y al ganar, el panel sale solo, sin tocar nada',
   type Debug = { g: { hero: { hearts: number; safe: number; y: number; x: number }; phase: string; since: number; rescued: number; captives: unknown[] } }
   const rules = (f: 'die' | 'win') => page.evaluate(f => { const { g } = (window as unknown as { __bafle: Debug }).__bafle; if (f === 'die') Object.assign(g.hero, { hearts: 1, safe: 0, x: 61.5, y: -4 }); else { g.phase = 'win'; g.since = 0 } }, f)
   await rules('die'); const down = page.getByRole('dialog', { name: 'Te han mandado a dormir' }); await expect(down).toBeVisible({ timeout: 15_000 })
+  await expect(down).toContainText('Fue el hoyo')
   await down.getByRole('button', { name: /SEGUIR/ }).click(); await expect(down).toHaveCount(0)
   await rules('win'); await expect(page.getByRole('dialog', { name: 'Misión cumplida' })).toBeVisible({ timeout: 15_000 })
 })
@@ -103,5 +104,71 @@ test('OPERACIÓN BAFLE: NOCHE ENTERA encadena misiones, reparte tres rondas y gu
   const down = page.getByRole('dialog', { name: 'Te han mandado a dormir' })
   for (let i = 0; i < 3; i++) { await page.evaluate(() => { (window as unknown as { __bafle: Debug }).__bafle.g.hero.hearts = 0 }); await end('dead'); await expect(down).toBeVisible({ timeout: 15_000 }); await down.getByRole('button', { name: /SEGUIR/ }).click(); await expect(down).toHaveCount(0) }
   await end('dead'); await expect(down.getByText('SE ACABÓ LA NOCHE')).toBeVisible({ timeout: 15_000 }); await expect(down.getByRole('button', { name: /SEGUIR/ })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('OPERACIÓN BAFLE: en un móvil estrecho caben todos los mandos, sin pisarse', async ({ page }) => {
+  // En pantalla completa el navegador no deja cambiar el tamaño de la ventana.
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new DOMException('Unsupported', 'NotSupportedError')) })
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 720 }); await page.goto('/?seccion=arcade&juego=operacion-bafle')
+    await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+    const game = page.getByRole('application', { name: 'Operación Bafle' }), box = async (s: string) => (await game.locator(s).boundingBox())!
+    await expect(game.locator('.bafle-pad')).toBeVisible(); const stick = await box('.bafle-stick'), jump = await box('.is-jump'), fire = await box('.is-fire')
+    expect(stick.x).toBeGreaterThanOrEqual(0); expect(stick.x + stick.width).toBeLessThanOrEqual(jump.x); expect(jump.x + jump.width).toBeLessThanOrEqual(fire.x); expect(fire.x + fire.width).toBeLessThanOrEqual(width - 8)
+  }
+})
+
+test('OPERACIÓN BAFLE: un móvil que ya bajó la calidad sigue viendo la calle entera', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'Depende de la tarjeta gráfica, no del tamaño'); test.setTimeout(90_000)
+  const broken: string[] = []; page.on('console', m => { if (/INVALID_OPERATION/.test(m.text())) broken.push(m.text()) })
+  await page.addInitScript(() => sessionStorage.setItem('danz-bafle-quality', '[1,true,true]')); await page.goto('/?seccion=arcade&juego=operacion-bafle&bafle=full')
+  await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+  await expect(page.locator('.bafle canvas')).toBeVisible(); await expect(page.locator('.bafle-loading')).toHaveCount(0, { timeout: 60_000 }); await page.waitForTimeout(1500)
+  expect(broken).toEqual([])
+})
+
+test('OPERACIÓN BAFLE: el arma guardada se cambia con un toque y la pausa tiene los ajustes', async ({ page }) => {
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  await page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }).getByRole('button', { name: 'JUGAR AHORA' }).click()
+  const game = page.getByRole('application', { name: 'Operación Bafle' }); await expect(game.locator('canvas')).toBeVisible(); await expect(game.locator('.bafle-loading')).toHaveCount(0)
+  test.skip(!await page.evaluate(() => '__bafle' in window), 'sin acceso a las reglas')
+  type Debug = { g: { hero: { weapon: string; ammo: number; spare: unknown; safe: number } } }
+  await page.evaluate(() => Object.assign((window as unknown as { __bafle: Debug }).__bafle.g.hero, { weapon: 'laser', ammo: 40, spare: { weapon: 'humo', ammo: 9 }, safe: 99 }))
+  await game.getByRole('button', { name: 'Cambiar a HUMO' }).dispatchEvent('pointerdown', { pointerId: 3, bubbles: true }); await expect(game.getByRole('button', { name: 'Cambiar a LÁSER' })).toBeVisible()
+  await game.getByRole('button', { name: 'Pausa' }).click(); const pause = page.getByRole('dialog', { name: 'Pausa' })
+  await pause.getByRole('button', { name: 'ZURDOS: NO' }).click(); await expect(game).toHaveClass(/is-lefty/); await pause.getByRole('button', { name: 'MENOS MOVIMIENTO: NO' }).click()
+  await pause.getByRole('button', { name: 'EMPEZAR DE NUEVO' }).click(); await expect(pause).toHaveCount(0); await expect(game).toHaveAttribute('data-score', '0')
+})
+
+test('OPERACIÓN BAFLE: pasar el acta, orden del día y ropa por sellos', async ({ page }) => {
+  test.setTimeout(90_000) // Three games in a row.
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: async (d: { url: string }) => { (window as unknown as { sent: string }).sent = d.url }, configurable: true }) })
+  await page.goto('/?seccion=arcade&juego=operacion-bafle')
+  const menu = page.getByRole('dialog', { name: 'Menú de OPERACIÓN BAFLE' }), game = page.getByRole('application', { name: 'Operación Bafle' }), won = page.getByRole('dialog', { name: 'Misión cumplida' })
+  const ready = async () => { await expect(game.locator('canvas')).toBeVisible(); await expect(game.locator('.bafle-loading')).toHaveCount(0) }
+  await menu.getByRole('button', { name: 'JUGAR AHORA' }).click(); await ready()
+  test.skip(!await page.evaluate(() => '__bafle' in window), 'sin acceso a las reglas')
+  type Debug = { g: { phase: string; since: number; score: number; fx: unknown[] } }
+  const win = (score: number) => page.evaluate(score => { const { g } = (window as unknown as { __bafle: Debug }).__bafle; g.score = score; g.phase = 'win'; g.since = 0; g.fx.push({ type: 'win', x: 0, y: 0 }) }, score)
+  await win(5000); await won.getByRole('button', { name: 'PASAR EL ACTA' }).click({ timeout: 15_000 })
+  const link = await expect.poll(() => page.evaluate(() => (window as unknown as { sent?: string }).sent)).toContain('acta=1-1-').then(() => page.evaluate(() => (window as unknown as { sent: string }).sent))
+  // Whoever opens it finds the challenge, and the address forgets it.
+  await page.goto(link); await expect(menu.getByText('5000 puntos a batir')).toBeVisible(); await expect(page).not.toHaveURL(/acta=/)
+  await menu.getByRole('button', { name: 'ACEPTAR EL RETO' }).click(); await ready(); await expect(game.getByText('A BATIR 5000')).toBeVisible()
+  await win(5600); await expect(won.getByText('ACTA FIRMADA: 600 puntos por encima')).toBeVisible({ timeout: 15_000 }); await expect(won.getByRole('button', { name: 'DEVOLVER EL ACTA' })).toBeVisible()
+  // The one of the day keeps its best and leaves the records alone. Three seals, new clothes.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('danz-bafle-v3')!); localStorage.setItem('danz-bafle-v3', JSON.stringify({ ...s, outfit: 'oro', seals: { calle: ['discos', 'limpio', 'conga'] } })) })
+  await page.goto('/?seccion=arcade&juego=operacion-bafle&reto=hoy'); await expect(page.locator('.lobby-now b')).toContainText('ORDEN DEL DÍA')
+  await menu.getByRole('button', { name: 'JUGAR AHORA' }).click(); await ready(); await win(7777)
+  const late = page.getByRole('button', { name: 'VER RESULTADO' }); await expect(late.or(won)).toBeVisible({ timeout: 15_000 }); if (await late.isVisible()) await late.click()
+  await expect(won.getByText('TU MEJOR DE HOY')).toBeVisible({ timeout: 15_000 })
+  // The one of today is sent with its day and its score, and an old one says so.
+  await won.getByRole('button', { name: 'RETAR A ALGUIEN' }).click(); await expect.poll(() => page.evaluate(() => (window as unknown as { sent?: string }).sent)).toMatch(/reto=hoy&acta=d-[0-9a-z]{3}-/)
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('danz-bafle-v3')!)); expect(kept.daily).toMatchObject({ best: 7777, tries: 1 }); expect(kept.records.calle.score).toBe(5600); expect(kept.outfit).toBe('oro')
+  await page.goto('/?seccion=arcade&juego=operacion-bafle&reto=hoy&acta=d-fkg-5zc'); await expect(menu.getByText('ESE RETO YA HA CADUCADO')).toBeVisible(); await menu.getByRole('button', { name: 'VER LA DE HOY' }).click(); await expect(menu.getByRole('button', { name: 'JUGAR AHORA' })).toBeVisible()
+  // A damaged save never shuts the game.
+  await page.evaluate(() => localStorage.setItem('danz-bafle-v3', '{"records":null,"seals":null,"daily":null,"learned":null}')); await page.reload(); await expect(menu.getByRole('button', { name: 'JUGAR AHORA' })).toBeVisible()
   expect(errors).toEqual([])
 })

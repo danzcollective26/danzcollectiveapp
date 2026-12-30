@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { DANCES, danceAt } from '../src/arcade/bafle/dances.ts'
 import assert from 'node:assert/strict'
 import { GARAGE, LEVELS, METRO, ROOF, STREET, type Level } from '../src/arcade/bafle/level.ts'
 import { scan } from '../src/arcade/bafle/bosses.ts'
@@ -6,6 +7,9 @@ import { createSmooth } from '../src/arcade/bafle/smooth.ts'
 import { readPad } from '../src/arcade/bafle/pad.ts'
 import { sample, blowAt } from '../src/arcade/bafle/moves.ts'
 import { DARK, GATE, SEALS, barrier, carryOver, dark, sealsOf, sealsWon, NO_INPUT, STEP, TUNING, carryOn, conga, createGame, WEAPONS, addShot, gust, jet, landing, spawnFoe, step, takeFx, SWEEP, VENT, type BossMove, type EnemyKind, type Game, type Input } from '../src/arcade/bafle/engine.ts'
+import { packActa, unpackActa } from '../src/arcade/bafle/acta.ts'
+import { RULES, dayOf, ordenDelDia } from '../src/arcade/bafle/orden.ts'
+import { createTally, refuses } from '../src/arcade/bafle/stats.ts'
 
 const run = (g: Game, seconds: number, input: Partial<Input> = {}) => { for (let i = 0; i < seconds / STEP; i++) step(g, { ...NO_INPUT, ...input }) }
 /** An empty street, to test one thing at a time. */
@@ -14,7 +18,7 @@ const empty = () => { const g = createGame(7); g.spawned.fill(true); g.crates = 
 /** A clumsy but honest player: walks right, shoots, jumps holes, walls and low attacks. */
 function bot(g: Game): Input {
   const h = g.hero, i: Input = { ...NO_INPUT, x: 1, fire: true }, me = h.inVan ? g.van : h
-  const close = g.foes.filter(f => f.state !== 'dance' && Math.abs(f.x - h.x) < 9).sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]
+  const close = g.foes.filter(f => f.state !== 'dance' && Math.abs(f.x - h.x) < 9 && !(f.kind === 'revisor' && f.y > h.y + 3 && !f.ambush)).sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]
   const jump = () => { i.jump = true; i.jumpPressed = me.ground }
   if (close && close.y > h.y - 1) { const d = close.x - h.x; i.x = Math.abs(d) > 4 ? Math.sign(d) : h.face !== Math.sign(d) ? Math.sign(d) * .5 : 0; if (close.y > h.y + 1.4) { i.up = true; i.x = Math.abs(d) < .35 ? 0 : Math.sign(d) * (Math.abs(d) < 1 ? .3 : 1) } if (close.kind === 'presidente') i.ball = true }
   if (g.level.holes.some(([a, b]) => h.x > a - .9 && h.x < b)) { i.x = 1; jump() }
@@ -272,7 +276,7 @@ test('taking it easy starts, continues and heals with five lives', () => {
 })
 test('each mission has three seals and none is won by standing still', () => {
   for (const level of LEVELS) { assert.equal(new Set(sealsOf(level)).size, 3); const g = createGame(1, level); assert.ok(!sealsWon(g).includes('discos')); assert.ok(!sealsWon(g).includes('conga')) }
-  const g = at(STREET, 5); g.secrets.forEach(s => { s.found = true }); assert.ok(sealsWon(g).includes('discos')); g.tally.vanLost = true; assert.equal(SEALS.furgo.won(g), false)
+  const g = at(STREET, 5); g.secrets.forEach(s => { s.found = true }); assert.ok(sealsWon(g).includes('discos')); assert.equal(SEALS.furgo.won(g), false); g.tally.rode = true; assert.ok(SEALS.furgo.won(g)); g.tally.vanLost = true; assert.equal(SEALS.furgo.won(g), false)
 })
 test('the height bar hits whoever stands under it and lets whoever crouches go', () => {
   const under = (down: boolean) => { const g = at(GARAGE, 13); g.time = GATE.every - .05; run(g, 1.6, { down }); return g.hero.hearts }
@@ -292,4 +296,77 @@ test('a console controller: stick, cross and triggers', () => {
 test('the recorded movements loop without a jerk and blows land when the rules say', () => {
   for (const move of ['rifle', 'run', 'walk', 'sleepy'] as const) { const a = [...sample(move, .999)], b = [...sample(move, .001)]; assert.equal(a.length, 19); a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < .06, `${move} ${i}`)) }
   assert.equal(blowAt('throw', 0, .75), 0); assert.equal(blowAt('throw', 1, .75), 1)
+})
+
+test('contar partidas: sin nombre ni nada que siga a la persona, y callado donde no toca', () => {
+  const g = createGame(1, LEVELS[0]), sent: string[] = [], send = (b: string) => { sent.push(b) }, live = 'danzcollectiveapp.vercel.app'
+  createTally({}, true, 'localhost', send).mark('empieza', g); createTally({}, false, live, send).mark('empieza', g); assert.equal(sent.length, 0)
+  assert.ok(refuses({ doNotTrack: '1' }) && refuses({ globalPrivacyControl: true }) && !refuses({ doNotTrack: null }))
+  const one = createTally({ modo: 'mision' }, true, live, send), two = createTally({ modo: 'mision' }, true, live, send)
+  g.hero.x = LEVELS[0].boss.from * .47; for (let i = 0; i < 200; i++) one.frame(1 / 50)
+  one.frame(30); one.mark('cae', g); two.mark('sale', g, { como: 'menu' })
+  const [a, b] = sent.map(s => JSON.parse(s) as { event: string; distinct_id: string; properties: Record<string, unknown> })
+  assert.equal(a.event, 'bafle_cae'); assert.notEqual(a.distinct_id, b.distinct_id)
+  assert.deepEqual([a.properties.mision, a.properties.punto, a.properties.fps, a.properties.entorno, a.properties.$process_person_profile, a.properties.$geoip_disable], ['calle', '40 %', 50, 'production', false, true])
+  assert.deepEqual(Object.keys(b.properties).sort(), ['$geoip_disable', '$ip', '$process_person_profile', 'como', 'entorno', 'mision', 'modo', 'punto', 'puntos', 'segundos', 'vidas'])
+})
+
+test('the inspector covers himself while he comes at you: from behind, heavy or after the throw it does get in', () => {
+  const met = (state: 'windup' | 'recover', face: 1 | -1, weapon: 'plato' | 'graves' = 'plato', most?: number) => { const g = at(METRO, 6); g.most = most ?? g.most; g.hero.weapon = weapon; g.hero.ammo = 50; const f = spawnFoe(g, 'revisor', 11); let least = f.hp
+    for (let i = 0; i < 40; i++) { if (f.state !== 'dance') { f.state = state; f.act = 9; f.wait = 9; f.face = face; f.vx = face * 2; f.x = weapon === 'graves' ? 9 : 11 } const before = f.hp; step(g, { ...NO_INPUT, fire: true }); least = Math.min(least, f.hp, before) } return least }
+  assert.equal(met('windup', -1), 2); assert.ok(met('recover', -1) < 2); assert.ok(met('windup', -1, 'graves') < 2); assert.ok(met('windup', -1, 'plato', 5) < 2)
+})
+test('records and tapes do not clear what they throw, and hammering fire is not a swing', () => {
+  const left = (weapon: 'plato' | 'laser') => { const g = empty(); g.hero.weapon = weapon; g.hero.ammo = 50; g.hero.safe = 99; addShot(g, { kind: 'zapatilla', mine: false, x: g.hero.x + 6, y: 1.2, vx: -3, vy: 0, size: .24, life: 4 }); run(g, .5, { fire: true }); return g.shots.some(s => !s.mine) }
+  assert.equal(left('plato'), true); assert.equal(left('laser'), false)
+  const swings = (every: number) => { const g = empty(); g.hero.safe = 99; for (let i = 0; i < 60; i++) { if (i === 40) addShot(g, { kind: 'zapatilla', mine: false, x: g.hero.x + 1.5, y: 1.2, vx: -1, vy: 0, size: .24, life: 4 }); step(g, { ...NO_INPUT, firePressed: i % every === 0 }) } return g.tally.homers }
+  assert.equal(swings(6), 0); assert.equal(swings(42), 1)
+})
+test('the weapon in reserve comes to hand and goes back, and broken crates return after a continue', () => {
+  const g = empty(); g.hero.weapon = 'laser'; g.hero.ammo = 9; g.hero.spare = { weapon: 'humo', ammo: 5 }; step(g, { ...NO_INPUT, swap: true }); assert.deepEqual([g.hero.weapon, g.hero.ammo, g.hero.spare?.weapon, g.hero.spare?.ammo], ['humo', 5, 'laser', 9])
+  const c = createGame(1, STREET); c.checkpoint = 0; c.crates = []; c.phase = 'dead'; carryOn(c); assert.equal(c.crates.length, STREET.crates.filter(k => k.gift).length)
+})
+
+test('the challenge link carries mission, deal and score, and rejects whatever is not one', () => {
+  for (const level of LEVELS) { const a = { level, seed: 987654321, score: 48250 }, code = packActa(a); assert.match(code, /^[0-9a-z-]+$/); assert.deepEqual(unpackActa(code), a) }
+  const o = ordenDelDia(new Date('2027-01-10T12:00:00Z')), daily = { level: o.level, seed: o.seed, score: 7100, day: o.day }; assert.deepEqual(unpackActa(packActa(daily)), daily); assert.equal(unpackActa('d-zz-1'), null)
+  const good = packActa({ level: STREET, seed: 5, score: 900 })
+  for (const bad of [null, '', 'hola', good.slice(0, -1) + '!', good.replace(/^1-1/, '1-2'), good.replace(/^1-1/, '1-9'), good.replace(/^1/, '2'), packActa({ level: STREET, seed: 5, score: 9_000_000 }), `${good}-x`]) assert.equal(unpackActa(bad), null, String(bad))
+})
+test('the order of the day changes at midnight in Madrid and goes through every mission with every rule', () => {
+  assert.equal(dayOf(new Date('2027-01-10T22:59:00Z')), '2027-01-10'); assert.equal(dayOf(new Date('2027-01-10T23:01:00Z')), '2027-01-11')
+  const at = (i: number) => ordenDelDia(new Date(Date.UTC(2027, 0, 1 + i, 12))), pairs = new Set(Array.from({ length: 24 }, (_, i) => `${at(i).level.id} ${at(i).rule.id}`))
+  assert.equal(pairs.size, LEVELS.length * RULES.length); assert.deepEqual(at(3), at(3)); assert.notEqual(at(3).rule.id, at(4).rule.id)
+})
+test('a burst keeps the time: no shot drifts from the beat', () => {
+  const g = empty(); let n = 0; for (let i = 0; i < 20 / STEP; i++) { step(g, { ...NO_INPUT, fire: true }); n += takeFx(g).filter(f => f.type === 'shot').length }
+  assert.ok(Math.abs(n - 20 / WEAPONS.plato.every) <= 1.5, `${n} shots`)
+})
+// One life is the mission as it is, already finished above; the simulated player is too clumsy for it.
+for (const rule of RULES.filter(r => r.id !== 'unavida')) test(`order of the day, ${rule.name}: every mission can be finished`, () => {
+  for (const base of LEVELS) {
+    const g = createGame(12, rule.change ? { ...base, ...rule.change(base) } : base, { most: rule.most, only: rule.only }); g.view = 17
+    const near = rule.only === 'humo' || rule.only === 'confeti'
+    let t = 0; while (g.phase !== 'win' && t < 900) {
+      if (g.phase === 'dead' && g.since > 1) carryOn(g)
+      const i = bot(g), b = g.boss; if (near && b && b.y < 2 && !i.jumpPressed) { const d = b.x - g.hero.x; i.x = d > 5 ? 1 : d < 3.4 ? -1 : g.hero.face === 1 ? 0 : .3 } // Short weapons: go and get it.
+      step(g, i); takeFx(g); t += STEP; if (rule.only) assert.equal(g.hero.weapon, rule.only)
+    }
+    assert.equal(g.phase, 'win', `${base.id} stuck at ${g.hero.x.toFixed(1)}, boss ${g.boss?.hp}`); console.log(`${rule.id} ${base.id}: ${Math.round(t)} s, ${g.continues} continues`)
+  }
+})
+
+test('dances: every pose is within reach, each beat lands on its own and nobody sinks into the ground', () => {
+  for (const [n, steps] of DANCES.entries()) {
+    for (const f of steps) for (const [hand, side] of [[f.l, 1], [f.r, -1]] as const) assert.ok(Math.hypot(hand[0] - side * 30, hand[1] - 60) < 112, `dance ${n}`)
+    const seen = new Set<string>()
+    for (let i = 0; i < steps.length * 20; i++) { const { row, whirl } = danceAt(n, i / 20); assert.ok(row.length === 17 && row.every(Number.isFinite)); assert.ok(row[12] >= 0 && row[15] >= 0 && whirl >= 0 && whirl <= 1); if (i % 20 === 10) seen.add(row.map(Math.round).join()) }
+    assert.ok(seen.size >= 2, `dance ${n} moves`)
+  }
+})
+
+test('whoever leaves goes up and out of the picture, and never comes back down', () => {
+  const g = empty(), f = spawnFoe(g, 'vecino', g.hero.x + 4); f.hp = .1; f.wait = 9; run(g, 1, { fire: true }); let top = f.y
+  for (let i = 0; i < 180 && g.foes.includes(f); i++) { step(g, NO_INPUT); assert.ok(f.y >= top - 1e-6); top = f.y }
+  assert.ok(!g.foes.includes(f)); assert.ok(top > 7)
 })

@@ -121,7 +121,7 @@ Pedido del propietario: buscar herramientas útiles, decidir qué expertos tendr
 
 ## Todo lo propuesto (28/12, OB16)
 
-El propietario pidió «Hagamos todo eso». En rama, sin publicar:
+El propietario pidió «Hagamos todo eso» y después «Publicalo». Publicado el 29/12 (6265505, PR 201):
 
 - **NOCHE ENTERA:** quinto modo. Las cuatro misiones seguidas; se conservan armas, bolas y puntos, y hay tres rondas para toda la noche (`carryOver`, `carryOn(g, true)`). Medalla según las rondas gastadas. No tiene tabla en la clasificación común: haría falta una migración.
 - **Discos de oro y sellos:** tres discos por misión, uno dentro de un bafle de la pared que se abre a tiros, y tres sellos por misión (`SEALS`) que se guardan entre partidas.
@@ -150,3 +150,89 @@ Decidido el 27/12: 3D en Arcade y píxel en la recreativa. Tras probarlo, el pro
 adulta (calle de noche, colores sucios, cuerpos sin cabezón, mandos sobrios) y que no se apelotonaran las cosas:
 los vecinos guardan distancia, atacan como mucho dos a la vez y la calle tiene menos trastos. Faltan nombre, personajes, portada, y qué misiones siguen.
 Ideas: el metro a primera hora, el polígono con la nave, y la junta de propietarios como final; dos jugadores.
+
+## Móviles reales y medición anónima (29/12)
+
+Elegido por el propietario en tarjeta: «Los dos, primero móviles reales». En rama, sin publicar.
+
+Probado el juego publicado en BrowserStack con un Samsung Galaxy S23 (Android 13, Chrome) y un iPhone 15 (iOS 26, Safari): menú, primera partida y pausa. Dos fallos en el Samsung, los dos corregidos:
+
+- **FUEGO se cortaba por la derecha** con la pantalla de 360 puntos de ancho. Los mandos ocupaban 388 y ahora se encogen en proporción (`--u` en `bafle.css`).
+- **La segunda partida salía sin pintar**: si el móvil había ido lento, la siguiente empezaba sin sombras, sin mapa de sombras, y todo lo que recibe luz desaparecía. Ahora ese mapa se dibuja una vez (`shadeless` en `stage3d.ts`).
+
+BrowserStack solo deja pulsar, no arrastrar: la palanca, la fluidez y el sonido siguen sin comprobar en un móvil real.
+
+**Medición** (`stats.ts`): PostHog, proyecto europeo 359364, sin su librería. Cuatro avisos: `bafle_empieza`, `bafle_cae`, `bafle_gana` y `bafle_sale`. Cada uno lleva misión, punto del camino (de diez en diez, o «jefe»), segundos, puntos, vidas, imágenes por segundo, modo, personaje, aspecto, con calma y si es Arcade u hotel.
+
+- Sin cuenta, nombre, cookies ni nada guardado en el móvil. El identificador es aleatorio, distinto en cada partida, así que no se pueden juntar dos partidas de la misma persona ni saber cuánta gente juega: se cuentan partidas.
+- Sin lugar. La dirección IP llega a PostHog, como a cualquier servidor, y el proyecto está puesto para no guardarla.
+- Callado en local y en pruebas, con «No rastrear» y si se apaga en los ajustes del menú. En las vistas previas de Vercel cuenta como `entorno = preview`.
+
+## Comité de expertos, tanda 1: gráficos (30/12)
+
+El propietario pidió un comité de expertos y eligió en tarjeta «Todo, empezando por gráficos», viendo cada tanda antes de publicar. En rama, sin publicar.
+
+- **La música enciende el sitio.** Por donde ya ha pasado COSA barren tres focos de color a compás; por delante está apagado (`CLUB` en `paint3d.ts`). En la azotea, que no tiene pared, los focos cortan el cielo (`beams` en `roof3d.ts`). El fondo pierde algo de color para que se lean los cuerpos.
+- **COSA como en la portada**: pasamontañas, sin mangas, más ancho y con el bafle más grande. Los conos del bafle se encienden según se carga, en vez de un aro alrededor.
+- **Vecinos** con siluetas distintas, tres bailes a compás (antes salía siempre el mismo) y un gesto al recibir. El último golpe para la imagen 0,03 s.
+- **Se lee mejor**: un solo aro por explosión y por detrás de los cuerpos, franja de peligro detrás y con borde, chispas estiradas, color de boca por arma, jefes sin velo blanco al recibir, protegido parpadea entero y no en gris, y menos rojo en objetos que no hacen daño.
+- **Menos tirones**: la malla de cada persona ya no recalcula su esfera al aparecer; quitar el brillo ya no compila sombreadores a la vista.
+- **Nitidez**: el móvil empieza en 1,5 y sube a 2 si aguanta cuatro segundos seguidos; si luego no puede, baja y no lo intenta más en esa sesión.
+- Aviso «LLAMANDO A LOS VECINOS» desde el principio de la carga. El juego está en la lista de los que se abren sin conexión.
+- FURGO ENTERA pide haberse montado: antes se regalaba. La medición añade `tirones`, el tanto por ciento de imágenes que llegan tarde.
+
+Mirado en capturas de las cuatro misiones con tarjeta gráfica emulada. **Sin comprobar en un móvil real**: fluidez y nitidez con estas luces.
+
+## Comité de expertos, tanda 2: cómo se juega (30/12)
+
+En rama, sin publicar. «Con calma» conserva las reglas de antes.
+
+- **En guardia**: el revisor y el socorrista paran lo ligero por delante mientras se acercan o avisan (`guarding` en `engine.ts`). Entran lo pesado, el bate, la espalda y el segundo que quedan abiertos tras tirar.
+- **Platos y casetes ya no borran lo que te tiran**: hay que batearlo, esquivarlo o tragárselo. El burofax sí, porque persigue. Aporrear FUEGO no batea: hace falta soltar 0,3 s antes.
+- **Más presión**: la siguiente oleada sale cuando queda uno; emboscadas de tres a cinco; la cámara se asoma más allá del cierre y una flecha dice de qué lado vienen.
+- **Jefes más cortos**: 130, 180, 260 y 210 de energía (antes 145, 255, 330 y 260).
+- **Armas**: bumerán 3,2; el humo llega más lejos y frena a la mitad; el confeti empuja. El arma guardada se cambia tocando su nombre o con E.
+- **Al repetir ronda** vuelven las cajas con premio, y el panel dice qué te dio y qué hacer.
+- **Pantalla**: la carga del bafle rodea a BOLA; vibración, zurdos, menos movimiento y empezar de nuevo en la pausa.
+- Garaje: un chorro de vapor y una mancha de aceite menos.
+
+Las misiones se terminan con el jugador simulado de las pruebas. **La dificultad con personas está sin comprobar.**
+
+## Comité de expertos, tanda 3: sonido y retos (30/12)
+
+En rama, sin publicar.
+
+- **A compás:** las cadencias de las armas caen en partes del compás de la canción y no pierden restos entre pasos; los disparos gordos (graves, bumerán, confeti, cohetes, bajo) suenan en el medio paso más cercano, a 54 ms como mucho. El disparo en sí no espera, solo su sonido.
+- **DROP** con golpe propio, que también se oye con la música apagada. Avisos, bailes y explosiones suenan por el lado del que vienen; muchas explosiones juntas ya no saturan.
+- **PASAR EL ACTA** (`acta.ts`): al ganar una misión se comparte un enlace con misión, reparto y puntos (`&acta=1-…`), sin nombre ni servidor. Quien lo abre juega la misma con los puntos a batir en el marcador. Si la misión cambia, los enlaces viejos dejan de valer. No protege de quien edite el enlace a mano: es un pique entre amigos, no una clasificación.
+- **ORDEN DEL DÍA** (`orden.ts`): una misión con una regla (una vida, solo humo, solo cohetes, solo confeti, apagón, junta plena), igual para todos y hasta medianoche de Madrid. 24 días seguidos recorren las 24 parejas. Sin DANZPOINTS, sin clasificación, sin sellos ni récord de misión. Sale en «Retos de hoy» y con `&reto=hoy`.
+- **Ropa de COSA** por sellos: bafle de oro con 3, todo de negro con 6, de after con 9.
+- **Final en la azotea:** quien hayas soltado entra a bailar con el protagonista, ocho segundos y con botón para saltarlo.
+- **Decisiones de Claude, sin aprobar:** nombres, frases y reglas del día, y los sellos que pide cada ropa.
+- **Sin comprobar:** sonido de oído, compartir desde un móvil real y dificultad de las reglas con personas (un jugador simulado termina las cuatro misiones con todas menos «una vida», que es la misión normal sin repetir).
+
+## Segunda vuelta del comité y fallos corregidos (30/12)
+
+Los mismos ocho expertos simulados sobre la versión con las tres tandas: media de 6,3 a 6,8. Informe: https://claude.ai/artifact/5ovQKqDzWMmBH54UmYV3rV. Corregido en rama, sin publicar:
+
+- La música calla siempre con la app oculta, también después de ganar, y vuelve al volver.
+- Panel de victoria en dos columnas tumbado, sin desplazamiento a 740×360, y por encima del marcador.
+- El acta recibida se guarda (`save.acta`) hasta ganarla o dejarla, y el botón grande de la portada la acepta. Al caer dice cuánto faltaba.
+- El reto del día se comparte con día y puntos (`&reto=hoy&acta=d-…`); si es de otro día, lo dice. La portada cambia de orden a medianoche.
+- La nitidez cambia antes de pintar (dejaba un fotograma negro). Un móvil fijo a 30 imágenes recupera la nitidez si quitarla no ayuda.
+- Un guardado con campos dañados ya no impide abrir el juego. E y Q no cambian de arma en pausa.
+
+Propuesto entonces: rehacer golpe, baile y salida y separar fondos (elegido, sección siguiente); vecinos que aprieten; sonido para altavoz de móvil; clasificación del reto diario (sin decidir).
+
+## Golpe, baile, salida y fondos (30/12)
+
+Elegido por el propietario en tarjeta: «Seguir con lo visual». En rama, sin publicar.
+
+- **Golpe:** el vecino se dobla hacia atrás, destella y suelta lo que llevaba (escoba, zapatilla, maceta, llaves…), que sale volando.
+- **Baile** (`dances.ts`): cuatro bailes de cuerpo entero, una postura marcada por tiempo de la música, con cadera, rodillas, giro completo y la cara siempre a la vista. Dura 1,1 s (antes 0,87); siguen siendo tres a la vez como mucho.
+- **Salida:** se agacha, salta en estrella y se va por arriba y por delante del decorado. Ya no vuelve a caer ni atraviesa balcones.
+- **Fondos:** paredes del fondo con menos color y escaparates con género y menos luz; conos de los altavoces de la azotea en ciruela y chimeneas gris azulado; el rojo vivo queda sobre todo para COSA y lo que hace daño. Borde de luz más fuerte en COSA. Al apuntar arriba, el arma ya no le tapa la cara. El colega liberado se aparta.
+- **Jefes:** pierden chapa a dos tercios y a un tercio de energía y se rinden en tres golpes. El Moscardón ya no queda tapado por su barra, y esa barra no pisa el botón de cambiar de arma.
+- **Final en la azotea:** cámara más cerca y hasta siete vecinos bailando con el grupo (cuatro si el móvil va justo).
+- Con «menos movimiento» no vuelan objetos ni chapas y no hay aplastamientos ni vueltas en el aire.
+- **Sin comprobar:** fluidez en un móvil real, sobre todo en el final, que dibuja más cuerpos.
