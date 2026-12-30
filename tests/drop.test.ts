@@ -399,3 +399,10 @@ test('a varied bill hits harder, pairs help each other, and the booth takes the 
   const plain = cleared([]), door = cleared([tower(0, 'taquilla')]); assert.ok(door.money > plain.money); assert.equal(door.defenses[0].earned, door.money - plain.money)
   assert.equal(cleared([tower(0, 'taquilla'), tower(1, 'taquilla')]).money, door.money, 'there is only one door')
 })
+
+test('the night remembers who got in, by kind, for the results', () => {
+  const s = startDrop(createDrop()), who = (id: number, type: 'hippies' | 'tentacion') => ({ id, type, distance: PATH_LENGTH + 200, hp: 1, maxHp: 1, slowUntil: 0, stunUntil: 0 })
+  const after = stepDrop({ ...s, phase: 'wave', wave: 2, queue: [], enemies: [who(1, 'hippies'), who(2, 'hippies'), who(3, 'tentacion')] }, 50)
+  assert.deepEqual(after.leaks, { hippies: 2, tentacion: 1 }); assert.equal(after.leaked, 3)
+  assert.equal(startDrop({ ...after, phase: 'lost' }).leaks, undefined, 'a new night starts clean')
+})
