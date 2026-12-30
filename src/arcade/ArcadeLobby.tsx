@@ -55,6 +55,8 @@ export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69',
   useOnlySurface(menu, '.lobby-play')
   useEffect(() => {
     if (!sheet) return
+    // The help is reached from the end of the settings: it opens on its first line, not where those were.
+    if (panel.current) panel.current.scrollTop = 0
     const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[aria-pressed=true],button')?.focus({ preventScroll: true }))
     return () => cancelAnimationFrame(frame)
   }, [sheet])

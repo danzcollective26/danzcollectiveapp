@@ -1,5 +1,15 @@
 import { launchCollecta, collectaControl } from './consoleMenus'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+// PAUSAR is pressed from inside the page on the first step: on a slow machine the round can end before Playwright gets there.
+const pauseOnFirstStep = (page: Page) => page.locator('.arena-game').evaluate(game => {
+  const watch = new MutationObserver(() => {
+    if (game.getAttribute('data-phase') !== 'playing' || game.getAttribute('data-p1') === '1,1') return
+    const pause = [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'PAUSAR' && !button.disabled)
+    if (pause) { watch.disconnect(); pause.click() }
+  })
+  watch.observe(game, { attributes: true, subtree: true, childList: true })
+})
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -57,16 +67,7 @@ test(`solo joystick stays upright and responds at ${size.width}x${size.height}`,
       expect(canvas.height).toBeGreaterThan(280)
       expect(rect.x + rect.width).toBeLessThan(canvas.x)
     }
-    // PAUSAR is pressed from inside the page on the first step: on a slow machine the round can end before Playwright gets there.
-    await page.evaluate(() => {
-      const game = document.querySelector('.arena-game')!
-      const watch = new MutationObserver(() => {
-        if (game.getAttribute('data-phase') !== 'playing' || game.getAttribute('data-p1') === '1,1') return
-        const pause = [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'PAUSAR' && !button.disabled)
-        if (pause) { watch.disconnect(); pause.click() }
-      })
-      watch.observe(game, { attributes: true, subtree: true, childList: true })
-    })
+    await pauseOnFirstStep(page)
     await page.getByRole('button',{name:'EMPEZAR TURNO',exact:true}).click()
     await stick.focus(); await page.keyboard.down('ArrowRight')
     await expect.poll(() => page.locator('.arena-game').getAttribute('data-p1')).not.toBe('1,1')
@@ -79,11 +80,12 @@ test(`solo joystick stays upright and responds at ${size.width}x${size.height}`,
 
 test('arrow keys control the human in solo while L cannot force an automatic disc', async ({ page }) => {
   await page.goto('/test?seccion=arcade&juego=arena-solo')
+  await pauseOnFirstStep(page)
   await page.getByRole('button', { name: 'EMPEZAR TURNO', exact: true }).click()
   await page.keyboard.down('ArrowRight')
   await expect.poll(() => page.locator('.arena-game').getAttribute('data-p1')).not.toBe('1,1')
   await page.keyboard.up('ArrowRight')
-  await page.getByRole('button', { name: 'PAUSAR', exact: true }).click()
+  await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'paused')
   const bombs = await page.locator('.arena-game').getAttribute('data-bombs')
   await page.keyboard.press('l')
   await expect(page.locator('.arena-game')).toHaveAttribute('data-phase', 'paused')

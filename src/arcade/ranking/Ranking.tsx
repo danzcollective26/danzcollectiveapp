@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useBackStep } from '../backStep'
 import { keepTabInside } from '../menuSurface'
 import { BOARDS, formatMark, type BoardId } from './boards'
-import { cleanAlias, join, leave, me, save, table, validAlias, type Client, type Problem, type Scope, type Table } from './ranking'
+import { cleanAlias, dropClaim, join, keepClaim, leave, me, readClaim, save, table, validAlias, type Client, type Problem, type Scope, type Table } from './ranking'
 import './ranking.css'
 
 const connect = (): Promise<Client | null> => import('../../auth/client').then(m => m.supabase)
@@ -20,11 +20,13 @@ const when = (board: BoardId, scope: Scope) => BOARDS[board].daily ? 'hoy' : sco
 const stop = (e: SyntheticEvent) => e.stopPropagation()
 
 /** The tables themselves, over whatever is behind: a lobby, the end of a game or the library. */
-export function RankingSheet({ boards, start, mark, onJoined, onClose }: { boards: readonly BoardId[]; start?: BoardId; /** The run just played, sent once the person joins. */ mark?: { board: BoardId; score: number; day?: number }; onJoined?: () => void; onClose: () => void }) {
+export function RankingSheet({ boards, start, mark: played, onJoined, onClose }: { boards: readonly BoardId[]; start?: BoardId; /** The run just played, sent once the person joins. */ mark?: { board: BoardId; score: number; day?: number }; onJoined?: () => void; onClose: () => void }) {
   const [board, setBoard] = useState<BoardId>(start ?? boards[0]!), [scope, setScope] = useState<Scope>('week')
   const [alias, setAlias] = useState<string | null | undefined>(undefined), [data, setData] = useState<Table | null>(null), [problem, setProblem] = useState<Problem | null>(null)
   const [draft, setDraft] = useState(''), [agree, setAgree] = useState(false), [form, setForm] = useState<'none' | 'join' | 'leave'>('none'), [busy, setBusy] = useState(false), [note, setNote] = useState('')
   const [turn, setTurn] = useState(0), sheet = useRef<HTMLDivElement>(null), title = useId(), b = BOARDS[board]
+  // The run played just before going to sign in waits here until the person is on the tables.
+  const [waiting, setWaiting] = useState(readClaim), mark = played ?? waiting ?? undefined
   useBackStep(true, onClose)
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
@@ -36,6 +38,8 @@ export function RankingSheet({ boards, start, mark, onJoined, onClose }: { board
     setData(null); setProblem(null)
     void (async () => {
       const client = await connect(); if (!client) return 'unavailable' as const
+      const claim = readClaim()
+      if (claim) { const known = await me(client); if (typeof known !== 'string' && known.alias) { dropClaim(); await save(client, claim.board, claim.score, claim.day) } }
       const [who, rows] = await Promise.all([me(client), table(client, board, scope)])
       return typeof who === 'string' ? who : typeof rows === 'string' ? rows : { who, rows }
     })().catch(() => 'failed' as const).then(got => {
@@ -56,6 +60,7 @@ export function RankingSheet({ boards, start, mark, onJoined, onClose }: { board
   const enter = () => act(async client => {
     const fresh = !alias, got = await join(client, draft); if (typeof got === 'string') return got
     setAlias(got.alias); if (fresh && mark) await save(client, mark.board, mark.score, mark.day)
+    dropClaim(); setWaiting(null)
     onJoined?.(); return null
   })
   const out = () => act(async client => { const got = await leave(client); if (got !== true) return got; setAlias(null); setNote('Hecho. Ya no sales en ninguna tabla.'); return null })
@@ -70,7 +75,7 @@ export function RankingSheet({ boards, start, mark, onJoined, onClose }: { board
       <div className="rank-head"><strong>{b.game}<small>{b.name}</small></strong>
         {b.daily ? <em>Solo hoy</em> : <div className="rank-scope" role="group" aria-label="Periodo">{(['week', 'all'] as const).map(s => <button key={s} type="button" aria-pressed={scope === s} onClick={() => setScope(s)}>{s === 'week' ? 'Semana' : 'Siempre'}</button>)}</div>}</div>
       <div className="rank-body" aria-live="polite" aria-busy={!data && !problem}>
-        {problem ? <div className="rank-empty"><p>{NOTES[problem]}</p>{problem === 'signin' ? <a className="rank-main" href="/?seccion=cuenta">ENTRAR EN MI CUENTA</a> : problem === 'failed' && <button type="button" onClick={() => setTurn(n => n + 1)}>REINTENTAR</button>}</div>
+        {problem ? <div className="rank-empty"><p>{NOTES[problem]}</p>{problem === 'signin' ? <a className="rank-main" href="/?seccion=cuenta" onClick={() => { if (mark) keepClaim(mark) }}>ENTRAR EN MI CUENTA</a> : problem === 'failed' && <button type="button" onClick={() => setTurn(n => n + 1)}>REINTENTAR</button>}</div>
           : !data ? <p className="rank-empty">Cargando…</p>
           : !data.rows.length ? <p className="rank-empty">Nadie ha puntuado {when(board, scope)} todavía. El primer puesto está libre.</p>
           : <ol>{data.rows.map(r => <li key={r.place} data-me={r.me || undefined} data-place={r.place}><i>{r.place}</i><b>{r.alias}</b>{r.me && <small>TÚ</small>}<span>{formatMark(board, r.score)}</span></li>)}
