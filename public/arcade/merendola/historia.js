@@ -120,7 +120,7 @@ function reto(k, o = {}) {
   if (k === 'aguanta' || k === 'defiende') m.s = m.q; if (k === 'aguanta') m.vidas = 4; if (k === 'jefe' && m.foes.length) { m.jefe = [m.foes[0], { facil: 480, normal: 580, dificil: 750 }[nv(m.lv)], 1.5]; m.foes = []; m.pals = 2; } return m;
 }
 Object.assign(EPI, EPI_FAMOSOS);
-for (const id in EPI) EPIS[id] = { n: EPI[id][0], m: EPI[id][1].split('\n').map((l, i, a) => { const [n, t, k0, s, lv, f, q0, mod] = l.split('|'), bat = i === a.length - 1 && (k0 === 'puntos' || k0 === 'derribos'), k = bat ? 'batalla' : k0, q = bat ? 0 : q0; return reto(k, { n, t, sitio: { p: 'picnic', c: 'cocina', j: 'juguetes', e: 'estudio', b: 'club', f: 'furgoneta' }[s], lv: ['facil', bat ? 'medio' : 'normal', bat ? 'normal' : 'dificil'][lv - 1], foes: f ? f.split(',') : [], ...(+q ? { q: +q } : {}), mod, by: id, tipo: 'ep', ep: id, i, final: i === a.length - 1, ...AJUSTE[id + i] }); }) };
+for (const id in EPI) EPIS[id] = { n: EPI[id][0], m: EPI[id][1].split('\n').map((l, i, a) => { const [n, t, k, s, lv, f, q, mod] = l.split('|'); return reto(k, { n, t, sitio: { p: 'picnic', c: 'cocina', j: 'juguetes', e: 'estudio', b: 'club', f: 'furgoneta' }[s], lv: ['facil', 'normal', 'dificil'][lv - 1], foes: f ? f.split(',') : [], ...(+q ? { q: +q } : {}), mod, by: id, tipo: 'ep', ep: id, i, final: i === a.length - 1, ...AJUSTE[id + i] }); }) };
 
 // ---------- Reto del día ----------
 // Sale de la fecha de Madrid: la misma misión, el mismo piloto y el mismo tanque para todo el mundo

@@ -292,8 +292,8 @@ test('two easy wins offer the next level, two defeats the one before, and nothin
   await end(40, 104); await end(90, 104); await expect(offer).toHaveText('¿Bajamos a Normal?'); expect(await level()).toBe('normal')
 })
 
-test('episode finales that were about points or knockouts are now battles', async ({ page }) => {
+test('every episode ends in a basic fight', async ({ page }) => {
   await alone(page)
-  const last = await page.evaluate(`['chichabass', 'cosanostra', 'bonaparche', 'mozarte', 'mike', 'leonidas', 'monolito', 'troncoso', 'cesar', 'guiri', 'becario'].map(k => EPIS[k].m[EPIS[k].m.length - 1]).map(m => m.k + m.q + m.final)`)
-  expect(new Set(last as string[])).toEqual(new Set(['batalla80true']))
+  const last = await page.evaluate(`Object.values(EPIS).map(e => e.m[e.m.length - 1].k)`) as string[]
+  expect(last.length).toBe(40); expect(last.filter(k => !['duelo', 'derribos', 'puntos'].includes(k))).toEqual([])
 })
