@@ -1841,6 +1841,20 @@ Petición del propietario: rehacer los juegos que admitan una revolución real, 
 - **Sin probar:** móvil real, fluidez, sonido y vibración. El navegador de pruebas no tiene tarjeta gráfica.
 - **Fuentes externas:** no se consultaron Hugging Face ni Context7.
 
+## DESTRUCCIÓN: fallos y ocho salas de verdad, 30/12/2026
+
+Decisión del propietario (30/12, tarjeta): «Fallos y salas nuevas (1 y 2)» del examen con el equipo completo, viéndolo antes de publicar.
+
+| ID | Petición | Estado / siguiente acción |
+| --- | --- | --- |
+| DX-04 | Doce fallos: récord perdido al salir desde la pausa, título partido, trozos y carteles que tapaban, sala 3, apaisado, botones de armas, medalla de la sala 1, pintura y escopeta, doble menú de RETRO, contraste del jefe y pantalla de 320 px | Hecho y probado en la rama, SIN publicar. Falta el sí del propietario. |
+| DX-05 | Ocho salas distintas, cada una con su trampa (una vez por sala) y su momento; cámara que camina de una a otra; enemigos por los lados, el techo, el suelo y entre el público; EL ABRIGO OLVIDADO y EL AMANECER; tres sorpresas por noche; público con cara | Hecho y probado en la rama, SIN publicar. Falta el sí del propietario. |
+
+- **Código:** `sets3d.ts` construye cada sitio y lo que se rompe; `rooms.ts` tiene trampas, momentos, sorpresas y caminos. Romper lejos paga hasta el doble.
+- **Dificultad:** simulada (40 noches por nivel). El jugador normal acaba 19 de 40 en vertical y 16 de 40 en apaisado (antes 21 y 3). El torpe pasa la sala 3 el 67 y el 70 % de las veces (antes, 3 de 40 en vertical).
+- **Récord:** los puntos han subido, así que los récords y la clasificación anteriores son más fáciles de batir.
+- **Sin probar:** móvil real, fluidez, sonido y vibración.
+
 ## DANZPORTER v12: el sello de club fuera de la pista, 25/12
 
 Primera sugerencia del panel de expertos, pedida con «Sigamos» al aprobar v11. Pendiente de prueba en móvil y aprobación.
@@ -2382,3 +2396,17 @@ El propietario pidió volver a presentárselo a los expertos y saber qué falta 
   - Siete sitios nuevos en LA GIRA, frase propia al perder, Yeppo mira, salta y se duerme, ayuda con dibujos, maletas en Ajustes. El móvil descansa en pausa y al acabar.
 - **Sin probar:** móvil real, iPhone, sonido oído por una persona, fluidez y vista previa en WhatsApp. Al acabarse los veinte bolos (mayo de 2027) hay que escribir más.
 - **Siguiente:** que el propietario lo pruebe y dé su sí para publicar.
+
+## Letra pequeña: fallos y que mentir compense (30/12/2026)
+
+Encargo del propietario (30/12, tarjeta «¿Qué mejoramos primero?»: «Fallos y que mentir compense»). Estado: en rama `claude/project-thread-nhq8fc`, **sin publicar**; falta que lo pruebe y lo apruebe.
+
+- **Reglas:** desconfianza de los rivales más baja al empezar, pero las mentiras se saben y pesan. Dudar de una verdad cuesta el precio y 2 (antes el doble). Una mentira que cuela da 1 de premio. Las deudas se saldan con las tiendas justas y devuelven el cambio. Los rivales farolean menos y van más a por quien va primero. `REGLAS` sube a 4.
+- **Simulación** (700 partidas por estilo, 12 rondas): decir siempre la verdad gana el 41 %; mentir eligiendo cuándo, el 57 %. Los personajes más mentirosos siguen ganando menos (12 a 18 %) que los sinceros.
+- **Online:** cada decisión jugada por la máquina queda apuntada. Tras un corte, todos los móviles eligen la misma versión y se ponen al día. Quien llega tarde espera a la siguiente partida. Avisos de conexión y cuenta atrás.
+- **Pantalla:** la cámara encuadra el gesto entre el bocadillo y los botones; tumbado, los botones van en una columna a la derecha. Corona y total en el marcador.
+- **Guardado:** se sigue en la misma decisión; pregunta antes de borrar una partida a medias. **Sin conexión:** los 45 archivos del juego se guardan al abrirlo la primera vez, no al instalar la app.
+- **Memoria:** todo lo que se quita del pueblo se libera. **Sonido:** más agudos para el altavoz del móvil.
+- **Pruebas nuevas:** `letraNetwork.test.ts` (cortes de 25 a 120 s con 2 y 4 móviles), reglas y deudas en `letraRules.test.ts`, guardado sin conexión en `pwa.test.ts`.
+- **Sin probar:** móviles físicos y una partida online con dos móviles reales.
+- **Revertir:** revertir el PR. Las partidas guardadas y los premios se conservan (mismas claves `letra4.*`).

@@ -39,7 +39,7 @@ const GORROS = {
 };
 const PONE = { remedios: [1.3, -.08, .78], kiko: [.3, 0, .72], manolo: [.98, .04, .95], lola: [1, .16, .72], paca: [.86, -.1, .78], nico: [.93, .06, .6], dolores: [.83, .02, .72], bartolo: [.96, -.04, 1] }; // altura, fondo y tamaño en cada cabeza
 function ponGorro(J, k) { const b = new Build(); GORROS[k](b); const m = solid(b.geo()), [y, z, e] = J.D?.gorro || PONE[J.ch]; m.position.set(0, y, z); m.scale.setScalar(e); m.traverse(o => o.frustumCulled = false); if (J.gorro) m.position.sub(J.gorro.userData.b); (J.cresta || J.gorro || J.head).add(m); }
-const moldes = {}, cosa = k => { let g = moldes[k]; if (!g) { const b = new Build(); COSAS[k](b); g = moldes[k] = b.geo(); } return solid(g); };
+const moldes = {}, cosa = k => { let g = moldes[k]; if (!g) { const b = new Build(); COSAS[k](b); g = moldes[k] = b.geo(); g.userData.comun = true; } return solid(g); };
 
 // ---------- partículas: una sola malla para confeti, polvo, gotas y estrellas ----------
 class Chispas {
@@ -52,7 +52,7 @@ const CONFETI = ['#e2382b', '#ffc93c', '#2f7fd0', '#58b84f', '#ff5f8f', '#fff'],
 Object.assign(Escena.prototype, {
   // Quien se arruina flota sobre el pueblo con la gorra de su color y baja a dar sustos
   muere(p) { if (this.F[p]) return; const g = this.F[p] = new T3.Group(), b = new Build().add(sph(.4), Motor.CHARS[this.G.P[p].ch].color, 0, 1.38, 0, 0, 0, 0, 1, .62, 1).add(cyl(.33, .06), Motor.CHARS[this.G.P[p].ch].color, 0, 1.38, .3); g.add(cosa('fantasma'), solid(b.geo())); this.S.add(g); this.P[p].root.visible = false; },
-  revive(p) { if (this.F[p]) this.S.remove(this.F[p]); this.F[p] = null; this.P[p].root.visible = true; this.situar(p); },
+  revive(p) { tira(this.F[p]); this.F[p] = null; this.P[p].root.visible = true; this.situar(p); },
   aparece(p, t) { const g = this.F[p]; if (!g) return Promise.resolve(); const o = g.position.clone(), a = Math.atan2(t.x, t.z), d = en(a + .1, 13, .5); g.userData.ocupado = true; return this.anim(.7, k => { g.position.lerpVectors(o, d, k * k); g.position.y += Math.sin(k * Math.PI) * 2; g.rotation.y = a; g.scale.setScalar(1 + Math.sin(k * Math.PI) * .4); if (k === 1) { this.polvo(d, 8); setTimeout(() => g.userData.ocupado = false, 1500); } }); },
   poblar() {
     const S = this.S; this.ch = new Chispas(S); this.tmp = []; this.ocio = 0; this.reloj = 0; this.temblor = 0;
@@ -95,11 +95,11 @@ Object.assign(Escena.prototype, {
   espanta(q, a) { const u = q.userData; if (u.vuela) return; u.vuela = true; const o = q.position.clone(), d = en(a, 13.35, .06); this.ch.echa(o, { n: 4, col: ['#a9b4c6', '#fff'], v: 1, up: 2, g: 3, vida: .9, r: .06 }); q.rotation.y = a + 2.4; this.anim(1.5, k => { const z = u.a + (a - u.a) * k; q.position.copy(en(z, 13.35, .06 + Math.sin(k * Math.PI) * 3.4)); if (k === 1) { u.a = a; u.vuela = false; } }); },
   abduce() { // un ovni se lleva al gato y lo devuelve
     if (this.ovni) return; const o = this.ovni = cosa('ovni'), g = this.gato, p = g.position.clone(), rayo = new T3.Mesh(new T3.ConeGeometry(.9, 3.4, 20, 1, true), new T3.MeshBasicMaterial({ color: '#b8ffd9', transparent: true, opacity: .4, side: T3.DoubleSide, depthWrite: false })); rayo.position.y = -1.7; o.add(rayo); this.S.add(o); g.userData.v = 0; g.userData.fuera = true;
-    this.anim(5.2, k => { const T = k * 5.2, e = T < 1 ? 1 - T : T > 4.4 ? (T - 4.4) / .8 : 0; o.position.copy(p).setY(3.5 + e * e * 9); o.rotation.y = T * 3; rayo.visible = T > 1 && T < 3.9; const s = T < 1 ? 0 : T < 2.2 ? (T - 1) / 1.2 : T < 2.9 ? 1 : Math.max(0, 1 - (T - 2.9)); g.position.y = p.y + s * 3; g.rotation.y += s * .25; g.scale.setScalar(1 - s * .75); if (k === 1) { this.S.remove(o); this.ovni = null; g.scale.setScalar(1); g.userData.fuera = false; g.userData.t = 3; this.polvo(p, 8); } });
+    this.anim(5.2, k => { const T = k * 5.2, e = T < 1 ? 1 - T : T > 4.4 ? (T - 4.4) / .8 : 0; o.position.copy(p).setY(3.5 + e * e * 9); o.rotation.y = T * 3; rayo.visible = T > 1 && T < 3.9; const s = T < 1 ? 0 : T < 2.2 ? (T - 1) / 1.2 : T < 2.9 ? 1 : Math.max(0, 1 - (T - 2.9)); g.position.y = p.y + s * 3; g.rotation.y += s * .25; g.scale.setScalar(1 - s * .75); if (k === 1) { tira(o); this.ovni = null; g.scale.setScalar(1); g.userData.fuera = false; g.userData.t = 3; this.polvo(p, 8); } });
   },
   podio(R) { // foto final: quien gana, sobre una caja; el resto, alrededor
     const c = this.tira(cosa('caja')); c.position.copy(en(0, 12.3, .1)); this.poli.root.position.copy(en(-.18, 13, .14)); this.poli.root.rotation.y = .3;
-    R.forEach((p, k) => { const J = this.P[p], a = [0, -.095, .095, .172][k]; if (this.F[p]) { this.S.remove(this.F[p]); this.F[p] = null; } J.root.visible = true; J.root.position.copy(en(a, k ? 12.8 : 12.3, k ? .14 : .92)); J.root.rotation.y = a; J.animo = k ? alAzar(['triste', 'enfado', 'triste']) : 'feliz'; J.gesto = null; if (J.marca) J.marca.visible = false; });
+    R.forEach((p, k) => { const J = this.P[p], a = [0, -.095, .095, .172][k]; if (this.F[p]) { tira(this.F[p]); this.F[p] = null; } J.root.visible = true; J.root.position.copy(en(a, k ? 12.8 : 12.3, k ? .14 : .92)); J.root.rotation.y = a; J.animo = k ? alAzar(['triste', 'enfado', 'triste']) : 'feliz'; J.gesto = null; if (J.marca) J.marca.visible = false; });
     this.mirar('final'); this.fiesta = 4;
   },
   vivir(dt) {

@@ -6,7 +6,7 @@ import { requestArcadeFullscreen } from '../arcadeFullscreen'
 import { readGroovePreferences } from '../groovePreferences'
 import { createNocheAudio, type NocheAudio } from './audio'
 import { advance, choose, createNight, DROP_FULL, fire, MAX_LIVES, multiplier, readProgress, recordNight, recordRoom, saveProgress, TICK, useDrop as dropTheBass, type Fx, type Night, type Progress } from './engine'
-import { BOSSES, ENEMIES, ROOMS, WEAPONS, WEAPON_IDS, type WeaponId } from './rooms'
+import { BOSSES, ENEMIES, ROOMS, TWISTS, WEAPONS, WEAPON_IDS, type WeaponId } from './rooms'
 import { createStage, type Stage } from './stage3d'
 import './noche.css'
 
@@ -46,6 +46,8 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
   const live = useRef({ paused, muted }); live.current = { paused, muted }
   const ids = useRef(1), reduced = useRef(false), timers = useRef(new Set<number>()), freeze = useRef(0)
 
+  /** The record is written whenever the night stops, not only when it ends: leaving halfway must not lose it. */
+  const bestBefore = useRef(readProgress().best), bank = useCallback(() => { const g = game.current; if (g.score && g.startRoom === 0) saveProgress(recordNight(readProgress(), g)) }, [])
   const later = (run: () => void, ms: number) => { const t = window.setTimeout(() => { timers.current.delete(t); run() }, ms); timers.current.add(t) }
   const say = useCallback((b: Omit<Banner, 'id'>, ms = 1500) => { const id = ids.current++; setBanner({ ...b, id }); later(() => setBanner(v => v?.id === id ? null : v), ms) }, [])
   const pop = (x: number, y: number, text: string, tone: string, big = false) => {
@@ -57,8 +59,8 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
 
   const react = (fx: Fx, g: Night) => {
     const s = audio.current; stage.current?.effect(fx, g)
-    if (fx.type === 'room') say({ title: ROOMS[g.room].name, line: `${ROOMS[g.room].hour} · ${ROOMS[g.room].line}`, tone: 'big' }, 1900)
-    else if (fx.type === 'wave') { if (fx.wave > 0) say({ title: fx.last ? '¡ÚLTIMA OLEADA!' : `OLEADA ${fx.wave + 1}`, tone: 'info' }, 1000) }
+    if (fx.type === 'room') say({ title: ROOMS[g.room].name, line: g.twists[g.room] ? TWISTS[g.twists[g.room]!] : `${ROOMS[g.room].hour} · ${ROOMS[g.room].line}`, tone: 'big' }, 1900)
+    else if (fx.type === 'wave') { if (fx.wave > 0) say({ title: fx.last ? '¡ÚLTIMA OLEADA!' : `OLEADA ${fx.wave + 1}`, line: g.room === 0 && fx.wave === 1 && !g.props.some(p => p.kind === 'trampa' && p.hp <= 0) ? 'EL CARTEL QUE PARPADEA TAMBIÉN CAE' : undefined, tone: 'info' }, g.room ? 1000 : 1800) }
     else if (fx.type === 'shot') s?.shot(fx.weapon)
     else if (fx.type === 'break') {
       s?.crack(fx.target.radius, g.combo); if (fx.points) pop(fx.target.x, fx.target.y, fx.weak && fx.target.kind !== 'vinilo' ? `¡CLAVADO! +${fx.points}` : `+${fx.points}`, fx.target.kind === 'dorado' ? '#ffe45c' : fx.weak && fx.target.kind !== 'vinilo' ? '#c9ff3d' : '#fff3d6', fx.weak && fx.target.kind !== 'vinilo' || fx.target.kind === 'dorado')
@@ -68,6 +70,8 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
     else if (fx.type === 'hit') s?.hit()
     else if (fx.type === 'clank') { s?.clank(); pop(fx.target.x, fx.target.y, 'BLINDAJE', '#c4d2de') }
     else if (fx.type === 'prop') { if (fx.points) { s?.prop(); buzz(25); pop(fx.prop.fx * (stage.current?.view.half ?? 10) / fx.prop.d, (fx.prop.y - 4.5) / fx.prop.d, `DESTROZO +${fx.points}`, '#38e0d0') } else s?.hit() }
+    else if (fx.type === 'trap') { s?.drop(); buzz([30, 20, 120]); stop(110); say({ title: ROOMS[g.room].trap, tone: 'big' }, 1200) }
+    else if (fx.type === 'event') { s?.warn(); say({ title: ROOMS[g.room].event.title, line: ROOMS[g.room].event.line, tone: 'info' }, 1700) }
     else if (fx.type === 'jam') { s?.jam(); buzz([60, 30, 60]); say({ title: '¡ACOPLE!', line: 'A LOS ALTAVOCES ROJOS, NI TOCARLOS', tone: 'bad' }, 1100) }
     else if (fx.type === 'hurt') { s?.hurt(); buzz([80, 40, 100]); setFlash('bad'); later(() => setFlash(''), 280); const p = stage.current?.project(fx.target.x, fx.target.y); if (p) { const id = ids.current++; setCracks({ id, x: p.x, y: p.y, turn: id * 77 % 360 }); later(() => setCracks(c => c?.id === id ? null : c), 1500) } }
     else if (fx.type === 'life') { s?.good(); pop(fx.target.x, fx.target.y, '+1 VIDA', '#9dff6a', true) }
@@ -83,7 +87,7 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
       s?.good(); setHint(false); const next = recordRoom(readProgress(), g); saveProgress(next)
       if (g.phase === 'clear') say(fx.prize ? { title: WEAPONS[fx.prize].name.toUpperCase(), line: WEAPONS[fx.prize].short.toUpperCase(), tone: 'info', weapon: fx.prize, medal: fx.medal } : { title: 'SALA DESTROZADA', line: `+${fx.bonus}`, tone: 'info', medal: fx.medal }, 3800)
     }
-    else if (fx.type === 'over' || fx.type === 'win') { if (fx.type === 'over') s?.over(); else s?.drop(); const before = readProgress(), after = recordNight(before, g); saveProgress(after); later(() => setResult({ before, after }), fx.type === 'win' ? 900 : 700) }
+    else if (fx.type === 'over' || fx.type === 'win') { if (fx.type === 'over') s?.over(); else s?.drop(); const now = readProgress(), before = { ...now, best: bestBefore.current }, after = recordNight(now, g); saveProgress(after); later(() => setResult({ before, after }), fx.type === 'win' ? 900 : 700) }
   }
   const reactRef = useRef(react); reactRef.current = react
 
@@ -119,10 +123,10 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
     frame = requestAnimationFrame(tick)
     if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __noche?: unknown }).__noche = { get game() { return game.current }, view, advance, fire, choose, freeze }
     const pending = timers.current
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); view.dispose(); stage.current = null; audio.current?.dispose(); audio.current = null; pending.forEach(clearTimeout); pending.clear() }
+    return () => { bank(); cancelAnimationFrame(frame); observer.disconnect(); view.dispose(); stage.current = null; audio.current?.dispose(); audio.current = null; pending.forEach(clearTimeout); pending.clear() }
   }, [])
 
-  const pause = useCallback(() => { finger.current = null; if (game.current.phase !== 'over' && game.current.phase !== 'win') setPaused(true) }, [])
+  const pause = useCallback(() => { finger.current = null; bank(); if (game.current.phase !== 'over' && game.current.phase !== 'win') setPaused(true) }, [bank])
   useBackStep(true, () => { if (paused || ['over', 'win'].includes(game.current.phase)) onExit(); else pause() })
   const resume = () => { requestArcadeFullscreen(); audio.current?.unlock(); audio.current?.play(); setPaused(false) }
   useEffect(() => { if (paused) audio.current?.stop() }, [paused])
@@ -148,7 +152,7 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
   const press = (e: PointerEvent) => { if (paused || result || (e.target as HTMLElement).closest('button')) return; audio.current?.unlock(); if (finger.current?.down) return; finger.current = { id: e.pointerId, ...local(e), down: true, since: performance.now() }; setHint(false) }
   const drag = (e: PointerEvent) => { const f = finger.current; if (f?.id === e.pointerId && f.down) Object.assign(f, local(e)); else if (e.pointerType === 'mouse' && stage.current && !paused) { const p = local(e), a = stage.current.aim(p.x, p.y); stage.current.point(a.x, a.y) } }
   const lift = (e: PointerEvent) => { const f = finger.current; if (f?.id === e.pointerId) f.down = false }
-  const restart = (from = startRoom) => { game.current = createNight(Date.now() % 2147483646 + 1, from); finger.current = null; setResult(null); setBanner(null); setPops([]); setCracks(null); resume() }
+  const restart = (from = startRoom) => { bank(); bestBefore.current = readProgress().best; game.current = createNight(Date.now() % 2147483646 + 1, from); finger.current = null; setResult(null); setBanner(null); setPops([]); setCracks(null); resume() }
   const toggleMute = () => { const next = !muted; setMuted(next); audio.current?.mute(next); store(MUTE_KEY, next ? 'on' : 'off') }
 
   if (failed) return <div className="noche noche-failed" role="alertdialog" aria-label="LA NOCHE no disponible"><h2>ESTE NAVEGADOR NO PUEDE CON EL 3D</h2><p>LA NOCHE necesita WebGL. El modo Arcade retro sí funciona aquí.</p><button className="noche-main" onClick={onRetro}>JUGAR ARCADE RETRO</button><button onClick={onExit}>VOLVER</button></div>
@@ -160,7 +164,7 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
     <div ref={top} className="noche-top">
       <div className="noche-line">
         <button type="button" className="noche-pause" aria-label="Pausar" onClick={pause}><i /><i /></button>
-        <div className="noche-score"><small>{ROOMS[hud.room].hour} · {ROOMS[hud.room].name}</small><strong data-testid="noche-score">{hud.score.toLocaleString('es-ES')}</strong></div>
+        <div className="noche-score"><small><time>{ROOMS[hud.room].hour} · </time>{ROOMS[hud.room].name}</small><strong data-testid="noche-score">{hud.score.toLocaleString('es-ES')}</strong></div>
         <span className="noche-times" data-hot={hud.times > 1} aria-label={`Multiplicador por ${hud.times}`}>×{hud.times}</span>
         <span className="noche-lives" role="img" aria-label={`${hud.lives} de ${MAX_LIVES} vidas`}>{Array.from({ length: MAX_LIVES }, (_, i) => <i key={i} data-on={i < hud.lives} />)}</span>
       </div>
@@ -169,15 +173,12 @@ export default function DestructionNight({ startRoom, onExit, onRetro }: { start
     </div>
     <div ref={bottom} className="noche-bottom">
       <button type="button" className="noche-drop" data-ready={ready} disabled={!ready} aria-label={ready ? 'Soltar el DROP' : `DROP al ${hud.drop} %`} style={{ '--p': hud.dropping ? 1 : hud.drop / DROP_FULL } as CSSProperties} onPointerDown={e => { e.preventDefault(); drop() }} onClick={e => { if (e.detail === 0) drop() }}><b>DROP</b></button>
-      <div className="noche-dock" role="group" aria-label="Armas">{WEAPON_IDS.map((id, i) => {
-        const owned = hud.owned.includes(id)
-        return <button key={id} type="button" disabled={!owned} aria-pressed={hud.weapon === id} aria-label={owned ? WEAPONS[id].name : `${WEAPONS[id].name}, por encontrar en la sala ${i}`} data-tip={hud.tip === id} style={{ '--c': WEAPONS[id].color } as CSSProperties} onPointerDown={e => { e.preventDefault(); equip(id) }} onClick={e => { if (e.detail === 0) equip(id) }}>
-          <img src={`/arcade/groove/weapons/${id}.webp`} alt="" width="48" height="36" draggable={false} /><s ref={el => { rings.current[id] = el }} /></button>
-      })}</div>
+      <div className="noche-dock" role="group" aria-label="Armas" data-n={hud.owned.length} style={{ '--n': hud.owned.length } as CSSProperties}>{hud.owned.map(id => <button key={id} type="button" aria-pressed={hud.weapon === id} aria-label={WEAPONS[id].name} data-tip={hud.tip === id} style={{ '--c': WEAPONS[id].color } as CSSProperties} onPointerDown={e => { e.preventDefault(); equip(id) }} onClick={e => { if (e.detail === 0) equip(id) }}>
+          <img src={`/arcade/groove/weapons/${id}.webp`} alt="" width="48" height="36" draggable={false} /><s ref={el => { rings.current[id] = el }} /></button>)}</div>
     </div>
     {hint && !paused && hud.phase === 'play' && <p className="noche-hint">TOCA PARA DISPARAR<br />MANTÉN PULSADO PARA NO PARAR</p>}
     <div className="noche-pops" aria-hidden="true">{pops.map(p => <span key={p.id} data-big={p.big} style={{ left: p.x, top: p.y, color: p.tone }}>{p.text}</span>)}</div>
-    <div aria-live="polite">{banner && !over && !paused && <div key={banner.id} className="noche-banner" data-tone={banner.tone} data-prize={Boolean(banner.weapon)}>
+    <div aria-live="polite">{banner && !over && !paused && <div key={banner.id} className="noche-banner" data-play={hud.phase === 'play'} data-tone={banner.tone} data-prize={Boolean(banner.weapon)}>
       {banner.medal !== undefined && <em data-medal={banner.medal}>{banner.medal ? `SALA DE ${MEDAL_NAMES[banner.medal]}` : 'SALA SUPERADA'}</em>}
       {banner.weapon && <><small>ARMA NUEVA</small><img src={`/arcade/groove/weapons/${banner.weapon}.webp`} alt="" /></>}
       <strong>{banner.title}</strong>{banner.line && <span>{banner.line}</span>}</div>}</div>
