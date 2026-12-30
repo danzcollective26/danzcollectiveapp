@@ -113,6 +113,7 @@ test('CON OBSTÁCULOS starts at once, says what is inside and changes it as piec
 const easyShots = (page: Page) => page.route('**/maleta/shotLevels.ts*', async route => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace(/SHOT_LEVELS = /, 'SHOT_LEVELS = [0, 1].map(goal => ({ box: { x: 5, w: 3 }, bars: [], goal, queue: [0, 0, 0, 0, 0, 0] })) || ') }) })
 
 test('LA BOLA opens level after level: get the ball in and the next one opens', async ({ page }) => {
+  test.setTimeout(90_000) // a machine without a graphics card draws the box so slowly that the waits below add up to more than the usual 30 s
   await easyShots(page); await page.goto('/?seccion=arcade&juego=la-maleta'); await startMode(page, 'LA BOLA')
   const map = page.getByRole('dialog', { name: 'LA BOLA' }); await expect(map.getByRole('button', { name: 'Nivel 2, cerrado' })).toBeDisabled()
   await map.getByRole('button', { name: /^Nivel 1\./ }).click(); await expect(page.locator('.maleta-goals')).toContainText('0/1')
@@ -122,12 +123,13 @@ test('LA BOLA opens level after level: get the ball in and the next one opens', 
 })
 
 test('LA BOLA joins two balls alike and keeps the stars', async ({ page }) => {
+  test.setTimeout(90_000) // a machine without a graphics card draws the box so slowly that the waits below add up to more than the usual 30 s
   await page.addInitScript(() => { if (!localStorage.getItem('danz-maleta-bola-v1')) localStorage.setItem('danz-maleta-bola-v1', '[3]') })
   await easyShots(page); await page.goto('/?seccion=arcade&juego=la-maleta'); await startMode(page, 'LA BOLA')
   const map = page.getByRole('dialog', { name: 'LA BOLA' }), end = page.getByRole('dialog', { name: 'Fin de la partida' })
   await map.getByRole('button', { name: /^Nivel 2\. 0/ }).click(); await expect(page.locator('.maleta-goals')).toContainText('0/1')
   // However slow the machine draws, it throws again only while the level is not over. A third ball still leaves three stars.
-  await expect(async () => { if (!await end.isVisible()) await page.keyboard.press('Space'); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 2500 }) }).toPass({ timeout: 20000 })
+  await expect(async () => { if (!await end.isVisible()) await page.keyboard.press('Space'); await expect(end.getByLabel('3 de 3 estrellas')).toBeVisible({ timeout: 2500 }) }).toPass({ timeout: 60000 })
   await end.getByRole('button', { name: 'VER NIVELES' }).click(); await expect(map.getByRole('button', { name: /^Nivel 2\. 3/ })).toBeEnabled(); await expect(map).toContainText('6/')
   await map.getByRole('button', { name: 'Volver' }).click(); await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
 })
