@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { discPosition, GROOVE_COLORS, grooveDrop, grooveMedal, grooveStage, initialGroove, PAD_SPEED, SCRATCH_PATTERNS, scratchNextFirst, nextScratchPattern, scratchOffset, SWIPE_COLUMNS, SWIPE_DIRECTIONS, SWIPE_RECEPTOR_Y, type GrooveState, type SwipeDirection } from './groove'
+import { discPosition, GROOVE_COLORS, grooveDrop, grooveMedal, grooveStage, initialGroove, type GrooveState } from './groove'
 
 /**
  * Vinyl Cut in real 3D (Three.js), drawn under the SVG board that keeps input, HUD, arrows and the blade trail.
@@ -13,8 +13,6 @@ const BOARD_SCALE = (DIST - BOARD_Z) / DIST
 const R = 56, THICK = 1.6
 /** Zigzag of the break line across the record (board px, ±6). */
 const BREAK = [3, -5, 4, -2, 6, -4, 2, -6, 3]
-/** Scratch arrows: warm enamel per direction, set in a brass edge like the markers (no pastel/neon). */
-const ARROW_ENAMEL: Record<SwipeDirection, string> = { left: '#e39a2e', down: '#b5482f', up: '#efe2c0', right: '#8c9a3a' }
 const CUT_LIFE = 1500, STAIN_LIFE = 4500, SHARDS = 24, MAX_SHARDS = 300, SHARD_LIFE = .9, HIT_STOP = .045
 const GRAVITY = 900
 
@@ -346,23 +344,6 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   const motes = new THREE.Points(moteGeo, moteMat); motes.frustumCulled = false; motes.visible = !lite
   scene.add(motes)
 
-  // Scratch Session dance pad: chunky glossy arrows climbing to four carved receptor plates.
-  const arrowShape = new THREE.Shape()
-  ;[[0, 40], [36, 4], [16, 4], [16, -38], [-16, -38], [-16, 4], [-36, 4]].forEach(([x, y], i) => i ? arrowShape.lineTo(x, y) : arrowShape.moveTo(x, y))
-  arrowShape.closePath()
-  const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 12, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelSegments: 3 }); arrowGeo.translate(0, 0, -6)
-  const arrowMats = new Map<SwipeDirection, THREE.MeshPhysicalMaterial>(SWIPE_DIRECTIONS.map(dir => [dir, new THREE.MeshPhysicalMaterial({ color: ARROW_ENAMEL[dir], roughness: .28, clearcoat: cheap ? 0 : 1, clearcoatRoughness: .1 })]))
-  const plateGeo = new THREE.CylinderGeometry(50, 54, 10, 48); plateGeo.rotateX(Math.PI / 2)
-  const plateMat = new THREE.MeshStandardMaterial({ color: 0x3a1d0c, roughness: .55, metalness: .1 })
-  const rimGeo = new THREE.TorusGeometry(51, 3.5, 10, 56)
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xe0ad52, roughness: .28, metalness: .8, emissive: 0x6a3f12, emissiveIntensity: .55 })
-  const ghostMat = new THREE.MeshStandardMaterial({ color: 0x1a0c05, roughness: .7 })
-  const hotMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb000, emissiveIntensity: .9, roughness: .3 })
-  const missMat = new THREE.MeshStandardMaterial({ color: 0xe5342a, emissive: 0xb3121a, emissiveIntensity: .8, roughness: .35 })
-  const ARROW_TURN: Record<SwipeDirection, number> = { up: 0, right: -Math.PI / 2, down: Math.PI, left: Math.PI / 2 }
-  const receptors = new Map<SwipeDirection, { group: THREE.Group; ghost: THREE.Mesh; rim: THREE.Mesh }>()
-  const padGroup = new THREE.Group(); padGroup.visible = false; scene.add(padGroup)
-
   // End of session: the medal is a big metal record that flies up spinning, then keeps turning like on a deck.
   const MEDAL_SKIN = { ORO: 'gold', PLATA: 'silver', BRONCE: 'bronze' } as const
   const medalTex = { gold: glowTexture('#ffd76a'), silver: glowTexture('#dfe8f2'), bronze: glowTexture('#f0a86a') }
@@ -377,23 +358,11 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
   // A warm key light just for the medal, so metal reads bright under the result text.
   const medalLight = new THREE.PointLight(0xfff0d8, 5, 0, 0); medalLight.position.set(-140, 260, 420); medalLight.visible = false; scene.add(medalLight)
   let endedAt: number | null = null
-  for (const dir of SWIPE_DIRECTIONS) {
-    const group = new THREE.Group()
-    const plate = new THREE.Mesh(plateGeo, plateMat); plate.receiveShadow = true; plate.castShadow = true
-    const rim = new THREE.Mesh(rimGeo, rimMat); rim.position.z = 5
-    const ghost = new THREE.Mesh(arrowGeo, ghostMat); ghost.scale.set(.82, .82, .35); ghost.position.z = 6; ghost.rotation.z = ARROW_TURN[dir]
-    group.add(plate, rim, ghost); group.position.copy(world(SWIPE_COLUMNS[dir], SWIPE_RECEPTOR_Y, -14))
-    padGroup.add(group); receptors.set(dir, { group, ghost, rim })
-  }
-  const notes: THREE.Mesh[] = []
-  const outlineMat = new THREE.MeshStandardMaterial({ color: 0xb07a30, metalness: cheap ? .3 : .75, roughness: .35 })
-  // Each note has a dark backing a little larger than itself: a cartoon outline that keeps pastel arrows readable on wood.
-  const noteMesh = (i: number) => { while (notes.length <= i) { const m = new THREE.Mesh(arrowGeo, arrowMats.get('up')!); m.castShadow = true; const back = new THREE.Mesh(arrowGeo, outlineMat); back.scale.set(1.2, 1.17, .6); back.position.set(0, -1, -7); m.add(back); padGroup.add(m); notes.push(m) } return notes[i] }
 
   let disposed = false, frame = 0, skipped = 0
   let latest: { game: GrooveState; calm: boolean; dest?: DestructionView } | null = null
   const destGame: GrooveState = { ...initialGroove(), status: 'playing' }
-  let lastLives = 5, hurtAt: number | null = null, missAt: number | null = null, missDir: SwipeDirection = 'up', lastJudgement: string | undefined
+  let lastLives = 5, hurtAt: number | null = null
   const resize = () => {
     const rect = host.getBoundingClientRect()
     if (!rect.width || !rect.height) return
@@ -445,7 +414,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
 
     // Flying objects.
     const items: { id: number; x: number; y: number; age: number; layer: number; special?: string; kind: string; spin: number; size: number; rot?: number }[] = []
-    if (game.mode === 'cut') {
+    {
       for (const disc of game.discs) {
         const p = discPosition(disc, game.flightTime)
         items.push({ id: disc.id, x: p.x, y: p.y, age: (game.flightTime - disc.born) / 1000, layer: disc.layer, special: disc.special, kind: disc.kind === 'feedback' ? 'speaker' : skinOf(disc.layer, disc.special), spin: disc.spin, size: disc.size ?? 1 })
@@ -495,60 +464,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     if (game.lives < lastLives && game.status !== 'ready') hurtAt = now
     lastLives = game.lives
 
-    // Dance pad.
-    const scratch = game.mode === 'scratch' ? game.scratch : null
-    // The markers stay on the floor between phrases (a dance pad never vanishes); they just breathe with the beat.
-    padGroup.visible = game.mode === 'scratch' && game.status !== 'ready' && !ended
-    notes.forEach(n => { n.visible = false })
-    if (!scratch && padGroup.visible) {
-      const pulse = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
-      for (const [dir, r] of receptors) { r.group.scale.setScalar(1 + pulse * .05); r.ghost.material = ghostMat; r.rim.material = rimMat; r.group.position.copy(world(SWIPE_COLUMNS[dir], SWIPE_RECEPTOR_Y, -14)) }
-    }
-    if (scratch) {
-      const pattern = SCRATCH_PATTERNS[scratch.pattern], step = pattern.steps[scratch.turns]
-      const judged = game.elapsed - game.latency
-      const left = scratch.firstAt + scratchOffset(game, step.offset) - judged, live = Math.abs(left) <= scratch.window
-      const pulse = calm ? 0 : Math.pow(1 - (game.elapsed % game.beatMs) / game.beatMs, 3)
-      // A wrong arrow or a lost pulse: the expected plate flashes red and shakes, so the player sees which one it was.
-      if (game.judgement !== lastJudgement && game.judgement.startsWith('FLECHA EQUIVOCADA')) { missAt = now; missDir = step.dir }
-      if (hurtAt === now) { missAt = now; missDir = step.dir }
-      const miss = missAt !== null && now >= missAt && now - missAt < 320 ? 1 - (now - missAt) / 320 : 0
-      for (const [dir, r] of receptors) {
-        const hot = live && dir === step.dir, wrong = miss > 0 && dir === missDir
-        r.group.scale.setScalar(1 + pulse * .07)
-        r.ghost.material = wrong ? missMat : hot ? hotMat : ghostMat
-        r.rim.material = wrong ? missMat : rimMat
-        r.group.position.copy(world(SWIPE_COLUMNS[dir] + (wrong && !calm ? Math.sin(now * .09) * 9 * miss : 0), SWIPE_RECEPTOR_Y, -14))
-      }
-      lastJudgement = game.judgement
-      pattern.steps.forEach((note, i) => {
-        if (i < scratch.turns) return
-        const t = scratch.firstAt + scratchOffset(game, note.offset) - judged
-        const y = SWIPE_RECEPTOR_Y + t * PAD_SPEED
-        if (y > 800 || y < SWIPE_RECEPTOR_Y - 70) return
-        const m = noteMesh(i), current = i === scratch.turns
-        m.visible = true; m.material = arrowMats.get(note.dir)!
-        m.position.copy(world(SWIPE_COLUMNS[note.dir], y, 8))
-        const wob = calm ? 0 : Math.sin(game.elapsed / 180 + i) * .12
-        m.rotation.set(.18 + wob * .5, wob, ARROW_TURN[note.dir])
-        m.scale.setScalar(current ? 1.12 : 1)
-      })
-      // The next phrase is already climbing from the bottom: no silent gap between phrases.
-      const nextFirst = scratchNextFirst(game, scratch.firstAt + scratchOffset(game, pattern.steps.at(-1)!.offset))
-      SCRATCH_PATTERNS[nextScratchPattern(game, game.elapsed, 1)].steps.forEach((note, i) => {
-        const y = SWIPE_RECEPTOR_Y + (nextFirst + scratchOffset(game, note.offset) - judged) * PAD_SPEED
-        if (y > 800) return
-        const m = noteMesh(pattern.steps.length + i)
-        m.visible = true; m.material = arrowMats.get(note.dir)!
-        m.position.copy(world(SWIPE_COLUMNS[note.dir], y, 8))
-        m.rotation.set(.18, 0, ARROW_TURN[note.dir]); m.scale.setScalar(1)
-      })
-    }
-
     // Cut events, remembered past the spark's own lifetime so halves can fall off screen.
-    // Scratch hits burst into chips of the arrow's colour (no halves, no debris on the board).
-    if (game.mode === 'scratch') for (const spark of game.sparks) if ((spark.label === 'PERFECTO' || spark.label === 'BIEN') && !cuts.has(spark.id) && now - spark.born < CUT_LIFE)
-      cuts.set(spark.id, { id: spark.id, x: spark.x, y: spark.y, angle: 0, vx: 0, vy: -200, size: spark.label === 'PERFECTO' ? 1.2 : .8, layer: GROOVE_COLORS.indexOf(spark.color as typeof GROOVE_COLORS[number]), born: spark.born, burst: true, color: spark.color })
     // Destrucción: each broken disc (one debris pair) splits like a cut record along the shot; speakers burst into red chips.
     if (dest) for (const d of dest.debris) if (d.side === 1 && !cuts.has(d.id) && now - d.born < CUT_LIFE)
       cuts.set(d.id, { id: d.id, x: d.x, y: d.y, angle: d.angle, vx: 0, vy: -90, size: d.radius / R, layer: d.layer, special: d.kind === 'gold' ? 'gold' : d.kind === 'bomb' ? 'bomb' : undefined, born: d.born, burst: d.kind === 'bomb' })
@@ -635,7 +551,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     }
 
     // Motes drift on the game clock, so they freeze in pause.
-    motes.visible = !lite && !calm && (game.mode === 'cut' || Boolean(medal))
+    motes.visible = !lite && !calm
     if (motes.visible) {
       const tt = (game.status === 'ready' || ended ? idle * 1000 : now) / 1000
       for (let i = 0; i < MOTES; i++) {
@@ -686,7 +602,7 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
     watch(game.status === 'playing')
     renderer.render(scene, camera)
     // Idle menu records keep turning on a GPU; with software WebGL the menu stays a still picture.
-    if (((game.status === 'ready' && game.mode === 'cut') || medal) && !cheap && !calm) frame = requestAnimationFrame(draw)
+    if ((game.status === 'ready' || medal) && !cheap && !calm) frame = requestAnimationFrame(draw)
   }
 
   return {
@@ -706,9 +622,9 @@ export function createGrooveScene(host: HTMLElement, lite: boolean, onFailure: (
       if (disposed) return
       disposed = true; cancelAnimationFrame(frame); observer.disconnect(); el.removeEventListener('webglcontextlost', lost)
       scene.traverse(obj => { if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial) obj.material.dispose() })
-      ;[shieldGeo, arrowGeo, plateGeo, rimGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, streakGeo, moteGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
+      ;[shieldGeo, discGeo, halfGeo.a, halfGeo.b, debrisGeo, shardGeo, streakGeo, moteGeo, ...Object.values(speakerGeo), shadowPlane.geometry].forEach(g => g.dispose())
       faceMats.forEach(m => { m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose() })
-      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, streakMat, moteMat, ...[...glints.values()].map(g => g.material as THREE.Material), ...arrowMats.values(), outlineMat, brokenMat, plateMat, rimMat, ghostMat, hotMat, missMat, medalGlowMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
+      ;[...Object.values(sideMats), ...Object.values(speakerMats), shardMat, streakMat, moteMat, ...[...glints.values()].map(g => g.material as THREE.Material), brokenMat, medalGlowMat, ...Object.values(glowMats), shadowPlane.material as THREE.Material].forEach(m => m.dispose())
       ;[...debrisTex.values(), glowTex.gold, glowTex.red, ...Object.values(medalTex), streakTex, moteMat.map!].forEach(t => t.dispose()); sharedAniso?.dispose(); sharedAniso = null
       envTarget.dispose(); pmrem.dispose(); renderer.dispose(); el.remove()
     },

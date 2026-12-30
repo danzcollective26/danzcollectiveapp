@@ -47,7 +47,7 @@ test('game selection opens Groove directly in full viewport, ready to play', asy
   await expect(page.getByRole('button',{name:'JUGAR AHORA',exact:true})).toBeVisible()
   await page.waitForTimeout(3200)
   await selectReel(page,'Modo de Groove Ninja','RETRO')
-  await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'cut')
+  await expect(page.locator('.arcade-console-menu')).toContainText('RETRO')
   await expect(page.locator('.gn-panel')).toHaveClass(/gn-immersive/)
   await page.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()
   await expect(page.locator('.gn-panel')).toHaveCount(0)
@@ -55,14 +55,14 @@ test('game selection opens Groove directly in full viewport, ready to play', asy
 
 test('a fast swipe cuts immediately, splits a vinyl and advances its streak exactly once', async ({ page }) => {
   await openGroove(page); await start(page); await slice(page)
-  await expect(page.getByTestId('groove-score')).toHaveText('00100')
+  await expect(page.getByTestId('groove-score')).toHaveText('00130')
   await expect(page.locator('.gn-cut-pieces')).toHaveCount(1)
   await expect(page.locator('.gn-cut-pieces [clip-path]')).toHaveCount(2)
   await expect(page.locator('.gn-music-note')).toHaveCount(3)
   await expect(page.getByRole('meter', { name: 'Racha de la sesión' })).toHaveAttribute('aria-valuenow', '1')
   await page.clock.runFor(900)
   await expect(page.locator('.gn-cut-pieces')).toHaveCount(0)
-  await expect(page.getByTestId('groove-score')).toHaveText('00100')
+  await expect(page.getByTestId('groove-score')).toHaveText('00130')
 })
 test('Split Disc produces two cuttable minis and Combo Disc visibly arms the next stroke', async ({page}) => {
   await openGroove(page); await start(page); await slice(page)
@@ -108,7 +108,7 @@ test('touchmove scores before touchend and cannot scroll the play surface', asyn
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x - p.dx, y: p.y }] })
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x + p.dx, y: p.y }] })
-  await expect(page.getByTestId('groove-score')).toHaveText('00100')
+  await expect(page.getByTestId('groove-score')).toHaveText('00130')
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   expect(await page.evaluate(() => window.scrollY)).toBe(before)
   await cdp.detach()
@@ -130,7 +130,7 @@ test('pause, tab hiding and exit freeze play; local record and sound choice surv
   await page.reload()
   await page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'}).click()
   await menuTab(page,'AJUSTES');await expect(page.locator('.arcade-console-menu').getByRole('button', { name: 'SONIDO OFF', exact: true })).toBeVisible();await menuTab(page,'JUGAR')
-  await expect(page.locator('.gn-bottom')).toContainText('RÉCORD LOCAL 100')
+  await expect(page.locator('.gn-bottom')).toContainText('RÉCORD LOCAL 130')
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'ready')
 })
 test('weapons change during play without resetting score or time', async ({ page }) => {
@@ -140,7 +140,7 @@ test('weapons change during play without resetting score or time', async ({ page
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-weapon', 'twin')
   await page.keyboard.press('e')
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-weapon', 'needle')
-  await expect(page.getByTestId('groove-score')).toHaveText('00100')
+  await expect(page.getByTestId('groove-score')).toHaveText('00130')
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-elapsed', elapsed!)
   await page.clock.runFor(1500)
   const target = page.locator('.gn-vinyl').filter({ has: page.locator('text') }).last()
@@ -202,7 +202,7 @@ test('an unattended session ends with PARTY OVER and offers a clean new session'
   await page.getByRole('button', { name: 'OTRA SESIÓN ↗', exact: true }).click()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing')
   await expect(page.getByTestId('groove-score')).toHaveText('00000')
-  await expect(page.locator('.gn-board')).toHaveAttribute('aria-label', 'Cabina de Groove Ninja, 0 cortes, 0 scratches, 5 vidas')
+  await expect(page.locator('.gn-board')).toHaveAttribute('aria-label', 'Cabina de Groove Ninja, 0 cortes, 5 vidas')
 })
 test('audio starts only from play, suspends on pause and closes when leaving the game', async ({ page }) => {
   await page.addInitScript(() => {
@@ -247,7 +247,7 @@ test('visual options pause the session, keep keyboard focus and persist softer e
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'AJUSTES', exact: true })).toBeFocused()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'paused')
-  await expect(page.getByTestId('groove-score')).toHaveText('00100')
+  await expect(page.getByTestId('groove-score')).toHaveText('00130')
   await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
   await page.locator('.arcade-choice').filter({ hasText: 'GROOVE NINJA' }).click()
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-effects', 'lite')
@@ -341,7 +341,7 @@ test('slow pointer samples accumulate enough travel to cut without lifting', asy
   const p = await target(page), ratio = (await page.locator('.gn-board').boundingBox())!.width / 640
   await page.mouse.move(p.x - p.dx, p.y); await page.mouse.down()
   for (let n = -95; n <= 0; n += 2) await page.mouse.move(p.x + n * ratio, p.y)
-  await expect(page.getByTestId('groove-score')).toHaveText('00100')
+  await expect(page.getByTestId('groove-score')).toHaveText('00130')
   await page.mouse.up()
 })
 
@@ -406,7 +406,7 @@ test('Vinyl Cut draws its records in 3D (WebGL) when it can, otherwise keeps the
     expect(await page.locator('.gn-vinyl image').count()).toBeGreaterThan(0)
   }
   await slice(page)
-  await expect(page.getByTestId('groove-score')).toHaveText('00100')
+  await expect(page.getByTestId('groove-score')).toHaveText('00130')
   await page.getByRole('button', { name: 'SALIR DEL JUEGO ↗', exact: true }).click()
   await expect(page.locator('canvas.gn-3d')).toHaveCount(0)
 })
