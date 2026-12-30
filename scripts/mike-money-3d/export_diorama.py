@@ -22,6 +22,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 import build_sprites as B
+import hero
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GLOWS = {'#fff3b0', '#ffe7a8', '#fff1c0', '#ff4a3d', '#ffb13d', '#ff3fa1', '#3fe0fe', '#ff4a3e'}
@@ -149,31 +150,35 @@ def build_mike():
 
 def pose_mike(h, clip, t):
     """t runs 0..1 over the clip."""
+    bend_mike(h, clip, t); h['hips'].location.z += h.get('lift', 0)
+
+
+def bend_mike(h, clip, t):
     s, c = math.sin(t * math.tau), math.cos(t * math.tau); E = lambda o, x=0, y=0, z=0: setattr(o, 'rotation_euler', (x, y, z))
     (tl, sl), (tr, sr) = h['legs']; (ul, fl), (ur, fr) = h['arms']   # l is his right hand (y < 0), the one with the bills
     h['hips'].location = (0, 0, 0.42); E(h['hips']); E(h['body']); E(h['head'])
     if clip == 'walk':
         h['hips'].location.z = 0.405 + 0.035 * abs(c); E(h['hips'], 0, 0.05, 0.12 * s); E(h['body'], 0.03 * s, 0.13, -0.26 * s); E(h['head'], -0.03 * s, -0.12, 0.14 * s)
         for th, sh, k, q in ((tl, sl, s, c), (tr, sr, -s, -c)): E(th, 0, -0.72 * k - 0.08, 0); E(sh, 0, 0.12 + 0.95 * max(0, q), 0)
-        E(ul, 0.16, 0.75 * s, 0); E(fl, 0, -0.95 - 0.25 * s, 0); E(ur, -0.16, -0.75 * s, 0); E(fr, 0, -0.95 + 0.25 * s, 0)
+        E(ul, -0.13, 0.75 * s, 0); E(fl, 0, -0.95 - 0.25 * s, 0); E(ur, 0.13, -0.75 * s, 0); E(fr, 0, -0.95 + 0.25 * s, 0)
     elif clip == 'idle':
         # Weight on one leg, hip out, a slow breath and a nod to the beat.
         h['hips'].location.z = 0.412 + 0.006 * s; h['hips'].location.y = 0.02; E(h['hips'], 0.07, 0, 0.1); E(h['body'], -0.1, 0.02 + 0.02 * s, -0.08); E(h['head'], 0.05, 0.05 * c, 0.04 * s)
-        E(tl, 0.06, -0.14, 0); E(sl, 0, 0.2, 0); E(tr, -0.2, 0.05, 0.2); E(sr, 0, 0.05, 0)
-        E(ul, 0.22, -0.25 + 0.05 * s, 0); E(fl, 0, -1.25 - 0.06 * s, 0.1); E(ur, -0.42, 0.42, 0); E(fr, 0.75, -0.8, 0)
+        E(tl, -0.2, -0.12, -0.2); E(sl, 0, 0.18, 0); E(tr, 0.08, 0.05, 0.3); E(sr, 0, 0.05, 0)
+        E(ul, -0.2, -0.3 + 0.05 * s, 0); E(fl, 0, -1.3 - 0.06 * s, 0.1); E(ur, 0.72, 0.34, 0); E(fr, -1.35, -0.5, 0)
     elif clip == 'throw':
         E(h['body'], 0, 0.16, 0.5); E(h['head'], 0, -0.1, -0.35); E(ul, 0.1, -1.75, 0.2); E(fl, 0, -0.12, 0); E(ur, -0.3, 0.7, 0); E(fr, 0, -0.9, 0)
     elif clip == 'win':
         h['hips'].location.z = 0.41 + 0.09 * abs(s); E(h['body'], 0, -0.1, 0.08 * s); E(h['head'], 0.05 * s, -0.14, 0)
         for th, sh, k in ((tl, sl, 1), (tr, sr, -1)): E(th, 0.12 * k, -0.35 * abs(s), 0); E(sh, 0, 0.6 * abs(s), 0)
-        E(ul, 0.55, -2.75 + 0.15 * s, 0); E(fl, 0, -0.35, 0); E(ur, -0.55, -2.75 - 0.15 * s, 0); E(fr, 0, -0.35, 0)
+        E(ul, -0.55, -2.75 + 0.15 * s, 0); E(fl, 0, -0.35, 0); E(ur, 0.55, -2.75 - 0.15 * s, 0); E(fr, 0, -0.35, 0)
     elif clip == 'drop':
         # «¡Lo compro todo!»: he gathers himself, bursts open with a jump and holds it. The game plays it once.
         k = min(1, t / 0.2); k = k * k * (3 - 2 * k); u = max(0, min(1, (t - 0.2) / 0.16)); u = 1 - (1 - u) ** 3; hop = math.sin(math.pi * max(0, min(1, (t - 0.2) / 0.5)))
         crouch = k * (1 - u); mix = lambda low, high: low * crouch + high * u
         h['hips'].location.z = 0.42 - 0.13 * crouch + 0.2 * hop; E(h['body'], 0, mix(0.55, -0.24), 0); E(h['head'], 0, mix(0.2, -0.22), 0)
-        for th, sh, q in ((tl, sl, -1), (tr, sr, 1)): E(th, 0.34 * q * u, mix(-1.05, -0.1 - 0.35 * hop), 0); E(sh, 0, mix(1.5, 0.15 + 0.7 * hop), 0)
-        E(ul, mix(0.1, 0.8), mix(-0.9, -2.55), 0); E(fl, 0, mix(-1.7, -0.12), 0); E(ur, mix(-0.1, -0.8), mix(-0.9, -2.55), 0); E(fr, 0, mix(-1.7, -0.12), 0)
+        for th, sh, q in ((tl, sl, -1), (tr, sr, 1)): E(th, 0.3 * q * u, mix(-1.05, -0.1 - 0.35 * hop), 0); E(sh, 0, mix(1.5, 0.15 + 0.7 * hop), 0)
+        E(ul, mix(-0.1, -0.7), mix(-0.9, -2.55), 0); E(fl, 0, mix(-1.7, -0.12), 0); E(ur, mix(0.1, 0.7), mix(-0.9, -2.55), 0); E(fr, 0, mix(-1.7, -0.12), 0)
 
 
 # ── Models that were flat drawings ──
@@ -259,7 +264,7 @@ def extract(basis, clips=None, ground=True, tint=None, lean=False):
         kind = 255 if hexa.lower() in GLOWS and tint != 'noglow' else 128 if hexa == tint or o.get('tag') == 'tint' else 0
         # Evening windows: two thirds of the dark panes of a landmark have somebody at home.
         if hexa.lower() in PANES and len(me.vertices) == 8 and (round(o.location.x * 97) + round(o.location.z * 61)) % 3: hexa, kind = '#ffb13d', 255
-        edge = o.get('edge', 0); rgb = lin(hexa)
+        edge = o.get('edge', 0); rgb = lin(hexa); own = me.color_attributes.get('col')
         me.calc_loop_triangles(); cn = me.corner_normals
         smooth = {}
         for t in me.loop_triangles:
@@ -275,7 +280,7 @@ def extract(basis, clips=None, ground=True, tint=None, lean=False):
             tri = []
             for vi, li in zip(t.vertices, t.loops):
                 co = me.vertices[vi].co; n = (N @ Vector(cn[li].vector)).normalized(); h = (N @ smooth[tuple(round(x, 5) for x in co)]).normalized()
-                verts.append((*(L @ co), bone, *n, edge, *rgb, kind, *(h if edge else (0, 0, 0)), *(W @ co), *((W.to_3x3().inverted().transposed() @ Vector(cn[li].vector)).normalized())))
+                verts.append((*(L @ co), bone, *n, edge, *([x * 255 for x in own.data[vi].color[:3]] if own else rgb), kind, *(h if edge else (0, 0, 0)), *(W @ co), *((W.to_3x3().inverted().transposed() @ Vector(cn[li].vector)).normalized())))
                 tri.append(len(verts) - 1)
             index += tri[::-1] if flip else tri
         ev.to_mesh_clear()
@@ -325,7 +330,8 @@ def add(name, build, basis, clips=None, **kw):
 
 
 def main():
-    add('mike', build_mike, C, lambda h: [(n, f, (lambda t, n=n: pose_mike(h, n, t))) for n, f in (('idle', 12), ('walk', 12), ('throw', 1), ('win', 12), ('drop', 12))], tint='noglow')
+    look = B.arg('--mike', 'actual')
+    add('mike', build_mike if look == 'actual' else lambda: hero.build(look, part, pivot, paint, B.new_root), C, lambda h: [(n, f, (lambda t, n=n: pose_mike(h, n, t))) for n, f in (('idle', 12), ('walk', 12), ('throw', 1), ('win', 12), ('drop', 12))], tint='noglow')
     def cast(kind):
         def f():
             r = B.build_guard() if kind == 'guarda' else B.build_zombi(kind); return r
