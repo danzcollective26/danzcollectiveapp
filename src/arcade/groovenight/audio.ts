@@ -16,6 +16,8 @@ export function createNightAudio() {
   let ctx: AudioContext | null = null, master: GainNode, music: GainNode, filter: BiquadFilterNode, noise: AudioBuffer
   let timer = 0, step = 0, anchor = 0, muted = false, playing = false, backing = true, layers = 1, tema = 0, drop = false, muffled = false
   const STEP = .125
+  type Hold = { source: AudioBufferSourceNode; gain: GainNode }
+  let needle: { on: Hold; back: Hold } | null = null
   function open() {
     if (!Context) return false
     try {
@@ -51,8 +53,18 @@ export function createNightAudio() {
     for (let n = 0; n < 12 && anchor + step * STEP < ctx.currentTime + .13; n++, step++) schedule(Math.max(ctx.currentTime + .002, anchor + step * STEP), step)
   }
   const sfx = (draw: (at: number) => void) => { if (ctx && !muted && ctx.state === 'running') draw(ctx.currentTime + .004) }
+  /** The record under the hand: one synthesised syllable, looped forwards and backwards. */
+  function cueUp() {
+    if (needle || !ctx) return
+    const n = Math.floor(ctx.sampleRate * .62), on = ctx.createBuffer(1, n, ctx.sampleRate), back = ctx.createBuffer(1, n, ctx.sampleRate), a = on.getChannelData(0), b = back.getChannelData(0); let phase = 0
+    for (let i = 0; i < n; i++) { const t = i / n, f = 150 + 190 * Math.sin(Math.PI * t) ** 2; phase += f / ctx.sampleRate; const voice = (phase % 1 * 2 - 1) * .5 + Math.sin(phase * 2 * Math.PI * (4 + 3 * t)) * .32, breath = (Math.random() * 2 - 1) * (t < .22 ? .8 : .12); a[i] = (voice * Math.min(1, t * 6) + breath) * Math.sin(Math.PI * t) ** .35 * .8; b[n - 1 - i] = a[i] }
+    const hold = (buffer: AudioBuffer): Hold => { const source = ctx!.createBufferSource(), gain = ctx!.createGain(), tone = ctx!.createBiquadFilter(); source.buffer = buffer; source.loop = true; gain.gain.value = 0; tone.type = 'bandpass'; tone.frequency.value = 1500; tone.Q.value = .5; source.connect(tone); tone.connect(gain); gain.connect(master); source.start(); return { source, gain } }
+    needle = { on: hold(on), back: hold(back) }
+  }
   return {
     unlock: open,
+    /** Speed of the plate under the hand (radians per second, clockwise positive); 0 is silence. */
+    needle(speed: number) { if (!ctx || ctx.state !== 'running') return; if (!needle) { if (!speed) return; cueUp() } const v = Math.abs(speed), t = ctx.currentTime; for (const [h, live] of [[needle!.on, speed > 0], [needle!.back, speed < 0]] as const) { h.gain.gain.setTargetAtTime(live && v > .3 ? Math.min(.62, .2 + v * .06) : 0, t, .008); if (live) h.source.playbackRate.setTargetAtTime(Math.max(.35, Math.min(3.2, v / 3)), t, .012) } },
     play(gameMs: number, withBacking: boolean) { backing = withBacking; if (!open()) return; playing = true; anchor = ctx!.currentTime - gameMs / 1000 + .02; step = Math.ceil(gameMs / 1000 / STEP); window.clearInterval(timer); timer = window.setInterval(tick, 30) },
     /** Phones drop frames: follow the game clock instead of drifting away from it. */
     sync(gameMs: number) { if (ctx && playing && Math.abs(ctx.currentTime - anchor - gameMs / 1000) > .055) { anchor = ctx.currentTime - gameMs / 1000; step = Math.ceil(gameMs / 1000 / STEP) } },
