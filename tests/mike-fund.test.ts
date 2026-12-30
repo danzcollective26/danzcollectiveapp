@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { choose, createGame, FUSION_LEVEL, FUSIONS, fusionReady, MAX_LEVEL, orbiters, step, upgradeOptions, WEAPONS, type Game, type WeaponId } from '../src/arcade/mike/engine.ts'
-import { buy, canBuy, cleanFund, costOf, earn, NO_PERKS, PERK_IDS, PERKS } from '../src/arcade/mike/taller.ts'
+import { buy, canBuy, cleanFund, costOf, earn, holdRun, nextUpgrade, NO_PERKS, openFund, PERK_IDS, PERKS, readFund, takeHeld, type Fund } from '../src/arcade/mike/taller.ts'
 
 test('the fund buys levels in order, never goes negative and stops at the maximum', () => {
   let fund = earn(cleanFund(null), 130)
@@ -55,4 +55,22 @@ test('every weapon fuses only at level five with its extra, once, and still work
     for (let i = 0; i < 240 && g.phase === 'playing'; i++) { step(g); for (const s of g.shots) assert.ok(Number.isFinite(s.dmg) && Number.isFinite(s.life)); for (const o of orbiters(g)) assert.ok(Number.isFinite(o.dmg) && Number.isFinite(o.x)) }
     for (const w of g.weapons) assert.ok(Number.isFinite(w.cd))
   }
+})
+
+test('the money of a run cut short waits for the next visit, once', () => {
+  const box = new Map<string, string>(), real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => { box.set(k, v) }, removeItem: (k: string) => { box.delete(k) } } })
+  try {
+    holdRun(120.7); holdRun(150)
+    assert.equal(openFund().money, 150)
+    assert.equal(readFund().money, 150)
+    assert.equal(openFund().money, 150, 'not paid twice')
+    holdRun(NaN); assert.equal(takeHeld(), 0)
+  } finally { if (real) Object.defineProperty(globalThis, 'localStorage', real); else delete (globalThis as { localStorage?: unknown }).localStorage }
+})
+
+test('the result knows the next upgrade and what is missing for it', () => {
+  assert.deepEqual(nextUpgrade({ money: 62, perks: { ...NO_PERKS } }), { id: 'cartera', cost: 100, missing: 38 })
+  assert.equal(nextUpgrade({ money: 500, perks: { ...NO_PERKS } })?.missing, 0)
+  assert.equal(nextUpgrade({ money: 0, perks: Object.fromEntries(PERK_IDS.map(id => [id, PERKS[id].costs.length])) as Fund['perks'] }), null)
 })

@@ -55,19 +55,29 @@ def farolillo():
     P('cyl', 0, 0, 53, 2.2, 2.2, 53, ('#5a3422', '#3a2016', '#7a4a30'), subdiv=0, outline=1.0)
     P('cube', 5, 0, 105, 7, 1.5, 1.5, ('#5a3422', '#3a2016', '#7a4a30'), subdiv=0, outline=0.8)
     P('cyl', 10, 0, 99, 0.5, 0.5, 4, DARK, subdiv=0, outline=0)
-    P('sphere', 10, 0, 85, 11, 11, 12, RED, outline=1.4)
+    P('sphere', 10, 0, 85, 11, 11, 12, '#ff4a3e', outline=1.4)
+    for a in range(8): P('cube', 10 + math.cos(a * math.pi / 4) * 10.6, math.sin(a * math.pi / 4) * 10.6, 85, 0.6, 0.6, 8, ('#a82018', '#6a1210', '#d84a3a'), subdiv=0, outline=0)
     P('cyl', 10, 0, 96, 6.5, 6.5, 1.6, GOLD, subdiv=0, outline=0.8)
     P('cyl', 10, 0, 74, 6.5, 6.5, 1.6, GOLD, subdiv=0, outline=0.8)
     P('cyl', 10, 0, 67, 0.8, 0.8, 4, GOLD, subdiv=0, outline=0)
 
 
+LEAVES = ('#5e5e5e', '#858585', '#b6b6b6')  # MM53: greys that take each tree's own colour in the game
+
+
 def arbol():
+    """A layered crown over a forked trunk: dark underneath, brighter leaves on top. The game gives it its colour."""
     root()
-    # MM47: 1.6x the old tree, so it stands about 2.8 Mike-heights tall.
-    k = 1.6
-    P('cyl', 0, 0, 16 * k, 5 * k * 0.8, 5 * k * 0.8, 16 * k, ('#6a4428', '#3e2716', '#8a5e3a'), outline=1.2)
-    for x, y, z, r in [(-12, 1, 40, 18), (12, -1, 42, 18), (0, 2, 58, 22), (-4, -3, 50, 15), (6, 3, 66, 12)]:
-        P('sphere', x * k, y * k, z * k, r * k, r * k * 0.9, r * k * 0.95, LEAF, outline=1.5)
+    k = 1.6; bark = ('#6a4428', '#3e2716', '#8a5e3a')
+    P('cone', 0, 0, 14 * k, 5.6 * k, 5.6 * k, 14 * k, bark, tip=0.6, outline=1.0)
+    for a, l in ((0.5, 14), (2.5, 13), (4.4, 12)):
+        curve([(0, 0, 22 * k * H), (math.cos(a) * l * k * 0.6, math.sin(a) * l * k * 0.6, 32 * k * H), (math.cos(a) * l * k, math.sin(a) * l * k, 42 * k * H)], 2.2 * k, bark[0], B.ROOT)
+    crown = [(-13, 2, 40, 14, 0), (13, 3, 41, 14, 0), (0, -10, 39, 13, 0), (1, 11, 42, 14, 0), (-9, -7, 48, 13, 1), (10, -6, 50, 13, 1), (0, 6, 54, 15, 1), (-14, 6, 51, 10, 1), (15, 5, 53, 9, 1), (-5, -7, 58, 10, 2), (7, -3, 61, 9.5, 2), (-1, 3, 66, 9, 2), (-11, 0, 57, 7.5, 2), (13, -8, 56, 6, 2)]
+    for x, y, z, r, tone in crown:
+        P('sphere', x * k, y * k, z * k, r * k, r * k * 0.95, r * k * 0.8, LEAVES[tone], tag='tint', outline=1.3 if tone < 2 else 0)
+    for i in range(16):
+        a, r = i * 2.4, 11 + (i * 7) % 9
+        P('sphere', math.cos(a) * r * k, math.sin(a) * r * k, (62 - r * 0.75 + (i % 3) * 2) * k, 2.6 * k, 2.6 * k, 2 * k, LEAVES[2], tag='tint', outline=0)
 
 
 def fuente():
@@ -422,7 +432,7 @@ def reloj():
     P('cube', 0, 0, 2, w + 2, d + 2, 2, GRANITE, subdiv=0, outline=1.0)
     for x in range(-90, 91, 20):
         for z in (20, 50):
-            P('cube', x, -d - 0.5, z, 5, 0.6, 8, NAVY, subdiv=0, outline=0.5)
+            P('cube', x, -d - 0.5, z, 5, 0.6, 8, ('#2a2238', '#16121e', '#3a3250'), subdiv=0, outline=0.5)
             P('cube', x, -d - 1.2, z - 9, 6.5, 1.4, 1, GRANITE, subdiv=0, outline=0.4)
     P('cube', 0, -d - 1, 24, 14, 1, 22, GRANITE, subdiv=0, outline=0.8)
     P('cube', 0, 0, 70, w + 3, d + 3, 2.5, GRANITE, subdiv=0, outline=1.2)
@@ -508,7 +518,7 @@ def bocata():
         P('cyl', x, -d - 4, 19, 5, 2.2, 1.6, ('#e8c070', '#a8803a', '#fff0b0'), rot=(0, 0, 0), subdiv=0, outline=0.5)
     P('cube', 0, 0, 48, w + 3, d + 3, 3, ('#1c4a33', '#123022', '#2f6b4f'), subdiv=0, outline=1.2)
     P('cube', 0, -d - 1, 54, 30, 1, 6, ('#ffd23f', '#a88a10', '#fff0a0'), subdiv=0, outline=0.8)
-    t = text('CALAMARES', (0, (-d - 2) * D, 54 * H), 6.5, '#2b2733', B.ROOT); t.scale = (1, 1, H)
+    t = text('CALAMARES', (0, (-d - 2.8) * D, 54 * H), 6.5, '#2b2733', B.ROOT); t.scale = (1, 1, H)
     P('cube', 44, -d - 6, 12, 7, 1, 10, ('#2b2733', '#16131a', '#4a4555'), subdiv=0, outline=0.8)
 
 
@@ -634,76 +644,120 @@ OCHRE = ('#e3a95c', '#a8683a', '#ffd49a'); SHUTTER = ('#2f7a54', '#1c4a33', '#5f
 TERRA = ('#b8553a', '#7a2f1e', '#e08060'); PLUM = ('#7a3a5a', '#4a1e34', '#a85a80'); TILE = ('#4a4a58', '#2a2a34', '#6a6a7a')
 
 
-def madrid_house(body, trim, awning, sign, sign_col):
-    """A five-storey Madrid corrala (MM47, was three): shutters, iron balconies, a shop with an awning and a sign."""
+NIGHT = '#2a2445'; LIT_WINDOW = '#ffb13d'; NEON_PINK = '#ff3fa1'; NEON_BLUE = '#3fe0fe'
+WALL = ('#858585', '#a6a6a6', '#6a6a6a')  # MM53: walls take each house's own colour in the game
+
+
+def madrid_house(floors, trim, awning, sign, neon, extra):
+    """MM53: a Madrid block with real depth: lit windows, balconies with geraniums, a striped awning, neon and a tiled roof."""
     root()
-    w, d = 85, 25
-    P('cube', 0, 0, 90, w, d, 90, body, bevel=1, subdiv=0, outline=1.5)
-    P('cube', 0, 0, 2, w + 1, d + 1, 2, GRANITE, subdiv=0, outline=1.0)
-    for x in (-60, -30, 0, 30, 60):
-        for z in (58, 88, 118, 148):
-            P('cube', x, -d - 0.5, z, 6, 0.6, 9, ('#2a2238', '#16121e', '#3a3250'), subdiv=0, outline=0.5)
-            for sx in (-1, 1): P('cube', x + sx * 8.5, -d - 0.8, z, 2.6, 0.6, 9, SHUTTER, subdiv=0, outline=0.4)
-            P('cube', x, -d - 4, z - 9.5, 11, 4, 0.8, trim, subdiv=0, outline=0.4)
-            P('cube', x, -d - 7.6, z - 5, 11, 0.5, 4, IRON, subdiv=0, outline=0.3)
-    # Shop on the ground floor: window, door, awning and sign.
-    P('cube', -26, -d - 0.5, 16, 28, 0.6, 12, ('#ffe7a8', '#d9b870', '#fff8dc'), subdiv=0, outline=0.6)
-    P('cube', 36, -d - 0.6, 14, 9, 0.6, 14, WOOD, subdiv=0, outline=0.6)
-    P('cube', -26, -d - 9, 30, 32, 10, 1.4, awning, rot=(-0.45, 0, 0), subdiv=0, outline=0.8)
-    P('cube', 0, -d - 1, 36, 30, 1, 6, ('#1d1a2c', '#100e1a', '#2f2b44'), subdiv=0, outline=0.6)
-    t = text(sign, (0, (-d - 2.2) * D, 37 * H), 8, sign_col, B.ROOT); t.scale = (1, 1, H)
-    # Cornice and terracotta roof.
-    P('cube', 0, 0, 181, w + 3, d + 3, 2, trim, subdiv=0, outline=1.2)
-    P('cyl', 0, 0, 183, 12, d + 2, w + 2, TERRA, vertices=3, rot=(0, -math.pi / 2, 0), subdiv=0, outline=1.2)
-    for x in (-50, 45): P('cube', x, 6, 198, 4, 4, 8, ('#c88a5a', '#8a5a34', '#e8b080'), subdiv=0, outline=0.6)
+    w, d = 85, 25; h = 22 + 15 * floors; top = h * 2
+    P('cube', 0, 0, h, w, d, h, WALL[0], tag='tint', bevel=1, subdiv=0, outline=1.5)
+    P('cube', 0, -1, 20, w + 1.5, d + 1, 20, ('#d8c8b4', '#a8937c', '#f4e8d8'), subdiv=0, outline=0.8)
+    P('cube', 0, -1, 3, w + 3, d + 2.5, 3, GRANITE, subdiv=0, outline=0.6)
+    P('cube', 0, -1, 41, w + 3, d + 3, 1.8, trim, subdiv=0, outline=0.6)
+    for sx in (-1, 1):  # quoins down both corners
+        for z in range(48, int(top) - 6, 20): P('cube', sx * (w - 3), -d - 0.4, z, 4.4 if z % 2 else 3.2, 1, 4.6, trim, subdiv=0, outline=0)
+    for f in range(floors):
+        z = 60 + f * 30
+        P('cube', 0, -d - 0.6, z - 15.5, w, 1, 0.9, trim, subdiv=0, outline=0)
+        for i, x in enumerate((-64, -32, 0, 32, 64)):
+            lit = (i * 3 + f * 5 + extra) % 4 < 2
+            P('cube', x, -d - 0.6, z, 8.6, 0.9, 11.6, trim, subdiv=0, outline=0.5)
+            P('cube', x, -d - 1.4, z, 6.4, 0.6, 9.6, LIT_WINDOW if lit else NIGHT, subdiv=0, outline=0)
+            P('cube', x, -d - 2, z, 0.6, 0.4, 9.6, trim, subdiv=0, outline=0)
+            for sx in (-1, 1): P('cube', x + sx * 11.4, -d - 1.6, z, 2.7, 0.7, 10.4, SHUTTER if extra % 2 else ('#7a4030', '#4a2418', '#a86850'), rot=(0, 0, sx * -0.25), subdiv=0, outline=0)
+            if (i + f) % 2 == 0:
+                P('cube', x, -d - 5.4, z - 11, 12.5, 5, 0.9, trim, subdiv=0, outline=0.5)
+                P('cube', x, -d - 10, z - 3.6, 12.5, 0.4, 0.5, IRON, subdiv=0, outline=0)
+                for b in range(-4, 5): P('cube', x + b * 3, -d - 10, z - 7.3, 0.35, 0.35, 3.8, IRON, subdiv=0, outline=0)
+                P('cube', x, -d - 10.6, z - 3.4, 10, 1.8, 1.8, '#4f9a4a', subdiv=0, outline=0)
+                for b, c in ((-7, '#ff4a66'), (0, '#ff8ab8'), (7, '#ff4a66')): P('cone', x + b, -d - 10.8, z - 0.4, 3.2, 2.6, 2.4, c, rot=(0, 0, 0), subdiv=0, outline=0)
+    # The shop: a lit window, a striped awning, its sign and a neon blade on the corner.
+    P('cube', -30, -d - 2.4, 17, 34, 0.6, 12, '#ffe7a8', subdiv=0, outline=0.6)
+    for x in (-52, -30, -8): P('cube', x, -d - 3, 17, 0.8, 0.5, 12, IRON, subdiv=0, outline=0)
+    P('cube', 34, -d - 2.4, 15, 10, 0.8, 15, WOOD, subdiv=0, outline=0.6); P('cube', 34, -d - 3.2, 19, 6.5, 0.4, 8, LIT_WINDOW, subdiv=0, outline=0)
+    for k in range(10): P('cube', -61.5 + k * 7, -d - 11, 32, 3.5, 11, 1, awning if k % 2 else ('#fff4e4', '#d8c8b8', '#ffffff'), rot=(-0.45, 0, 0), subdiv=0, outline=0.5)
+    P('cube', 22, -d - 3, 36, 44, 1, 6.4, ('#1d1a2c', '#100e1a', '#2f2b44'), subdiv=0, outline=0.6)
+    t = text(sign, (22 * D, (-d - 4.4) * D, 37 * H), 9, neon, B.ROOT); t.scale = (1, 1, H)
+    P('cube', 73, -d - 9, 66, 3, 8, 20, ('#1d1a2c', '#100e1a', '#2f2b44'), subdiv=0, outline=0.6)
+    for k, c in enumerate((neon, LIT_WINDOW, neon)): P('cube', 73, -d - 9, 54 + k * 12, 3.6, 5.5, 4, c, subdiv=0, outline=0)
+    # Cornice, tiled hip roof with ribs, dormers with light, chimneys and an aerial.
+    P('cube', 0, 0, top + 1.5, w + 5, d + 5, 2.6, trim, subdiv=0, outline=1.0)
+    P('cube', 0, 0, top - 4, w + 2.5, d + 2.5, 2, trim, subdiv=0, outline=0)
+    prism(0, 0, top + 10, w + 3, d + 4, 15, TERRA)
+    for k in range(13): P('cyl', -78 + k * 13, -12.5, top + 14, 1.6, 1.6, 15.5, ('#d8704c', '#8a3a24', '#f0a080'), rot=(-0.78, 0, 0), vertices=4, subdiv=0, outline=0)
+    P('cyl', 0, 0, top + 25.5, 2, 2, w + 2, ('#d8704c', '#8a3a24', '#f0a080'), rot=(0, math.pi / 2, 0), vertices=4, subdiv=0, outline=0)
+    for x in (-44, 4, 50):
+        P('cube', x, -d * 0.72, top + 12, 7.5, 6, 8, trim, subdiv=0, outline=0.7); P('cube', x, -d * 0.72 - 6.4, top + 12, 4.4, 0.6, 5.6, LIT_WINDOW if x != 4 else NIGHT, subdiv=0, outline=0)
+        P('cyl', x, -d * 0.72 - 1, top + 23, 11, 8, 7, TERRA, rot=(math.pi / 2, 0, 0), vertices=3, subdiv=0, outline=0.6)
+    for x in (-66, 27): P('cube', x, 8, top + 26, 5, 5, 11, ('#c88a5a', '#8a5a34', '#e8b080'), subdiv=0, outline=0.6); P('cube', x, 8, top + 37, 6.2, 6.2, 1.4, TERRA, subdiv=0, outline=0)
+    P('cube', 70, 8, top + 34, 0.6, 0.6, 14, IRON, subdiv=0, outline=0)
+    for k in range(3): P('cube', 70, 8, top + 38 + k * 4, 6 - k, 0.4, 0.4, IRON, subdiv=0, outline=0)
 
 
-def casa_m1(): madrid_house(OCHRE, CREAM, ('#d23a2c', '#8a1a14', '#ff8a6a'), 'BAR', '#ffd23f')
-def casa_m2(): madrid_house(('#c46a4a', '#7a3a24', '#f09a78'), CREAM, ('#2f7a54', '#1c4a33', '#5fb07f'), 'CHURROS', '#fff3b0')
-def casa_m3(): madrid_house(('#e6d6b4', '#a8946e', '#fff4dc'), ('#c46a4a', '#7a3a24', '#f09a78'), ('#2c5fb8', '#183a7a', '#6a9aef'), 'FARMACIA', '#5fe08f')
+def casa_m1(): madrid_house(4, CREAM, ('#d23a2c', '#8a1a14', '#ff8a6a'), 'VERMÚ', NEON_PINK, 0)
+def casa_m2(): madrid_house(5, ('#f0dcc0', '#b89a78', '#fff4e0'), ('#2f7a54', '#1c4a33', '#5fb07f'), 'CHURROS', LIT_WINDOW, 1)
+def casa_m3(): madrid_house(3, CREAM, ('#2c5fb8', '#183a7a', '#6a9aef'), 'DISCOS', NEON_BLUE, 2)
 
 
-def pekin_house(body, roof, floors):
-    """Pekín: grey-brick shop houses with red columns and doors, curved tiled eaves and lanterns (MM47: 2-3 floors, was 1-2)."""
+def eaves(z, half, depth, roof, rib):
+    """A curved Chinese roof skirt: a sloping tiled band, ribs and corners that turn up."""
+    P('cube', 0, 0, z, half, depth, 1.6, roof, subdiv=0, outline=0.9)
+    P('cube', 0, -depth + 1, z - 2.4, half - 2, 1.4, 1.2, GOLD, subdiv=0, outline=0)
+    for k in range(14): P('cyl', -half + 5 + k * (half * 2 - 10) / 13, -depth * 0.78, z + 2.6, 1.3, 1.3, depth * 0.3, rib, rot=(-1.25, 0, 0), vertices=4, subdiv=0, outline=0)
+    for sx in (-1, 1): curve([(sx * (half - 8), -depth + 3, (z + 2) * H), (sx * half, -depth, (z + 3.5) * H), (sx * (half + 6), -depth - 4, (z + 10) * H)], 1.9, rib[0], B.ROOT)
+
+
+def pekin_house(roof, rib, floors, sign, extra):
+    """MM53: a Beijing tea house: paper windows lit from inside, red columns, curved tiled eaves, lanterns and a vertical neon."""
     root()
-    w, d = 85, 25
-    two = floors > 1
-    h = 25 + 25 * floors
-    P('cube', 0, 0, h, w, d, h, body, bevel=1, subdiv=0, outline=1.5)
-    P('cube', 0, 0, 2, w + 1, d + 1, 2, ('#8a8496', '#55505d', '#b8b2c4'), subdiv=0, outline=1.0)
-    for x in (-80, -40, 0, 40, 80): P('cyl', x, -d - 2, h, 2.4, 2.4, h, RED, subdiv=0, outline=0.6)
-    P('cube', -22, -d - 0.6, 18, 14, 0.6, 18, RED, subdiv=0, outline=0.6)
-    for k in range(3):
-        for j in range(3): P('sphere', -28 + k * 6, -d - 1.2, 10 + j * 8, 0.9, 0.9, 0.9, GOLD, subdiv=0, outline=0)
-    for x in (-58, 20, 58):
-        P('cube', x, -d - 0.5, 20, 12, 0.6, 9, ('#ffe7a8', '#d9b870', '#fff8dc'), subdiv=0, outline=0.5)
-        for k in range(-2, 3): P('cube', x + k * 4.5, -d - 0.9, 20, 0.5, 0.4, 9, WOOD, subdiv=0, outline=0)
-    if two:
-        for f in range(1, floors):
-            for x in (-54, -18, 18, 54): P('cube', x, -d - 0.5, 72 + (f - 1) * 50, 8, 0.6, 9, ('#2a2238', '#16121e', '#3a3250'), subdiv=0, outline=0.5)
-            P('cube', 0, -d - 3, 52 + (f - 1) * 50, w + 2, 3, 1.5, roof, subdiv=0, outline=0.8)
-    top = h * 2
-    P('cube', 0, 0, top + 1, w + 6, d + 8, 2, roof, subdiv=0, outline=1.2)
-    P('cyl', 0, 0, top + 3, 16, d + 6, w + 4, roof, vertices=3, rot=(0, -math.pi / 2, 0), subdiv=0, outline=1.2)
-    for sx in (-1, 1): P('cone', sx * (w + 6), -d - 6, top + 7, 3.5, 3.5, 8, roof, rot=(0, sx * 0.9, 0), subdiv=0, outline=0.8)
-    P('cube', 34, -d - 1.2, top - 10, 20, 1, 5, GOLD, subdiv=0, outline=0.6)
-    P('cube', 34, -d - 1.8, top - 10, 17, 0.6, 3.5, RED, subdiv=0, outline=0)
-    for x in (-50, 50):
-        P('cyl', x, -d - 8, top - 6, 0.4, 0.4, 3, DARK, subdiv=0, outline=0)
-        P('sphere', x, -d - 8, top - 14, 5.5, 5.5, 6.5, RED, outline=1.0)
-        P('cyl', x, -d - 8, top - 8.5, 3.4, 3.4, 0.9, GOLD, subdiv=0, outline=0.4)
+    w, d = 85, 25; h = 26 + 11.5 * floors; top = h * 2
+    P('cube', 0, 0, h, w, d, h, WALL[0], tag='tint', bevel=1, subdiv=0, outline=1.5)
+    P('cube', 0, -1, 3, w + 3, d + 3, 3, ('#9a94aa', '#5f596a', '#c8c2d4'), subdiv=0, outline=0.8)
+    for x in (-80, -48, -16, 16, 48, 80):
+        P('cyl', x, -d - 2.5, h, 2.6, 2.6, h, RED, subdiv=0, outline=0.6); P('cyl', x, -d - 2.5, 5, 3.8, 3.8, 3, ('#9a94aa', '#5f596a', '#c8c2d4'), subdiv=0, outline=0)
+    for f in range(floors + 1):
+        z = 21 if f == 0 else 48 + (f - 0.5) * 23 + 4
+        for i, x in enumerate((-64, -32, 0, 32, 64)):
+            if f == 0 and i == 2:
+                P('cube', x, -d - 1, 19, 12, 0.8, 17, RED, subdiv=0, outline=0.6); P('cube', x, -d - 1.9, 19, 0.5, 0.4, 17, DARK, subdiv=0, outline=0)
+                for a in (-8, -4, 4, 8):
+                    for b in range(4): P('cube', x + a, -d - 2, 8 + b * 7, 0.8, 0.8, 0.8, GOLD, subdiv=0, outline=0)
+                continue
+            hz = 12 if f == 0 else 7.5
+            P('cube', x, -d - 0.8, z, 12.5, 0.8, hz + 1.2, ('#8a2a24', '#5a1614', '#b84a3a'), subdiv=0, outline=0.4)
+            P('cube', x, -d - 1.7, z, 11.2, 0.5, hz, LIT_WINDOW if (i + f * 2 + extra) % 3 else NIGHT, subdiv=0, outline=0)
+            for k in (-7, -3.5, 0, 3.5, 7): P('cube', x + k, -d - 2.3, z, 0.45, 0.35, hz, ('#6a1e1a', '#3a0e0c', '#8a3a30'), subdiv=0, outline=0)
+            for k in (-0.5, 0.5): P('cube', x, -d - 2.3, z + k * hz, 11.2, 0.35, 0.45, ('#6a1e1a', '#3a0e0c', '#8a3a30'), subdiv=0, outline=0)
+        if f and f <= floors: eaves(z - 14, w + 5, d + 9, roof, rib)
+    P('cube', 0, -d - 1.2, top - 5, w, 1, 3, ('#2c6a8a', '#1a3e5a', '#5a9aba'), subdiv=0, outline=0)
+    for k in range(8): P('cube', -77 + k * 22, -d - 2.2, top - 5, 3, 0.6, 1.6, GOLD, subdiv=0, outline=0)
+    # The great roof: a wide skirt, a steep crown, a ridge with golden ends.
+    eaves(top + 2, w + 9, d + 12, roof, rib)
+    prism(0, 0, top + 14, w - 2, d + 2, 17, roof)
+    for k in range(13): P('cyl', -78 + k * 13, -11.7, top + 18.3, 1.6, 1.6, 16, rib, rot=(-0.68, 0, 0), vertices=4, subdiv=0, outline=0)
+    P('cube', 0, 0, top + 32, w, 2.4, 2.4, rib, subdiv=0, outline=0.6)
+    for sx in (-1, 1): P('cone', sx * (w - 1), 0, top + 38, 3.4, 3.4, 7, GOLD, rot=(0, sx * 0.5, 0), subdiv=0, outline=0.6)
+    P('cube', 0, -d - 7, 43, 27, 1.2, 6.5, GOLD, subdiv=0, outline=0.6); P('cube', 0, -d - 8.4, 43, 25, 0.6, 5, ('#1d1a2c', '#100e1a', '#2f2b44'), subdiv=0, outline=0)
+    t = text(sign, (0, (-d - 9.4) * D, 43.6 * H), 8, LIT_WINDOW, B.ROOT); t.scale = (1, 1, H)
+    P('cube', 74, -d - 9, 62, 3, 8, 22, ('#1d1a2c', '#100e1a', '#2f2b44'), subdiv=0, outline=0.6)
+    for k in range(4): P('cube', 74, -d - 9, 47 + k * 10, 3.6, 5.5, 3.2, NEON_PINK if k % 2 else NEON_BLUE, subdiv=0, outline=0)
+    for x in (-62, -34, 34, 56):
+        P('cyl', x, -d - 9, 38, 0.4, 0.4, 4, DARK, subdiv=0, outline=0); P('sphere', x, -d - 9, 28, 6, 6, 6.6, '#ff4a3e', outline=0.9)
+        for q in (22, 34): P('cyl', x, -d - 9, q, 3.6, 3.6, 0.9, GOLD, subdiv=0, outline=0)
 
 
-def casa_p1(): pekin_house(('#8a8496', '#55505d', '#b8b2c4'), TILE, 2)
-def casa_p2(): pekin_house(('#9a5a4a', '#5a2a20', '#c88070'), ('#2f6a5a', '#1c4038', '#4f9a84'), 3)
-def casa_p3(): pekin_house(('#a8a0b0', '#6a6270', '#d0c8d8'), ('#2c4a8a', '#1a2c5a', '#5a7ac8'), 3)
+def casa_p1(): pekin_house(TILE, ('#6a6a80', '#3a3a4a', '#8a8aa0'), 2, 'TEA HOUSE', 0)
+def casa_p2(): pekin_house(('#2f7a68', '#1c4038', '#4f9a84'), ('#4aa08a', '#2a6a5a', '#7ac8b0'), 3, 'KARAOKE', 1)
+def casa_p3(): pekin_house(('#c8862c', '#7a4a14', '#f0b85a'), ('#e8a83e', '#9a6a1e', '#ffd07a'), 3, 'NOODLES', 2)
 
 
 SET += [('casa_m1', casa_m1), ('casa_m2', casa_m2), ('casa_m3', casa_m3), ('casa_p1', casa_p1), ('casa_p2', casa_p2), ('casa_p3', casa_p3)]
 
 
 # ── Pickups and gadgets, so money, water, the printer and the safe share the cast's toon look. ──
-CASH = ('#5fc46a', '#2f7a3a', '#c8f5b0'); STEEL = ('#6a7888', '#3a4450', '#a8b8c8'); WATER = ('#7fd4ff', '#2f86c0', '#e0f6ff')
+CASH = ('#6fe88a', '#2f7a3a', '#c8f5b0'); STEEL = ('#6a7888', '#3a4450', '#a8b8c8'); WATER = ('#7fd4ff', '#2f86c0', '#e0f6ff')
 
 
 def bill(col):

@@ -6,7 +6,7 @@ import { unzlibSync } from 'three/addons/libs/fflate.module.js'
  * One compressed file holds every building, zombi and prop: vertices with baked ambient occlusion and,
  * for the characters, one matrix per bone and frame that the vertex shader blends.
  */
-export const DIORAMA_URL = '/arcade/mike-money/diorama-v1.bin'
+export const DIORAMA_URL = '/arcade/mike-money/diorama-v3.bin'
 /** Bones per row of the matrix texture (three RGBA texels each). */
 export const MAX_BONES = 12
 export type Clip = [first: number, frames: number]
@@ -37,7 +37,7 @@ export function parseModels(packed: Uint8Array): Map<string, Model> {
 let pending: Promise<Map<string, Model>> | null = null
 /** Downloads the models once; the lobby calls it early so the first game starts at once. A failure can be retried. */
 export function loadModels() {
-  return pending ??= fetch(DIORAMA_URL).then(async r => { if (!r.ok) throw new Error(`diorama ${r.status}`); return parseModels(new Uint8Array(await r.arrayBuffer())) }).catch(e => { pending = null; throw e })
+  return pending ??= fetch(DIORAMA_URL, { signal: AbortSignal.timeout?.(45_000) }).then(async r => { if (!r.ok) throw new Error(`diorama ${r.status}`); return parseModels(new Uint8Array(await r.arrayBuffer())) }).catch(e => { pending = null; throw e })
 }
 
 /** Every animated model's frames stacked in one float texture. Returns the first row of each model. */

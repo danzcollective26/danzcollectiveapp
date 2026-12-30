@@ -18,6 +18,9 @@
 .mike-stats span:first-child{color:#ffd23f}
 .mike-stage{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px #241d2c}
 .mike-canvas{position:absolute;inset:0;display:block}
+/* Without the glow pass, the browser gives the picture back its contrast almost for free. */
+.mike-canvas[data-quality=low],.mike-canvas[data-quality=light]{filter:contrast(1.16) saturate(1.18)}
+.mike-look{color:#a79fb2;font-size:12px;text-align:center}
 .mike-stage{background:#07050c;isolation:isolate}
 .mike-stick,.mike-hint,.mike-drop{z-index:5}
 .mike-stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:2px solid rgba(243,239,228,.35);background:rgba(11,9,16,.25);pointer-events:none}
@@ -102,11 +105,8 @@
 .mike-recap-stats div{display:grid;gap:2px;place-items:center;padding:10px 4px;border-radius:10px;background:#0a0604;border:1px solid #3b3410}
 .mike-recap-stats strong{color:#ffd23f;font:400 24px/1 'MM Display',Impact,'Arial Black',Arial,sans-serif}
 .mike-recap-stats small{color:#9d96a8;font-size:10px;letter-spacing:.08em}
-.mike-used{display:flex;flex-wrap:wrap;gap:6px}
-.mike-used span{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#221d10;border:1px solid #3b3410}
 @keyframes mike-ribbon{from{transform:scale(.4) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(-2deg);opacity:1}}
 @media (prefers-reduced-motion:reduce){.mike-record{animation:none}}
-.mike-used canvas{width:28px!important;height:28px!important;position:static!important}
 .mike-stats span{white-space:nowrap}.mike-stats small{font-size:10px;opacity:.7}.mike-face img{background:radial-gradient(circle at 50% 35%,#5a2fb0,#1c1030)!important}
 
 /* External review fixes: quiet DROP while charging, no keyboard hints on touch, confirm-to-quit, "how close" line. */
@@ -182,14 +182,61 @@
 .mike-fund button:disabled{opacity:1;filter:none}
 .mike-fund button:disabled em{color:#9d96a8}
 .mike-fund button:not(:disabled){border-color:#ffd23f!important}
-.mike-fund-chip{display:inline-block;margin:0;padding:6px 10px;border-radius:999px;background:#0b0910cc;box-shadow:inset 0 0 0 1px #ffd23f55;color:#f3efe4;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.03em}
-.mike-can-buy{border-color:#ffd23f!important;color:#ffd23f!important}
-.mike-choice{--tier:#b9b2c4}
-.mike-choice[data-tier=rara]{--tier:#5cc8ff}
-.mike-choice[data-tier=epica]{--tier:#c58bff}
-.mike-choice[data-tier=especial]{--tier:#ffd23f;background:linear-gradient(135deg,#4a3608,#1c1408)!important;box-shadow:0 0 22px #ffd23f55,0 4px 0 #0b0910}
-.mike-choice[data-tier]{border-color:color-mix(in srgb,var(--tier) 70%,#1a1622)!important}
-.mike-choice small i{font-style:normal;color:var(--tier)}
-.mike-choice .mike-icon{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--tier) 55%,transparent))}
-.mike-choice .mike-fusion{color:#ffd23f;font-size:11px}
 .mike-choice>.mike-icon{grid-row:1/span 4}
+/* MM56 · cards that say what changes, Mike's team, the Fund with its own door and a DROP that can be read. Nothing under 12 px. */
+.mike-game .mike-fund-chip{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 6px 0 14px;border:2px solid #5be08a;border-radius:14px;background:#0d0818e6;color:#f3efe4;font:800 13px/1 'MM Body',system-ui,sans-serif;letter-spacing:.03em;box-shadow:0 4px 0 #000}
+.mike-fund-chip b{font-weight:800}
+.mike-fund-chip em{font:400 20px/1 'MM Display',Impact,'Arial Black',sans-serif;color:#5be08a}
+.mike-fund-chip span{padding:9px 11px;border-radius:9px;background:#ffffff1c}
+.mike-game .mike-fund-chip[data-ready]{border-color:#ffd23f}.mike-fund-chip[data-ready] span{background:#ffd23f;color:#0b0910}
+.mike-overlay.is-solid{background:radial-gradient(circle at 50% 0,#33204a,#0b0910 70%)}
+.mike-choice{--tier:#f3efe4}.mike-choice[data-tier=sube]{--tier:#b48cff}
+.mike-choice[data-tier=especial]{--tier:#ffd23f;background:linear-gradient(135deg,#4a3608,#1c1408)!important;box-shadow:0 0 22px #ffd23f55,0 4px 0 #0b0910}
+.mike-choice[data-tier]{border:2px solid color-mix(in srgb,var(--tier) 62%,#1a1622)!important}
+.mike-game .mike-choice{grid-template-columns:64px 1fr;gap:4px 14px;padding:12px!important}
+.mike-game .mike-choice small{font-size:12px!important;letter-spacing:.08em;color:var(--tier)!important}
+.mike-game .mike-choice strong{font-size:23px}
+.mike-game .mike-choice span{font-size:14px}
+.mike-choice .mike-icon{width:64px;height:64px;filter:none}
+.mike-choice>.mike-icon{grid-row:1/span 5}
+.mike-choice .mike-fusion{color:#ffd23f}.mike-game .mike-choice .mike-fusion{font-size:13px}
+.mike-game .mike-gains{display:flex;flex-wrap:wrap;gap:6px}
+.mike-gains b{padding:3px 8px;font-size:13px;border-radius:8px;background:#ffffff14;color:#f3efe4;font-weight:800;white-space:nowrap}
+.mike-gains s{text-decoration:none;color:#b3abc0}
+.mike-gains em{color:#ffe27a!important;font:400 17px/1 'MM Display',Impact,'Arial Black',sans-serif!important;font-style:normal}
+.mike-kicker,.mike-chest small{font-size:12px}
+.mike-prize em{font-size:12px}
+.mike-slot{width:92px;height:96px}
+.mike-card small,.mike-recap-stats small,.mike-stats small{font-size:12px}
+.mike-team{display:grid;gap:6px;padding-top:10px;border-top:1px solid #3a3446}
+.mike-team ul{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0;padding:0;list-style:none}
+.mike-team li{display:grid;justify-items:center;gap:3px;padding:3px 0 5px;border-radius:10px;background:#0b0910;box-shadow:inset 0 0 0 1px #3a3446}
+.mike-team li.is-empty{min-height:49px;background:none;box-shadow:inset 0 0 0 1px #2a2433}
+.mike-team .mike-icon{width:36px;height:36px}
+.mike-team i{display:flex;gap:2px;height:6px;align-items:center;justify-content:center;color:#ffd23f;font:800 12px/6px system-ui}
+.mike-team u{width:5px;height:5px;border-radius:50%;background:#4a4256}.mike-team u[data-on]{background:#ffd23f}
+.mike-team li[data-pair]{box-shadow:inset 0 0 0 2px #ffd23f,0 0 12px #ffd23f66}
+.mike-team li[data-fused]{background:linear-gradient(#5a420a,#1c1408);box-shadow:inset 0 0 0 2px #ffd23f}
+.mike-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mike-controls button{font-size:12px;letter-spacing:.02em;padding:6px}
+.mike-game .mike-goal{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px;padding:12px;text-align:left;border:2px solid #3f7a57;background:#0c1410;letter-spacing:.02em}
+.mike-goal strong{font:400 17px/1 'MM Display',Impact,'Arial Black',sans-serif}
+.mike-goal em{font:400 24px/1 'MM Display',Impact,'Arial Black',sans-serif;color:#5be08a;font-variant-numeric:tabular-nums}
+.mike-goal i{grid-column:1/-1;height:9px;border-radius:5px;background:#22302a;overflow:hidden}.mike-goal u{display:block;height:100%;border-radius:5px;background:#5be08a}
+.mike-goal span{grid-column:1/-1;font:800 14px/1.3 'MM Body',system-ui,sans-serif;color:#f3efe4}
+.mike-game .mike-goal[data-ready]{border-color:#ffd23f}.mike-goal[data-ready] span{color:#ffd23f}
+/* DROP: the ring fills round a dark middle; full, the whole button turns gold. */
+.mike-game .mike-drop{width:88px;height:88px;padding:0;color:#f3efe4;background:radial-gradient(closest-side,#18151f 78%,#0b0910 79% 81%,transparent 82%),conic-gradient(#ffd23f calc(var(--fill,0) * 360deg),#4a4256 0)!important}
+.mike-drop b{font-weight:400}
+.mike-drop:disabled{transform:none;opacity:1;pointer-events:none}
+.mike-game .mike-drop:not(:disabled){color:#0b0910;background:radial-gradient(circle at 38% 28%,#fff0a8,#ffd23f 48%,#e0a416)!important}
+.mike-game[data-drop-side] .mike-drop{right:auto;left:12px}
+.mike-tip{position:absolute;right:12px;bottom:calc(116px + env(safe-area-inset-bottom));z-index:6;margin:0;padding:10px 14px;border-radius:14px;background:#fff1c8;color:#0b0910;border:3px solid #0b0910;font:800 15px/1.2 'MM Body',system-ui,sans-serif;pointer-events:none}
+.mike-tip b{font:400 20px/1 'MM Display',Impact,'Arial Black',sans-serif;color:#6a2fc4}
+.mike-tip::after{content:'';position:absolute;right:34px;bottom:-12px;border:10px solid transparent;border-bottom:0;border-top-color:#fff1c8}
+.mike-game[data-drop-side] .mike-tip{right:auto;left:12px}.mike-game[data-drop-side] .mike-tip::after{right:auto;left:34px}
+.mike-hint{font-size:14px}
+.mike-wait{display:flex;gap:8px;margin-top:10px;pointer-events:auto}.mike-wait button{padding:0 14px}
+/* Mike's life is his violet; red is kept for danger, so it only turns red when he is about to fall. */
+.mike-bar.is-hp i{background:#9a5cff}.mike-bar.is-hp{background:#1d1430cc}
+.mike-controls button:last-child:nth-child(odd){grid-column:1/-1}
+@media (max-height:720px){.mike-overlay{padding:8px}.mike-card{padding:14px;gap:9px}.mike-game .mike-choice{grid-template-columns:52px 1fr;padding:8px 10px!important}.mike-choice .mike-icon{width:52px;height:52px}.mike-team .mike-icon{width:30px;height:30px}.mike-team li.is-empty{min-height:43px}}
