@@ -2276,3 +2276,18 @@ El propietario pidió volver a presentárselo a los expertos y saber qué falta 
   - Siete sitios nuevos en LA GIRA, frase propia al perder, Yeppo mira, salta y se duerme, ayuda con dibujos, maletas en Ajustes. El móvil descansa en pausa y al acabar.
 - **Sin probar:** móvil real, iPhone, sonido oído por una persona, fluidez y vista previa en WhatsApp. Al acabarse los veinte bolos (mayo de 2027) hay que escribir más.
 - **Siguiente:** que el propietario lo pruebe y dé su sí para publicar.
+
+## LA MALETA, fallos y que pique más (30/12/2026)
+
+Petición del propietario: que un equipo completo de especialistas mire «absolutamente todo» y diga qué falta para acercarla al 10. Informe de 117 puestos (simulados) con 403 propuestas; se empieza por la recomendación «Fallos y que pique más», **como versión de prueba y sin publicar**.
+
+| Id | Qué | Estado | Siguiente |
+| --- | --- | --- | --- |
+| LM11 | Primer bloque del equipo completo | En código, en la rama | Que el propietario la pruebe y dé su sí para publicar |
+
+- **Que pique:** LA GIRA tiene encargos nuevos (dos a la vez, dejar pocas piezas, que llegue entera la frágil), techo bajo, marejada y sucesos a media partida (LA NAVE, EL AFTER, LAS SEIS). LA DE HOY cambia de carácter cada día de la semana desde el 31/12/2026. Segunda vuelta más dura en CON OBSTÁCULOS. Nueve tableros nuevos en LA BOLA y dos bolas iguales desde el nivel 2. Tras seis derrotas se puede dejar un bolo o un nivel para luego.
+- **Fallos:** soltar rápido ya no alarga cadenas; la guía se curva con la maleta inclinada y con barras móviles; la línea se lee; luces y rayos no salen de la maleta; partidas a medias de LIBRE, LA DE HOY y retos no se borran; dos marcas de estrellas empatadas se desempatan con las piezas sobrantes; portada y enlace corto sin conexión; tope de volumen y golpes más fuertes; sin motor de sonido con SIN SONIDO; foto con nombre y manera de guardarla donde no se puede enviar.
+- **Difícil según simuladores** (`scripts/maleta/ajuste.ts` y `bola.ts`), no con personas: del 100 % de cierres en los primeros bolos al 62-65 % en los más duros.
+- **Elegido por Claude, sin aprobar:** nombres y frases nuevos, qué toca cada día y los números de dificultad.
+- **Apartado:** cambios en el servidor de la clasificación (tope, fecha de mañana, alias DANZ), objetivos en LIBRE después de Yeppo, jefes en LA BOLA y dibujos propios para pinar, tren y piscina.
+- **Sin probar:** móvil real, iPhone, sonido oído por una persona y fluidez.
