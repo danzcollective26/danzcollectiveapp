@@ -2195,6 +2195,7 @@ Estado: misma rama `claude/merendola-expertos` (PR #208), **sin publicar**. Peti
   - Nuevo: «Numerito» (`NUMERO`): ocho aciertos seguidos o un baile completo convierten el especial en estrella dorada; no sale en directo. Pantalla «Los 40», presentación de cada misión (`#telon`), siguiente fichaje al acabar, y reto de hoy con enlace para picar a un amigo (`&reto=FECHA_PUNTOS_APODO`, se comprueba y se borra de la dirección).
   - Aspecto y fluidez: partículas con contorno, menos humo, transparencia de tebeo solo delante del jugador, final más cercano, 60 imágenes por segundo como tope y calidad automática que primero quita sombras.
   - Sin probar: móvil real y dos móviles reales con esta versión.
+- Merendola Blindada, 30-12-2026, mapas (rama `claude/merendola-mapas`, **sin publicar** hasta tener aprobación): el propietario notó que «solo hay un mapa». `formas.js` da a cada sitio plano, salida, suelo y trampa propios (arroyo, fogones, castillo con tren, cabinas, pista redonda con balcón y furgoneta estrecha), siempre con simetría de punto. Las tres primeras misiones pasan en tres sitios y «Al azar» no repite. `VERSION` 32. Probado con partidas simuladas; falta móvil real.
 - **Falta y depende del propietario:** página de privacidad (hacen falta responsable y contacto), permiso por escrito de los 12 y, si se quiere el progreso en la cuenta, una tabla en Supabase.
 - **Sin probar:** móviles reales (fluidez, vibración, sonido) y directo real; solo conexión simulada.
 

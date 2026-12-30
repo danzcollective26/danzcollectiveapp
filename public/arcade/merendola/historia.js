@@ -4,12 +4,12 @@ const CAPS = [['picnic', 'Alguien se lleva media merienda'], ['cocina', 'El rast
 // tipo: [objetivo, texto]. foes y pals: [piloto, base de serie o tanque a piezas]. gana: piezas; extra: premio por las tres estrellas
 const MISIONES = [
   { c: 0, n: 'Se acabó la siesta', by: 'juanfranela', t: 'Gengis Can y Brocolón se han colado en el picnic. Échalos de la mesa.', k: 'derribos', q: 4, s: 150, lv: 'facil', foes: ['gengiscan', 'brocolon'], pals: 1, gana: ['w:donuts', 'g:agua'], extra: 'a:molinillo' },
-  { c: 0, n: 'Baila en su plato', by: 'luismisil', t: 'Cuando caiga uno, para encima de su plato y baila. Que se entere todo el mantel.', k: 'bailes', q: 3, s: 150, lv: 'facil', foes: ['guiri', 'momirollo', 'bocachancla'], pals: 2, gana: ['t:magdalena', 'p:chicle'], extra: 'a:sombrilla' },
-  { c: 0, n: 'Lluvia dulce', by: 'chichabass', t: 'Caen magdalenas del cielo. Aplástalas antes de que alguien se lleve la mitad.', k: 'magdalenas', q: 16, s: 90, lv: 'facil', foes: ['mapachin', 'guiri'], pals: 1, gana: ['g:batidora', 'p:menta'], extra: 'a:vela' },
+  { c: 0, sitio: 'club', n: 'Baila en su plato', by: 'luismisil', t: 'Cuando caiga uno, para encima de su plato y baila. Que se entere toda la pista.', k: 'bailes', q: 3, s: 150, lv: 'facil', foes: ['guiri', 'momirollo', 'bocachancla'], pals: 2, gana: ['t:magdalena', 'p:chicle'], extra: 'a:sombrilla' },
+  { c: 0, sitio: 'juguetes', n: 'Lluvia dulce', by: 'chichabass', t: 'Caen magdalenas del cielo. Aplástalas antes de que alguien se lleve la mitad.', k: 'magdalenas', q: 16, s: 90, lv: 'facil', foes: ['mapachin', 'guiri'], pals: 1, gana: ['g:batidora', 'p:menta'], extra: 'a:vela' },
   { c: 0, n: 'Brocolón se crece', by: 'bauldozer', t: 'Se ha comido toda la verdura y ahora es enorme. Dale por detrás.', k: 'jefe', q: 1, s: 180, lv: 'normal', jefe: ['brocolon', 750, 1.5, { h: 'kiko', t: 'kiko', g: 'rodillo' }], foes: ['momirollo'], pals: 2, gana: ['h:pato', 'p:mostaza'], extra: 'a:globo' },
   { c: 1, n: 'Ocupa la encimera', by: 'ron007', t: 'El rastro acaba en la nevera. Ocupad el plato y disimulad.', k: 'puntos', q: 60, s: 150, lv: 'normal', foes: ['nigiri', 'cubito', 'pulpo'], pals: 2, gana: ['w:limones', 'g:lapiz'], extra: 'a:cuchara' },
   { c: 1, n: 'Al ritmo del grifo', by: 'chichabass', t: 'Dispara justo cuando el aro se cierra sobre la mira. Escucha la gota.', k: 'compas', q: 5, s: 120, lv: 'facil', foes: ['pulpo', 'nigiri', 'momirollo'], pals: 1, gana: ['t:cubo', 'p:cielo'], extra: 'a:altavoz' },
-  { c: 1, n: 'Aguanta el hervor', by: 'monolito', t: 'Vienen tres. Ninguno está en la lista. Aguanta la puerta.', k: 'aguanta', q: 50, vidas: 5, s: 50, lv: 'normal', foes: ['cubito', 'nigiri', 'pulpo'], pals: 1, gana: ['g:rodillo', 'w:vinilos'], extra: 'p:regaliz' },
+  { c: 1, sitio: 'furgoneta', n: 'Aguanta el hervor', by: 'monolito', t: 'Vienen tres. Ninguno está en la lista. Aguanta la puerta.', k: 'aguanta', q: 50, vidas: 5, s: 50, lv: 'normal', foes: ['cubito', 'nigiri', 'pulpo'], pals: 1, gana: ['g:rodillo', 'w:vinilos'], extra: 'p:regaliz' },
   { c: 1, n: 'El Conde descongelado', by: 'cosanostra', t: 'El Conde tiene la llave y cero carisma. Una toma y a casa.', k: 'jefe', q: 1, s: 180, lv: 'normal', jefe: ['cubito', 680, 1.4, { h: 'micro', t: 'dado', g: 'lapiz' }], foes: ['nigiri'], pals: 2, gana: ['h:micro', 't:dado'], extra: 'a:banderin' },
   { c: 2, n: 'Motín de juguetes', by: 'jokannon', t: 'Zanahorios me ha revuelto a los juguetes. Diez al suelo y los reimprimo.', k: 'derribos', q: 10, s: 180, lv: 'normal', foes: ['mapachin', 'gomialien', 'tenedor', 'brocolon'], pals: 2, gana: ['h:coche', 'p:uva'], extra: 'a:flamenco' },
   { c: 2, n: 'Conga en la alfombra', by: 'juanfranela', t: 'Seis bailes. Si los juguetes se pican, se pasan a nuestro bando.', k: 'bailes', q: 6, s: 180, lv: 'normal', foes: ['momirollo', 'mozarte', 'cunado'], pals: 2, gana: ['g:trompeta', 't:pinata'], extra: 'p:rosa' },
@@ -40,7 +40,7 @@ Piezas de recambio|Tienen mi bobina naranja en su base. Voy, la cojo y vuelvo.|r
 Todo a escala|He impreso a todos en pequeño y ahora no hay quien les acierte.|derribos|e|2|troncoso,gomialien,guiri|8|mini
 A la primera, sin soportes|Leonardo da Pinchos dice que lo hecho a mano es mejor. Que lo demuestre.|duelo|j|2|davinci|3`],
   luismisil: ['Cuenta atrás', `Tres, dos, uno…|Diez aros antes que Gomialien. YEEEEEPOOOO.|carrera|p|1|gomialien,extrarradio,guiri|10
-Lluvia de meteoritos|Son magdalenas, pero caen igual. Aplástalas todas.|magdalenas|p|1|gomialien,extrarradio|14
+Lluvia de meteoritos|Son magdalenas, pero caen igual. Aplástalas todas.|magdalenas|c|1|gomialien,extrarradio|14
 Zona de lanzamiento|Los cañones no me dejan llegar a la rampa. De escondite en escondite.|avanza|j|2
 Fuga de combustible|El suelo está helado y no frena nadie. Aguanta en pie.|aguanta|c|2|gomialien,extrarradio,cubito|45|hielo
 Impacto confirmado|Gomialien contra el misil. Solo uno se queda con el cielo.|duelo|b|2|gomialien|3`],
@@ -62,7 +62,7 @@ Y… ¡corten!|El Bocachancla quería mi papel. Se lo vamos a dar entero.|puntos
   leonidas: ['Hoy cenamos en la pista', `Trescientos picatostes|Vienen por oleadas. Tres, y ni un paso atrás.|oleadas|p|1||3
 El paso estrecho|Un desfiladero, cañones y una capa roja. Mi terreno.|avanza|p|2
 Copa del sello|Hoy ficho a quien meta más goles.|futbol|j|2|tenedor,bonaparche|3
-El escudo es la tarta|Esa tarta es disco de oro. Defiéndela como tal.|defiende|p|2|tenedor,bonaparche,juana|60
+El escudo es la tarta|Esa tarta es disco de oro. Defiéndela como tal.|defiende|e|2|tenedor,bonaparche,juana|60
 ¡Esto es DANZ!|Sir Tenedor trae a su ejército. Nosotros traemos ganas.|derribos|p|3|tenedor,bonaparche,brocolon|9`],
   bauldozer: ['Montaje y desmontaje', `Entrega de material|El carro va cargado de estructura. Ábrele camino.|escolta|p|1|brocolon,mapachin,tutankamion
 Rodillo sin freno|Se ha soltado la apisonadora. Por aquí no era.|huida|c|1
@@ -91,10 +91,10 @@ A la plancha|El Capitán Paraguas dice que el capitán es él. Solo hay una gorr
 Brocolón contra muchos|Vienen por oleadas. Brocolón tiene hambre.|oleadas|p|2||4
 Come verdura|El Cuñado nunca prueba la guarnición. Hoy sí.|duelo|p|2|cunado|3`],
   cubito: ['Una noche muy fría', `Vuelo nocturno|Solo salgo cuando se apaga la nevera. Seis bocados.|derribos|c|1|pantera,mapachin,nigiri|6|noche
-Pista de hielo|He congelado los aros. Usted primero, por favor.|carrera|c|2|juana,paraguas,guiri|10|hielo
+Pista de hielo|He congelado los aros. Usted primero, por favor.|carrera|e|2|juana,paraguas,guiri|10|hielo
 Día de descongelar|Madre Zapatilla quiere limpiar el congelador. Conmigo dentro.|duelo|c|2|zapatilla|3`],
   momirollo: ['¿Queda papel?', `El rollo gigante|Mi primo viene rodando. No es cariñoso.|huida|c|1
-La tumba del rollo|Aguanta en la oscuridad. Es mi salón.|aguanta|c|2|aguazombi,cubito,nigiri|45|noche
+La tumba del rollo|Aguanta en la oscuridad. Es mi salón.|aguanta|e|2|aguazombi,cubito,nigiri|45|noche
 Te dejo sin rollo|Tutankamión y yo discutimos quién es más momia.|duelo|c|2|tutankamion|3`],
   nigiri: ['Silencio y wasabi', `El camino del arroz|Que no te vean. Que no te huelan.|sigilo|c|2||5
 Doce cortes|Doce dianas. Respira. Suelta.|dianas|p|2||12
@@ -103,7 +103,7 @@ Honor en la tabla|Sir Tenedor no sabe usar palillos. Lección final.|duelo|e|3|t
 Plaga|Esta vez los que vienen en oleadas son los vivos.|oleadas|b|2||4
 Se me ha ido el hueso|Gengis Can lo encontró y no me lo devuelve.|duelo|p|2|gengiscan|3`],
   gomialien: ['Venimos en plan merienda', `Primer contacto|Los terrícolas juegan con una esfera. Imitarlos.|futbol|p|1|gengiscan,guiri|2
-Abducción silenciosa|Recoger cinco muestras metálicas. Evitar los focos.|sigilo|p|2||5
+Abducción silenciosa|Recoger cinco muestras metálicas. Evitar los focos.|sigilo|e|2||5
 Mi casa… teléfono|Mapachín tiene nuestra antena. La vende por piezas.|duelo|f|2|mapachin|3`],
   tenedor: ['En guardia, servilleta', `La justa|Quien antes cruce los aros será armado caballero.|carrera|p|1|juana,bonaparche,guiri|10
 El santo pastel|Está en su castillo. Hay que traerlo tres veces.|roba|j|2|cesar,juana|3

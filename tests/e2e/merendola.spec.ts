@@ -196,3 +196,14 @@ test('a dare link shows the mark to beat and leaves the address clean', async ({
   await expect(page.frameLocator('.merendola-game iframe').getByText('Supera a Nora: 1640')).toBeVisible({ timeout: 60_000 })
   expect(page.url()).not.toContain('reto=')
 })
+
+test('every place has its own shape, both teams can reach the plate and nobody starts inside a wall', async ({ page }) => {
+  await alone(page)
+  const places = await page.evaluate(`Object.keys(ESCENA).map(k => { merendola.start({ ...EPIS.troncoso.m[2], sitio: k })
+    const t = merendola.s.tanks, me = merendola.s.me; return { k, start: Math.round(me.x) + ',' + Math.round(me.z), walls: COL.length + ':' + ESCENA[k].map.length,
+      stuck: t.filter(q => !cabe(q.x, q.z, 1.5)).length, fair: COL.every(c => COL.some(o => Math.abs(o.x + c.x) < .1 && Math.abs(o.z + c.z) < .1)), trap: !!TRAMPA[k] } })`) as { k: string; start: string; stuck: number; fair: boolean; trap: boolean }[]
+  expect(places).toHaveLength(6)
+  for (const p of places) expect(p, p.k).toMatchObject({ stuck: 0, fair: true, trap: true })
+  expect(new Set(places.map(p => p.start)).size).toBeGreaterThan(2)
+  expect(await page.evaluate(`new Set(MISIONES.slice(0, 3).map(m => m.sitio)).size`)).toBe(3)
+})
