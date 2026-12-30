@@ -36,7 +36,7 @@ vec3 pinta(vec3 c){
   if(dib<4.5){vec3 q=floor(p/.44+vec3(.5,.35,.3));return mod(q.x+q.y+q.z,2.)>.5?otro:c;}
   if(dib>5.5){
     // Se proyecta por la cara que mira al que mira: los motivos salen enteros en lados, morro y tapa
-    vec3 n=abs(normalize(cross(dFdx(p),dFdy(p))));vec2 u=n.x>n.y&&n.x>n.z?p.zy:n.y>n.z?p.xz:p.xy;
+    vec3 n=abs(normalize(cross(dFdx(p),dFdy(p))));vec2 u=n.x>n.y&&n.x>n.z*1.05?p.zy:n.y>n.z?p.xz:p.xy;
     if(dib<6.5){vec2 g=u/.52;g.x+=.5*mod(floor(g.y),2.);return length(fract(g)-.5)<.29?otro:c;}
     if(dib<7.5)return fract((u.x+u.y)*1.15)>.5?otro:c;
     if(dib>10.5){vec2 g=step(.5,fract(u*1.35+.12));float m=(g.x+g.y)*.5;return mix(cla,k>.7?vec3(.85,.08,.1):c,m);}

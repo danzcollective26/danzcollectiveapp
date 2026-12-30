@@ -27,7 +27,7 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
   RETOS.magdalenas = { n: 'Magdalenas aplastadas', meta: q => `Aplastad ${q} magdalenas`, grito: '¡Aplasta!', val: tuyo('magdalenas', g => g.me.dulces | 0), paso: avisa(g => g.me.dulces | 0, 'magdalenas') };
   RETOS.compas = { n: 'Disparos a compás', meta: q => `Acierta ${q} disparos a compás`, grito: '¡Sigue el aro!', val: cuenta('compas') };
   RETOS.jefe = { n: 'Jefe', meta: () => 'Vence al jefe', grito: '¡Dale por detrás!', val: cuenta('jefe'), hud: g => { const b = g.tanks.find(t => t.boss); return [Math.ceil(b.hp / b.d.hp * 100), 100, Math.ceil(b.hp / b.d.hp * 100) + ' %']; } };
-  RETOS.batalla = { n: '', meta: q => `Ocupad el plato hasta ${q} puntos y cerrad el último baile`, grito: '¡Al plato!', val: g => g.score[0] };
+  RETOS.batalla = { n: '', meta: q => `Ocupad el plato hasta ${q} puntos y aguantad ahí el último baile`, grito: '¡Al plato!', val: g => g.score[0] };
   RETOS.puntos = { n: '', meta: q => `Llegad a ${q} puntos antes que ellos`, grito: '¡Al plato!', val: g => g.score[0], contra: g => g.score[1], pierde: 'Se han comido los puntos antes que vosotros.' };
   RETOS.aguanta = { n: 'Segundos en pie', meta: q => `Aguanta ${q} segundos dando guerra`, grito: '¡Aguanta!', ini(g) { g.S = 0; },
     // El reloj de aguantar solo corre si disparas: escondido y quieto no cuenta

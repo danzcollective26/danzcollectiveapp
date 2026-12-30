@@ -221,6 +221,9 @@ test('the settings on the cover open and the next mission starts without going t
   await expect(page.locator('#en2')).toHaveText('Tu primera batalla')
   await next(); await expect.poll(where).toBe('playprimera0')
   await expect(page.locator('#telon')).toBeHidden()
+  // Losing it offers the rematch in the big button
+  await page.evaluate('merendola.s.score[1] = 50; merendola.finish()'); await expect(page.locator('#en2')).toHaveText('Revancha')
+  await next(); await expect.poll(where).toBe('playprimera0'); await expect(page.locator('#telon')).toBeHidden()
   await page.evaluate('merendola.s.score[0] = 50; merendola.finish()')
   await expect(page.locator('#en2')).toHaveText('Seguir la historia')
   await next(); await expect.poll(where).toBe('playcamp1')
