@@ -1,6 +1,6 @@
 // Merendola Blindada: modo historia. La gran merendola (doce misiones que regalan piezas) y un episodio por personaje.
 'use strict';
-const CAPS = [['picnic', 'Alguien se lleva media merienda'], ['cocina', 'El rastro de la manopla'], ['juguetes', 'La guarida de Zanahorios']];
+const CAPS = [['picnic', 'Alguien se lleva la merienda'], ['cocina', 'El rastro de las peladuras'], ['juguetes', 'La guarida de Zanahorios']];
 // tipo: [objetivo, texto]. foes y pals: [piloto, base de serie o tanque a piezas]. gana: piezas; extra: premio por las tres estrellas
 const MISIONES = [
   { c: 0, n: 'Se acabó la siesta', by: 'juanfranela', t: 'Gengis Can y Brocolón se han colado en el picnic. Échalos de la mesa.', k: 'derribos', q: 4, s: 150, lv: 'facil', foes: ['gengiscan', 'brocolon'], pals: 1, gana: ['w:donuts', 'g:agua'], extra: 'a:molinillo' },
@@ -14,7 +14,7 @@ const MISIONES = [
   { c: 2, n: 'Motín de juguetes', by: 'jokannon', t: 'Zanahorios me ha revuelto a los juguetes. Diez al suelo y los reimprimo.', k: 'derribos', q: 10, s: 180, lv: 'normal', foes: ['mapachin', 'gomialien', 'tenedor', 'brocolon'], pals: 2, gana: ['h:coche', 'p:uva'], extra: 'a:flamenco' },
   { c: 2, n: 'Conga en la alfombra', by: 'juanfranela', t: 'Seis bailes. Si los juguetes se pican, se pasan a nuestro bando.', k: 'bailes', q: 6, s: 180, lv: 'normal', foes: ['momirollo', 'mozarte', 'cunado'], pals: 2, gana: ['g:trompeta', 't:pinata'], extra: 'p:rosa' },
   { c: 2, sitio: 'estudio', n: 'Sin refuerzos', by: 'leonidas', t: 'Hoy el ejército eres tú. Los otros trescientos tenían ensayo.', k: 'derribos', q: 5, s: 180, lv: 'normal', foes: ['nigiri', 'tenedor'], pals: 0, gana: ['w:juguete', 'p:tomate'], extra: 'p:acido' },
-  { c: 2, n: 'La manopla de Zanahorios', by: 'alpixel', t: 'Chasca los dedos y se lleva media fiesta. Haz clic en la manopla. Fuerte.', k: 'jefe', q: 1, s: 210, lv: 'normal', jefe: ['zanahorios', 950, 1.6, { h: 'micro', t: 'pinata', g: 'rodillo', p: 'uva' }], foes: ['cubito', 'brocolon'], pals: 2, gana: ['h:bloques', 'p:oro', 'x:zanahorios'], extra: 'a:bola' }
+  { c: 2, n: 'El rey de la nevera', by: 'alpixel', t: 'Nadie lo quiere en su plato y se ha quedado con el de todos. Devuélvelo a su cajón.', k: 'jefe', q: 1, s: 210, lv: 'normal', jefe: ['zanahorios', 950, 1.6, { h: 'micro', t: 'pinata', g: 'rodillo', p: 'uva' }], foes: ['cubito', 'brocolon'], pals: 2, gana: ['h:bloques', 'p:oro', 'x:zanahorios'], extra: 'a:bola' }
 ];
 const piezaDe = s => { const [t, k] = s.split(':'); return t === 'x' ? ['Personaje', 'Zanahorios'] : [PIEZAS[t][0], PIEZAS[t][1][k].n]; };
 const donde = {}; MISIONES.forEach((m, i) => { m.tipo = 'camp'; m.i = i; m.sitio = m.sitio || CAPS[m.c][0]; for (const g of m.gana) donde[g] = [i, false]; donde[m.extra] = [i, true]; });
@@ -53,7 +53,7 @@ Lo que vale tu derrota|Bonaparche quiere comprar mi equipo. Le vamos a dar el ca
 Campo de tiro|El laboratorio me ha dado balas nuevas. Hay que probarlas en dianas.|dianas|c|1||12
 Persecución en alfombra|Si cruzan los aros antes que yo, se escapan con el dossier.|carrera|j|2|extrarradio,nigiri,pantera|12
 Medianoche en el picnic|Han apagado la luz. Enciende los faros y no te fíes de las lechugas.|derribos|p|2|extrarradio,nigiri,cubito|6|noche
-Caso archivado|El Doctor Extrarradio ya ha visto el final. Uno de los dos sale con esmoquin.|duelo|b|3|extrarradio|3`],
+Caso archivado|El Doctor Extrarradio llegó tarde a mi revisión. Tres años tarde.|duelo|b|3|extrarradio|3`],
   cosanostra: ['La familia del montaje', `Toma uno|Los figurantes no saben caerse. Enséñales, que grabamos.|derribos|e|1|nigiri,guiri,cunado|6
 Escena de acción|Cañones a los lados y tú por el medio. Sin dobles.|avanza|c|2
 Travelling|Mi cámara va en el carro. Que no tiemble el plano.|escolta|j|2|nigiri,bocachancla,cunado
@@ -67,7 +67,7 @@ El escudo es la tarta|Esa tarta es disco de oro. Defiéndela como tal.|defiende|
   bauldozer: ['Montaje y desmontaje', `Entrega de material|El carro va cargado de estructura. Ábrele camino.|escolta|p|1|brocolon,mapachin,tutankamion
 Rodillo sin freno|Se ha soltado la apisonadora. Por aquí no era.|huida|c|1
 Mano de pintura|El cliente lo quiere todo azul. Y lo quería para ayer.|pintar|f|2|tutankamion,troncoso,brocolon
-Demolición controlada|Troncoso se ha subido al escenario y sigue creciendo. Hay que desmontarlo con cuidado.|jefe|f|2|troncoso
+Demolición controlada|Troncoso ha echado raíces en el escenario y sigue creciendo. Hay que desmontarlo con cuidado.|jefe|f|2|troncoso
 Hecho a medida|Troncoso ha vuelto a su talla y pide un mano a mano.|duelo|f|2|troncoso|3`],
   tomyhawk: ['Corte limpio', `Afilar el hacha|Doce dianas. Al centro, como en la feria.|dianas|p|1||12
 Leña al hielo|Han helado la cocina. Derrápales encima.|derribos|c|2|cubito,momirollo,paraguas|6|hielo
@@ -142,5 +142,5 @@ const REMATE = {
   bauldozer: ['Hecho a medida.', 'Desmontado y al camión.', 'Eso no iba ahí.'], tomyhawk: ['Corte final.', 'Al centro, como en la feria.', 'Astillas.'], monolito: ['Hoy no.', 'Con esas ruedas, no.', 'Mañana tampoco.'], alpixel: ['Rival no encontrado.', 'Te falta una actualización.', 'Cerrar sin guardar.']
 };
 // Zanahorios comenta cada misión principal ganada
-const PULLA = [['zanahorios', 'Disfrutad la merienda. La mitad es mía.'], ['zanahorios', '¿Bailando sobre los platos? Apuntado.'], ['zanahorios', 'Dieciséis magdalenas. Me debéis ocho.'], ['zanahorios', 'Brocolón era lo sano. Lo malo soy yo.'], ['zanahorios', 'La nevera es mía. La mitad buena.'], ['zanahorios', '¿Y ese grifo abierto? Salvajes.'], ['zanahorios', 'Habéis aguantado la mitad. Falta la otra.'], ['cubito', 'Tomad la llave. Él no recibe visitas.'], ['zanahorios', 'Mis juguetes iban por orden de tamaño.'], ['zanahorios', '¿Una conga? ¿Y nadie me avisa?'], ['zanahorios', 'Menuda fiesta. Y yo sin invitación.'], ['zanahorios', 'Es que nadie me invitó.']];
+const PULLA = [['zanahorios', 'Disfrutad la merienda. A mí, como siempre, al borde.'], ['zanahorios', '¿Bailando sobre los platos? Apuntado.'], ['zanahorios', 'Dieciséis magdalenas. Y de zanahoria, ninguna.'], ['zanahorios', 'Brocolón era lo sano. Lo malo soy yo.'], ['zanahorios', 'La nevera es mía. Hasta el cajón de abajo.'], ['zanahorios', '¿Y ese grifo abierto? Salvajes.'], ['zanahorios', 'Habéis aguantado. Yo aguanto desde 2019 en ese cajón.'], ['cubito', 'Tomad la llave. Él no recibe visitas.'], ['zanahorios', 'Mis juguetes iban por orden de tamaño.'], ['zanahorios', '¿Una conga? ¿Y nadie me avisa?'], ['zanahorios', 'Menuda fiesta. Y yo sin invitación.'], ['zanahorios', 'Es que nadie me invitó.']];
 const CIERRE = ['juanfranela', 'Pues siéntate, que sobra tarta.'];

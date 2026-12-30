@@ -2,12 +2,12 @@
 'use strict';
 // Se ganan jugando: cada uno entra en el equipo al acabar su episodio, y con todas las estrellas sale su versión dorada
 const FAMOSOS = [
-  P('zanahorios', 'Zanahorios', 'blanca', { muni: 0, voz: 0, baile: 0 }, 'Soy inevitable. Y crujiente.', 'Chasquido y a la olla.', '¡Me han pelado!'),
+  P('zanahorios', 'Zanahorios', 'blanca', { muni: 0, voz: 0, baile: 0 }, 'Hoy no me apartas al borde.', '¡Y sin postre!', '¡Me han pelado!'),
   P('paraguas', 'Capitán Paraguas', 'gambin', { muni: 7, voz: 1, baile: 1 }, 'Puedo estar así todo el día.', 'Tápate, que llueve.', '¡Se me ha vuelto del revés!'),
   P('pantera', 'Pantera de Barrio', 'kiko', { muni: 14, voz: 0, baile: 2 }, '¡Barrio para siempre!', 'De aquí no pasa ni el bus.', '¿Quién tiene mis llaves?'),
-  P('troncoso', 'Troncoso', 'blanca', { muni: 6, voz: 0, baile: 3 }, 'Yo soy Troncoso.', 'Yo soy… Troncoso.', '¿Yo soy serrín?'),
+  P('troncoso', 'Troncoso', 'blanca', { muni: 6, voz: 0, baile: 3 }, 'Aquí todo esto era campo.', 'De tal palo, tal astilla.', '¡Que me quedo en serrín!'),
   P('mapachin', 'Mapachín Averías', 'kiko', { muni: 14, voz: 3, baile: 1 }, 'Son cincuenta por mirarlo.', 'Eso ya venía roto.', '¡Está en garantía!'),
-  P('extrarradio', 'Dr. Extrarradio', 'gambin', { muni: 7, voz: 1, baile: 1 }, 'He visto 14 atascos posibles.', 'Salida cerrada.', '¡Me pasé la rotonda!'),
+  P('extrarradio', 'Dr. Extrarradio', 'gambin', { muni: 7, voz: 1, baile: 1 }, 'Recalculando diagnóstico…', 'Reposo y dos rotondas.', '¡Me he pasado la salida!'),
   P('bocachancla', 'El Bocachancla', 'kiko', { muni: 11, voz: 0, baile: 2 }, 'Somos… muy de playa.', '¡Chanclazo!', '¡Se me ha roto la tira!'),
   P('pulpo', 'Dr. Pulpo a Feira', 'pura', { muni: 3, voz: 1, baile: 3 }, 'Ocho manos y una receta.', 'Con pimentón y al plato.', '¡Me habéis dejado duro!'),
   P('tutankamion', 'Tutankamión', 'blanca', { muni: 15, voz: 0, baile: 3 }, 'Vehículo largo y faraónico.', 'Descargado en el museo.', '¡Maldición de la ITV!'),
@@ -29,24 +29,24 @@ const FAMOSOS = [
 }
 // Episodios: tres misiones y la última siempre es un combate de los de toda la vida
 const EPI_FAMOSOS = {
-  zanahorios: ['El guante de cocina', `Seis gominolas de poder|Con seis gominolas en la manopla mando en la nevera. Ya tengo cinco. ¿O eran cuatro?|sigilo|c|1||5
-Media merienda|Prometí dejar la mesa a la mitad. Empiezo por las magdalenas.|magdalenas|p|2|troncoso,mapachin|14
-Soy inevitable|El Capitán Paraguas dice que él también. Solo cabe uno.|duelo|p|2|paraguas|3`],
+  zanahorios: ['La verdura apartada', `Operación pelador|Con el pelador en mi mano nadie me pela. Y ya que estoy, me llevo las cucharas.|sigilo|c|1||5
+Guerra al postre|Si no hay magdalenas, alguien me mirará a mí.|magdalenas|p|2|troncoso,mapachin|14
+El último del plato|El Capitán Paraguas me apartó al borde. Hoy repite ración.|duelo|p|2|paraguas|3`],
   paraguas: ['Alerta por lluvia', `Todos bajo techo|Caen chuzos. Aguanta el tipo y el paraguas.|aguanta|p|1|bocachancla,mapachin,pulpo|45
 Que no se moje la tarta|No se moja. No se toca. No se negocia.|defiende|c|2|zanahorios,troncoso,mapachin|60
 Podría estar así todo el día|Zanahorios lleva aquí desde el desayuno. Yo también.|duelo|j|2|zanahorios|3`],
   pantera: ['El rey del bloque', `Las llaves del barrio|Cinco juegos de llaves tirados por ahí. Sin despertar a la vecina.|sigilo|b|1||5
 Carrera de portales|Del chino a la plaza en doce aros. Yo salgo el último.|carrera|f|2|gengiscan,mapachin,guiri|12
 ¡Barrio para siempre!|El Bocachancla ha aparcado en mi sitio.|duelo|b|2|bocachancla|3`],
-  troncoso: ['Yo soy Troncoso', `Yo soy Troncoso|Yo soy Troncoso. (Traducción: hay que pintar el prado.)|pintar|p|1|zanahorios,cesar,juana
-Yo. Soy. Troncoso.|¡Yo soy Troncoso! (Traducción: han soltado un rodillo y soy de madera.)|huida|f|2
-¿Yo soy Troncoso?|Yo soy Troncoso. (Traducción: que vengan todos juntos.)|derribos|p|2|zanahorios,bonaparche,juana|8`],
+  troncoso: ['El árbol de la plaza', `Mi sombra es mía|Llevo aquí desde 1870 y ese prado siempre fue azul. Pintadlo.|pintar|p|1|zanahorios,cesar,juana
+¡Viene el rodillo!|El rodillo es primo mío, pero no atiende a razones. ¡Corred, que yo tengo raíces!|huida|f|2
+A garrotazos|En mis tiempos esto se arreglaba en la plaza. Que vengan todos juntos.|derribos|p|2|zanahorios,bonaparche,juana|8`],
   mapachin: ['Presupuesto sin compromiso', `Piezas de segunda mano|No es robar. Es reciclar sin avisar.|roba|j|1|cunado,becario,paraguas|2
 Entrega urgente|El motor va en el carro. Si se cae, ya venía así.|escolta|f|2|pantera,gengiscan,bocachancla
 La garantía|El Cuñado dice que él lo arregla por la mitad. Con cinta.|duelo|f|2|cunado|3`],
-  extrarradio: ['La cuarta salida', `Abrir portales|Doce rotondas flotantes. Cruza por el centro y no mires el mapa.|carrera|f|1|tutankamion,guiri,pantera|12
-Catorce atascos posibles|En trece nos comemos el rodillo. Buscaba el otro.|huida|j|2
-He visto el final|El Doctor Pulpo y yo discutimos quién es el médico.|duelo|e|2|pulpo|3`],
+  extrarradio: ['La cuarta salida', `Doce rotondas|Tengo una urgencia al otro lado de la M-40. Desde el martes.|carrera|f|1|tutankamion,guiri,pantera|12
+Operación salida|El navegador dice que siga recto. Detrás viene un rodillo.|huida|j|2
+Segunda opinión|El Doctor Pulpo receta pimentón. Yo, media vuelta donde sea posible.|duelo|e|2|pulpo|3`],
   bocachancla: ['Primera línea de playa', `Plantar la toalla|Toda la arena, de nuestro color. Madrugamos. Los dos.|pintar|p|1|guiri,paraguas,pulpo
 Hora punta en el chiringuito|Vienen en oleadas y todos quieren mesa.|oleadas|b|2||4
 Ni un chanclazo más|Madre Zapatilla juega en mi terreno: el calzado.|duelo|p|3|zapatilla|3`],
