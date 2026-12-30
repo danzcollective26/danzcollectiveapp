@@ -186,7 +186,8 @@ function roll(state: SeisState, mod: number) {
   return state.rng % mod
 }
 function speak(state: SeisState, bucket: readonly string[]) {
-  state.log = [...state.log, yeppoLine(bucket, state.step, state.current)].slice(-8)
+  // The seed picks the line too, so a new table does not always open with the same joke (never touches the rng).
+  state.log = [...state.log, yeppoLine(bucket, state.step + (state.rng % 97), state.current)].slice(-8)
 }
 function say(state: SeisState, text: string) {
   state.log = [...state.log, text].slice(-8)
@@ -262,7 +263,8 @@ function score(state: SeisState, id: number, level: Level) {
   if (level === 'normal' && card.special) value += 12
   if (level === 'dificil' && card.special && ATTACK.includes(card.special) && pressure <= 2) value += 50
   if (level === 'dificil' && card.special && SAVE.includes(card.special) && mine > 3 && pressure > 2) value -= 40
-  const persona = personaOf(state.current)
+  // Personalities only in friendly games: the prize game must replay the same on the server.
+  const persona = state.friendly ? personaOf(state.current) : null
   if (persona?.style === 'agresiva' && card.special && ATTACK.includes(card.special)) value += 25
   if (persona?.style === 'conservadora' && card.special && mine > 2) value -= 20
   if (persona?.style === 'conservadora' && !card.special) value += 6
@@ -379,7 +381,7 @@ export function aiAction(state: SeisState) {
     if (easy && !blind && state.friendly && roll(state, 20) < 3) return 'd'
     if (easy) return `p${legal[roll(state, legal.length)]}`
     // The chaotic rival plays a random legal card three times in ten.
-    if (personaOf(state.current)?.style === 'caotica' && roll(state, 10) < 3) return `p${legal[roll(state, legal.length)]}`
+    if (state.friendly && personaOf(state.current)?.style === 'caotica' && roll(state, 10) < 3) return `p${legal[roll(state, legal.length)]}`
     return `p${legal.reduce((best, id) => score(state, id, level) > score(state, best, level) || (score(state, id, level) === score(state, best, level) && id < best) ? id : best)}`
   }
   if (state.phase === 'swap') {

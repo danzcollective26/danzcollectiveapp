@@ -2426,3 +2426,16 @@ Encargo del propietario (30/12, tarjeta «¿Qué mejoramos primero?»: «Fallos 
 - **Pruebas nuevas:** `letraNetwork.test.ts` (cortes de 25 a 120 s con 2 y 4 móviles), reglas y deudas en `letraRules.test.ts`, guardado sin conexión en `pwa.test.ts`.
 - **Sin probar:** móviles físicos y una partida online con dos móviles reales.
 - **Revertir:** revertir el PR. Las partidas guardadas y los premios se conservan (mismas claves `letra4.*`).
+
+### SEIS · fase 1 del examen del 30/12: arreglar lo roto
+
+Encargo del propietario (30/12, 22:30: «Con todo», las cuatro fases del examen https://claude.ai/artifact/Ee5NtP3s8msa5ZJPAMWe5b). Estado: en rama `claude/project-thread-v8it83`, **sin publicar**.
+
+- **Premio:** con 2 o 3 rivales el servidor rechazaba casi todas las victorias (las personalidades de la IA solo existían en el móvil). Ahora las personalidades solo juegan en práctica y la partida con premio se repite igual en el servidor. Prueba nueva: 54 mesas (1 a 3 rivales, tres niveles) comparadas con la copia del servidor. Sin migración. En producción no había ninguna partida con premio (`seis_runs` vacía el 30/12).
+- **Seguir la partida:** si se cierra la app, la mesa se guarda 12 h (la de premio, 44 min) y al volver sale «SEGUIR LA PARTIDA». El resultado con premio se reintenta 4 veces y, si falla, se manda al abrir SEIS otra vez (hasta 7 días). Mensajes claros cuando el servidor no lo da por bueno.
+- **Pantalla:** la pantalla no se apaga en partida ni en una mesa online. Elegir número: «NINGUNO» primero. Botones de color pintados del color. Letra Lilita One en títulos. Los mensajes de la mesa no tapan los carteles de pausa y final.
+- **Sonido y vibración:** silenciar SEIS ya no deja mudo el resto; la música respeta el silencio; mezcla nueva para altavoz de móvil; sonido de derrota, de turno y de «te llevas cartas». La vibración solo en tus jugadas, con su propio interruptor.
+- **Online:** aviso si se acabó el tiempo y la mesa jugó por ti.
+- **Lector de pantalla:** dice cada jugada y la carta de la mesa. Con «reducir movimiento» la IA ya no juega de golpe.
+- **Pruebas:** `npm test` 1198/1198, Playwright de SEIS 30/30 (móvil y tableta), capturas a 390×844. **Sin probar:** móvil físico, premio real contra producción y online con dos móviles.
+- **Revertir:** revertir el PR. Las partidas guardadas usan claves nuevas (`danz-seis-resume-v1`, `danz-seis-pending-v1`).

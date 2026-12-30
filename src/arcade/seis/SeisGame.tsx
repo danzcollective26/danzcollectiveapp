@@ -13,16 +13,18 @@ import { Card, CardBack, ColorPip, SPECIAL_QUIP } from './cardArt'
 import { playToy, type SeisToy, musicOn, setMusicOn, startMusic, stopMusic, RIVAL_TALK, rivalReaction, awardsFor, blankStats, diffTable, playCue, readMet, rememberMet, seisMuted, setSeisMuted, tally, type SeisStats } from './feel.ts'
 import { createLesson, nextLesson, raceLine, stepOf, whatFits, whyFits } from './lesson.ts'
 import { shareResult } from './share.ts'
+import { finalError, forgetTable, prizeLine, readPending, readTable, savedLabel, savePending, saveTable, type SeisSaved } from './resume.ts'
 import { choices, COLOR_HEX, PHASE_HELP } from './tableParts'
 import SeisOnline from './SeisOnline'
 import { forgetInvite, invitedRoom } from '../invite'
+import { useWakeLock } from '../wakeLock'
 import './seis.css'
 
 const LENGTHS = [{ id: 'full', name: 'MESA COMPLETA', note: 'Hasta que alguien se quede sin cartas.' }, { id: 'quick', name: 'RÁPIDA · 3 MIN', note: 'Al acabar el tiempo gana quien tenga menos cartas. Solo práctica.' }]
 const LEVELS: { id: Level; name: string; note: string }[] = [
   { id: 'facil', name: 'FÁCIL', note: 'Juega casi al azar y a veces se olvida el SEIS.' },
   { id: 'normal', name: 'NORMAL', note: 'Prioriza números altos y cartas especiales.' },
-  { id: 'dificil', name: 'DIFÍCIL', note: 'Piensa cada jugada por adelantado. En la práctica, además, los rivales empiezan con una carta menos que tú.' },
+  { id: 'dificil', name: 'DIFÍCIL', note: 'Piensa cada jugada por adelantado y los rivales empiezan con una carta menos que tú. Solo en práctica.' },
 ]
 const RIVALS = [
   { id: '1', name: '1 RIVAL', note: 'Una mesa corta.' },
@@ -137,6 +139,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const actions = useRef<string[]>([])
   const taught = useRef(new Set<string>())
   const ticket = useRef<{ id: string } | null>(null)
+  // A half-played table survives closing or reloading the app; a finished prize table is re-sent until the server answers.
+  const [resumable, setResumable] = useState<SeisSaved | null>(readTable)
   const recorded = useRef('')
   const live = useRef<SeisState | null>(null)
   const alive = useRef(true)
@@ -145,6 +149,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const [muted, setMuted] = useState(seisMuted)
   const [moment, setMoment] = useState<{ kind: 'seis' | 'rooster'; who: number; key: number } | null>(null)
   const [wave, setWave] = useState(0)
+  // Screen readers hear every move, not only Yeppo's jokes.
+  const [spoken, setSpoken] = useState('')
   const [landFrom, setLandFrom] = useState<'me' | 'rival'>('rival')
   const seen = useRef<SeisState | null>(null)
   const momentTimer = useRef<number | null>(null)
@@ -169,9 +175,15 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   }, [])
   useEffect(() => {
     if (!match || paused || tutorial !== null || intro !== null || match.phase === 'over' || needsHuman(match)) return
-    const timer = window.setTimeout(() => setMatch(current => current && current.phase !== 'over' && !needsHuman(current) ? stepAi(current) : current), reduced ? 0 : 420)
+    const timer = window.setTimeout(() => setMatch(current => current && current.phase !== 'over' && !needsHuman(current) ? stepAi(current) : current), reduced ? 600 : 420)
     return () => window.clearTimeout(timer)
   }, [match, paused, tutorial, intro, reduced])
+  useEffect(() => {
+    if (!match) { setResumable(readTable()); return }
+    if (match.phase === 'over') { forgetTable(); return }
+    saveTable({ mode, match, daily: dailyRun.current, learning, series, ticket: ticket.current ? { id: ticket.current.id, actions: [...actions.current] } : null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match, series])
   useEffect(() => {
     if (!match || match.phase !== 'over' || match.names) return
     const key = `${match.rng}:${match.step}:${match.winner}`
@@ -189,6 +201,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     setSeries(current => current && { ...current, scores: current.scores.map((score, i) => i === w || (match.teams && i === partnerOf(w)) ? score + 1 : score) })
   }, [match, series])
   const playing = Boolean(match) && match?.phase !== 'over' && !paused
+  useWakeLock(playing)
   useEffect(() => {
     if (music && playing) startMusic(); else stopMusic()
   }, [music, playing])
@@ -214,26 +227,54 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     setFresh(got)
     if (learning) lessonDone()
     setLifetime(recordLifetime({ hot: Boolean(match.names), won: humanWon(match), steps: match.step, seis: me?.seis ?? 0, specials: me?.specials ?? 0, drawn: me?.drawn ?? 0, colors: me?.colors ?? 0 }))
-    if (got.length) { setLogros(readLogros()); playCue('win') }
+    if (got.length) setLogros(readLogros())
   }, [match])
+  const submit = async (id: string, log: string, signal: AbortSignal, quiet = false) => {
+    const client = auth.client
+    if (!client) return
+    savePending({ id, actions: log, at: Date.now() })
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (signal.aborted) return
+      if (attempt) await new Promise(done => window.setTimeout(done, 1500 * 2 ** attempt))
+      if (signal.aborted) return
+      try {
+        const response = await client.rpc('danz_seis_submit', { p_id: id, p_actions: log }).abortSignal(signal)
+        if (response.error && finalError(response.error.code)) {
+          savePending(null)
+          if (alive.current && !quiet) setServerNote(response.error.code === '55000' ? 'La partida ha caducado antes de llegar al servidor (45 minutos): no hay puntos.' : 'El servidor no ha podido validar esta partida: no hay puntos.')
+          return
+        }
+        const value = object(response.data)
+        if (response.error || value.saved !== true || !Number.isSafeInteger(value.points)) throw new Error('retry')
+        savePending(null)
+        if (alive.current) setServerNote(prizeLine(value.won === true, Number(value.points), String(value.reason)))
+        return
+      } catch {
+        if (signal.aborted || !alive.current) return
+        if (!quiet) setServerNote('Enviando la partida al servidor… (reintentando)')
+      }
+    }
+    if (alive.current && !quiet) setServerNote('Sin conexión con el servidor. La partida queda guardada y se enviará sola al volver a abrir SEIS.')
+  }
   useEffect(() => {
     const current = ticket.current
     if (!match || match.phase !== 'over' || !current || !auth.client) return
-    const log = actions.current.join(',')
     const abort = new AbortController()
-    void (async () => {
-      try {
-        const response = await auth.client!.rpc('danz_seis_submit', { p_id: current.id, p_actions: log }).abortSignal(abort.signal)
-        const value = object(response.data)
-        if (response.error || value.saved !== true || !Number.isSafeInteger(value.points)) throw new Error('invalid')
-        if (alive.current) setServerNote(value.won === true ? `El servidor ha validado la victoria: ${value.points} DANZPOINTS (${String(value.reason)}).` : 'El servidor ha revisado la partida y no concede puntos.')
-      } catch {
-        if (abort.signal.aborted || !alive.current) return
-        setServerNote('La partida ha terminado aquí. El servidor no ha concedido puntos.')
-      }
-    })()
+    if (alive.current) setServerNote('Enviando la partida al servidor…')
+    void submit(current.id, actions.current.join(','), abort.signal)
     return () => abort.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match, auth.client])
+  // A prize table that finished without an answer from the server is sent again when SEIS opens.
+  useEffect(() => {
+    const pending = readPending()
+    if (!pending || !auth.client) return
+    if (Date.now() - pending.at > 7 * 24 * 3600_000) { savePending(null); return }
+    const abort = new AbortController()
+    void submit(pending.id, pending.actions, abort.signal, true).then(() => { if (!readPending() && alive.current) setNotice('Se ha enviado una partida con premio que estaba pendiente. Mira tus DANZPOINTS.') })
+    return () => abort.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.client])
 
   useEffect(() => {
     const prev = seen.current
@@ -253,7 +294,21 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       if (momentTimer.current) window.clearTimeout(momentTimer.current)
       momentTimer.current = window.setTimeout(() => setMoment(null), reduced ? 1200 : 1700)
     }
-    fx.cues.forEach(cue => playCue(cue))
+    if (prev) {
+      const top = match.discard[0]
+      const name = fx.from !== null ? nameOf(match, fx.from) : nameOf(match, prev.current)
+      const said = [
+        top !== undefined && top !== prev.discard[0] ? `${fx.from === 0 && !match.names ? 'Juegas' : `${name} juega`} ${cardLabel(top)}.` : fx.cues.includes('draw') ? `${prev.current === 0 && !match.names ? 'Robas' : `${nameOf(match, prev.current)} roba`}.` : '',
+        fx.cues.includes('color') ? `Ahora manda el color ${colorName(match.color)}.` : '',
+        fx.cues.includes('hit') ? `Te llevas ${match.players[0].hand.length - prev.players[0].hand.length} cartas.` : '',
+        fx.seis !== null ? `${nameOf(match, fx.seis)} canta SEIS.` : '',
+        fx.rooster !== null ? `${nameOf(match, fx.rooster)} no cantó SEIS y roba dos.` : '',
+      ].filter(Boolean).join(' ')
+      if (said) setSpoken(said)
+    }
+    // Your own move (or, in pasa el móvil, whoever holds the phone) is a little brighter and may vibrate.
+    const mine = fx.from !== null && (match.names ? true : fx.from === 0)
+    fx.cues.forEach(cue => playCue(cue, mine))
     const reaction = rivalReaction(prev, match, fx)
     const persona = reaction ? personaOf(reaction.seat) : null
     if (reaction && persona) {
@@ -282,6 +337,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     const rules = round ?? house
     const friendly = mode === 'movil' || (mode === 'ia' && prize === 'local')
     if (!round) setSeries(friendly && house.casa ? { scores: [0, 0, 0, 0], round: 1, rule: null } : null)
+    forgetTable(); setResumable(null)
     setNotice(''); setServerNote(''); actions.current = []; ticket.current = null; recorded.current = ''; setPaused(false)
     setQuickLeft((prize === 'local' || mode === 'movil') && mode !== 'reto' && length === 'quick' ? QUICK_MS : null)
     dailyRun.current = null; setCopied(false); setLearning(mode === 'aprende')
@@ -325,6 +381,19 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     }
     ticket.current = { id }
     setMatch(createMatch(seed, opponents, level))
+  }
+
+  function resume(saved: SeisSaved) {
+    setNotice(''); setServerNote(''); recorded.current = ''; setSelected(null); setNote(null); setInbox(null); setIntro(null); setFresh([]); stats.current = []; setTurnLeft(null)
+    setViewer(null); setPassFrom(null); setPeekOpen(false); setSnitch(false); setQuickLeft(null)
+    setMode(saved.mode); dailyRun.current = saved.daily; setLearning(saved.learning); setSeries(saved.series)
+    ticket.current = saved.ticket ? { id: saved.ticket.id } : null
+    actions.current = saved.ticket ? [...saved.ticket.actions] : []
+    coachDone.current = new Set(); coachLast.current = null; taught.current = new Set()
+    seen.current = saved.match
+    setResumable(null)
+    setPaused(true)
+    setMatch(saved.match)
   }
 
   function act(action: string) {
@@ -388,7 +457,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     const modes = MODES.map(item => ({ ...item, stat: item.id === 'reto' ? (daily.best ? `Mejor ${daily.best}` : daily.played ? 'Jugado' : 'Hoy') : item.id === 'ia' ? `${progress.wins} victorias` : undefined }))
     return <ArcadeLobby title="SEIS" artTitle art="/arcade/seis-cover-v1.webp" accent="#d9ff6b" modesLabel="Modo de SEIS" modes={modes} mode={mode} onMode={id => { lessonDone(); setMode(id) }} summary={summary}
       event={progress.wins === 0 ? <p className="seis-lobby-chip">🎯 Gana quien se quede antes sin cartas</p> : <p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
-      notice={notice ? <p role="alert" className="seis-note">{notice}</p> : undefined}
+      notice={resumable || notice ? <>{resumable && <div className="seis-resume"><button type="button" className="seis-call" onClick={() => resume(resumable)}>SEGUIR LA PARTIDA</button><small>{savedLabel(resumable)}</small><button type="button" className="seis-resume-drop" onClick={() => { forgetTable(); setResumable(null) }}>Descartarla</button></div>}{notice && <p role="alert" className="seis-note">{notice}</p>}</> : undefined}
       onBack={onBack} onFriend={() => setOnline(true)}
       action={{ label: 'JUGAR AHORA', hint: mode === 'aprende' ? 'No hace falta leer nada antes' : mode === 'reto' ? 'Misma mesa para todos hoy · sin DANZPOINTS' : mode === 'movil' ? 'Un solo móvil · sin DANZPOINTS' : prize === 'ranked' ? '10 DANZPOINTS si el servidor valida la victoria' : 'Práctica local · sin DANZPOINTS', onClick: () => void start() }}
       help={<><h2>QUÉDATE SIN CARTAS.</h2><p>Juega una carta del mismo color o del mismo símbolo. Si no puedes, roba una: si encaja, sale sola.</p><p>Con una carta hay que decir <b>SEIS</b> antes del turno siguiente. Si no, robas dos.</p><p>Las especiales salen sobre cualquier color, menos Jack gordo: solo sobre un Jack o si no tienes otra jugada.</p><small>Yeppo vacila y, a veces, tapa un marrón. La práctica no suma DANZPOINTS. En el modo con premio el servidor reparte la semilla y rejuega tus decisiones.</small></>}
@@ -428,9 +497,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const legal = legalPlays(match)
   const blind = you.blind && match.phase === 'play'
   const yourTurn = match.phase === 'play' && match.current === me && !covered
-  const who = hot ? `${nameOf(match, me)}, ` : ''
   const guide = match.phase === 'over' ? null
-    : match.phase === 'seis' ? { tone: 'hot', text: `¡${who}te queda UNA carta! Pulsa ¡SEIS! o robarás dos.` }
+    : match.phase === 'seis' ? { tone: 'hot', text: `${hot ? `¡${nameOf(match, me)}, te` : '¡Te'} queda UNA carta! Pulsa ${shout} o robarás dos.` }
     : match.current !== me ? { tone: 'wait', text: `Turno de ${nameOf(match, match.current)}…` }
     : match.phase !== 'play' ? { tone: 'pick', text: PHASE_HELP[match.phase] ?? 'Elige una opción.' }
     : blind ? { tone: 'pick', text: 'Vinilo rallado: juegas a ciegas. Toca una carta o roba.' }
@@ -472,14 +540,15 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
         {(seat.shield || seat.blind || seat.skip || seat.hand.length === 1) && <em>{seat.hand.length === 1 ? '¡UNA!' : seat.shield ? '🛡️ ESCUDO' : seat.blind ? '💿 A CIEGAS' : '⏭️ SE SALTA'}</em>}</div>
       </article>
     })}</div>
-    <div className="seis-yeppo" role="status"><span className="seis-yeppo-face" aria-hidden="true"><YeppoMascot expression="wink" /></span><p>{learning && match.phase !== 'over' ? raceLine(match) : match.log.at(-1) ?? 'Yeppo baraja.'}</p></div>
+    <div className="seis-yeppo" role="status"><span className="seis-yeppo-face" aria-hidden="true"><YeppoMascot expression={moment?.kind === 'seis' ? 'surprised' : moment?.kind === 'rooster' ? 'eyebrow' : match.phase === 'over' ? (match.names || humanWon(match) ? 'wink' : 'sleepy') : 'smirk'} /></span><p>{learning && match.phase !== 'over' ? raceLine(match) : match.log.at(-1) ?? 'Yeppo baraja.'}</p></div>
     <div className="seis-board">
       <button type="button" className={`seis-deck seis-back${yourTurn && !legal.length ? ' is-next' : ''}`} disabled={!yourTurn} onClick={() => act('d')} aria-label="ROBAR" aria-description={`Quedan ${match.deck.length} cartas en el mazo`}><CardBack /><span>ROBAR</span><small>{match.deck.length}</small></button>
-      <div className="seis-pile" data-dir={match.direction} data-from={landFrom} style={{ ['--pile' as string]: COLOR_HEX[match.color] }}>
+      <p className="seis-sr" aria-live="polite">{spoken}</p>
+      <div className="seis-pile" role="group" aria-label={match.discard[0] !== undefined ? `En la mesa: ${cardLabel(match.discard[0])}. Manda el color ${colorName(match.color)}${match.lock ? `, solo ${symbolName(match.lock)}` : ''}.` : 'Mesa vacía'} data-dir={match.direction} data-from={landFrom} style={{ ['--pile' as string]: COLOR_HEX[match.color] }}>
         <svg className="seis-orbit" viewBox="0 0 200 200" aria-hidden="true"><defs><marker id="seis-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs><path d="M100 12a88 88 0 0 1 76 44" markerEnd="url(#seis-arrow)" /><path d="M188 100a88 88 0 0 1-44 76" markerEnd="url(#seis-arrow)" /><path d="M100 188a88 88 0 0 1-76-44" markerEnd="url(#seis-arrow)" /><path d="M12 100a88 88 0 0 1 44-76" markerEnd="url(#seis-arrow)" /></svg>
-        {match.discard[2] !== undefined && <span className="seis-under u2"><Card id={match.discard[2]} /></span>}
-        {match.discard[1] !== undefined && <span className="seis-under u1"><Card id={match.discard[1]} /></span>}
-        {match.discard[0] !== undefined && <span className={`seis-top-card${cardOf(match.discard[0]).special ? ' is-special' : ''}`} data-holo={isHolo(match.discard[0], holoSalt.current) ? '' : undefined} key={match.discard[0]} style={{ ['--tilt' as string]: `${(match.discard[0] * 37) % 7 - 3}deg` }}><Card id={match.discard[0]} big /></span>}
+        {match.discard[2] !== undefined && <span className="seis-under u2" aria-hidden="true"><Card id={match.discard[2]} /></span>}
+        {match.discard[1] !== undefined && <span className="seis-under u1" aria-hidden="true"><Card id={match.discard[1]} /></span>}
+        {match.discard[0] !== undefined && <span aria-hidden="true" className={`seis-top-card${cardOf(match.discard[0]).special ? ' is-special' : ''}`} data-holo={isHolo(match.discard[0], holoSalt.current) ? '' : undefined} key={match.discard[0]} style={{ ['--tilt' as string]: `${(match.discard[0] * 37) % 7 - 3}deg` }}><Card id={match.discard[0]} big /></span>}
         {match.discard[0] !== undefined && cardOf(match.discard[0]).special && match.discard.length > 1 && <p className="seis-quip" key={`q${match.discard[0]}-${match.step}`} aria-hidden="true">{SPECIAL_QUIP[cardOf(match.discard[0]).special!]}</p>}
         <p className="seis-color"><ColorPip color={match.color} />COLOR <b>{colorName(match.color)}</b>{match.lock ? <> · SOLO <b>{symbolName(match.lock).toUpperCase()}</b></> : null}</p>
       </div>

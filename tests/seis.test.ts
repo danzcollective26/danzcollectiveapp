@@ -1,3 +1,4 @@
+import { YEPPO_LINES } from '../src/arcade/seis/phrases.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { aiAction, apply, canPlay, cardOf, createMatch, fingerprint, humanWon, legalPlays, needsHuman, pile, playUntilHuman, replay, scenario, stepAi, COLORS, DECK_SIZE, HAND_SIZE, SPECIALS, type SeisState } from '../src/arcade/seis/engine.ts'
@@ -85,7 +86,7 @@ test('SEIS is strict: silence draws two and a called win is perfect', () => {
   const punished = play(scenario({ hands: [[4], [1, 2, 3]], top: 0, phase: 'seis' }), 'n')
   assert.equal(punished.players[0].hand.length, 3)
   assert.equal(punished.players[0].saidSeis, false)
-  assert.match(punished.log.at(-1) ?? '', /SEIS/)
+  assert.ok(YEPPO_LINES.mock.includes(punished.log.at(-1) as never), punished.log.at(-1))
   const called = play(scenario({ hands: [[5, 15], [1, 2, 3]], top: 25, color: 'rosa' }), 'p15')
   assert.equal(called.phase, 'seis')
   const said = play(called, 's')

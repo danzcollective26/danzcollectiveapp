@@ -9,6 +9,7 @@ import { choices, COLOR_HEX, PHASE_HELP } from './tableParts'
 import { playCue } from './feel.ts'
 import { cleanAlias, cleanCode, entryCue, freshEntries, logLine, present, roomError, secondsLeft, seatNames, toState, validCode, type RoomEntry, type RoomView } from './online.ts'
 import './seis.css'
+import { useWakeLock } from '../wakeLock'
 
 // SEIS online: cada persona en su móvil. El servidor reparte, guarda la mesa y valida cada jugada.
 const ALIAS_KEY = 'danz-seis-alias-v1'
@@ -64,6 +65,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
     return { data: response.data, error: response.error }
   }, [client])
 
+  const actedAt = useRef(0)
   const show = useCallback((data: unknown) => {
     const next = data as RoomView | null
     if (!next || typeof next !== 'object' || !('version' in next)) return
@@ -78,6 +80,9 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
     if (!seen.current || seen.current.room !== next.id || (next.game_state && last < seen.current.n)) seen.current = { room: next.id, n: last }
     else if (last > seen.current.n) {
       queue.current.push(...freshEntries(log, seen.current.n, next.me))
+      // Your own seat moved without you: the 45 seconds ran out and the table played for you.
+      const forMe = log.filter(entry => entry.n > (seen.current?.n ?? 0) && entry.seat === next.me)
+      if (forMe.length && Date.now() - actedAt.current > 4000) setError(`Se acabó tu tiempo y la mesa jugó por ti: ${forMe.map(entry => logLine(seatNames(next), entry)).join(' ')}`)
       seen.current = { room: next.id, n: last }
     }
     setRoom(next)
@@ -175,16 +180,16 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   }, [room, left, tick, call, show])
   // «Te toca»: vibración, sonido y título de la pestaña; aviso a los 10 s.
   const myTurn = Boolean(room && room.status === 'playing' && room.game_state && room.game_state.actor === room.me && !beat)
+  useWakeLock(Boolean(room && room.status !== 'closed'))
   useEffect(() => {
     if (!myTurn) return
-    playCue('color')
-    try { navigator.vibrate?.([60, 50, 60]) } catch { /* opcional */ }
+    playCue('turn')
     const title = document.title
     document.title = '¡Te toca! · SEIS'
     return () => { document.title = title }
   }, [myTurn, room?.game_state?.step, room?.game_state?.phase])
   useEffect(() => {
-    if (myTurn && left === 10) { try { navigator.vibrate?.(120) } catch { /* opcional */ } }
+    if (myTurn && left === 10) playCue('tick')
   }, [myTurn, left])
 
   const remember = (value: string) => { try { localStorage.setItem(ALIAS_KEY, value) } catch { /* opcional */ } }
@@ -213,7 +218,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   }
   const act = async (action: string) => {
     if (!room || busy) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); actedAt.current = Date.now()
     const response = await call('danz_room_act', { p_room: room.id, p_version: room.version, p_action: action })
     setBusy(false)
     if (response.error) {
@@ -221,7 +226,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
       void refresh(room.id)
       return
     }
-    playCue(action.startsWith('p') ? (Number(action.slice(1)) >= 70 ? 'special' : 'card') : action === 'd' ? 'draw' : action === 's' ? 'seis' : 'color')
+    playCue(action.startsWith('p') ? (Number(action.slice(1)) >= 70 ? 'special' : 'card') : action === 'd' ? 'draw' : action === 's' ? 'seis' : 'color', true)
     show(response.data)
   }
   const leave = async () => {
@@ -317,7 +322,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   }
   const sel = selected !== null && you.hand.includes(selected) ? cardOf(selected) : null
   const guide = ended ? null
-    : game.phase === 'seis' && mineTurn ? '¡Te queda UNA carta! Pulsa DECIR SEIS o robarás dos.'
+    : game.phase === 'seis' && mineTurn ? '¡Te queda UNA carta! Pulsa ¡SEIS! o robarás dos.'
     : beat ? `Juega ${names[beat.seat] ?? '…'}…`
     : !mineTurn ? `Turno de ${names[game.actor ?? game.current] ?? '…'}${left !== null ? ` · ${left}s` : ''}`
     : game.phase !== 'play' ? PHASE_HELP[game.phase] ?? 'Elige una opción.'
