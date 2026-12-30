@@ -1,0 +1,26 @@
+<style>@font-face{font-family:A;src:url(anton.woff2)}body{margin:0;background:#000}</style><canvas id=c width=1200 height=1600></canvas><script type=module>
+await document.fonts.load('40px A')
+const W=1200,H=1600,c=document.getElementById('c').getContext('2d'),mk=()=>{const o=document.createElement('canvas');o.width=W;o.height=H;return o.getContext('2d')}
+let r=7;const rnd=()=>(r=(r*16807)%2147483647)/2147483647
+const img=async n=>{const i=new Image();i.src=n+'.png';await i.decode();return i}
+// night, glow and rays
+let g=c.createRadialGradient(600,560,40,600,620,1100);g.addColorStop(0,'#ffb23f');g.addColorStop(.16,'#ff3d7f');g.addColorStop(.42,'#a01a86');g.addColorStop(.72,'#33125e');g.addColorStop(1,'#0c0720');c.fillStyle=g;c.fillRect(0,0,W,H)
+c.save();c.translate(600,600);for(let i=0;i<44;i++){const a=i/44*Math.PI*2+rnd()*.05,w=.03+rnd()*.05;c.fillStyle=i%2?'#ffd86b30':'#1a083866';c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a-w)*1700,Math.sin(a-w)*1700);c.lineTo(Math.cos(a+w)*1700,Math.sin(a+w)*1700);c.fill()}c.restore()
+// halftone
+for(let y=0;y<H;y+=15)for(let x=(y/15%2)*7.5;x<W;x+=15){const d=Math.hypot(x-600,y-600)/1100,s=Math.max(0,d-.25)*9;if(s>.4){c.fillStyle='#0c072066';c.beginPath();c.arc(x,y,Math.min(8,s),0,7);c.fill()}}
+// lasers
+c.globalCompositeOperation='screen';for(const[x0,y0,x1,y1,col]of[[0,60,900,900,'#2ff'],[0,250,900,760,'#2ff'],[1200,30,300,900,'#f3c'],[1200,260,300,760,'#f3c'],[0,-20,560,900,'#f3c'],[1200,-60,640,900,'#2ff']]){for(const[w,a]of[[26,.1],[10,.25],[3,.9]]){c.strokeStyle=col;c.globalAlpha=a;c.lineWidth=w;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke()}}c.globalAlpha=1;c.globalCompositeOperation='source-over'
+const tint=(im,col)=>{const o=document.createElement('canvas');o.width=im.width;o.height=im.height;const k=o.getContext('2d');k.drawImage(im,0,0);k.globalCompositeOperation='source-in';k.fillStyle=col;k.fillRect(0,0,o.width,o.height);return o}
+/** A fighter: head centre x, top of the head y, scale, mirrored, colour of the light behind and how deep in the crowd. */
+const put=async(n,hx,top,k,flip,rim,dark=0)=>{const im=await img(n),L=HEAD[n],w=im.width*k,h=im.height*k,t=mk()
+ const draw=(ctx,i,dx,dy)=>{ctx.save();ctx.translate(hx+dx,top+dy);if(flip)ctx.scale(-1,1);ctx.drawImage(i,-L[0]*w,-L[1]*h,w,h);ctx.restore()}
+ draw(t,im,0,0);t.globalCompositeOperation='source-atop'
+ // side light in the colour of the club, then shade going down
+ const lg=t.createLinearGradient(hx-w*.45,0,hx+w*.45,0);lg.addColorStop(0,'#ff2f8a');lg.addColorStop(.45,'#ff2f8a00');lg.addColorStop(.55,'#19d3ff00');lg.addColorStop(1,'#19d3ff');t.globalAlpha=.5;t.fillStyle=lg;t.globalCompositeOperation='source-atop';t.fillRect(0,0,W,H);t.globalAlpha=1
+ if(dark){t.fillStyle=`rgba(40,8,70,${dark})`;t.fillRect(0,0,W,H)}
+ const s=tint(im,rim),b=tint(im,'#0e0a14'),out=mk();for(let a=0;a<24;a++){const A=a/24*6.283;draw(out,s,Math.cos(A)*9*Math.max(.7,k),Math.sin(A)*9*Math.max(.7,k))}
+ c.save();c.shadowColor=rim;c.shadowBlur=30;c.drawImage(out.canvas,0,0);c.restore()
+ const ink=mk();for(let a=0;a<20;a++){const A=a/20*6.283;draw(ink,b,Math.cos(A)*4.5*Math.max(.7,k),Math.sin(A)*4.5*Math.max(.7,k))}c.drawImage(ink.canvas,0,0);c.drawImage(t.canvas,0,0)}
+const HEAD=await(await fetch('head.json')).json()
+window.api={c,put,mk,W,H,rnd,img};await import('./plan.js');document.title='ok'
+</script>
