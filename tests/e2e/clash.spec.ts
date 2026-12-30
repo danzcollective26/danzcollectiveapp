@@ -230,7 +230,7 @@ for (const [mode, label] of [['ARCADE', 'ARCADE'], ['EL DE HOY', 'EL DE HOY'], [
   if (mode !== 'ARCADE') await startMode(page, mode)
   await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
   const fight = page.getByRole('region', { name: `TEKNO K.O. — ${label}` })
-  await expect(fight.getByRole('status')).toContainText('1/5 · PEGA')
+  await expect(fight.locator('.clash-trial')).toContainText('1/5 · PEGA')
   await expect(fight.locator('.clash-stage canvas').first()).toBeVisible()
   await fight.getByRole('button', { name: 'YA SÉ JUGAR' }).click()
   await expect(fight.locator('.clash-trial')).toHaveCount(0)
