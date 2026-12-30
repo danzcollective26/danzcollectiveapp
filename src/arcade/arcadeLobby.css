@@ -41,6 +41,8 @@ body:has(.arcade-lobby) .yeppo-chat-launcher{display:none}
 .selection-reel.is-list .reel-options strong{text-transform:uppercase}
 
 .arcade-lobby .lobby-sheet{max-height:76%}
+/* From the side it takes the whole height: the 76 % is for the one that comes up from below. */
+@media (orientation:landscape) and (min-width:600px){.arcade-lobby .lobby-sheet{max-height:none}}
 
 /* Pulido tras la revisión de UX (diciembre 2026). */
 .arcade-lobby .lobby-title-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}

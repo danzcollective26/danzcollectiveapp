@@ -60,10 +60,14 @@ export type Level = {
   bau?: { x: number; floor: number }
   /** His own level has him everywhere at once. */
   crowd?: { x: number; floor: number }[]
+  /** The last one: with the keys in hand, the pigeon comes down to the roof and wants to be stepped on three times. */
+  duel?: true
   /** Who is waiting at the door in the career, and on which side of it. */
   friend?: { id: FriendId; side: -1 | 1 }
 }
 
+/** How wide a sign comes out, in board pixels: three a letter, a little more for the wide ones. */
+export const signWidth = (text: string) => [...text].reduce((n, c) => n + (c === 'N' ? 5 : c === 'M' || c === 'W' ? 6 : 4), 3)
 export const flat = (id: number, x0: number, x1: number, y: number): Floor => ({ id, x0, x1, y0: y, y1: y, roll: 0 })
 
 /** 1 · LA FACHADA. Crooked ledges: whatever is dropped at the top zig-zags all the way down. Idea: awnings. */
@@ -95,7 +99,7 @@ export const FACHADA: Level = {
   start: { x: 52, floor: 0 },
   boss: { kind: 'butanero', x: 30, floor: 5, spots: [30], throws: 'rueda', every: 4 },
   goal: { x: 146, floor: 5, needsKeys: false },
-  signs: [{ x: 56, y: 243, text: 'SE ALQUILA' }, { x: 131, y: 252, text: 'NO BUTANO' }],
+  signs: [{ x: 48, y: 212, text: 'SE ALQUILA' }, { x: 98, y: 254, text: 'NO BUTANO' }],
 }
 
 /** 2 · EL PATIO DE LUCES. Ledges on both walls and laundry in between. Idea: moving clothes lines. */
@@ -129,7 +133,7 @@ export const PATIO: Level = {
   start: { x: 44, floor: 0 },
   boss: { kind: 'vecina', x: 180, floor: 10, spots: [96, 180, 264], throws: 'zapatilla', every: 5 },
   goal: { x: 46, floor: 10, needsKeys: false },
-  signs: [{ x: 68, y: 221, text: 'SILENCIO' }, { x: 68, y: 264, text: 'NO TENDER' }],
+  signs: [{ x: 68, y: 217, text: 'SILENCIO' }, { x: 108, y: 256, text: 'NO TENDER' }],
 }
 
 /** 3 · LA AZOTEA. Two ways up and a locked door. Idea: the four keys are scattered on both sides. */
@@ -160,7 +164,7 @@ export const AZOTEA: Level = {
   start: { x: 180, floor: 0 },
   boss: { kind: 'butanero', x: 112, floor: 7, spots: [112], throws: 'loca', every: 4 },
   goal: { x: 246, floor: 7, needsKeys: true },
-  signs: [{ x: 64, y: 238, text: 'NO SUBIR' }],
+  signs: [{ x: 42, y: 238, text: 'NO SUBIR' }],
 }
 
 export const ROUTE: Level[] = [FACHADA, PATIO, AZOTEA]

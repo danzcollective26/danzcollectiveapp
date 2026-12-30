@@ -1,5 +1,5 @@
 import { surface } from './engine'
-import { H, W, type Floor, type Level, type Look } from './levels'
+import { H, W, signWidth, type Floor, type Level, type Look } from './levels'
 import { CRATE, CREW } from './crew'
 import { BOTTLE, PALETTE as C, sprite } from './sprites'
 
@@ -88,7 +88,7 @@ const WIDE: Record<string, string[]> = { N: ['1..1', '11.1', '1111', '1.11', '1.
 const ACCENT: Record<string, string> = { Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U' }
 function sign(c: Ctx, x: number, y: number, text: string, ink = 'k') {
   const letters = [...text].map(ch => WIDE[ch] ?? [...(TINY[ACCENT[ch] ?? ch] ?? TINY['-'])].map(b => Number(b).toString(2).padStart(3, '0').replaceAll('0', '.')))
-  const w = letters.reduce((n, g) => n + g[0].length + 1, 3)
+  const w = signWidth(text)
   rect(c, x, y, w, 10, C.K); rect(c, x, y, w, 9, '#d8c8a0'); rect(c, x, y, w, 1, '#fcf0d0')
   let px = x + 2
   letters.forEach((g, n) => { if (ACCENT[text[n]]) rect(c, px + 1, y + 1, 1, 1, C[ink]); g.forEach((r, j) => [...r].forEach((v, i) => { if (v === '1') rect(c, px + i, y + 2 + j, 1, 1, C[ink]) })); px += g[0].length + 1 })
@@ -204,10 +204,12 @@ export function paint(c: Ctx, level: Level) {
   const sets: Record<Look, (c: Ctx, level: Level) => void> = { fachada, patio, azotea, estudio, club, nube }
   sets[level.look](c, level); mural(c, level)
   for (const q of level.signs ?? []) sign(c, q.x, q.y, q.text, q.ink)
-  for (const f of level.floors) floor(c, level, f)
-  for (const q of level.crowd ?? (level.bau ? [level.bau] : [])) { // Half in the shadows, so nobody takes him for something to jump over.
-    const s = sprite(CREW.bau), x = q.x / 2; c.globalAlpha = 0.5; c.drawImage(s, Math.round(x) - 10, py(level.floors[q.floor], x) - s.height + 1); c.globalAlpha = 1
+  for (const q of level.crowd ?? (level.bau ? [level.bau] : [])) { // Behind the floors and in darker inks, so nobody takes him for something to jump over nor for a ghost.
+    const s = sprite(CREW.bau), x = q.x / 2, dim = document.createElement('canvas'); dim.width = s.width; dim.height = s.height
+    const d = dim.getContext('2d')!; d.drawImage(s, 0, 0); d.globalCompositeOperation = 'source-atop'; d.globalAlpha = 0.42; rect(d, 0, 0, s.width, s.height, '#180c30')
+    c.drawImage(dim, Math.round(x) - 10, py(level.floors[q.floor], x) - s.height + 1)
   }
+  for (const f of level.floors) floor(c, level, f)
   if (level.look !== 'fachada') { const look = paintOf(level); for (let y = 276; y < PH; y += 4) for (let x = 0; x < PW; x += 8) rect(c, x + (y % 8 ? 0 : 4), y, 7, 3, look.dark) }
   level.ladders.forEach((_, i) => ladder(c, level, i))
 }

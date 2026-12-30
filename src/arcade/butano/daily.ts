@@ -3,8 +3,8 @@ import { ROUTE, type Level } from './levels.ts'
 
 /**
  * RETO DEL DÍA: three of the fifteen maps, one easy, one middling and one hard, under a rule that touches
- * all three. It only depends on the date, so everybody gets the same one, and no two days in a row repeat
- * a map or a rule.
+ * all three. It only depends on the date, so everybody gets the same one, no two days in a row repeat
+ * a map or a rule, and the same three maps do not come back for 125 days.
  */
 export type DayRule = { id: string; name: string; text: string; bend: (l: Level) => Partial<Level> }
 export const RULES: DayRule[] = [
@@ -22,6 +22,7 @@ const HEAT = [0.3, 0.9, 1.5]
 /** `day` is a date written as 20261228. */
 export function dailyPlan(day: number): { rule: DayRule; route: Level[] } {
   const n = Math.round(Date.UTC(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100) / 864e5)
-  const at = [n, 2 * n + Math.floor(n / 5) % 2, 3 * n + Math.floor(n / 25) % 2], rule = RULES[n % RULES.length]
+  // Every day moves the three pools on by a different step, and each block of five shifts the last two: the 125 trios go by before one comes back.
+  const at = [n, 2 * n + Math.floor(n / 5), 3 * n + Math.floor(n / 25)], rule = RULES[n % RULES.length]
   return { rule, route: POOLS.map((pool, i) => { const l = { ...pool[at[i] % pool.length], number: i + 1, heat: HEAT[i] }; return { ...l, ...rule.bend(l) } }) }
 }

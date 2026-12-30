@@ -8,11 +8,12 @@ import type { Level } from './levels.ts'
 export type Challenge = { level: number; round: 0 | 1; seed: number; time: number; /** x, y ten times a second, like the shadows kept at home. */ path: number[] }
 
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
-const VERSION = '1', RATE = 4, GRID = 4, REACH = 30, JUMP = DIGITS[61], LONGEST = 120 * RATE
+/** 2: since the cylinders no longer depend on the pace of whoever plays. Links from before still open, with their time and shadow. */
+const VERSION = '2', RATE = 4, GRID = 4, REACH = 30, JUMP = DIGITS[61], LONGEST = 120 * RATE
 /** Changes when the level is rebuilt: an old shadow would walk through the walls. */
 export function levelMark(l: Level) {
   let h = 2166136261
-  for (const c of JSON.stringify([l.floors, l.ladders, l.bouncers, l.movers, l.doors, l.start, l.goal])) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  for (const c of JSON.stringify([l.floors, l.ladders, l.bouncers, l.movers, l.doors, l.start, l.goal, ...(l.duel ? [l.duel] : [])])) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
   return ((h >>> 0) % 46656).toString(36)
 }
 
@@ -49,7 +50,7 @@ export function unpackPath(text: string): number[] {
 export const packChallenge = (c: Challenge, route: Level[]) => [VERSION, c.level + 1, c.round, (c.seed >>> 0).toString(36), Math.round(c.time * 100).toString(36), levelMark(route[c.level]), packPath(c.path)].join('-')
 /** Whatever came in the address, checked piece by piece. Null when it is not a challenge. */
 export function unpackChallenge(raw: string | null, route: Level[]): Challenge | null {
-  const m = /^1-(\d{1,2})-([01])-([0-9a-z]{1,7})-([0-9a-z]{1,4})-([0-9a-z]{1,4})-([0-9A-Za-z]{0,2600})$/.exec(raw ?? '')
+  const m = /^[12]-(\d{1,2})-([01])-([0-9a-z]{1,7})-([0-9a-z]{1,4})-([0-9a-z]{1,4})-([0-9A-Za-z]{0,2600})$/.exec(raw ?? '')
   if (!m) return null
   const level = Number(m[1]) - 1, seed = parseInt(m[3], 36), time = parseInt(m[4], 36) / 100
   if (!route[level] || seed > 0xffffffff || time < 1 || time > 900) return null
