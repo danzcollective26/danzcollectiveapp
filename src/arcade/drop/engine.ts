@@ -26,7 +26,7 @@ export type DropPhase = 'ready' | 'build' | 'wave' | 'paused' | 'won' | 'lost'
 export type DropState = {
   difficulty: DropDifficulty; phase: DropPhase; resumePhase: 'build' | 'wave'; elapsed: number; wave: number; money: number; lives: number
   defenses: Defense[]; enemies: Enemy[]; queue: QueuedEnemy[]; waveStartedAt: number
-  nextId: number; events?: DropEvent[]; mike: number; mikeUntil: number; mikeLevel: number; kills: number; leaked: number; message: string; buildEndsAt: number
+  nextId: number; events?: DropEvent[]; mike: number; mikeUntil: number; mikeLevel: number; kills: number; leaked: number; /** Who got in, by kind. */ leaks?: Partial<Record<EnemyType, number>>; message: string; buildEndsAt: number
   /** For the third-star challenges: Mike uses and the most defenses standing at once. */
   mikeUses?: number; peakDefenses?: number
   /** Mike comes once per wave at most. */
@@ -424,16 +424,16 @@ export function stepDrop(previous: DropState, ms: number): DropState {
     const p = enemyPoint(s, e), calm = ENEMIES[e.type].calm
     return wires.reduce((m, w) => (!calm || w.grip) && Math.hypot(w.at.x - p.x, w.at.y - p.y) <= w.range ? Math.min(m, w.slow) : m, 1)
   }
-  let lives = s.lives, leaked = s.leaked
+  let lives = s.lives, leaked = s.leaked, leaks = s.leaks
   const speed = DIFFICULTIES[s.difficulty ?? 'normal'].speed, events = [...(s.events ?? [])]
   const moved: Enemy[] = []
   for (const e of s.enemies) {
     const slow = slowAt(e), factor = e.stunUntil > s.elapsed ? 0 : slow
     const distance = e.distance + ENEMIES[e.type].speed * speed * factor * (1 + (e.hot ?? 0) * TUNE.heatSpeed) * dt / 1000
-    if (distance >= laneLength(laneOf(s, e))) { lives -= ENEMIES[e.type].bite; leaked++; events.push({ kind: 'leak', bite: ENEMIES[e.type].bite }); continue }
+    if (distance >= laneLength(laneOf(s, e))) { lives -= ENEMIES[e.type].bite; leaked++; leaks = { ...leaks, [e.type]: (leaks?.[e.type] ?? 0) + 1 }; events.push({ kind: 'leak', bite: ENEMIES[e.type].bite }); continue }
     moved.push({ ...e, distance, slowUntil: slow < 1 ? s.elapsed + 150 : e.slowUntil })
   }
-  s = { ...s, enemies: moved, lives, leaked, events, message: leaked > previous.leaked ? '¡SE HA COLADO! Mira el aforo.' : s.message }
+  s = { ...s, enemies: moved, lives, leaked, leaks, events, message: leaked > previous.leaked ? '¡SE HA COLADO! Mira el aforo.' : s.message }
   // Defenses fire.
   const defenses = s.defenses.map(d => ({ ...d, cooldown: Math.max(0, d.cooldown - dt) }))
   let enemies = s.enemies.map(e => ({ ...e }))

@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent as ReactMouseEvent, type Ref, type RefObject } from 'react'
-import { DEFENSES, ENEMIES, MAPS, towerName, type DefenseType, type DropEvent, type DropState } from './engine'
+import { DEFENSES, MAPS, towerName, type DefenseType, type DropEvent, type DropState } from './engine'
 import { createDropStage, type DropStage, type Insets, type Pace, type StageView } from './stage3d'
 
 export type Board3DHandle = { event: (e: DropEvent, game: DropState) => void }
@@ -57,7 +57,6 @@ export default function Board3D({ ref, live, game, view, selected, running, redu
     map.pads.forEach((p, i) => { for (const h of [0, .8]) { const q = at(p, h), d = Math.hypot(q.x - x, q.y - y); if (d < far) { far = d; best = i } } })
     onPad(best)
   }
-  const boss = game.enemies.find(e => ENEMIES[e.type].boss)
   return <div ref={host} className="drop-stage3d" onClick={near} role="group" aria-label={`${map.name}: ${game.defenses.length} defensas y ${game.enemies.length} colados en pista`}>
     {map.pads.map((p, i) => {
       const d = game.defenses.find(x => x.pad === i), q = at(p, d ? .35 : 0)
@@ -68,11 +67,5 @@ export default function Board3D({ ref, live, game, view, selected, running, redu
       {floaters.map(f => { const q = at(f, .8); return <span key={f.id} className={`drop-pop3d is-${f.kind}`} style={{ left: q.x, top: q.y }}>{f.text}</span> })}
       {mikeOn ? <strong className="drop-banner3d is-mike">¡MIKE LO PARA TODO!</strong> : banner && <strong key={banner} className="drop-banner3d">{banner}</strong>}
     </div>
-    {boss && <div className="drop-boss3d" role="img" aria-label={`El Segurata: ${Math.ceil(boss.hp)} de ${Math.ceil(boss.maxHp)}`} style={{ top: topOf(host.current) }}><i style={{ transform: `scaleX(${Math.max(0, boss.hp / boss.maxHp)})` }}/><b>EL SEGURATA</b></div>}
   </div>
-}
-/** Just under the top bar on a phone, at the top edge when the bars are at the side. */
-function topOf(box: HTMLElement | null) {
-  const bar = box?.closest('.drop-game')?.querySelector('.drop-top')?.getBoundingClientRect(); if (!box || !bar) return 8
-  return bar.left > box.clientWidth * .4 ? 10 : bar.bottom + 6
 }
