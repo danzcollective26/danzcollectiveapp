@@ -11,7 +11,7 @@ import type { ClashStageName } from './scenery.ts'
 
 type FighterId = FighterDef['id']
 /** Add one when engine.ts changes how a fight plays out. */
-const RULES = 6
+const RULES = 7
 /** Names, phrases, colours and drawings do not change a fight: only numbers, and what kind of blow it is. */
 export const fightOnly = (key: string, value: unknown) => key === 'quotes' || typeof value === 'string' && key !== 'level' && key !== 'id' ? undefined : value
 /** Both phones must compute the same fight: a change in any blow is noticed by itself. */

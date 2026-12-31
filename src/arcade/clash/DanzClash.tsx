@@ -61,14 +61,15 @@ const HELP = <ul>
     <li><b>ESPECIAL</b> · adelante+ESPECIAL segundo especial · abajo+ESPECIAL antiaéreo invulnerable.</li>
     <li><b>¡CORTE!</b> Pulsa atrás justo antes de recibir el golpe: el rival se queda abierto y puedes castigar.</li>
     <li><b>Combo:</b> si aciertas GOLPE, sigue con adelante+GOLPE, después ESPECIAL y remata con DROP.</li>
-    <li><b>Repetir no vale:</b> el mismo golpe seguido sale más lento y pega menos. Bloquear siempre rompe tu guardia (barra azul).</li>
+    <li><b>Repetir no vale:</b> el mismo golpe seguido, o los mismos dos o tres dando vueltas, sale más lento y pega menos. A partir de DURO, el rival se aprende tu serie. Bloquear siempre rompe tu guardia (barra azul).</li>
     <li><b>Dos toques</b> adelante o atrás para correr o esquivar. Con el JOYSTICK también corres empujándolo a tope hacia delante. Si te agarran, pulsa GOLPE a la vez para soltarte.</li>
     <li><b>En el suelo:</b> un toque atrás rueda lejos y un toque abajo espera un poco más.</li>
-    <li><b>AL BEAT:</b> dos golpes seguidos o más al ritmo del metrónomo (120 BPM) llenan más HYPE.</li>
+    <li><b>AL RITMO:</b> desde el segundo golpe seguido con el bombo, pegas un 12 % más y llenas el doble de HYPE.</li>
     <li><b>REMATE A COMPÁS:</b> acierta un golpe fuerte o un barrido y pulsa GOLPE una sola vez, justo con el siguiente bombo. Levanta al rival y pega más; a destiempo no sale.</li>
     <li><b>DROP:</b> con la barra de HYPE llena, el súper de tu personaje.</li>
     <li>Teclado: P1 WASD + F/G/H · P2 flechas + K/L/Ñ · Esc pausa.</li>
   </ul>
+const SOFTER: Record<Difficulty, Difficulty> = { facil: 'facil', normal: 'facil', duro: 'normal', dificil: 'duro' }
 const LOOKS = [{ id: '3d', name: '3D' }, { id: 'retro', name: 'RETRO' }] as const
 const CONTROLS = [{ id: 'joystick', name: 'JOYSTICK' }, { id: 'arrows', name: 'FLECHAS' }] as const
 const SOUND = [{ id: 'si', name: 'SÍ' }, { id: 'no', name: 'NO' }] as const
@@ -88,7 +89,7 @@ export function parseClashSetup(raw: string | null): Setup {
     const control = (c: unknown): ClashControlKind => c === 'arrows' && v.stick === 2 ? 'arrows' : 'joystick'
     return {
       mode: v.mode === 'daily' || v.mode === 'versus' || v.mode === 'online' || v.mode === 'training' || v.mode === 'cpu' ? v.mode : 'arcade',
-      difficulty: v.difficulty === 'facil' || v.difficulty === 'dificil' ? v.difficulty : 'normal',
+      difficulty: v.difficulty === 'facil' || v.difficulty === 'duro' || v.difficulty === 'dificil' ? v.difficulty : 'normal',
       fighters: [fighter(v.fighters?.[0], 'chicharro'), fighter(v.fighters?.[1], 'roncero')],
       controls: [control(v.controls?.[0]), control(v.controls?.[1])],
       dummy: v.dummy === 'bloquea' || v.dummy === 'ataca' ? v.dummy : 'quieto',
@@ -193,7 +194,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const setupRef = useRef(setup); setupRef.current = setup
 
   useEffect(() => { try { localStorage.setItem(SETUP_KEY, JSON.stringify(setup)) } catch { /* Setup stays in memory. */ } }, [setup])
-  useEffect(() => { audio.current?.setMuted(setup.muted) }, [setup.muted])
+  useEffect(() => { audio.current?.setMuted(setup.muted); audio.current?.setLag(setup.pad.lag) }, [setup.muted, setup.pad.lag])
   useEffect(() => () => { audio.current?.close(); audio.current = null }, [])
 
   const releaseAll = useCallback(() => { touch.current = [emptyHeld(), emptyHeld()]; keys.current.clear(); latched.current[0].clear(); latched.current[1].clear() }, [])
@@ -444,7 +445,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (outside) audio.current?.scene(outside, place); else if (screen === 'night') audio.current?.scene(null)
     if (outside !== 'menu') return
-    const wake = () => { if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setupRef.current.muted) } audio.current.resume(); audio.current.scene('menu', place) }
+    const wake = () => { if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setupRef.current.muted); audio.current.setLag(setupRef.current.pad.lag) } audio.current.resume(); audio.current.scene('menu', place) }
     window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)
     return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake) }
   }, [outside, place, screen])
@@ -455,7 +456,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     requestArcadeFullscreen()
     // Phones only accept the lock once the page is in full screen.
     if (document.fullscreenElement) lockLandscape(); else document.addEventListener('fullscreenchange', lockLandscape, { once: true })
-    if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setup.muted) }
+    if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setup.muted); audio.current.setLag(setup.pad.lag) }
     audio.current.resume()
   }
   const start = () => {
@@ -520,7 +521,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       try { localStorage.setItem(ARCADE_KEY, JSON.stringify(next)) } catch { /* The climb stays in memory. */ }
       setArcade(next); open(next); return
     }
-    const difficulty: Difficulty = setup.difficulty === 'dificil' ? 'normal' : 'facil'
+    const difficulty = SOFTER[setup.difficulty]
     setFalls(0); update({ difficulty }); open(arcade, { difficulty })
   }
   /** The presentation can be cut short, except online, where both phones count the same frames. */
@@ -644,7 +645,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
           <ClubBrief id={pair[side]} save={club} mine={side === 0 && !(together && online?.ready[online.me])} onOpen={() => setBadge(true)} />
         </fieldset>}
         {setup.mode === 'cpu' && <fieldset className="clash-field"><legend>DIFICULTAD</legend>
-          {(['facil', 'normal', 'dificil'] as Difficulty[]).map(d => <button key={d} type="button" aria-pressed={setup.difficulty === d} onClick={() => update({ difficulty: d })}>{DIFFICULTY_LABEL[d]}</button>)}
+          {(['facil', 'normal', 'duro', 'dificil'] as Difficulty[]).map(d => <button key={d} type="button" aria-pressed={setup.difficulty === d} onClick={() => update({ difficulty: d })}>{DIFFICULTY_LABEL[d]}</button>)}
           <small>Récord local contra la máquina: {record.wins} G · {record.losses} P</small>
         </fieldset>}
         {setup.mode === 'training' && <fieldset className="clash-field"><legend>SPARRING</legend>
@@ -760,7 +761,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       {bout.rung && <small>{champion ? `ARCADE completado con ${FIGHTERS[bout.fighters[0]].name}. Mejor marca: ${continues(arcade.cleared[bout.fighters[0]] ?? 0)}.` : won ? `Llevas ${bout.step + 1} de ${ARCADE_STEPS}. Siguiente: ${FIGHTERS[arcadeLadder(bout.fighters[0])[bout.step + 1].rival].name}.` : 'No pierdes el sitio: el mismo rival te espera.'}</small>}
       {bout.daily && <DailyCard daily={bout.daily} view={dailyView(daily, bout.daily.day)} />}
       {champion && <button type="button" className="clash-go" onClick={() => setEnding(bout.fighters[0])}>VER EL FINAL</button>}
-      {stuck && <button type="button" className="clash-softer" onClick={softer}>{bout.rung ? 'QUE AFLOJE UN POCO' : `BAJAR A ${setup.difficulty === 'dificil' ? 'NORMAL' : 'FÁCIL'}`}</button>}
+      {stuck && <button type="button" className="clash-softer" onClick={softer}>{bout.rung ? 'QUE AFLOJE UN POCO' : `BAJAR A ${DIFFICULTY_LABEL[SOFTER[setup.difficulty]]}`}</button>}
       {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : !together && <button type="button" className="clash-go" onClick={() => { if (bout.daily && bout.daily.day !== dayKey(new Date())) toMenu(); else setMatchId(id => id + 1) }}>{bout.daily ? 'OTRO INTENTO' : 'REVANCHA'}</button>}
       {job && <button type="button" onClick={() => void share.send()}>COMPARTIR</button>}
       {last && !together && <button type="button" onClick={rewatch}>VER EL K.O.</button>}

@@ -51,7 +51,7 @@ export function strikePoses(f: Fighter): Pose[] {
   if (f.move === 'super') return ['jab', 'cross', 'upper', 'sweep', 'cross']
   if (f.move === 'low' || f.move === 'air' || move.level === 'low' || move.level === 'high') return ['sweep']
   if (f.move === 'antiair' || f.encore) return ['upper']
-  if (f.move === 'jab') return [f.streak % 2 ? 'cross' : 'jab']
+  if (f.move === 'jab' && (move.hits ?? 1) === 1) return [f.streak % 2 ? 'cross' : 'jab']
   if ((move.hits ?? 1) > 1) return ['jab', 'cross']
   if (f.move === 'special' && move.projectile) return ['jab']
   return ['cross']
