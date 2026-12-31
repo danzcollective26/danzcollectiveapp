@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GrooveMusic, GROOVE_SONGS, type GrooveMusicStatus } from '../src/arcade/grooveMusic.ts'
 const SONGS = GROOVE_SONGS.map(song => ({ ...song, src: 'https://example.invalid/' + song.id }))
-import { advanceGroove, initialGroove, readGrooveRecord, saveGrooveRecord, swipeGroove, scratchOffset, SCRATCH_PATTERNS, setGroovePlaying } from '../src/arcade/groove.ts'
+import { advanceGroove, initialGroove, readGrooveRecord, saveGrooveRecord, setGroovePlaying } from '../src/arcade/groove.ts'
 
 class Media extends EventTarget {
   src = ''; preload = ''; muted = false; volume = 1; currentTime = 0; readyState = 4; paused = true; seeking = false
@@ -74,7 +74,7 @@ test('a stalled audio request has a finite deadline and can never complete as a 
   } finally { player.destroy() }
 })
 test('127 BPM waves lie on the song half-beat grid through every stage', () => {
-  let state = setGroovePlaying(initialGroove(27, 'cut', 'katana', 127), true)
+  let state = setGroovePlaying(initialGroove(27, 'katana', 127), true)
   const waves: number[] = []
   for (let i = 0; i < 1200; i++) {
     const previous = state.wave
@@ -88,24 +88,12 @@ test('127 BPM waves lie on the song half-beat grid through every stage', () => {
   assert.equal(state.status, 'complete'); assert.ok(waves.length > 40)
   assert.equal(state.elapsed, 60_000)
 })
-test('Scratch gestures and judgement windows follow the song tempo and score each arrow and the complete phrase', () => {
-  let state = advanceGroove(setGroovePlaying(initialGroove(27, 'scratch', 'katana', 127), true), 20)
-  const challenge = state.scratch!, notes = SCRATCH_PATTERNS[challenge.pattern].steps
-  assert.ok(Math.abs(challenge.firstAt / state.beatMs - Math.round(challenge.firstAt / state.beatMs)) < 1e-8)
-  for (const note of notes) {
-    const target = challenge.firstAt + scratchOffset(state, note.offset)
-    while (state.elapsed < target) state = advanceGroove(state, Math.min(20, target - state.elapsed))
-    state = swipeGroove(state, note.dir)
-  }
-  assert.equal(state.scratches, 1); assert.equal(state.perfects, 4); assert.equal(state.score, 700)
-  const paused = setGroovePlaying(state, false); assert.equal(advanceGroove(paused, 100), paused)
-})
-test('song records do not overwrite legacy practice records or the other mode', () => {
+test('song records do not overwrite legacy practice records', () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), values = new Map<string, string>()
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) } })
   try {
-    saveGrooveRecord(100, 'cut'); saveGrooveRecord(200, 'cut', 'funky'); saveGrooveRecord(300, 'cut', 'wthimh')
-    assert.equal(readGrooveRecord('cut'), 100); assert.equal(readGrooveRecord('cut', 'funky'), 200)
-    assert.equal(readGrooveRecord('cut', 'wthimh'), 300); assert.equal(readGrooveRecord('scratch', 'funky'), 0)
+    saveGrooveRecord(100); saveGrooveRecord(200, 'funky'); saveGrooveRecord(300, 'wthimh')
+    assert.equal(readGrooveRecord(), 100); assert.equal(readGrooveRecord('funky'), 200)
+    assert.equal(readGrooveRecord('wthimh'), 300)
   } finally { if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor); else Reflect.deleteProperty(globalThis, 'localStorage') }
 })

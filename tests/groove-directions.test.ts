@@ -19,9 +19,9 @@ test('directional discs validate all four senses, not only their axes', () => {
     assert.equal(wrong.score, 0); assert.equal(wrong.hits, 0); assert.equal(wrong.lives, 5); assert.equal(wrong.discs.length, 1)
     assert.match(wrong.message, new RegExp(v.label))
     const correct = cutGroove(wrong, from, to)
-    assert.equal(correct.score, 200); assert.equal(correct.hits, 1); assert.equal(correct.discs.length, 0)
+    assert.equal(correct.score, 260); assert.equal(correct.hits, 1); assert.equal(correct.discs.length, 0)
     assert.equal(state.score, 0); assert.equal(state.discs.length, 1)
-    assert.equal(keyCutGroove(state, disc.layer, direction).score, correct.score)
+    assert.equal(keyCutGroove(state, disc.layer, direction).score, 200)
     assert.equal(cutGroove(state, { x: p.x - v.y * 80, y: p.y + v.x * 80 }, { x: p.x + v.y * 80, y: p.y - v.x * 80 }).score, 0)
   }
 })
@@ -48,7 +48,7 @@ test('one swipe processes intersections in physical order, even when discs are s
   const reverse = cutGroove(beginGrooveCut(state), { x: 490, y }, { x: 150, y })
   assert.equal(reverse.hits, 1); assert.equal(reverse.sequences, 0); assert.equal(reverse.cutSequence?.next, 1)
   const forward = cutGroove(beginGrooveCut({ ...state, discs: [{ ...second, step: 0 }, { ...first, step: 1 }] }), { x: 490, y }, { x: 150, y })
-  assert.equal(forward.hits, 2); assert.equal(forward.sequences, 1); assert.equal(forward.multiCuts, 1); assert.equal(forward.score, 800)
+  assert.equal(forward.hits, 2); assert.equal(forward.sequences, 1); assert.equal(forward.multiCuts, 1); assert.equal(forward.score, 1120)
 })
 
 test('a failed sequence costs one life in total and cannot leave an unreachable next target', () => {

@@ -42,7 +42,7 @@ test('VINYL CUT in 3D is the main mode: it opens, cuts, pauses and goes back to 
 test('the previous Vinyl Cut is still there as ARCADE RETRO', async ({ page }) => {
   await open(page); await selectReel(page, 'Modo de Groove Ninja', 'RETRO')
   await page.locator('.arcade-console-menu').getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
-  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing', { timeout: 15_000 }); await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'cut')
+  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing', { timeout: 15_000 })
 })
 
 test('ARCADE RETRO keeps its records round on an upright phone', async ({ page }) => {
