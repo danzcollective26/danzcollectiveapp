@@ -677,3 +677,20 @@ Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»
 - **Ajustes nuevos:** marcador grande (para la tele) y destellos suaves (sin fogonazos, sacudidas ni parpadeos).
 - **Elegido por Claude:** las dos letras, el amarillo como color de lo elegido, los carteles y los nombres de los ajustes.
 - **Sin probar** en un teléfono, un mando ni una tele reales. **Revertir:** revertir el PR.
+
+## TEKNO K.O. · Sonido que se recuerde (31/12/2026, sin publicar)
+
+Encargo del propietario («Sigue», tras ofrecerle el sonido). Eligió publicarlo junto con los menús («Esperar y juntarlo con el sonido»). El motor y `RULES` (7) son los mismos.
+
+- **Una melodía por local** (`music.ts`): ocho notas, con pregunta y respuesta, que vuelven cada ocho compases y siguen el acorde. Antes tardaba cuatro minutos en repetirse. Suena también en el menú, al ganar (alegre), al perder (lenta) y en el DROP.
+- **Doce arranques de DROP** (`signatures.ts`): tijeras, scratch, impresora, cuenta atrás, caja registradora, coctelera, claqueta, disco de oro, taladro, hacha, cámara y portazo.
+- **Los golpes suenan a lo que son:** metal, tela y chispa tienen cola propia. Saltar suena, los golpes al aire varían y cada uno se oye del lado donde pasa.
+- **DROP fallado:** el disco se frena, el público hace «uuuh» y la música vuelve en el tiempo siguiente. Antes eran tres segundos casi sin música.
+- **AL BEAT** usa las notas del acorde, y cada jugador tiene su propia escalera.
+- **Público y sala:** palmas en el CORTE, «uuuh» al romper la guardia, bocina en TIEMPO y un fondo suave distinto en cada local.
+- **Menús:** suenan mover, aceptar, volver, elegir luchador (con su material), empezar y ganar un premio. La cuenta 3, 2, 1 tiene tonos propios.
+- **Volumen** [medido, IA contra IA, 60 s]: de −20,8 a −17,5 LUFS; en la banda de un móvil, de −23,2 a −19,4. Ninguna muestra llega al tope (antes, tres).
+- **Ajustes:** MÚSICA y EFECTOS por separado (NO, BAJO, NORMAL).
+- **Sitio para las voces** (`voices.ts`): una a la vez, la más importante primero, y la música baja mientras hablan. Sin grabaciones no descarga nada.
+- **iPhone:** al volver de una llamada se reanuda también desde el estado «interrupted». Sin comprobar en un iPhone.
+- **Elegido por Claude:** las tres melodías y los doce arranques. **Medido, no escuchado:** hace falta el oído del propietario. **Revertir:** revertir el PR.
