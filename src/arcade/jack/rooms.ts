@@ -1,21 +1,27 @@
 /**
  * LA FUGA · the eight rooms of the night, drawn as portrait maps of 13 × 21 cells.
  * `#` flight-case wall · `A–E` equipment (its lower-case letter is the socket) · `J` where the jack
- * starts, heading up · `T` stage door of the technician · `R` floor-cleaning robot.
+ * starts, heading up · `T` stage door of the technician · `R` floor-cleaning robot · `P` door that
+ * opens and shuts · `M` case on wheels · `>` `<` conveyor.
  */
 export type DeviceKind = 'subs' | 'caja' | 'sinte' | 'platos' | 'luces'
 export type RoomEvent = 'apagon' | 'tanda' | 'cubata'
+/** What the technician knows how to do in each room; after the ending he knows it all. */
+export type Trick = 'cortar' | 'lanza' | 'esconde' | 'primo'
+export type HouseRule = 'cubatas' | 'puertas' | 'baile' | 'mojado' | 'ruedas' | 'cinta' | 'general'
+/** The place itself: what the cases look like and what there is around the board. */
+export type Place = 'prueba' | 'barra' | 'backstage' | 'pista' | 'terraza' | 'vip' | 'almacen' | 'cierre'
 export type Room = {
   name: string; line: string; map: readonly string[]
   /** Equipment by letter: what it is and how many people it needs to start. */
   devices: readonly { kind: DeviceKind; need: number }[]
-  events: readonly RoomEvent[]
+  events: readonly RoomEvent[]; tricks: readonly Trick[]; rule?: HouseRule; place: Place
   theme: { floor: string; led: string; wall: string; edge: string }
 }
 export const ROOM_W = 13, ROOM_H = 21
 
 export const ROOMS: readonly Room[] = [
-  { name: 'PRUEBA DE SONIDO', line: 'No suena nada. Arréglalo.', events: ['tanda'],
+  { name: 'PRUEBA DE SONIDO', line: 'No suena nada. Arréglalo.', events: ['tanda'], tricks: [], place: 'prueba',
     devices: [{ kind: 'subs', need: 2 }, { kind: 'caja', need: 2 }, { kind: 'sinte', need: 3 }],
     theme: { floor: '#0d0a2a', led: '#3b6bff', wall: '#1746e0', edge: '#ff1fc7' },
     map: [
@@ -41,7 +47,7 @@ export const ROOMS: readonly Room[] = [
       '.............',
       '.............',
     ] },
-  { name: 'LA BARRA', line: 'Cuidado con lo que pisas.', events: ['cubata', 'tanda'],
+  { name: 'LA BARRA', line: 'Vuelan los cubatas. Y él te corta el paso.', events: ['cubata', 'tanda'], tricks: ['cortar'], rule: 'cubatas', place: 'barra',
     devices: [{ kind: 'subs', need: 2 }, { kind: 'platos', need: 3 }, { kind: 'caja', need: 3 }],
     theme: { floor: '#1b0a24', led: '#ff7a2f', wall: '#7a2be0', edge: '#ffb01f' },
     map: [
@@ -67,7 +73,7 @@ export const ROOMS: readonly Room[] = [
       '.........CCC.',
       '.............',
     ] },
-  { name: 'BACKSTAGE', line: 'Se va la luz. Tú no.', events: ['apagon', 'tanda'],
+  { name: 'BACKSTAGE', line: 'Las puertas se cierran. Y él se esconde.', events: ['apagon', 'tanda'], tricks: ['esconde'], rule: 'puertas', place: 'backstage',
     devices: [{ kind: 'luces', need: 3 }, { kind: 'subs', need: 3 }, { kind: 'sinte', need: 3 }],
     theme: { floor: '#07131f', led: '#19c8ff', wall: '#0e7fb8', edge: '#3dffb0' },
     map: [
@@ -76,13 +82,13 @@ export const ROOMS: readonly Room[] = [
       '..##.AAA.##..',
       '..#..AaA..#..',
       '..#.......#..',
-      '.............',
+      '.....PPP.....',
       '.............',
       'BB.........CC',
       'Bb.........cC',
       'BB.........CC',
       '.............',
-      '.....#.#.....',
+      '..PP.#.#.PP..',
       '.....#.#.....',
       '.............',
       '.............',
@@ -93,7 +99,7 @@ export const ROOMS: readonly Room[] = [
       '.............',
       '......T......',
     ] },
-  { name: 'LA PISTA', line: 'Cuatro equipos. Un cable.', events: ['tanda', 'cubata'],
+  { name: 'LA PISTA', line: 'La crew baila. Y él se tira a por el cable.', events: ['tanda', 'cubata'], tricks: ['lanza'], rule: 'baile', place: 'pista',
     devices: [{ kind: 'subs', need: 3 }, { kind: 'caja', need: 3 }, { kind: 'platos', need: 3 }, { kind: 'luces', need: 3 }],
     theme: { floor: '#1a0626', led: '#ff2fb0', wall: '#c01c9a', edge: '#2fd0ff' },
     map: [
@@ -119,7 +125,7 @@ export const ROOMS: readonly Room[] = [
       '.CCC.....DDD.',
       '.............',
     ] },
-  { name: 'LA TERRAZA', line: 'Ojo, que están fregando.', events: ['cubata', 'tanda'],
+  { name: 'LA TERRAZA', line: 'Suelo mojado: giras tarde. Y viene su primo.', events: ['cubata', 'tanda'], tricks: ['primo'], rule: 'mojado', place: 'terraza',
     devices: [{ kind: 'sinte', need: 3 }, { kind: 'subs', need: 4 }, { kind: 'caja', need: 3 }],
     theme: { floor: '#06201f', led: '#39e6a0', wall: '#12906b', edge: '#ffd23f' },
     map: [
@@ -145,7 +151,7 @@ export const ROOMS: readonly Room[] = [
       '.............',
       '.............',
     ] },
-  { name: 'ZONA VIP', line: 'Aquí no se corre. Corre.', events: ['apagon', 'cubata'],
+  { name: 'ZONA VIP', line: 'Los sofás tienen ruedas.', events: ['apagon', 'cubata'], tricks: ['esconde', 'lanza'], rule: 'ruedas', place: 'vip',
     devices: [{ kind: 'platos', need: 4 }, { kind: 'luces', need: 3 }, { kind: 'subs', need: 3 }, { kind: 'sinte', need: 4 }],
     theme: { floor: '#200712', led: '#ff3b5c', wall: '#a8123c', edge: '#ffcf4a' },
     map: [
@@ -154,7 +160,7 @@ export const ROOMS: readonly Room[] = [
       '.AAA.....BBB.',
       '.AaA.....BbB.',
       '.............',
-      '.............',
+      '..M..........',
       '.....###.....',
       '.....#.......',
       '..#..#....#..',
@@ -164,14 +170,14 @@ export const ROOMS: readonly Room[] = [
       '..#....#..#..',
       '.......#.....',
       '.....###.....',
-      '.............',
+      '..........M..',
       '.............',
       '.CcC.....DdD.',
       '.CCC.....DDD.',
       '.............',
       '......T......',
     ] },
-  { name: 'EL ALMACÉN', line: 'Dos técnicos. Mala idea.', events: ['tanda', 'apagon'],
+  { name: 'EL ALMACÉN', line: 'Dos técnicos y una cinta que corre.', events: ['tanda', 'apagon'], tricks: ['cortar'], rule: 'cinta', place: 'almacen',
     devices: [{ kind: 'caja', need: 4 }, { kind: 'subs', need: 4 }, { kind: 'platos', need: 4 }],
     theme: { floor: '#12110a', led: '#e8c23a', wall: '#8a5a12', edge: '#ff5a1f' },
     map: [
@@ -181,7 +187,7 @@ export const ROOMS: readonly Room[] = [
       '.AAA.....BBB.',
       '.AaA.....BbB.',
       '.............',
-      '.............',
+      '.>>>>>>>>>>>.',
       '..##.....##..',
       '.............',
       '.....#.#.....',
@@ -189,7 +195,7 @@ export const ROOMS: readonly Room[] = [
       '.....#.#.....',
       '.............',
       '..##.....##..',
-      '.............',
+      '.<<<<<<<<<<<.',
       '......J......',
       '.............',
       '.............',
@@ -197,8 +203,8 @@ export const ROOMS: readonly Room[] = [
       '.....CCC.....',
       '............T',
     ] },
-  { name: 'EL CIERRE', line: 'Cinco equipos y a casa.', events: ['apagon', 'cubata', 'tanda'],
-    devices: [{ kind: 'subs', need: 3 }, { kind: 'caja', need: 3 }, { kind: 'sinte', need: 4 }, { kind: 'platos', need: 4 }, { kind: 'luces', need: 5 }],
+  { name: 'EL CIERRE', line: 'Cinco equipos y el interruptor general.', events: ['apagon', 'cubata', 'tanda'], tricks: ['cortar', 'lanza'], rule: 'general', place: 'cierre',
+    devices: [{ kind: 'subs', need: 3 }, { kind: 'caja', need: 3 }, { kind: 'sinte', need: 3 }, { kind: 'platos', need: 3 }, { kind: 'luces', need: 4 }],
     theme: { floor: '#0b0618', led: '#a35bff', wall: '#4a1fc0', edge: '#d9ff3d' },
     map: [
       'T............',
@@ -210,7 +216,7 @@ export const ROOMS: readonly Room[] = [
       '.....EeE.....',
       '.............',
       '..#.......#..',
-      '..#...R...#..',
+      '..#.......#..',
       '..#.......#..',
       '.............',
       '......J......',

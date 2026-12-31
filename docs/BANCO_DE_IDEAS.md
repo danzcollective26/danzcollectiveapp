@@ -157,3 +157,8 @@ Copiar este bloque:
 - **Modo torneo para fiestas:** mesa de evento al mejor de 3 con cuadro para quien organiza.
 - **Vista previa del enlace propia de SEIS (og:image):** hoy la app tiene una sola vista previa; una por juego necesita servir páginas distintas según el enlace.
 - **Contadores anónimos:** saber si se acaba la primera partida, si se invita y dónde se abandona. Decidir antes con qué herramienta y qué texto de privacidad.
+
+## JACK, ideas del examen sin hacer (30/12/2026)
+
+- Que el servidor compruebe las marcas de LA FUGA repitiendo la partida: hay que guardar los giros y llevar el motor al servidor.
+- Voces y temas propios del colectivo en las salas: pendiente de la reunión.
