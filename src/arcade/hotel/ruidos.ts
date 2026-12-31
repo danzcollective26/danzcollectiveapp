@@ -76,13 +76,15 @@ const RUIDOS = {
   pez: [[220, 0.14, sq, 0.06], [277, 0.14, sq, 0.06, 150], [330, 0.14, sq, 0.06, 300], [277, 0.14, sq, 0.06, 450], [220, 0.3, sq, 0.06, 600]],
 } satisfies Record<string, Tono[]>
 export type Ruido = keyof typeof RUIDOS
-export function suena(s: HotelSound, r: Ruido) { for (const [hz, len, tipo, vol, cuando = 0] of RUIDOS[r] as Tono[]) if (cuando) window.setTimeout(() => s.blip(hz, len, tipo, vol), cuando); else s.blip(hz, len, tipo, vol) }
+/** Medidos con un filtro que imita el altavoz de un móvil, había 25 dB del más flojo al más fuerte: esto los acerca. */
+const FUERZA: Partial<Record<Ruido, number>> = { hojas: 4.4, crujido: 4.2, tiza: 4.1, vapor: 3.8, papel: 3.3, fuego: 3.2, bocado: 2.8, zumbido: 2.7, gira: 2.7, tijeras: 2.5, llaves: 2.5, motor: 2.4, palomitas: 2.2, pedo: 2.2, tela: 2.0, clic: 2.0, gaviota: 2.0, cremallera: 1.9, scratch: 1.9, pincel: 1.9, ropa: 1.8, palmas: 1.8, guau: 1.7, eructo: 1.7, miau: 1.6, pez: 1.6, cuac: 1.6, telefono: 1.5, pollito: 1.5, radio: 1.5, coco: 1.5, mar: 1.5, bolas: 1.5, rugido: 1.5, ruedas: 1.4, gallina: 1.4, silbato: 1.4, encoge: 1.4, laser: 1.4, gancho: 1.4, madera: 1.4, puerta: 1.4, claxon: 1.4, arena: 1.3, cuco: 0.7, clin: 0.9 }
+export function suena(s: Pick<HotelSound, "blip">, r: Ruido) { const k = FUERZA[r] ?? 1; for (const [hz, len, tipo, vol, cuando = 0] of RUIDOS[r] as Tono[]) if (cuando) window.setTimeout(() => s.blip(hz, len, tipo, vol * k), cuando); else s.blip(hz, len, tipo, vol * k) }
 /** Una nota de cada instrumento. */
 export function nota(s: HotelSound, kind: string, semitonos: number, n: number) {
-  if (kind === "bateria" || kind === "bombo") { const [hz, len, tipo, vol] = ([[95, 0.22, sine, 0.34], [190, 0.09, tri, 0.26], [6000, 0.05, sq, 0.03], [7500, 0.16, sq, 0.03], [240, 0.14, tri, 0.24], [180, 0.16, tri, 0.24], [130, 0.18, tri, 0.26], [5200, 0.4, sq, 0.025]] as const)[n % 8]!; s.blip(hz, len, tipo, vol); return }
+  if (kind === "bateria" || kind === "bombo") { const [hz, len, tipo, vol] = ([[95, 0.22, sine, 0.34], [190, 0.09, tri, 0.26], [6000, 0.05, sq, 0.07], [7500, 0.16, sq, 0.05], [240, 0.14, tri, 0.24], [180, 0.16, tri, 0.24], [130, 0.18, tri, 0.26], [5200, 0.4, sq, 0.025]] as const)[n % 8]!; s.blip(hz, len, tipo, vol); return }
   const hz = (kind === "guitarra" ? 196 : kind === "xilofono" ? 523 : 262) * 2 ** (semitonos / 12)
   if (kind === "synth") { s.blip(hz, 0.3, saw, 0.05); s.blip(hz * 1.005, 0.3, saw, 0.05) }
-  else if (kind === "xilofono") { s.blip(hz, 0.35, sine, 0.16); s.blip(hz * 4, 0.06, sine, 0.05) }
+  else if (kind === "xilofono") { s.blip(hz, 0.35, sine, 0.1); s.blip(hz * 4, 0.06, sine, 0.035) }
   else if (kind === "guitarra") { s.blip(hz, 0.7, tri, 0.14); s.blip(hz * 2, 0.3, saw, 0.025) }
   else { s.blip(hz, 0.7, tri, 0.14); s.blip(hz * 2, 0.4, sine, 0.05) }
 }

@@ -4,16 +4,18 @@ import { drawBackdrop, pool, vignette } from "../idle/studio/fx.ts"
 import { dirFromDelta } from "../idle/studio/layout.ts"
 import { diamond, RES } from "../idle/studio/pixel.ts"
 import { CABINS, cabinSprite, carouselBase, carouselRoof, carSprite, CHUNK_LEN, horseSprite, kartSprite, SEAT_COLORS, trackSprite, wheelLegs, wheelSprite } from "./atracciones.ts"
+import { avisoDe, nivelDe, type Aviso } from "./avisos.ts"
 import { centre, kickFrom, MOUTH, PITCH, rollBall, shootAt, type Ball } from "./balon.ts"
 import { dayOf, type Event } from "./bolsillo.ts"
 import { packCasa, parseCasa, type Casa } from "./casa.ts"
 import { H as FILM_H, paintFilm, showing, subtitle, W as FILM_W } from "./cine.ts"
 import { NOTAS_207 } from "./llave.ts"
+import type { Nivel } from "./musica.ts"
 import { activa, DICE_BAU, escondite, ESCALA, frase, GRACIAS, NOTAS, OFICIO, siguiente, type Don, type Gracia } from "./gracias.ts"
 import { alive, ARENA, boardOf, CHAIR_TILES, claimChair, COLORS, createPartida, freeChairs, GOALS, goalFor, HECHO, holderOf, joinPartida, leavePartida, MATCH_TIME, nextPartida, openPartida, passBomb, PATO, PATO_LEN, people as humans, raceWin, ringAt, running, safeTiles, spotOf, startPartida, teamOf, tickPartida, tiroBolos, wonBy, type Kind, type Partida } from "./partida.ts"
 import { COASTER, COASTER_TIME, coasterAt, driveKart, houseFoot, KART, KART_GOAL, kartAt, NORIA, noriaAt, PRIZE, tiovivoAt, TIOVIVO, type Kart } from "./parque.ts"
 import { findPath, inside, isWalk, ORIGIN, WORLD_H, WORLD_W, worldPt, type XY } from "./plano.ts"
-import { BARS, chairAt, CLIENT_SEATS, DANCE, FILM, FIRE, HOUSE, isWater, itemSprite, linesOf, MACHINES, paintNeon, paintRoom, PANELS, PLACES, POOL, ROCKETS, sceneOf, SCREEN, SEA, slideSprite, STAGE, STAGE_Z, TAPS, WALKERS, type Painted, type Scene, type Sprite } from "./room.ts"
+import { BARS, chairAt, CLIENT_SEATS, DANCE, FILM, FIRE, HOUSE, isWater, itemSprite, linesOf, MACHINES, paintNeon, paintRoom, PANELS, pisadaEn, PLACES, POOL, ROCKETS, sceneOf, SCREEN, SEA, slideSprite, STAGE, STAGE_Z, TAPS, WALKERS, type Painted, type Scene, type Sprite } from "./room.ts"
 import { PORTALS, roomAt, type RoomId, type Way } from "./salas.ts"
 import type { Ruido } from "./ruidos.ts"
 import { colorDe, comida, DURA, encendida, gesto, gorro, LUZ, pintaMota, suelta, tallaDe, thingsOf, thingSprite, type Mota, type Thing } from "./tocar.ts"
@@ -50,7 +52,7 @@ export type Hud = {
   /** Apuntados a la siguiente, y si eres uno de ellos. */
   next: string[]; otra: boolean
 }
-export type WorldEvents = { /** Han tocado un cartel y hay noches anunciadas. */ onNoche: () => void; onHud: (hud: Hud) => void; onPerson: (id: string) => void; onNote: (text: string) => void; /** Lo que dice cada persona, para quien usa lector de pantalla. */ onSay: (name: string, text: string) => void; onMachine: (game: string) => void; onEvent: (e: Event) => void; onLift: (portal: number) => void; onGone: (portal: number) => void; onPanel: (what: "jobs" | "shop" | "desk") => void; /** Objeto que se usa con las manos: un teclado, una prueba o la foto. */ onOpen: (i: number, kind: string, what: NonNullable<Gracia["abre"]>) => void; onFind: (kind: string) => void; onRuido: (r: Ruido) => void; onNota: (kind: string, semis: number, n: number) => void; onZone: (n: number) => void; onTile: (x: number, y: number) => void; onJob: (what: "serve" | "miss" | "clean") => void; onSound: (kind: "say" | "fin" | "stop" | "alert" | "music" | "win" | "out" | "sit" | "drink" | "splash" | "slide" | "kick" | "goal" | "tick" | "boom" | "fire" | "crash") => void }
+export type WorldEvents = { /** Han tocado un cartel y hay noches anunciadas. */ onNoche: () => void; onHud: (hud: Hud) => void; onPerson: (id: string) => void; onNote: (text: string) => void; /** Lo que dice cada persona, para quien usa lector de pantalla. */ onSay: (name: string, text: string) => void; onMachine: (game: string) => void; onEvent: (e: Event) => void; onLift: (portal: number) => void; onGone: (portal: number) => void; onPanel: (what: "jobs" | "shop" | "desk") => void; /** Objeto que se usa con las manos: un teclado, una prueba o la foto. */ onOpen: (i: number, kind: string, what: NonNullable<Gracia["abre"]>) => void; onFind: (kind: string) => void; onRuido: (r: Ruido) => void; onNota: (kind: string, semis: number, n: number) => void; onZone: (n: number) => void; onTile: (x: number, y: number) => void; onJob: (what: "serve" | "miss" | "clean") => void; /** Alguien habla a tantas baldosas de distancia. */ onVoz: (id: string, text: string, lejos: number) => void; /** Avisos de oído de la partida en la que juegas. */ onAviso: (a: Aviso) => void; /** Cuánto tiene que apretar la música. */ onNivel: (n: Nivel) => void; onPaso: (p: NonNullable<ReturnType<typeof pisadaEn>>) => void; onSound: (kind: "gota" | "vuelta" | "ascensor" | "fin" | "stop" | "alert" | "music" | "win" | "out" | "sit" | "drink" | "splash" | "slide" | "kick" | "goal" | "tick" | "boom" | "fire" | "crash") => void }
 /** Cómo se entra: por qué conexión, con qué en la mano y, si es la habitación de alguien, de quién. */
 export type Arrival = { room: RoomId; via: number | null; drink?: number; greet?: boolean; owner?: string; casa?: Casa | null }
 type Drawn = { depth: number; draw: () => void }
@@ -199,7 +201,7 @@ export class HotelWorld {
     this.send({ t: "dep", p: i })
     if (["barra", "tubo", "trampilla"].includes(q.way)) { this.on.onSound("slide"); this.on.onEvent({ e: "way", way: q.way }) }
   }
-  private leaveBy(p: Person, i: number) { const q = PORTALS[i]!; p.path = []; p.dance = false; p.x = q.x; p.y = q.y; p.trip = { way: q.way, out: true, t: 0, d: this.toward(q), i } }
+  private leaveBy(p: Person, i: number) { const q = PORTALS[i]!; if (p.id === this.me && q.way === "ascensor") this.on.onSound("ascensor"); p.path = []; p.dance = false; p.x = q.x; p.y = q.y; p.trip = { way: q.way, out: true, t: 0, d: this.toward(q), i } }
   private inRoom(x: number, y: number) { return inside(this.scene.def.rect, x, y) }
   private floorZ(x: number, y: number) { return inside(STAGE, x, y) ? STAGE_Z : this.scene.jump(x, y) ? 11 : 0 }
 
@@ -421,7 +423,8 @@ export class HotelWorld {
     const now = performance.now()
     p.says = [...p.says.filter((s) => now - s.born < SAY_MS), { text, born: now }].slice(-2)
     this.lastSay = now
-    if (!p.house) { this.on.onSound("say"); this.on.onSay(p.name, text) }
+    this.on.onVoz(p.id, text, Math.hypot(this.self.x - p.x, this.self.y - p.y))
+    if (!p.house) this.on.onSay(p.name, text)
   }
 
   private route(p: Person, to: XY) { p.path = findPath(this.scene.grid, tileOf(p), to); p.fast = gait(p.path.length) }
@@ -852,7 +855,7 @@ export class HotelWorld {
       if (next.phase === "ready" && s.alive) { p.dance = false; p.run = false; p.prog = 0; this.hurry(p, spotOf(next, s.id)!, 2.4) }
       if (next.phase === "music" && kind === "silla") { p.ring = 0; p.path = [] }
       if (next.phase === "music" && kind === "pato" && prev.phase === "ready") { p.ring = 0; p.path = [] }
-      if (next.phase === "music" && kind === "karts" && prev.phase === "ready") { p.path = []; p.ring = 0; p.kart = { p: 0, v: 0, on: false, spin: 0, t: 0 }; if (s.id === this.me) this.on.onSound("alert") }
+      if (next.phase === "music" && kind === "karts" && prev.phase === "ready") { p.path = []; p.ring = 0; p.kart = { p: 0, v: 0, on: false, spin: 0, t: 0 } }
       if (next.phase === "stop" && s.alive) { if (kind === "silla") p.path = []; if (s.bot) this.bots.set(s.id, { at: now + (kind === "pato" ? 120 + Math.random() * 520 : 300 + Math.random() * 1000), chair: null }) }
       if (kind === "bolos" && next.phase === "music") p.dir = "ne"
       if (next.phase === "music" && s.bot) this.bots.set(s.id, { at: now + (kind === "bolos" ? 1_600 + Math.random() * 4_500 : 200 + Math.random() * 700), chair: null })
@@ -973,6 +976,7 @@ export class HotelWorld {
       }
       this.hud()
     }
+    this.avisa()
     const g = this.game
     this.wander()
     for (const p of this.people.values()) {
@@ -1014,6 +1018,7 @@ export class HotelWorld {
       if (arrived && p.house && !this.playing(p.id)) { const r = RIDES.findIndex((q) => q.ladder.x === p.x && q.ladder.y === p.y); if (r >= 0 && this.stroll.has(p.id)) { this.board(p, r); continue } }
       if (arrived && p.house && g.phase === "idle") { const h = HOUSE.find((q) => q.id === p.id); if (h && h.x === p.x && h.y === p.y) p.dir = h.dir }
     }
+    this.pisa()
     if (g.kind === "silla" && g.phase === "stop") this.race(now)
     if (this.isHost && running(g) && g.kind !== "silla") this.think(now)
     if (this.isHost && g.kind === "bomba") this.contact(now)
@@ -1029,6 +1034,26 @@ export class HotelWorld {
     for (const k of this.sparks) { k.x += k.vx * dt; k.y += k.vy * dt; k.vy += 170 * dt }
     this.motas = this.motas.filter((m) => now - m.born < m.vida)
     for (const m of this.motas) if (now > m.born) { m.x += m.vx * dt; m.y += m.vy * dt; m.vy += m.g * dt; m.vx *= 1 - dt * 0.9 }
+  }
+
+  /** La partida como estaba la última vez que se miró si había algo que avisar de oído. */
+  private oida: Partida = this.game
+  private nivel: Nivel = "libre"
+  private avisa() {
+    const a = avisoDe(this.oida, this.game, this.me), n = nivelDe(this.game, this.me)
+    this.oida = this.game
+    if (a) this.on.onAviso(a)
+    if (n !== this.nivel) { this.nivel = n; this.on.onNivel(n) }
+  }
+  /** Solo se oyen los pasos propios, uno por cada pie. */
+  private huella = 0
+  private pisa() {
+    const p = this.self, pie = Math.floor(p.step / 2)
+    if (pie === this.huella) return
+    this.huella = pie
+    if (!p.moving || p.trip || p.ride || p.kart) return
+    const donde = pisadaEn(Math.round(p.x), Math.round(p.y))
+    if (donde) this.on.onPaso(donde)
   }
 
   private leaving = new Set<string>()
@@ -1053,7 +1078,10 @@ export class HotelWorld {
   }
   private mark(p: Person) {
     const a = ARENA.pintura, t = tileOf(p), i = this.game.seats.findIndex((s) => s.id === p.id && s.alive)
-    if (i >= 0 && inside(a, t.x, t.y)) this.paint[(t.y - a.y) * a.w + t.x - a.x] = i
+    if (i < 0 || !inside(a, t.x, t.y)) return
+    const at = (t.y - a.y) * a.w + t.x - a.x
+    if (this.paint[at] !== i && p.id === this.me) this.on.onSound("gota")
+    this.paint[at] = i
   }
   /** Quien lleva la bomba la pasa al tocar a alguien; un respiro evita que rebote. */
   private contact(now: number) {
@@ -1074,7 +1102,9 @@ export class HotelWorld {
         if (bot) { k.on = houseFoot(k, skill); k.t += step }
         if (driveKart(k, step) && p.id === this.me) this.on.onSound("crash")
       }
+      const vuelta = Math.floor(p.prog / KART.lap)
       p.prog = Math.min(KART_GOAL, k.p)
+      if (p.id === this.me && k.p < KART_GOAL && Math.floor(p.prog / KART.lap) > vuelta) this.on.onSound("vuelta")
       if (p.id === this.me) {
         const state = `${k.on}:${k.spin > 0}`
         if (now - this.runAt > 600 && state !== this.runKey) { this.runAt = now; this.runKey = state; this.send({ t: "run", on: k.on, p: p.prog, v: Math.min(KART.top, k.v) }) }
