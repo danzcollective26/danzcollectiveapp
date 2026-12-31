@@ -49,12 +49,12 @@ export function createHud(root: HTMLElement, who: () => { sides: PlayerId[]; pad
     })
     const timer = s.training ? '∞' : String(Math.max(0, Math.ceil(s.timer / 60)))
     write('timer', timer, () => { if (cache.timer) cache.timer.textContent = timer })
+    const clock = events.some(e => e.type === 'timeup')
     for (const e of events) {
       let text = ''
       if (e.type === 'round') text = `RONDA ${e.value}`
       else if (e.type === 'fight') text = '¡A BAILAR!'
-      else if (e.type === 'ko') text = e.value === -1 ? 'EMPATE' : 'K.O.'
-      else if (e.type === 'timeup') text = 'TIEMPO'
+      else if (e.type === 'ko') text = clock ? e.value === -1 ? 'TIEMPO · EMPATE' : 'TIEMPO' : e.value === -1 ? 'EMPATE' : 'K.O.'
       else if (e.type === 'super') {
         // Arcade cut-in: the fighter's face crosses the screen with the DROP name.
         const cut = root.querySelector<HTMLElement>('[data-cutin]'), f = s.fighters[e.player]

@@ -1,3 +1,5 @@
+import { FIGHTERS } from '../src/arcade/clash/fighters.ts'
+import { fightOnly } from '../src/arcade/clash/room.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cpuInput, createCpu } from '../src/arcade/clash/ai.ts'
@@ -47,4 +49,12 @@ test('broken, foreign or old links never open a fight', () => {
   assert.equal(decodeTape(`B${code.slice(1)}`), 'old')
   // Cut in the middle of the fight: it opens, but there is no end to show.
   assert.equal(finale({ ...tape, runs: [[5, 60], [5, 60]] }), null)
+})
+
+test('changing a phrase, a name or a colour keeps the fights already sent; changing a number does not', () => {
+  const of = (change: object) => JSON.stringify({ ...FIGHTERS.mesm, ...change }, fightOnly), now = of({})
+  assert.equal(of({ name: 'Otro', color: '#000000', quotes: { intro: 'a', win: 'b', super: 'c' }, perk: { ...FIGHTERS.mesm.perk, name: 'x', how: 'y' } }), now)
+  assert.notEqual(of({ walk: FIGHTERS.mesm.walk + 0.1 }), now)
+  const { moves } = FIGHTERS.mesm
+  assert.notEqual(of({ moves: { ...moves, jab: { ...moves.jab, level: 'low' } } }), now)
 })

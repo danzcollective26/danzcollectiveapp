@@ -15,7 +15,7 @@ const beard = p => { const m = flat(p), skin = body.face(p.map(v => v * body.big
 // Earpiece on the near ear and its curly wire down to the collar.
 const wire = p => { const t = Math.max(0, Math.min(1, (24 - p[1]) / 30)), a = p[1] * 1.35, c = [-24.5 + t * 6 + Math.sin(a) * 1.5, p[1], -5 - t * 2 + Math.cos(a) * 1.5]; return cut((Math.hypot(p[0] - c[0], p[2] - c[2]) - 1.15) * 0.55, Math.abs(p[1] - 9.5) - 15, 0.5) }
 // Torch, held like a hammer: the light comes out by the thumb.
-const torch = p => join(cone(p, [-2.6, -21, -20], [-2.6, -21, 24], 5.4, 5.4), cone(p, [-2.6, -21, 25], [-2.6, -21, 37], 6, 10), 2), lens = p => cut(ball(p, [-2.6, -21, 26], 14.5), Math.max(Math.hypot(p[0] + 2.6, p[1] + 21) - 8, 36 - p[2]), 0.5)
+const tx = 5.5, ty = -17.5, torch = p => join(cone(p, [tx, ty, -22], [tx, ty, 26], 5.4, 5.4), cone(p, [tx, ty, 27], [tx, ty, 41], 6, 11.5), 2), lens = p => cut(ball(p, [tx, ty, 37], 13.5), Math.max(Math.hypot(p[0] - tx, p[1] - ty) - 12.2, 40 - p[2]), 1)
 const only = (name, f, box, color, mat, h) => ({ name, f, on: 'R', box, h, rig: 'gripR', mat, color, paint: [] })
 export const parts = [
   { name: 'shirt', f: shirt, box: top.box, h: 3, rig: 'top', arm: top.arm, mat: 'cloth', color: C.black, paint: [...top.ink(C.ink), strip(pocket, 0.5, C.ink), strip(p => p[1] - 211.5 + Math.max(0, 9.5 - Math.abs(Math.abs(p[0]) - 20)) * 0.3, 0.45, C.ink, p => pocket(p) < 0), strip(p => p[0] + 4, 0.45, C.ink, p => p[2] > 5 && p[1] < 236), ...[226, 211, 196, 181, 167].map(y => [p => p[2] > 5 ? 1.7 - Math.hypot(p[0], p[1] - y) : -9, '#5a5866'])] },
@@ -26,6 +26,6 @@ export const parts = [
   { name: 'belt', f: belt, box: [[-36, 146, -26], [36, 166, 26]], h: 2.2, rig: 'hips', mat: 'leather', color: C.grip, paint: [] }, { name: 'buckle', f: buckle, box: [[-10, 148, 16], [10, 164, 25]], h: 1.5, rig: 'hips', mat: 'metal', color: C.metal, paint: [strip(p => Math.max(Math.abs(p[0]) / 5.6, Math.abs(p[1] - 156) / 3.2) - 1, 0.08, C.torch)] },
   headPart(body, C.skin, [[p => Math.min(line(small(p)), ears(small(p))), C.buzz, 'hair']], (d, p) => d - 0.7 * step(-0.2, 2, line(small(p)))), onHead(body, 'beard', beard, C.hair, [[-26, -6, -10], [26, 36, 34]], { h: 1.7 }),
   onHead(body, 'bud', p => ball(p, [-23.6, 27, -1], 3.1), C.grip, [[-28, 22, -6], [-19, 32, 4]], { h: 1.2, mat: 'leather' }), onHead(body, 'wire', wire, C.grip, [[-29, -8, -12], [-14, 26, 1]], { h: 0.8, mat: 'leather' }),
-  only('griptorch', torch, [[-15, -34, -28], [10, -8, 40]], C.torch, 'metal', 1.9), only('griplens', lens, [[-13, -31, 34], [8, -11, 43]], C.light, 'cloth', 1.5),
+  only('griptorch', torch, [[-9, -32, -30], [20, -3, 45]], C.torch, 'metal', 1.9), only('griplens', lens, [[-8, -31, 36], [19, -4, 52]], C.light, 'cloth', 1.5),
   ...hands(body, C.skin), ...shoes(body, { upper: C.shoe, laces: '#4d4b59', sole: C.ink }),
 ]

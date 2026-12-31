@@ -177,16 +177,16 @@
 .clash-intro>span{position:absolute;left:0;right:0;bottom:max(8px,2%);text-align:center;font-size:12px;font-weight:800;letter-spacing:.12em;color:#fffc}
 @keyframes clash-say{from{opacity:0;translate:0 12px}}
 .clash-intro>b{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) rotate(-8deg);font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(60px,14vw,140px);color:#ffd23f;text-shadow:6px 6px 0 #ff2f6d,-3px -3px 0 #0b0b0f;animation:clash-vs-pop .5s .2s both cubic-bezier(.3,1.6,.5,1)}
-.clash-cutin{position:absolute;left:0;right:0;top:30%;height:clamp(70px,20vh,130px);display:flex;align-items:center;gap:14px;padding:0 6%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--c,#ff2f6d) 85%,#000) 15% 85%,transparent);opacity:0;pointer-events:none;z-index:4}
-.clash-cutin[data-side="1"]{flex-direction:row-reverse}
+.clash-cutin{position:absolute;left:0;right:0;width:min(62%,620px);right:auto;top:17%;height:clamp(52px,14vh,96px);display:flex;align-items:center;gap:12px;padding:0 3%;background:linear-gradient(90deg,color-mix(in srgb,var(--c,#ff2f6d) 85%,#000) 70%,transparent);opacity:0;pointer-events:none;z-index:4}
+.clash-cutin[data-side="1"]{flex-direction:row-reverse;left:auto;right:0;background:linear-gradient(270deg,color-mix(in srgb,var(--c,#ff2f6d) 85%,#000) 70%,transparent)}
 .clash-cutin img{height:120%;width:auto;aspect-ratio:1;border-radius:12px;box-shadow:0 0 0 4px #0b0b0f,0 0 0 7px #ffd23f}
-.clash-cutin span{font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(26px,6vw,60px);color:#fff;text-shadow:4px 4px 0 #0b0b0f;white-space:nowrap}
+.clash-cutin span{font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(20px,4.4vw,44px);color:#fff;text-shadow:3px 3px 0 #0b0b0f;white-space:nowrap}
 .clash-cutin div{display:grid}
 .clash-cutin small{font-size:clamp(13px,2vw,18px);line-height:1.2;font-weight:800;letter-spacing:.08em;color:#ffd23f;text-shadow:2px 2px 0 #0b0b0f}
 .clash-cutin[data-side="1"] div{text-align:right}
-.clash-cutin.on{animation:clash-cutin .9s ease-out}
+.clash-cutin.on{animation:clash-cutin .55s ease-out}
 .clash-cutin[data-side="1"].on{animation-name:clash-cutin-r}
-.clash-banner.ko{color:#ff2f6d;font-size:clamp(70px,18vw,170px);text-shadow:6px 6px 0 #0b0b0f,0 0 30px #ff2f6d}
+.clash-banner.ko{top:14%;color:#f4f0e6;font-size:clamp(64px,15vw,150px);line-height:1;-webkit-text-stroke:.09em #0b0b0f;paint-order:stroke fill;text-shadow:.05em .06em 0 #ff2f6d}
 .clash-banner.ko.on{animation:clash-ko 1.5s .45s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes clash-intro{0%,86%{opacity:1}100%{opacity:0;visibility:hidden}}
 @keyframes clash-in-l{from{transform:translateX(-100%)}}

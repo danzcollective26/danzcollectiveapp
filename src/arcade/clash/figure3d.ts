@@ -4,7 +4,7 @@ import { BONES, SIZE, castOf, type Bone, type Cast, type FighterId } from './cas
 import type { Fighter } from './engine'
 import type { Motion } from './motion'
 import { DYES, type Wear } from './club'
-import { FACE, STYLE, WIN2, type Memory, type Rig, Steps, blend, caught, copyRig, faceOf, hurtOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
+import { FACE, STYLE, WIN2, type Memory, type Rig, Steps, GRAB, GRABS, blend, caught, copyRig, faceOf, grabbing, hurtOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
 import { SculptPose, faceCell, sculptMaterial, sculptOf, shareOf, type Sculpt } from './sculpt3d'
 import { RIM, hex } from './show'
 
@@ -13,6 +13,9 @@ type V = [number, number, number]
 const SKULL = 0.86
 const RAD = Math.PI / 180, INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), local = new THREE.Matrix4(), scaled = new THREE.Matrix4(), IDENTITY = new THREE.Matrix4()
+
+/** Never culled, so nobody has to measure the body in the middle of a fight. */
+const EVERYWHERE = new THREE.Sphere(new THREE.Vector3(), 1e4)
 
 /** No graphics card: every pixel is painted by the processor. */
 export const softwareGl = (r: THREE.WebGLRenderer) => {
@@ -94,13 +97,13 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     const ink = keep(inkMaterial(2.1))
     const rim = keep(new THREE.MeshBasicMaterial({ color: RIM[player], side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); swell(rim, 5.2, true)
     for (const material of [rim, ink, toon]) {
-      const m = new THREE.SkinnedMesh(material === toon ? geometry : shape, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
+      const m = new THREE.SkinnedMesh(material === toon ? geometry : shape, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; m.boundingSphere = EVERYWHERE; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
     }
     this.meshes[1].castShadow = shadow
     // Reflection on the floor first, then two afterimages; the stencil paints each pixel of those once.
     for (let i = 0; i < 3; i++) {
       const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide, forceSinglePass: true }))
-      const skeleton = keep(freeSkeleton(this.bones)), mesh = new THREE.SkinnedMesh(shape, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
+      const skeleton = keep(freeSkeleton(this.bones)), mesh = new THREE.SkinnedMesh(shape, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; mesh.boundingSphere = EVERYWHERE; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
     }
     scene.add(this.group)
   }
@@ -108,6 +111,8 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
   plain = false
   /** The rival: grabs, falls and hits taken depend on what they are doing. */
   foe: Fighter | null = null
+  /** Lost on time: still standing, but it is over. */
+  beaten = false
   /** What the rear hand holds is flying around the stage. */
   bare = false
   /** Colour poured over the whole body this frame. */
@@ -127,10 +132,15 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     if (hurting && f.combo !== this.combo) memory.hurt = hurtOf(f, foe)
     this.combo = f.combo
     const dead = f.state === 'ko' || f.state === 'knockdown'; memory.down = dead && f.y <= 0 ? memory.down + k : 0
+    memory.threw = Boolean(foe && foe.y > 0 && (grabbing(f) || memory.threw && f.state === 'idle'))
+    memory.beaten = this.beaten
     const m = react(f, raw, foe, memory), target = rigFor(f, m, foe, memory)
     // Whoever is grabbed hangs from the hands, at arm's length, and goes back to their own flight when let go.
-    if (foe && f.state === 'hitstun' && caught(foe)) { const t = 1 - 0.74 ** k; held.x += ((foe.x + foe.facing * 112 - f.x) - held.x) * t; held.y += (Math.max(0, 40 - f.y) - held.y) * t }
-    else { const t = 0.86 ** k; held.x *= t; held.y *= t }
+    const hung = Boolean(foe && hurting && caught(foe))
+    if (foe && hung) { const t = 1 - 0.74 ** k, [ahead, high] = GRAB[GRABS[foe.def]].at; held.x += ((foe.x + foe.facing * ahead - f.x) - held.x) * t; held.y += (Math.max(0, high - f.y) - held.y) * t }
+    // The last blow of a DROP carries the body clear of whoever gave it.
+    else if (hurting && f.y > 0 && memory.hurt === 'blast' && gap < 260) { const t = 1 - 0.7 ** k; held.x += (-f.facing * Math.min(96, 260 - gap) - held.x) * t; held.y *= 0.86 ** k }
+    else { const t = (hurting && f.y > 0 ? 0.76 : 0.86) ** k; held.x *= t; held.y *= t }
     x += held.x; y += held.y
     blend(this.base, target, k ? 1 - (1 - speed(f)) ** k : 0)
     const r = settle(this.base, m, f), { scale, broad } = this.size
@@ -145,14 +155,15 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     // Whole body: falls turn around the hips and end lying on the floor.
     const turn = -m.rot * RAD, lie = Math.abs(Math.sin(turn)) * (hurting && f.y > 0 && memory.hurt === 'thrown' ? Math.max(0, 1 - f.y / 45) : 1), pivot = r.hy * (1 - lie * 0.8)
     // Knocked off their feet next to the rival: the legs go back too, not through them.
-    if (gap < 230 && f.state !== 'attack') x -= f.facing * (230 - gap) * 0.62 * lie
+    if (gap < 230 && f.state !== 'attack' && !hung) x -= f.facing * (230 - gap) * 0.62 * lie
     this.root.makeScale(f.facing * scale, scale, scale).setPosition(x + m.dx * 1.2 * f.facing, y + m.dy * 1.2, 0)
     if (m.rot) this.root.multiply(local.makeTranslation(0, pivot, 0)).multiply(local.makeRotationZ(turn)).multiply(local.makeTranslation(0, -r.hy, 0))
     for (const mesh of [...this.meshes, ...this.still.map(s => s.mesh)]) mesh.scale.x = f.facing
 
+    const slung = f.state === 'attack' && f.move === 'throw' || Boolean(memory.threw)
     if (this.body) {
       const cell = faceCell(f, !reduced && time % 190 < 6); this.cell.value.set(cell % 4, 1 - Math.floor(cell / 4))
-      this.body.bare = this.bare
+      this.body.bare = this.bare; this.body.slung = slung
       this.body.write(r, f, rigName(f, m, memory), k, { ahead: k ? (x - this.lastX) / k * f.facing : 0, up: f.vy, time, still: reduced, lying: dead && m.rot < -60 }); if (k) this.lastX = x
       const { sculpt } = this, hands = this.body.open ? 'open' : 'shut'; this.meshes[2].geometry.setDrawRange(...sculpt![hands]); this.shape.setDrawRange(...sculpt!.far[hands])
       this.finish(k, order, fast); return
@@ -183,7 +194,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
         v2.set(...(swing ? [0.92, 0.34, 0.12] : [-0.5, 0.82, 0.3]) as V).normalize(); v1.set(...(swing ? [-0.2, 1, 0] : [1, 0.5, 0]) as V)
         v3.crossVectors(v1, v2).normalize(); v1.crossVectors(v2, v3)
         const at = (i: number) => arm.joint[i] + (arm.end[i] - arm.joint[i]) * reach / l
-        this.set('item', local.makeBasis(v3, v1, v2).scale(v1.setScalar(this.bare ? 0.001 : 1)).setPosition(at(0), at(1), at(2)))
+        this.set('item', local.makeBasis(v3, v1, v2).scale(v1.setScalar(this.bare || slung ? 0.001 : 1)).setPosition(at(0), at(1), at(2)))
       }
       const hip: V = [r.hx + (lead ? 6 : -6), r.hy - 6, lead ? -SIZE.hip : SIZE.hip], foot: V = lead ? [r.ax, r.ay + SIZE.ankle, r.az] : [r.bx, r.by + SIZE.ankle, r.bz], toes = lead ? r.at : r.bt
       if (toes > 0) foot[1] += toes * 0.3

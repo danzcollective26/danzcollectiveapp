@@ -599,6 +599,20 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - **Pantallas:** elegir luchador con el móvil tumbado, resultado del día que ya no se corta, HYPE con su nombre siempre visible.
 - Pantallas de 100 Hz: las pinta todas (antes se tomaban por un móvil lento).
 
+## TEKNO K.O. · Golpes, agarres y K.O. (31/12/2026)
+
+Encargo del propietario (tarjeta «¿Por qué bloque de TEKNO K.O. empiezo?»: «Golpes, agarres y K.O.»). **Publicado** por orden suya el 31/12 (PR 239). Solo cambia lo que se ve, se oye y se nota en la mano: las reglas del combate son las mismas (`RULES` sigue en 6).
+
+- **Cuatro agarres** (`GRAB` y `GRABS` en `rig3d.ts`): por la cadera (JUANFRANELA, JOKANNON, ALPIXEL), empujón (CHICHA-BASS, M$M, MONOLITO), zancadilla (LUISMÍSIL, RON007, TOMYHAWK) y por encima de la cabeza (COSA NOSTRA, LEÓNIDAS, BAULDOZER). El reparto es de Claude. Quien lanza aguanta el gesto hasta que el otro cae, y un K.O. por agarre queda en las manos, no flotando.
+- **Objetos:** el hacha hace un arco y se cuelga a la espalda al agarrar; BAULDOZER pega con su propia maleta (antes salía otra); la linterna va dentro del puño y con la lente clara; palillo y cerilla de perfil. Cuatro cuerpos recocidos.
+- **DROP:** el cartel dura 0,55 s, va arriba y a un lado, y se ha ido antes del primer golpe. El último golpe separa al rival en vez de dejarlo sentado encima.
+- **Impactos** (`weightOf` en `show.ts`): tres formas según el golpe, estrella que se vacía para dejar ver el contacto y segunda tanda de chispas y polvo al soltar. Bloquear un golpe fuerte sacude y suena más; la guardia a punto de romperse se ve naranja.
+- **K.O.:** sin destello blanco, estela del color de quien gana, polvo al caer y cámara lenta entre pasos (antes, a tirones).
+- **Fin por tiempo:** TIEMPO, silbato y el que pierde bajando los brazos; ni K.O. ni cámara lenta.
+- **Vibración:** según la fuerza, distinta al ganar y al perder, y aviso del DROP rival.
+- **Versión del combate** (`fightOnly` en `room.ts`): cambiar nombres, frases o colores ya no caduca las repeticiones. Este cambio las caduca una última vez, y un duelo online pide que los dos tengan la versión nueva.
+- **Sin probar** en un teléfono real; sonido sin escuchar. **Revertir:** revertir el PR.
+
 ## DANZPORTER v14 — examen del equipo completo (89 especialistas simulados), 31/12/2026 (PR nueva, sin mergear)
 
 Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos»).

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { createClash, stepClash, NO_INPUT, type Fighter } from '../src/arcade/clash/engine.ts'
 import { createCpu, cpuInput } from '../src/arcade/clash/ai.ts'
 import { FIGHTER_IDS } from '../src/arcade/clash/fighters.ts'
-import { DROP, RIGS, STYLE, Steps, hurtOf, react, rigFor, rigName } from '../src/arcade/clash/rig3d.ts'
+import { DROP, GRAB, GRABS, RIGS, STYLE, Steps, hurtOf, react, rigFor, rigName } from '../src/arcade/clash/rig3d.ts'
 import { FIGHTERS } from '../src/arcade/clash/fighters.ts'
 import { POSES, TILE, bend, fighterMotion, motionArt } from '../src/arcade/clash/motion.ts'
 
@@ -65,6 +65,14 @@ test('every kind of blow is taken in its own way, and a throw ends flat on the b
   assert.equal(new Set(poses).size, 5); assert.equal(hurtOf(hit(), null), 'shock')
   const falling = hit({ y: 4, vy: -11 }), end = react(falling, fighterMotion(falling, 0), foe('throw')).rot
   assert.equal(Math.round(((end % 360) + 360) % 360), 272)
+  // The four ways of throwing, also when the throw is the K.O.: in the hands first, and flat on the back at the end.
+  assert.deepEqual(Object.keys(GRAB).map(way => FIGHTER_IDS.filter(id => GRABS[id] === way).length), [3, 3, 3, 3])
+  for (const id of FIGHTER_IDS) for (const state of ['hitstun', 'ko'] as const) {
+    const up = hit({ state, y: 20, vy: 8 }), holding = { ...foe('throw', id), contactAge: GRAB[GRABS[id]].hold }, down = hit({ state, y: 2, vy: -11 }), rot = react(down, fighterMotion(down, 0), foe('throw', id)).rot
+    assert.ok([RIGS.held, RIGS.flyFold].includes(rigFor(up, fighterMotion(up, 0), holding)), `${id} holds a rival in ${state}`)
+    assert.equal(rigFor(holding, fighterMotion(holding, 0), up), RIGS[GRAB[GRABS[id]].take])
+    assert.equal(Math.round(((rot % 360) + 360) % 360), 272, `${id} ${state}`)
+  }
   const lie = (down: number) => { const f = fighter({ state: 'knockdown', frame: down }); return rigName(f, fighterMotion(f, 0), { hurt: 'head', down }) }
   assert.deepEqual([lie(2), lie(12), lie(20)], ['crash', 'slump', 'lie'])
 })

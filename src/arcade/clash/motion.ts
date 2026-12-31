@@ -155,7 +155,9 @@ function strike(f: Fighter, m: Motion, reduced: boolean) {
   const hits = Math.max(poses.length > 1 ? 2 : 1, move.hits ?? 1)
   const into = f.frame - move.startup
   const done = (f.frame - total) / Math.max(1, length - total)
-  if (done < 0.5) {
+  // What was left stretched out stays stretched out: the guard comes back in the last steps, not halfway.
+  const back = clamp(1 - 4 / Math.max(1, length - total), 0.5, 0.9)
+  if (done < back) {
     const span = move.active / hits
     const index = into < 1 ? 0 : Math.min(hits - 1, Math.floor((into - 1) / span))
     const local = into < 1 ? 0 : done > 0 ? 1 : clamp((into - 1 - index * span) / Math.max(1, span))
@@ -170,7 +172,7 @@ function strike(f: Fighter, m: Motion, reduced: boolean) {
     if (reduced) { m.reach = 0; m.stretch = 1 }
     return
   }
-  const settle = clamp((done - 0.5) * 2)
+  const settle = clamp((done - back) / (1 - back))
   if (flying && f.y > 0) { m.stance = 0.6; m.front = 18; m.lean = 8; return }
   if (lowly) { m.pose = settle < 0.6 ? 'crouch' : 'guard'; m.stretch = settle < 0.6 ? 1 : 0.92 }
   m.lean = 9 * weight * (1 - settle); m.stance = 1 + 0.12 * (1 - settle)

@@ -20,10 +20,10 @@ export function crescent(g: Pen, x: number, y: number, r: number, from: number, 
   g.fillStyle(color, alpha).fillPoints([...outer, ...inner], true)
 }
 /** Comic impact star. */
-export function star(g: Pen, x: number, y: number, r: number, points: number, turn: number, color: number, alpha = 1) {
+export function star(g: Pen, x: number, y: number, r: number, points: number, turn: number, color: number, alpha = 1, /** Only the outline, this thick. */ line = 0) {
   const list: { x: number; y: number }[] = []
   for (let i = 0; i < points * 2; i++) { const a = turn + i * Math.PI / points, q = i % 2 ? r * 0.42 : r * (0.82 + ((i * 7) % 5) * 0.09); list.push({ x: x + Math.cos(a) * q, y: y + Math.sin(a) * q }) }
-  g.fillStyle(color, alpha).fillPoints(list, true)
+  if (line) g.lineStyle(line, color, alpha).strokePoints(list, true, true); else g.fillStyle(color, alpha).fillPoints(list, true)
 }
 
 type Prop = 'waves' | 'tape' | 'truss' | 'axe' | 'shield' | 'steam' | 'flash' | 'glitch' | 'thrust' | 'torch' | 'case' | 'coins' | 'umbrella' | 'vinyl' | 'yolks' | 'roar'

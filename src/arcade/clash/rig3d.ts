@@ -48,6 +48,15 @@ export const RIGS = {
   /** Grabbing: lifted by the clothes, then thrown down over the hip. */
   lift: rig([8, 126], [-6, 60, 60, -8], [58, 0, -20], [-56, 0, 22], [104, 246, -18], [100, 240, 34], 0, 12),
   hurl: rig([30, 112], [32, 74, 66, 12], [84, 0, -20], [-62, 0, 22], [146, 150, -22], [140, 128, 34], 0, 32),
+  /** Pushed: pulled close by the shirt, then both palms. */
+  pull: rig([-8, 126], [-6, 50, 60, -4], [56, 0, -20], [-60, 0, 22], [94, 214, -16], [90, 206, 32], 0, 8),
+  shove: rig([38, 116], [24, 78, 66, 0], [92, 0, -20], [-70, 0, 22], [178, 204, -20], [174, 194, 32], 0, 36),
+  /** Tripped: an arm across the chest and the leg taken from behind. */
+  hook: rig([10, 124], [6, 40, 62, 0], [84, 10, -4], [-46, 0, 20], [112, 224, -18], [98, 206, 38], -10, 8),
+  reap: rig([-4, 114], [30, 26, 60, 14], [122, 62, 6], [-20, 0, 18], [112, 132, -26], [96, 112, 42], -34, 6),
+  /** Carried over the head like one more box, then down with the whole body. */
+  press: rig([0, 142], [-6, 16, 26, -24], [54, 0, -18], [-54, 0, 22], [48, 314, -34], [-36, 314, 40]),
+  slam: rig([34, 90], [46, 60, 60, 0], [94, 0, -20], [-62, 0, 22], [146, 92, -28], [140, 80, 36], 0, 38),
   held: rig([0, 138], [4, 40, 44, -16], [22, 10, -22], [-18, -4, 26], [66, 236, -26], [52, 232, 44], 38, 44),
   /** Swept: the lead foot leaves the floor and the trunk folds over it. */
   hurtLow: rig([-10, 118], [24, 34, 50, 10], [18, 26, -22], [-58, 0, 22], [66, 150, -34], [-54, 168, 62], 22, 0),
@@ -148,7 +157,7 @@ export const dropTime = (f: Fighter): 'enter' | 'finish' | null => {
   if (!move) return null
   if (f.frame <= move.startup - 2) return 'enter'
   const last = move.startup + move.active * (1 - 1 / (move.hits ?? 1))
-  return f.frame > last && f.frame < move.startup + move.active + move.recovery * 0.6 ? 'finish' : null
+  return f.frame > last && f.frame < move.startup + move.active + move.recovery * 0.85 ? 'finish' : null
 }
 
 /** Where the heavy blow of each one lands, from the feet. */
@@ -179,24 +188,41 @@ export function hurtOf(f: Fighter, foe: Fighter | null): Hurt {
   return move.level === 'high' ? 'spin' : foe.move === 'special' ? 'spin' : 'gut'
 }
 /** What a body remembers: the blow it is suffering, and frames since it reached the floor. */
-export interface Memory { hurt: Hurt; down: number; /** Another way of celebrating, earned on the club card. */ win?: RigName }
+export interface Memory { hurt: Hurt; down: number; /** Has just thrown somebody who is still in the air. */ threw?: boolean; /** The clock ran out and it lost. */ beaten?: boolean; /** Another way of celebrating, earned on the club card. */ win?: RigName }
 const recall = (f: Fighter, foe: Fighter | null): Memory => ({ hurt: hurtOf(f, foe), down: f.frame })
 /** What each blow adds to its pose: trunk, neck and step back. */
 const JOLT: Record<Hurt, [lean: number, head: number, dx: number]> = { light: [-9, -20, -5], head: [-17, -16, -13], gut: [12, 10, -15], leg: [10, 6, -4], spin: [5, 4, -10], shock: [-5, -8, -6], launch: [-10, -16, -4], thrown: [0, -12, 0], blast: [8, 8, -8] }
 
-/** Frames the grabber holds the rival up before letting go. */
-const HOLD = 5
-const grabbing = (f: Fighter | null) => Boolean(f && f.state === 'attack' && f.contact === 'hit' && moveOf(f)?.level === 'throw')
+/** Four ways of throwing somebody, three fighters each. hold: frames in the hands. at: where the rival hangs, ahead of and above the grabber's feet. */
+export type Grab = 'hip' | 'push' | 'trip' | 'press'
+export const GRAB: Record<Grab, { hold: number; at: [number, number]; take: RigName; cast: RigName }> = {
+  hip: { hold: 5, at: [112, 40], take: 'lift', cast: 'hurl' },
+  push: { hold: 6, at: [104, 14], take: 'pull', cast: 'shove' },
+  trip: { hold: 5, at: [104, 8], take: 'hook', cast: 'reap' },
+  press: { hold: 11, at: [8, 158], take: 'press', cast: 'slam' },
+}
+export const GRABS: Record<Fighter['def'], Grab> = {
+  juanfranela: 'hip', jokannon: 'hip', alpixel: 'hip', chicharro: 'push', mesm: 'push', monolito: 'push',
+  luismisil: 'trip', roncero: 'trip', tomyhawk: 'trip', cosanostra: 'press', leonidas: 'press', bauldozer: 'press',
+}
+
+export const grabbing = (f: Fighter | null) => Boolean(f && f.state === 'attack' && f.contact === 'hit' && moveOf(f)?.level === 'throw')
 /** Holding somebody up. */
-export const caught = (foe: Fighter) => grabbing(foe) && foe.contactAge <= HOLD
+export const caught = (foe: Fighter) => grabbing(foe) && foe.contactAge <= GRAB[GRABS[foe.def]].hold
 /** A light blow only turns the head, a sweep takes the foot, a grab lifts straight up. */
 export function react(f: Fighter, m: Motion, foe: Fighter | null, { hurt, down }: Memory = recall(f, foe)): Motion {
   if (dropTime(f)) return { ...m, lean: 0, head: 0, dx: 0, stretch: 1, stance: 1, front: 0, back: 0 }
   const dead = f.state === 'ko' || f.state === 'knockdown'
   if ((f.state === 'hitstun' || f.state === 'ko') && f.y > 0) {
-    if (foe && caught(foe)) return { ...m, rot: 0, lean: 0, head: -12, stance: 0.8, front: 0, dy: 0 }
+    const way = foe ? GRABS[foe.def] : 'hip'
+    if (foe && caught(foe)) return { ...m, rot: way === 'press' ? -88 * Math.min(1, foe.contactAge / 8) : 0, lean: 0, head: -12, stance: 0.8, front: 0, dy: 0 }
+    const fall = Math.max(0, Math.min(1, (5.5 - f.vy) / 16.5))
+    // Pushed: flat and backwards. Tripped: the feet go up first. From above: already lying, straight down.
+    if (hurt === 'thrown' && way === 'push') return { ...m, rot: -88 * fall ** 0.7, lean: -14, head: -16, stance: 0.9, front: 10, dy: 6 }
+    if (hurt === 'thrown' && way === 'trip') return { ...m, rot: -88 - 34 * Math.sin(fall * Math.PI), lean: 6, head: 14, stance: 1, front: 26, dy: 0 }
+    if (hurt === 'thrown' && way === 'press') return { ...m, rot: -88 - 16 * Math.sin(fall * Math.PI), lean: -12, head: -14, stance: 1, front: 0, dy: 10 }
     // Thrown head over heels: one turn, and it ends on the back like the others.
-    if (hurt === 'thrown') return { ...m, rot: -448 * Math.max(0, Math.min(1, (5.5 - f.vy) / 16.5)), lean: 8, head: 10, stance: 0.8, front: 0, dy: 20 }
+    if (hurt === 'thrown') return { ...m, rot: -448 * fall, lean: 8, head: 10, stance: 0.8, front: 0, dy: 20 }
     if (hurt === 'blast') return { ...m, rot: m.rot * (0.72 + 0.28 * Math.max(0, Math.min(1, -f.vy / 10))), lean: 6, head: 8, stance: 1, front: 0 }
     if (hurt === 'launch') return { ...m, rot: m.rot * 0.8, lean: -8, front: 0, stance: 0.8 }
     return m
@@ -225,8 +251,9 @@ export const WIN: Record<Fighter['def'], RigName> = {
 
 const HURT: Record<Hurt, [floor: RigName, air: RigName]> = { light: ['hurtBack', 'fly'], head: ['hurtHead', 'fly'], gut: ['hurtGut', 'flyFold'], leg: ['hurtLow', 'fly'], spin: ['hurtSpin', 'fly'], shock: ['hurtShock', 'fly'], launch: ['hurtHead', 'flyUp'], thrown: ['held', 'tuck'], blast: ['hurtGut', 'flyFold'] }
 
-export function rigName(f: Fighter, m: Motion, { hurt, down, win }: Memory = { hurt: 'light', down: f.frame }): RigName {
+export function rigName(f: Fighter, m: Motion, { hurt, down, win, beaten }: Memory = { hurt: 'light', down: f.frame }): RigName {
   const move = moveOf(f)
+  if (beaten && f.y <= 0 && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch')) return 'limp'
   switch (f.state) {
     case 'blockstun': return f.crouchBlock ? 'blockLow' : 'block'
     case 'hitstun': return HURT[hurt][f.y > 0 ? 1 : 0]
@@ -239,6 +266,7 @@ export function rigName(f: Fighter, m: Motion, { hurt, down, win }: Memory = { h
     case 'attack': {
       const time = dropTime(f); if (time) return DROP[f.def].open[time === 'enter' ? 0 : 1] ? 'cast' : 'cross'
       if (move && f.y <= 0 && f.frame < move.startup && move.startup > 7 && f.contact === null && (m.pose === 'guard' || m.pose === 'crouch')) return m.pose === 'crouch' || move.level === 'low' || f.move === 'antiair' ? 'cockLow' : 'cock'
+      if (grabbing(f)) return 'grab'
       if (!move || m.pose === 'guard' || m.pose === 'crouch') return m.pose === 'crouch' ? 'crouch' : f.y > 0 ? 'rise' : 'guard'
       if (move.level === 'throw') return 'grab'
       if (m.pose === 'sweep') return f.y > 0 || f.move === 'air' || move.level === 'high' ? 'kick' : 'sweep'
@@ -256,10 +284,14 @@ export function rigFor(f: Fighter, m: Motion, foe: Fighter | null = null, memory
   if (time) return DROP[f.def][time]
   if (name === 'guard') return own.guard
   if (f.state === 'attack' && f.move === 'heavy') { if (name === 'cock') return own.cock; if (name === 'cross') return own.heavy }
-  if (name === 'grab' && grabbing(f)) return f.contactAge <= HOLD ? RIGS.lift : RIGS.hurl
-  if (f.state === 'hitstun' && foe) {
-    if (caught(foe)) return RIGS.held
-    if (f.y <= 0 && memory.hurt === 'light') return mix(own.guard, RIGS[name], 0.6)
+  const grab = GRAB[GRABS[f.def]]
+  if (grabbing(f)) return RIGS[caught(f) ? grab.take : grab.cast]
+  // The throw is held until the rival touches the floor.
+  if (memory.threw && f.state === 'idle') return RIGS[grab.cast]
+  if ((f.state === 'hitstun' || f.state === 'ko') && foe) {
+    if (caught(foe)) return GRABS[foe.def] === 'press' ? RIGS.flyFold : RIGS.held
+    if (f.y > 0 && memory.hurt === 'thrown' && GRABS[foe.def] !== 'hip') return RIGS[GRABS[foe.def] === 'push' ? 'fly' : 'flyFold']
+    if (f.state === 'hitstun' && f.y <= 0 && memory.hurt === 'light') return mix(own.guard, RIGS[name], 0.6)
   }
   if (f.state === 'knockdown' && f.wake !== 'roll') { const t = risen(f); if (t > 33) return RIGS.knee; if (t > 23) return RIGS.elbow }
   return RIGS[name]
