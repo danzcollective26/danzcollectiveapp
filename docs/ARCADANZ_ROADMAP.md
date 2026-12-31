@@ -642,3 +642,19 @@ Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos�
 - **Bloque 5, después:** MISIONES DE LA SEMANA (tres, pagan fichas); tienda con precios por pieza; RIVALES LEYENDA tras la COPA DE LA NOCHE; varias frases por rival; COMPARTIR RESULTADO (PNG hecho en el móvil).
 - **Bloque 6, por dentro:** `compileAsync` en la carga; recuento anónimo de partidas como OPERACIÓN BAFLE (CONTAR PARTIDAS en AJUSTES); mando en los menús.
 - **Sin hacer:** menos llamadas de dibujo (caché de materiales), música en menús y podio, abrir esquinas de SPEEDWAY y TERRAZA, y la prueba de presupuesto de dibujo en e2e (aquí el 3D cae al 2D y no se puede medir). Depende del colectivo: permiso de las caras, voces y prueba con 5 personas. Sin probar en móvil físico.
+
+## TEKNO K.O. · Club vivo y los doce más suyos (31/12/2026, sin publicar)
+
+Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Club vivo y los doce», con enlace antes de publicar). Solo cambia lo que se ve: el motor y `RULES` (7) son los mismos y una prueba lo comprueba.
+
+- **Un ánimo para toda la sala** (`buzz.ts`): escucha la pelea y dice cuánta tensión hay, si acaba de haber un golpazo, un DROP o un K.O., y de quién es el momento. No toca el combate. Al acabar, la música y la sala siguen.
+- **Público:** se lleva la mano a la boca con los golpazos, salta más cuando queda poca vida y celebra el K.O. en una ola que sale de quien gana. El DJ también.
+- **Luces y pantallas:** focos tranquilos que se aceleran con la tensión; en el DROP, un instante a oscuras y todos al atacante; tras el K.O., el suelo y los focos en el color de quien gana. La pantalla, los monitores del estudio y el cartel de la puerta escriben su nombre.
+- **En los tres locales** (`club3d.ts`): dos cañones de luz, confeti y primera fila a contraluz, solo cuando nadie pelea.
+- **Neones:** el velo que separa a los luchadores del fondo es fino por arriba. Techo, bola de espejos, tejado y cielo para el móvil en vertical.
+- **Luz del local en los cuerpos** y negros con color (`SUIT` en `sculpt3d.ts`): JUANFRANELA azul, RON007 ciruela, MONOLITO petróleo. Los colores son de Claude; los tintes del carné siguen por encima.
+- **Doce caras por luchador** (antes ocho): las de pelea, más grandes, y nuevas de cansancio, seguridad, susto y fuera de combate. Archivo nuevo (`-caras-12.webp`) para que una versión vieja guardada no se mezcle.
+- **Entrada, victoria y derrota propias** (`acts3d.ts`): entran durante la cuenta atrás; ganan con gesto, remate y baile al compás, de pie; quien pierde por tiempo tiene su postura. Los gestos los eligió Claude. La pose ganada en el carné se respeta.
+- **Medido sin tarjeta gráfica:** peleando cuesta lo mismo que antes (entre un 8 % menos y un 4 % más); solo la celebración de LA NOCHE cuesta más (26 %).
+- **Con «reducir movimiento»:** luces fijas, sin confeti ni ola.
+- **Sin probar** en un teléfono real. **Revertir:** revertir el PR.

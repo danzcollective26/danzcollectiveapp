@@ -1,5 +1,5 @@
 /**
- * The eight painted faces of a fighter, drawn from what makes them theirs: eyes, brows, beard and how they smile.
+ * The twelve painted faces of a fighter, drawn from what makes them theirs: eyes, brows, beard and how they smile.
  * Units of the sculpt: x to the fighter's left, y up, eyes at 31, nose ending at 22 and mouth at 15.
  */
 const INK = '#1c1418', WHITE = '#fffdf8'
@@ -41,15 +41,23 @@ export function facesOf({ iris = '#3a2a22', rim = '#1c1214', line: LINE = '#8a51
     smile: () => smile(6.8, 0.9), smirk: () => smile(6.6, 0.5, 0.9), grin: () => grin(8, 10.4), beam: () => grin(9, 9.2),
   }
   const skin = grow + cheeks + nose, laugh = win === 'beam' || win === 'grin' || win === 'smile'
-  /** calm, blink, effort, shout, hurt, win, dazed, braced */
+  // On a phone a face is thirty dots tall: whatever is not calm is drawn bigger than life.
+  const big = (wide, tall, y, what) => `<g transform="translate(0 ${y}) scale(${wide} ${tall}) translate(0 ${-y})">${what}</g>`
+  const look = (tall, what) => seen ? big(1.1, tall, 32, what) : what, mouth = (wide, tall, what) => big(wide, tall, 13.6, what)
+  const drop = (x, y, k = 1) => blot(`M${x} ${y + 4 * k} Q${x + 2.6 * k} ${y} ${x} ${y - 1.6 * k} Q${x - 2.6 * k} ${y} ${x} ${y + 4 * k}Z`, '#9fe0ff', `stroke="${INK}" stroke-width=".45"`)
+  /** calm, blink, effort, shout, hurt, win, dazed, braced, tired, sure, startled, out */
   return [
     skin + frown + eyes(1.7, 0.2) + brows(33.1, 36.4) + mouths[calm](),
     skin + frown + shut(false) + brows(32.7, 36) + mouths[calm](),
-    skin + frown + eyes(1.3, 0.7) + brows(32.2, 36.8) + teeth(6, 16.4, 12),
-    skin + frown + eyes(2, 0.2, 0, 0.88) + brows(32.6, 38) + shout(6, 17.6, 8.4),
-    skin + shut(true) + brows(35.6, 35) + shout(5.4, 16.8, 10.6),
-    skin + eyes(laugh ? 1.6 : 1.2, laugh ? 0.7 : 0.3) + (laugh ? brows(34.8, 36.8) : brows(33.2, 36.2, 34.6, 38.2)) + mouths[win](),
-    skin + eyes(0.4, 0, 0.9, 0.8) + brows(35.4, 35.2) + shout(3.4, 15.8, 11.6),
-    skin + frown + eyes(1.1, 0.9) + brows(32.4, 35.8) + path('M-5.6 14.2 Q-3 15.8 0 15 Q3 15.8 5.8 14.4', INK, 1.05) + lowLip(11.8),
+    skin + frown + look(1.24, eyes(1.4, 0.6) + brows(31.6, 37)) + mouth(1.24, 1.42, teeth(6, 16.4, 12)),
+    skin + frown + look(1.3, eyes(2.1, 0.1, 0, 0.84) + brows(32.2, 38.2)) + mouth(1.3, 1.34, shout(6, 17.6, 8.4)),
+    skin + look(1.32, shut(true) + brows(36, 34.6)) + mouth(1.34, 1.5, shout(5.4, 16.8, 10.6)),
+    skin + look(1.16, eyes(laugh ? 1.6 : 1.2, laugh ? 0.7 : 0.3) + (laugh ? brows(35, 37) : brows(33.2, 36.2, 34.6, 38.2))) + mouth(1.18, 1.26, mouths[win]()),
+    skin + look(1.26, eyes(0.4, 0, 0.9, 0.8) + brows(35.6, 34.8)) + mouth(1.3, 1.4, shout(3.4, 15.8, 11.6)),
+    skin + frown + look(1.12, eyes(1.1, 0.9) + brows(32, 35.8)) + mouth(1.14, 1.2, path('M-5.6 14.2 Q-3 15.8 0 15 Q3 15.8 5.8 14.4', INK, 1.05)) + lowLip(11.4),
+    skin + look(1.16, eyes(0.7, 0.3) + brows(36, 34.2)) + mouth(1.1, 1.24, shout(4.4, 16, 11)) + drop(-15.4, 35, 1.1) + drop(15, 29) + drop(-13.4, 14, 0.8),
+    skin + look(1.16, eyes(1, 0.7) + brows(32.6, 35.6, 35, 38.8)) + mouth(1.2, 1.2, smile(6.8, 0.6, 1.2)),
+    skin + look(1.36, eyes(2.6, -0.5, 0, 0.66) + brows(37.4, 38)) + mouth(1.05, 1.5, shout(3.4, 16.4, 11)),
+    skin + look(1.2, !seen ? '' : both(() => path('M5 33.4 L12.4 28.4 M12.4 33.4 L5 28.4', INK, 1.5)) + brows(36, 34.6)) + mouth(1.2, 1.2, path('M-5 13.4 Q-3.4 15.2 -1.8 13.6 Q0 12 1.8 13.6 Q3.4 15.2 5 13.4', INK, 1.1)),
   ].map(c => c + over)
 }

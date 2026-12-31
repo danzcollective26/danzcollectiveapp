@@ -5,7 +5,8 @@
 import * as THREE from 'three'
 import { unzlibSync } from 'three/addons/libs/fflate.module.js'
 import type { FighterId } from './cast3d'
-import type { Fighter } from './engine'
+import type { ActFace, Key } from './acts3d.ts'
+import { defOf, type Fighter } from './engine.ts'
 import { dropTime, reach, type Rig, type RigName } from './rig3d.ts'
 
 /** Who has a sculpted body; the rest keep the one of cast3d. */
@@ -33,7 +34,7 @@ function whole(seen: (share: number) => void, jobs: Promise<unknown>[]) { let n 
 
 async function fetchSculpt(id: FighterId): Promise<Sculpt> {
   const at = `/arcade/tekno-ko/cuerpos/${id}`
-  const [buffer, face] = await Promise.all([fetch(`${at}.bin`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }), new THREE.TextureLoader().loadAsync(`${at}-caras.webp`)])
+  const [buffer, face] = await Promise.all([fetch(`${at}.bin`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }), new THREE.TextureLoader().loadAsync(`${at}-caras-12.webp`)])
   face.colorSpace = THREE.NoColorSpace; face.anisotropy = 4
   return { ...readSculpt(buffer), face, scale: SCALE[id] }
 }
@@ -58,29 +59,37 @@ export function readSculpt(packed: ArrayBuffer) {
 export const shareOf = (s: Sculpt) => { const g = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(s.geometry.attributes)) g.setAttribute(name, a); g.setIndex(s.geometry.index); return g }
 
 /** Cells of the sheet of faces. */
-const FACES = { calm: 0, blink: 1, effort: 2, shout: 3, hurt: 4, win: 5, dazed: 6, braced: 7 } as const
-export function faceCell(f: Fighter, blink: boolean): number {
+const FACES = { calm: 0, blink: 1, effort: 2, shout: 3, hurt: 4, win: 5, dazed: 6, braced: 7, tired: 8, sure: 9, startled: 10, out: 11 } as const
+const LOOK: Record<ActFace, keyof typeof FACES> = { sure: 'sure', win: 'win', shout: 'shout', tired: 'tired', startled: 'startled', effort: 'effort', braced: 'braced' }
+/** `down`: frames on the floor. `held`: somebody has them in their hands. `act`: the face of an entrance, a win or a defeat. */
+export function faceCell(f: Fighter, blink: boolean, { down = 0, held = false, act = null }: { down?: number; held?: boolean; act?: ActFace | null } = {}): number {
+  if (act) return blink && (act === 'sure' || act === 'braced') ? FACES.blink : FACES[LOOK[act]]
   switch (f.state) {
-    case 'hitstun': case 'knockdown': return FACES.hurt
-    case 'ko': case 'dizzy': return FACES.dazed
+    case 'hitstun': return held ? FACES.startled : FACES.hurt
+    case 'knockdown': return FACES.hurt
+    case 'ko': return down > 16 ? FACES.out : FACES.dazed
+    case 'dizzy': return FACES.dazed
     case 'blockstun': return FACES.braced
     case 'win': return FACES.win
-    case 'attack': return f.move === 'super' || f.move === 'special' || f.move === 'special2' ? FACES.shout : f.move === 'jab' ? FACES.braced : FACES.effort
+    case 'attack': return f.move === 'super' && dropTime(f) === 'enter' ? FACES.sure : f.move === 'super' || f.move === 'special' || f.move === 'special2' ? FACES.shout : f.move === 'jab' ? FACES.braced : FACES.effort
   }
-  return blink ? FACES.blink : FACES.calm
+  // Out of breath: the rival can see who is about to fall.
+  return blink ? FACES.blink : f.hp > 0 && f.hp < defOf(f).health * 0.28 ? FACES.tired : FACES.calm
 }
 
 /** Light of a drawing: two clean steps, darker inside the folds, warm shadows on the skin and a shine on leather and hair. */
-export function sculptMaterial(face: THREE.Texture, shared: { uLeft: { value: THREE.Color }; uRight: { value: THREE.Color }; uAdd: { value: THREE.Color }; uCell: { value: THREE.Vector2 }; uDye: { value: THREE.Vector4 } }) {
+export function sculptMaterial(face: THREE.Texture, shared: { uLeft: { value: THREE.Color }; uRight: { value: THREE.Color }; uAdd: { value: THREE.Color }; uCell: { value: THREE.Vector2 }; uDye: { value: THREE.Vector4 }; uFloor: { value: THREE.Color }; uTop: { value: THREE.Color }; uLegs: { value: THREE.Color }; uSuit: { value: number } }) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, fog: false })
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, { uFace: { value: face } })
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 paint; varying vec2 vPaint; varying vec2 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = vec2(paint.x / 255., paint.y); vFace = uv;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft, uRight, uAdd; uniform vec4 uDye; uniform vec2 uCell; uniform sampler2D uFace; varying vec2 vPaint, vFace;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 paint; varying vec2 vPaint; varying vec2 vFace; varying float vRest, vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = vec2(paint.x / 255., paint.y); vFace = uv; vRest = position.y;').replace('#include <project_vertex>', '#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.)).y;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLeft, uRight, uAdd, uFloor, uTop, uLegs; uniform vec4 uDye; uniform float uSuit; varying float vRest, vHigh; uniform vec2 uCell; uniform sampler2D uFace; varying vec2 vPaint, vFace;')
       .replace('#include <opaque_fragment>', `
 vec3 base = pow(vColor.rgb, vec3(1. / 2.2)), n = normalize(normal), sun = directionalLights[0].direction;
 bool cloth = vPaint.y < .5, skin = vPaint.y > .5 && vPaint.y < 1.5, hair = vPaint.y > 1.5 && vPaint.y < 2.5;
-if (vFace.y > 0.) { vec4 drawn = texture2D(uFace, (uCell + clamp(vFace, .01, .99)) * vec2(.25, .5)); base = mix(base, drawn.rgb, drawn.a); }
+if (vFace.y > 0.) { vec4 drawn = texture2D(uFace, (uCell + clamp(vFace, .01, .99)) * vec2(.25, 1. / 3.)); base = mix(base, drawn.rgb, drawn.a); }
+// Black cloth is a dark colour with light and folds in it, not a hole in the picture.
+float ash = dot(base, vec3(.3, .59, .11)); if (cloth && uSuit > 0.) base = mix(base, mix(uLegs, uTop, step(142., vRest)) * (.3 + ash * 2.9), uSuit * (1. - smoothstep(.2, .3, ash)) * (1. - smoothstep(.05, .14, max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b)))));
 if (cloth && uDye.a > 0.) base = mix(base, uDye.rgb * (.3 + dot(base, vec3(.3, .59, .11)) * 1.1), uDye.a);
 float lit = (dot(n, sun) * .5 + .5) * mix(.58, 1.06, vPaint.x), soft = fwidth(lit) * .8 + .004;
 float day = smoothstep(.52 - soft, .52 + soft, lit), deep = 1. - smoothstep(.3 - soft, .3 + soft, lit), high = smoothstep(.86 - soft, .86 + soft, lit);
@@ -90,13 +99,18 @@ vec3 tone = base * mix(dusk, vec3(1.), day) * mix(vec3(1.), vec3(.74, .68, .8), 
 float shine = pow(max(dot(n, normalize(sun + vec3(0., 0., 1.))), 0.), hair ? 14. : 46.);
 if (!cloth && !skin) tone += (hair ? .1 : .3) * smoothstep(.5, .56, shine);
 float edge = smoothstep(.56, .66, 1. - abs(n.z));
-tone += (uLeft * smoothstep(.3, .5, -n.x) + uRight * smoothstep(.3, .5, n.x)) * edge * .42 * mix(.4, 1., vPaint.x);
+tone += (uLeft * smoothstep(.3, .5, -n.x) + uRight * smoothstep(.3, .5, n.x)) * edge * .62 * mix(.4, 1., vPaint.x);
+// The floor lights the legs from below.
+tone += uFloor * (base * .7 + .12) * (1. - smoothstep(10., 175., vHigh)) * (.45 + .55 * edge) * (skin ? .3 : .5);
 outgoingLight = pow(tone, vec3(2.2)) + uAdd;
 #include <opaque_fragment>`)
   }
-  m.customProgramCacheKey = () => 'tekno-sculpt'
+  m.customProgramCacheKey = () => 'tekno-sculpt-2'
   return m
 }
+
+/** Who dresses in black, and the colour it has under the lights: jacket and legs. */
+export const SUIT: Partial<Record<FighterId, readonly [top: number, legs: number]>> = { juanfranela: [0x34569c, 0x263a72], roncero: [0x7a3468, 0x46284f], monolito: [0x2a6a74, 0x2c3f52] }
 
 const RAD = Math.PI / 180, v = () => new THREE.Vector3(), q = () => new THREE.Quaternion()
 const ax = v(), ay = v(), az = v(), m4 = new THREE.Matrix4(), moved = v(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1)
@@ -124,6 +138,8 @@ export class SculptPose {
   bare = false
   /** Both hands are needed: it hangs on the back. */
   slung = false
+  /** An entrance or a win says how the hands go and where the axe points. */
+  act: Key | null = null
   /** Where it points, in degrees from straight ahead: it swings from one place to the next. */
   private aim = 121
   private tail = [0, 0, 0]
@@ -162,7 +178,7 @@ export class SculptPose {
     this.set('waist', half.slerpQuaternions(hips, chest, 0.5), belly, [(low[0] + up[0]) / 2, (low[1] + up[1]) / 2, (low[2] + up[2]) / 2])
     const neck = this.carried(chest, j.chest, chestAt, j.neck); this.set('head', head, j.neck, neck); this.set('neck', half.slerpQuaternions(chest, head, 0.5), j.neck, neck)
 
-    const open = name === 'grab' || name === 'cast' || name === 'fly' || name === 'lie' || name === 'limp' || name === 'held' || name === 'lift' || name === 'hurl' || name === 'elbow' || name === 'knee' || name === 'hurtHead' || name === 'hurtGut' || name === 'hurtSpin' || name === 'hurtShock' || name === 'flyUp' || name === 'flyFold' || name === 'crash' || name === 'slump'
+    const open = this.act ? this.act.open : name === 'grab' || name === 'cast' || name === 'fly' || name === 'lie' || name === 'limp' || name === 'held' || name === 'lift' || name === 'hurl' || name === 'elbow' || name === 'knee' || name === 'hurtHead' || name === 'hurtGut' || name === 'hurtSpin' || name === 'hurtShock' || name === 'flyUp' || name === 'flyFold' || name === 'crash' || name === 'slump'
     this.open = open
     const punch = f.state === 'attack' && !open, kit = this.holds && f.def === 'bauldozer'
     for (const side of ['L', 'R'] as const) {
@@ -212,6 +228,7 @@ export class SculptPose {
   }
   /** Degrees the axe should point at now. */
   private point(f: Fighter, name: RigName) {
+    if (this.act?.aim !== undefined) return this.act.aim
     if (f.state !== 'attack') return f.state === 'hitstun' ? 152 : 121
     if (name === 'cock' || name === 'cockLow') return f.move === 'antiair' ? 215 : 178
     if (name === 'guard' || name === 'crouch' || f.move === 'jab' || f.move === 'low') return f.move === 'jab' ? 150 : 121

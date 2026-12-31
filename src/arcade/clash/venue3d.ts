@@ -6,12 +6,13 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { QUIET, type Mood } from './buzz'
 import type { ClashStageName } from './scenery'
 
-export interface Beat { /** Seconds of fight. */ time: number; /** 1 on the beat, falling to 0. */ pulse: number; beat: number; reduced: boolean }
+export interface Beat { /** Seconds of fight. */ time: number; /** 1 on the beat, falling to 0. */ pulse: number; beat: number; reduced: boolean; /** What the fight does to the room; without it, a quiet night. */ mood?: Readonly<Mood> }
 export interface Venue {
   group: THREE.Group
-  mood: { back: number; sky: number; soil: number; ambient: number; key: number; keyPower: number; /** Coloured light on the fighters from each side. */ left: number; right: number }
+  mood: { back: number; sky: number; soil: number; ambient: number; key: number; keyPower: number; /** Coloured light on the fighters from each side. */ left: number; right: number; /** What the floor throws back at the legs: at the left, in the middle and at the right. */ floor: readonly [number, number, number] }
   update(b: Beat): void
   dispose(): void
 }
@@ -46,7 +47,7 @@ export class Sculpt {
   build() { const g = mergeGeometries(this.parts); for (const p of this.parts) p.dispose(); this.parts = []; return g }
 }
 
-function kit() {
+export function kit() {
   const trash: { dispose(): void }[] = [], group = new THREE.Group()
   const keep = <T extends { dispose(): void }>(o: T) => { trash.push(o); return o }
   const steps = keep(new THREE.DataTexture(new Uint8Array([88, 150, 210, 255]), 4, 1, THREE.RedFormat)); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true
@@ -85,22 +86,25 @@ outgoingLight *= mix(vec3(.66, .56, .86), vec3(1.), smoothstep(.45, .85, seen)) 
    * Each keeps their own rhythm in the shader. They look towards the fight; `calm` ones only watch it.
    */
   const crowd = (places: { x: number; y: number; z: number; s: number; tint: Color; calm?: boolean; who: number }[]) => {
-    const uniforms = { uTime: { value: 0 }, uHop: { value: 0 } }, W = 184, H = 368
+    const uniforms = { uTime: { value: 0 }, uHop: { value: 0 }, /** ooh, wild, party, seconds of party */ uMood: { value: new THREE.Vector4() }, uHero: { value: 0 }, uTint: { value: new THREE.Color() } }, W = 184, H = 368
     const material = keep(new THREE.MeshBasicMaterial({ map: picture('publico'), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }))
     material.onBeforeCompile = s => {
       Object.assign(s.uniforms, uniforms)
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uHop; attribute vec4 own; varying float vUp;')
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uHop, uHero; uniform vec4 uMood; attribute vec4 own; varying float vUp, vWild;')
         .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
+float here = instanceMatrix[3].x, reached = uMood.z * smoothstep(0., 260., uMood.w * 1500. - abs(here - uHero));
+float wild = max(step(own.y, uMood.y) * uMood.y, reached), gasp = step(fract(own.y * 13.), uMood.x) * (1. - step(.5, wild));
 float turn = uTime * 2. + own.y * .3, hop = uHop > 0. ? abs(sin(turn * 3.14159)) : 0., beat = uHop > 0. ? floor(turn) : 0., tall = position.y / ${H}.;
-transformed.y = position.y * (.97 + .03 * hop) + hop * uHop * (.5 + own.y) * (1. - own.w * .7);
+transformed.y = position.y * (.97 + .03 * hop) + hop * uHop * (.5 + own.y) * (1. - own.w * .7 * (1. - wild)) * (1. + wild * 1.1) * (1. - gasp);
 transformed.x += sin(uTime * 3.14159 + own.y * 6.) * min(uHop, 14.) * .5 * tall;
 float pose = own.w > .5 ? (mod(floor(beat / 8.) + floor(own.y * 7.), 3.) < 1. ? 4. : 0.) : mod(floor(own.y * 5.) + mod(beat, 2.) * 2. + floor(beat / 8.), 5.);
-vUp = tall;`)
+if (wild > .5) pose = mod(floor(own.y * 9.) + beat, 4.) < 1. ? 1. : mod(floor(own.y * 9.) + beat, 4.) > 2.5 ? 3. : 2.; else if (gasp > .5) pose = own.y > .35 ? 4. : 1.;
+vWild = wild; vUp = tall;`)
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2((own.x + mix(.006, .994, own.z > 0. ? uv.x : 1. - uv.x)) / 8., 1. - (pose + 1. - mix(.004, .996, uv.y)) / 5.);')
       // The vertex shader needs the pose before the picture is chosen.
       const body = s.vertexShader, at = body.indexOf('#include <uv_vertex>'), end = body.indexOf('\n', body.indexOf('vMapUv = vec2(')), pick = body.slice(at, end)
       s.vertexShader = (body.slice(0, at) + body.slice(end)).replace('vUp = tall;', `vUp = tall;\n${pick}`)
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.42, .36, .56), vec3(1.), smoothstep(0., .62, vUp));')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; varying float vUp, vWild;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(.42, .36, .56), vec3(1.), smoothstep(0., .62, vUp)); diffuseColor.rgb *= 1. + vWild * (.35 + uTint * .9 * vUp);')
     }
     material.customProgramCacheKey = () => 'tekno-crowd'
     // From the back to the front, so each one covers whoever is behind.
@@ -110,7 +114,12 @@ vUp = tall;`)
       mesh.setMatrixAt(i, m.makeScale(p.s, p.s, 1).setPosition(p.x, p.y, p.z)); mesh.setColorAt(i, c.set(p.tint))
     })
     geometry.setAttribute('own', new THREE.InstancedBufferAttribute(own, 4)); mesh.frustumCulled = false; mesh.renderOrder = 0.5; group.add(mesh)
-    return uniforms
+    /** `hop` is how high they jump on a usual beat. */
+    return (b: Beat, hop: number) => {
+      const mood = b.mood ?? QUIET
+      uniforms.uTime.value = b.time; uniforms.uHop.value = b.reduced ? 0 : hop * (1 + mood.tense * 0.5); uniforms.uHero.value = mood.x; uniforms.uTint.value.set(mood.color)
+      uniforms.uMood.value.set(mood.party > 0.5 ? 0.6 : mood.ooh, mood.wild, mood.party, b.reduced ? 9 : mood.partyAge)
+    }
   }
   return { group, keep, toon, glow, soft, paint, put, solid, picture, shade, light, pool, halo, crowd, dispose() { for (const t of trash) t.dispose() } }
 }
@@ -138,6 +147,13 @@ const posters = (c: CanvasRenderingContext2D) => ([['DANZ', '#ffd23f', '#ff4f8f'
   c.fillStyle = '#0000001c'; for (let k = 0; k < 14; k++) c.fillRect(x + hash(k + i) * 256, hash(k + i + 9) * 384, 3 + hash(k) * 40, 2); c.restore()
 })
 const font = (px: number) => `${px}px "Clash Anton", Impact, "Arial Black", Arial, sans-serif`
+
+/** A word that runs across a screen; still when nothing should move. */
+const marquee = (c: CanvasRenderingContext2D, word: string, w: number, y: number, size: number, t: number, still: boolean) => {
+  c.font = font(size); c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = size / 9; c.strokeStyle = '#150b26'; c.lineJoin = 'round'; c.fillStyle = '#fff8ee'
+  const step = c.measureText(word).width + size * 0.7, from = still ? 0 : (t * size * 2.4) % step
+  for (let x = still ? (w - step + size * 0.7) / 2 : -from; x < w; x += step) { c.strokeText(word, x, y); c.fillText(word, x, y); if (still) break }
+}
 
 function night(): Venue {
   const k = kit(), { group } = k
@@ -176,7 +192,14 @@ function night(): Venue {
   // Truss with moving heads.
   for (const y of [640, 690]) solid.tube(0x8f86ab, 7, 2600, 0, y, -430, 0, Math.PI / 2)
   for (let x = -1300; x < 1300; x += 74) solid.tube(0x766d92, 4, 92, x, 665, -430, 0, x % 148 ? 0.75 : -0.75, 4, 6)
+  // Higher up, for tall screens: another truss with its row of lamps, and the mirror ball.
+  for (const y of [1010, 1050]) solid.tube(0x8f86ab, 7, 2600, 0, y, -560, 0, Math.PI / 2)
+  for (let x = -1300; x < 1300; x += 74) solid.tube(0x766d92, 4, 82, x, 1030, -560, 0, x % 148 ? 0.75 : -0.75, 4, 6)
+  for (let x = -1200; x <= 1200; x += 150) { solid.box(0x2b2440, 70, 56, 40, x, 970, -560, 6); lamps.ball(x % 300 ? 0xff7fb8 : 0xffc46a, 20, x, 966, -538, 12, 8) }
+  solid.tube(0x5a4f7a, 3, 170, 0, 940, -520, 0, 0, 3, 6)
   k.solid(solid.build()); k.put(lamps.build(), k.glow)
+  const facets = k.paint(256, 128, c => { for (let y = 0; y < 12; y++) for (let x = 0; x < 24; x++) { const n = hash(x * 7 + y * 31); c.fillStyle = n > 0.86 ? '#ffffff' : n > 0.62 ? '#ffb8dc' : n > 0.4 ? '#a890e8' : n > 0.2 ? '#6a55a8' : '#3a2c66'; c.fillRect(x * 256 / 24 + 0.8, y * 128 / 12 + 0.8, 256 / 24 - 1.6, 128 / 12 - 1.6) } })
+  const ball = k.put(new THREE.SphereGeometry(82, 24, 16), k.keep(new THREE.MeshBasicMaterial({ map: facets, fog: false })), 0, 800, -520), shine = k.halo(0xffd9f0, 0, 800, -430, 420, 420, 0.3)
   // LED wall.
   const screen = document.createElement('canvas'); screen.width = 512; screen.height = 192
   const c = screen.getContext('2d')!, screenTex = k.keep(new THREE.CanvasTexture(screen)); screenTex.colorSpace = THREE.SRGBColorSpace
@@ -185,13 +208,15 @@ function night(): Venue {
   let drawn = -1
   const wall = (b: Beat) => {
     const step = Math.floor(b.time * 12); if (step === drawn) return
-    drawn = step; const hue = [['#ff3d8b', '#5c1546'], ['#ffa53a', '#5a2a12'], ['#2fc6d6', '#0d3f56']][(b.beat >> 3) % 3], t = b.reduced ? 0 : b.time
-    c.fillStyle = '#150b26'; c.fillRect(0, 0, 512, 192); c.fillStyle = hue[1]; rays(c, 256, 120, 16, 420, t * 0.25)
+    drawn = step; const mood = b.mood ?? QUIET, own = `#${mood.color.toString(16).padStart(6, '0')}`, hue = mood.word ? [own, `color-mix(in srgb, ${own} 30%, #150b26)`] : [['#ff3d8b', '#5c1546'], ['#ffa53a', '#5a2a12'], ['#2fc6d6', '#0d3f56']][(b.beat >> 3) % 3], t = b.reduced ? 0 : b.time
+    c.fillStyle = '#150b26'; c.fillRect(0, 0, 512, 192); c.fillStyle = hue[1]; rays(c, 256, 120, 16, 420, t * (mood.word ? 1.4 : 0.25))
     c.globalAlpha = 0.5; daisy(c, 256, 96, 74 + b.pulse * 8, '#ffd9ea', '#ffd23f', t * 0.5); c.globalAlpha = 1
     c.fillStyle = hue[0]; for (let i = 0; i < 32; i++) { const v = (0.3 + 0.7 * Math.abs(Math.sin(i * 1.7 + t * 3.1) * Math.cos(i * 0.6 - t * 2.3))) * (0.6 + b.pulse * 0.4); c.globalAlpha = 0.5; for (let j = 0; j < Math.round(v * 5); j++) c.fillRect(i * 16 + 2, 184 - j * 9, 12, 6) }
     c.globalAlpha = 1
     // Two halves, below the score and at each side of the booth, so nothing covers the name.
-    c.font = font(118); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#150b26'; for (const [word, x] of [['DA', 160], ['NZ', 352]] as const) c.strokeText(word, x, 134); c.fillStyle = hue[0]; c.globalAlpha = 0.72 + b.pulse * 0.28; for (const [word, x] of [['DA', 160], ['NZ', 352]] as const) c.fillText(word, x, 134); c.globalAlpha = 1
+    c.font = font(118); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#150b26'
+    if (mood.word) marquee(c, mood.word, 512, 120, 124, t, b.reduced)
+    else { for (const [word, x] of [['DA', 160], ['NZ', 352]] as const) c.strokeText(word, x, 134); c.fillStyle = hue[0]; c.globalAlpha = 0.72 + b.pulse * 0.28; for (const [word, x] of [['DA', 160], ['NZ', 352]] as const) c.fillText(word, x, 134); c.globalAlpha = 1 }
     c.fillStyle = '#0003'; for (let y = 0; y < 192; y += 4) c.fillRect(0, y, 512, 1.5)
     screenTex.needsUpdate = true
   }
@@ -211,25 +236,41 @@ function night(): Venue {
   })
   const pools = [-620, 0, 620].map((x, i) => k.pool([0xff3d8b, 0xffa53a, 0x3f8fe0][i], x, -20, 760, 420, 0.22))
   const haze = k.halo(0xff4f8f, 0, 240, -640, 2600, 620, 0.16)
-  const beamColors = [0xff4f8f, 0xffa24f, 0x4fa8ff]
+  const beamColors = [0xff4f8f, 0xffa24f, 0x4fa8ff], heroColor = new THREE.Color(), white = new THREE.Color(0xffffff)
   return {
-    group, mood: { back: 0x0f0820, sky: 0xc9b8ff, soil: 0x6a3a78, ambient: 1.9, key: 0xfff0dc, keyPower: 2.1, left: 0xff4f9a, right: 0x3fc8ff },
+    group, mood: { back: 0x0f0820, sky: 0xc9b8ff, soil: 0x6a3a78, ambient: 1.9, key: 0xfff0dc, keyPower: 2.1, left: 0xff4f9a, right: 0x3fc8ff, floor: [0xff3d8b, 0xa64fff, 0x3f8fe0] },
     update(b) {
+      const mood = b.mood ?? QUIET, heat = Math.max(mood.drop, mood.party), hero = heroColor.set(mood.color)
       for (let i = 0; i < cols * rows; i++) {
         const x = i % cols, y = Math.floor(i / cols), n = hash(i + (b.reduced ? 0 : (b.beat >> 1) * 31))
         shade.copy(palette[(x + y) % 3])
-        if (n > 0.86) shade.lerp(hot[Math.floor(n * 100) % 3], 0.3 + b.pulse * 0.4)
+        if (n > 0.86) shade.lerp(hot[Math.floor(n * 100) % 3], 0.3 + b.pulse * 0.4 + mood.tense * 0.2)
         // Ring of light running out from the middle on every beat.
-        const ring = b.reduced ? 0 : Math.max(0, 1 - Math.abs(Math.hypot(tileX(i), tileZ(i) * 1.6) / 110 - (1 - b.pulse) * 13) * 0.6); shade.lerp(hot[(b.beat >> 2) % 3], ring * 0.28)
+        const ring = b.reduced ? 0 : Math.max(0, 1 - Math.abs(Math.hypot(tileX(i), tileZ(i) * 1.6) / 110 - (1 - b.pulse) * 13) * 0.6); shade.lerp(hot[(b.beat >> 2) % 3], ring * (0.28 + mood.tense * 0.3) * (1 - heat))
+        if (heat > 0.02) {
+          // The floor belongs to whoever is having their moment: it runs out from their feet.
+          const far = Math.hypot(tileX(i) - mood.x, tileZ(i) * 1.6), age = mood.party > 0.5 ? mood.partyAge : mood.dropAge, wave = b.reduced ? 1 : Math.max(0, Math.min(1, (age * 1500 - far) / 200)), stripe = b.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(far / 105 - b.time * 7)
+          shade.lerp(hero, heat * wave * (0.35 + stripe * 0.6)); if (mood.party > 0.5 && stripe > 0.86) shade.lerp(white, 0.35 * wave)
+        }
         tiles.setColorAt(i, shade)
       }
       tiles.instanceColor!.needsUpdate = true
       wall(b); const pump = 1 + (b.reduced ? 0 : b.pulse * 0.35); for (const o of cones) o.scale.z = pump
-      dance.uTime.value = b.time; dance.uHop.value = b.reduced ? 0 : 24
-      if (!b.reduced) { djMap.offset.x = [0, 1, 0, 2, 0, 3][(b.beat >> 2) % 6] / 4; dj.scale.set(1 + b.pulse * 0.012, 1 - b.pulse * 0.025, 1); for (const r of records) r.rotation.y = -b.time * 4 }
-      beams.forEach(({ g, mat }, i) => { const lit = b.reduced || (i + b.beat) % 4 !== 0; g.rotation.z = b.reduced ? 0 : Math.sin(b.time * 0.9 + i * 1.1) * 0.5; g.rotation.x = b.reduced ? 0 : Math.sin(b.time * 0.7 + i) * 0.25; mat.color.set(beamColors[(i + (b.beat >> 2)) % 3]); mat.opacity = lit ? 0.17 + b.pulse * 0.17 : 0.04 })
+      dance(b, 24)
+      const jump = mood.wild > 0.5 || mood.party > 0.5
+      if (!b.reduced) { djMap.offset.x = (jump ? [3, 1][b.beat % 2] : mood.ooh > 0.5 ? 1 : [0, 1, 0, 2, 0, 3][(b.beat >> 2) % 6]) / 4; dj.scale.set(1 + b.pulse * 0.012, 1 - b.pulse * 0.025, 1); dj.position.y = 196 + (jump ? b.pulse * 16 : 0); for (const r of records) r.rotation.y = -b.time * 4 }
+      ball.rotation.y = b.reduced ? 0 : b.time * (0.6 + mood.party * 2); (shine.material as THREE.MeshBasicMaterial).opacity = 0.22 + b.pulse * 0.2
+      // Beams: few and calm, more and faster as somebody weakens; dark for an instant and then all on the DROP; a sweep for the winner.
+      const dark = mood.drop > 0.3 && mood.dropAge < 0.22 && !b.reduced
+      beams.forEach(({ g, mat }, i) => {
+        const swing = 0.9 + mood.tense * 1.6, on = b.reduced || (i + b.beat) % (mood.tense > 0.4 ? 2 : 4) !== 0, aim = Math.atan2(mood.x - g.position.x, 622)
+        const free = b.reduced ? 0 : Math.sin(b.time * swing + i * 1.1) * 0.5, sweep = b.reduced ? 0 : Math.sin(b.time * 2.6 + i * 0.42) * 0.8
+        g.rotation.z = free + (aim - free) * mood.drop; if (mood.party > 0.01) g.rotation.z += (sweep - g.rotation.z) * mood.party
+        g.rotation.x = b.reduced ? 0 : Math.sin(b.time * 0.7 + i) * 0.25 * (1 - mood.drop); mat.color.set(beamColors[(i + (b.beat >> 2)) % 3]).lerp(hero, heat)
+        mat.opacity = dark ? 0 : (on ? 0.13 + b.pulse * 0.15 + mood.tense * 0.08 : 0.03) * (1 - heat) + (0.3 + b.pulse * 0.16) * heat
+      })
       pools.forEach((p, i) => { p.position.x = [-620, 0, 620][i] + (b.reduced ? 0 : Math.sin(b.time * 0.8 + i * 2) * 130); (p.material as THREE.MeshBasicMaterial).opacity = 0.16 + b.pulse * 0.12 })
-      ;(haze.material as THREE.MeshBasicMaterial).opacity = 0.1 + b.pulse * 0.08
+      ;(haze.material as THREE.MeshBasicMaterial).color.set(0xff4f8f).lerp(hero, heat); (haze.material as THREE.MeshBasicMaterial).opacity = 0.1 + b.pulse * 0.08 + heat * 0.14
     },
     dispose: k.dispose,
   }
@@ -255,12 +296,13 @@ const wallPiece = (w: number, h: number) => { const g = new THREE.PlaneGeometry(
 
 function workshop(): Venue {
   const k = kit(), { group } = k
+  const TALL = 1720
   const planks = k.paint(1024, 512, c => { for (let y = 0; y < 8; y++) for (let x = -1; x < 4; x++) { const n = hash(y * 13 + x * 5); c.fillStyle = ['#a8683c', '#9a5c34', '#b3744a', '#8f5530'][Math.floor(n * 4)]; const at = x * 300 + (y % 3) * 110; c.fillRect(at, y * 64, 298, 62); c.strokeStyle = '#5a301a55'; c.lineWidth = 2; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(at, y * 64 + 14 + i * 17); c.bezierCurveTo(at + 90, y * 64 + 6 + i * 20, at + 190, y * 64 + 26 + i * 14, at + 298, y * 64 + 14 + i * 17); c.stroke() } } })
   planks.wrapS = planks.wrapT = THREE.RepeatWrapping; planks.repeat.set(3, 1.4)
   const floor = k.put(new THREE.PlaneGeometry(3400, 1100), k.keep(new THREE.MeshLambertMaterial({ map: planks })), 0, 0, -200); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true
   const bricks = k.keep(new THREE.MeshLambertMaterial({ map: brick(k, '#8a4a3a', '#74392f', '#4a2622') })), Z = -620
   // The wall leaves a real hole for the window, so the city behind moves with the camera.
-  k.put(wallPiece(1330, 900), bricks, -1005, 450, Z); k.put(wallPiece(1330, 900), bricks, 1005, 450, Z); k.put(wallPiece(680, 190), bricks, 0, 95, Z); k.put(wallPiece(680, 210), bricks, 0, 795, Z)
+  k.put(wallPiece(1330, TALL), bricks, -1005, TALL / 2, Z); k.put(wallPiece(1330, TALL), bricks, 1005, TALL / 2, Z); k.put(wallPiece(680, 190), bricks, 0, 95, Z); k.put(wallPiece(680, TALL - 690), bricks, 0, (TALL + 690) / 2, Z)
   const city = k.paint(1024, 512, c => {
     const sky = c.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, '#241a55'); sky.addColorStop(0.6, '#8a3f86'); sky.addColorStop(1, '#ff8a5a'); c.fillStyle = sky; c.fillRect(0, 0, 1024, 512); c.fillStyle = '#ffe9c0'; c.beginPath(); c.arc(760, 120, 38, 0, 7); c.fill()
     for (const [tone, base, step] of [['#4a2a6e', 230, 78], ['#261546', 310, 62]] as const) for (let i = 0; i < 1024 / step + 1; i++) { const h = 512 - base + hash(i + step) * 150; c.fillStyle = tone; c.fillRect(i * step, 512 - h, step - 4, h); for (let y = 512 - h + 14; y < 500; y += 20) for (let x = 8; x < step - 14; x += 15) if (hash(i * 31 + x + y * 3) > 0.55) { c.fillStyle = '#ffd98a'; c.fillRect(i * step + x, y, 7, 10); c.fillStyle = tone } }
@@ -269,6 +311,9 @@ function workshop(): Venue {
   const s = new Sculpt(), lamps = new Sculpt()
   for (const x of [-340, -113, 113, 340]) s.box(0x3a2320, 16, 520, 26, x, 440, Z + 4, 3); for (const y of [186, 440, 694]) s.box(0x3a2320, 696, 16, 30, 0, y, Z + 4, 3)
   s.box(0x5a372c, 3400, 30, 16, 0, 15, Z + 10, 3)
+  // On a tall screen the ceiling is seen: beams, a pipe and the lamps hanging from them.
+  for (const y of [900, 1190, 1480]) s.box(0x4a2d22, 3400, 34, 60, 0, y, Z + 40, 4)
+  s.tube(0x9a8fa0, 26, 3400, 0, 1010, Z + 60, 0, Math.PI / 2, 26, 12); for (let x = -1500; x <= 1500; x += 300) s.tube(0x6f6678, 30, 14, x, 1010, Z + 60, 0, Math.PI / 2, 30, 12)
   // Music corner: desk, two monitors, keyboard and speakers.
   s.box(0x6b4330, 520, 20, 190, -720, 176, -500, 6); for (const x of [-960, -480]) s.box(0x4a2d22, 18, 170, 170, x, 85, -500, 4)
   for (const x of [-830, -630]) s.box(0x17121f, 178, 116, 14, x, 268, -540, 6).box(0x17121f, 20, 30, 20, x, 200, -540, 2)
@@ -297,7 +342,7 @@ function workshop(): Venue {
   const mat = k.put(new THREE.PlaneGeometry(1240, 380), k.keep(new THREE.MeshLambertMaterial({ map: rug, color: 0xa89a9a, transparent: true, depthWrite: false })), 0, 0.6, 20); mat.rotation.x = -Math.PI / 2; mat.receiveShadow = true
   for (const [x, z, w] of [[-720, -470, 700], [0, -490, 720], [705, -450, 620], [-415, -495, 130], [395, -535, 120], [1120, -395, 230]] as const) k.shade(x, z, w, 170, 0.6)
   // Hanging bulbs.
-  const bulbs = Array.from({ length: 7 }, (_, i) => { const g = new THREE.Group(); g.position.set(-960 + i * 320, 900, -330); group.add(g); k.solid(new Sculpt().tube(0x1a1012, 2.5, 330, 0, -165, 0).tube(0x2b2233, 13, 26, 0, -330, 0).build(), 0, 0, 0, g); k.put(new Sculpt().ball(0xfff0c8, 19, 0, -356, 0).build(), k.glow, 0, 0, 0, g); const h = new THREE.Mesh(new THREE.PlaneGeometry(210, 210), k.light(0xffb45a, 0.4)); k.keep(h.geometry); h.position.y = -356; h.renderOrder = 3; g.add(h); return { g, h } })
+  const bulbs = Array.from({ length: 7 }, (_, i) => { const g = new THREE.Group(); g.position.set(-960 + i * 320, 900, -330); group.add(g); k.solid(new Sculpt().tube(0x1a1012, 2.5, 1130, 0, 235, 0).tube(0x2b2233, 13, 26, 0, -330, 0).build(), 0, 0, 0, g); k.put(new Sculpt().ball(0xfff0c8, 19, 0, -356, 0).build(), k.glow, 0, 0, 0, g); const h = new THREE.Mesh(new THREE.PlaneGeometry(210, 210), k.light(0xffb45a, 0.4)); k.keep(h.geometry); h.position.y = -356; h.renderOrder = 3; g.add(h); return { g, h } })
   k.solid(s.build()); k.put(lamps.box(0xffb84a, 5, 5, 5, 0, -50, 0, 0).build(), k.glow)
   const flower = k.put(neonFlower(150), k.keep(new THREE.MeshBasicMaterial({ color: 0xff86b4 })), -360, 560, Z + 34); flower.position.x = 520
   const flowerGlow = k.halo(0xff4f8f, 520, 560, Z + 26, 620, 560, 0.5)
@@ -308,19 +353,24 @@ function workshop(): Venue {
   const prints = [-140, 140].map(x => { const v = new THREE.Mesh(vaseGeo, vaseMat); v.position.set(x, 201, -520); group.add(v); const head = k.solid(new Sculpt().box(0x2b2233, 34, 26, 30, 0, 14, 0, 4).tube(0xffd23f, 3, 14, 0, -3, 0, 0, 0, 8).box(0x8f86ab, 160, 6, 6, 0, 16, 0, 1).build(), x, 215, -520); return { v, head, x } })
   const watching = [[-1130, -360, 0], [-1230, -300, 3], [1190, -330, 4], [1270, -250, 5], [-1040, -330, 7], [-335, -455, 6], [560, -400, 2], [1050, -370, 1]] as const
   const dance = k.crowd(watching.map(([x, z, who]) => ({ x, y: 0, z, s: 0.98, tint: 0xe2c4b0, who, calm: true }))); for (const [x, z] of watching) k.shade(x + 6, z + 4, 150, 60)
+  const tone = new THREE.Color(), white = new THREE.Color(0xffffff)
   const pools = [-560, 120, 760].map(x => k.pool(0xffb45a, x, -40, 780, 420, 0.24))
   let drawn = -1
   return {
-    group, mood: { back: 0x2a1716, sky: 0xffe6c8, soil: 0x8a5038, ambient: 1.9, key: 0xfff2da, keyPower: 2, left: 0xffb25a, right: 0xff6fa8 },
+    group, mood: { back: 0x2a1716, sky: 0xffe6c8, soil: 0x8a5038, ambient: 1.9, key: 0xfff2da, keyPower: 2, left: 0xffb25a, right: 0xff6fa8, floor: [0xffa04a, 0xff7a5a, 0xffa04a] },
     update(b) {
-      const t = b.reduced ? 0 : b.time
-      bulbs.forEach(({ g, h }, i) => { g.rotation.z = Math.sin(t * 1.1 + i) * 0.03; (h.material as THREE.MeshBasicMaterial).opacity = 0.3 + b.pulse * 0.2 })
-      garments.forEach((g, i) => { g.rotation.z = Math.sin(t * 1.6 + i * 0.8) * 0.045 }); for (const o of cones) o.scale.z = 1 + (b.reduced ? 0 : b.pulse * 0.4)
+      const t = b.reduced ? 0 : b.time, mood = b.mood ?? QUIET, heat = Math.max(mood.drop, mood.party)
+      // Something heavy fell: lamps and garments keep swinging for a while.
+      const shaken = b.reduced ? 0 : Math.max(0, 1 - mood.jolt / 2.4)
+      bulbs.forEach(({ g, h }, i) => { g.rotation.z = Math.sin(t * 1.1 + i) * 0.03 + Math.sin(mood.jolt * 5.5 + i * 0.4) * 0.17 * shaken; (h.material as THREE.MeshBasicMaterial).color.set(0xffb45a).lerp(tone.set(mood.color), heat); (h.material as THREE.MeshBasicMaterial).opacity = 0.36 + b.pulse * (0.22 + mood.tense * 0.3) + heat * 0.3 })
+      garments.forEach((g, i) => { g.rotation.z = Math.sin(t * 1.6 + i * 0.8) * 0.045 + Math.sin(mood.jolt * 7 + i) * 0.2 * shaken }); for (const o of cones) o.scale.z = 1 + (b.reduced ? 0 : b.pulse * 0.4)
       prints.forEach(({ v, head, x }, i) => { const grown = b.reduced ? 0.8 : (t * 0.035 + i * 0.4) % 1; v.scale.y = Math.max(0.04, grown); head.position.set(x + Math.sin(t * 5 + i) * 26, 213 + grown * 108, -520) })
-      ;(flowerGlow.material as THREE.MeshBasicMaterial).opacity = 0.34 + b.pulse * 0.24; for (const p of pools) (p.material as THREE.MeshBasicMaterial).opacity = 0.2 + b.pulse * 0.08
-      dance.uTime.value = b.time; dance.uHop.value = b.reduced ? 0 : 13
+      ;(flowerGlow.material as THREE.MeshBasicMaterial).color.set(0xff4f8f).lerp(tone.set(mood.color), heat); (flower.material as THREE.MeshBasicMaterial).color.set(0xff86b4).lerp(tone.lerp(white, 0.35), heat); if (!b.reduced) flower.rotation.z = -b.time * (0.12 + mood.party * 1.6)
+      ;(flowerGlow.material as THREE.MeshBasicMaterial).opacity = 0.42 + b.pulse * 0.28 + heat * 0.2; for (const p of pools) { const m = p.material as THREE.MeshBasicMaterial; m.color.set(0xffb45a).lerp(tone.set(mood.color), heat); m.opacity = 0.2 + b.pulse * 0.08 + heat * 0.2 }
+      dance(b, 13)
       const step = Math.floor(b.time * 10); if (step === drawn) return
       drawn = step; c.fillStyle = '#141026'; c.fillRect(0, 0, 256, 80)
+      if (mood.word) { c.fillStyle = `#${mood.color.toString(16).padStart(6, '0')}`; c.fillRect(0, 0, 256, 80); marquee(c, mood.word, 256, 42, 58, t, b.reduced); tex.needsUpdate = true; return }
       for (let y = 0; y < 5; y++) for (let x = 0; x < 8; x++) if (hash(y * 9 + x) > 0.35) { c.fillStyle = ['#2fc6d6', '#ffb347', '#7ddc7a', '#ff5f8f', '#7a8cff'][y]; c.fillRect(6 + x * 15, 8 + y * 13, 12, 9) }
       c.fillStyle = '#fff'; c.fillRect(6 + (t * 30) % 116, 4, 2, 70)
       for (let i = 0; i < 20; i++) { const h = 6 + Math.abs(Math.sin(i * 1.3 + t * 5)) * 50 * (0.5 + b.pulse * 0.5); c.fillStyle = i > 14 ? '#ff5f8f' : '#2fc6d6'; c.fillRect(134 + i * 6, 74 - h, 4, h) }
@@ -341,6 +391,8 @@ function door(): Venue {
   const floor = k.put(new THREE.PlaneGeometry(3400, 900), k.keep(new THREE.MeshLambertMaterial({ map: street })), 0, 0, 10); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true
   const bricks = k.keep(new THREE.MeshLambertMaterial({ map: brick(k, '#4d3a68', '#3e2f58', '#251a3a') }))
   k.put(wallPiece(1480, 1000), bricks, -960, 500, Z); k.put(wallPiece(1480, 1000), bricks, 960, 500, Z); k.put(wallPiece(440, 620), bricks, 0, 690, Z)
+  // Roof line, moon and stars: what a tall screen shows over the door.
+  k.put(new THREE.PlaneGeometry(3400, 1000), k.keep(new THREE.MeshBasicMaterial({ map: k.paint(1024, 512, c => { const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#0f0b2a'); g.addColorStop(1, '#4a2a72'); c.fillStyle = g; c.fillRect(0, 0, 1024, 512); for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,240,220,${0.3 + hash(i) * 0.6})`; c.beginPath(); c.arc(hash(i + 3) * 1024, hash(i + 7) * 430, 0.8 + hash(i + 5) * 1.6, 0, 7); c.fill() } c.fillStyle = '#ffe9c0'; c.beginPath(); c.arc(590, 250, 34, 0, 7); c.fill(); c.fillStyle = '#231548'; c.beginPath(); c.arc(604, 240, 30, 0, 7); c.fill() }), fog: false })), 0, 1500, Z - 60)
   // Inside: pink light, haze and silhouettes dancing far behind the doorway.
   k.put(new THREE.PlaneGeometry(1500, 760), k.keep(new THREE.MeshBasicMaterial({ color: 0x8f1d5c, fog: false })), 0, 330, -1150)
   const glow = k.halo(0xff5fa8, 0, 220, -1100, 1100, 900, 0.8), spill = k.pool(0xff4f9a, 0, -250, 720, 620, 0.5)
@@ -357,6 +409,7 @@ function door(): Venue {
   for (const side of [-1, 1]) for (let i = 0; i < 9; i++) lamps.ball(i % 2 ? 0xffd9a0 : 0xffb060, 8, side * 228, 40 + i * 42, Z + 61, 10, 8)
   const tag = k.paint(512, 256, c => { c.lineJoin = 'round'; c.lineCap = 'round'; c.font = font(150); c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(256, 128); c.rotate(-0.09); c.lineWidth = 26; c.strokeStyle = '#150d24'; c.strokeText('DANZ', 0, 0, 440); c.lineWidth = 12; c.strokeStyle = '#fff4f8'; c.strokeText('DANZ', 0, 0, 440); const g = c.createLinearGradient(0, -70, 0, 70); g.addColorStop(0, '#2fe0d0'); g.addColorStop(1, '#6a4cff'); c.fillStyle = g; c.fillText('DANZ', 0, 0, 440); c.restore(); c.fillStyle = '#6a4cff'; for (const x of [130, 226, 330, 402]) { c.fillRect(x, 170, 5, 30 + hash(x) * 44) } })
   for (const side of [-1, 1]) k.put(new THREE.PlaneGeometry(330, 165), k.keep(new THREE.MeshLambertMaterial({ map: tag, transparent: true, depthWrite: false })), side * 1140, 330, Z + 3)
+  s.box(0x2b1f42, 3400, 44, 60, 0, 1010, Z + 20, 6).box(0x3a2a58, 3400, 14, 74, 0, 1038, Z + 20, 4); for (const x of [-700, -300, 300, 700]) { s.box(0x1b1428, 170, 210, 14, x, 790, Z + 6, 4); lamps.box(x % 200 ? 0xffc46a : 0x7a4aa8, 146, 186, 4, x, 790, Z + 12, 0); s.box(0x1b1428, 8, 190, 8, x, 790, Z + 15, 0).box(0x1b1428, 150, 8, 8, x, 800, Z + 15, 0) }
   // Red carpet, posts and ropes.
   s.box(0xa81f3c, 330, 3, 250, 0, 1.5, Z + 160, 0)
   const rope = (x1: number, z1: number, x2: number, z2: number) => { const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x1, 100, z1), new THREE.Vector3((x1 + x2) / 2, 52, (z1 + z2) / 2), new THREE.Vector3(x2, 100, z2)); s.add(new THREE.TubeGeometry(curve, 14, 7, 8), 0xd8283f) }
@@ -371,22 +424,28 @@ function door(): Venue {
   const poster = k.paint(1024, 384, posters)
   for (const x of [-720, 720]) k.put(new THREE.PlaneGeometry(560, 210), k.keep(new THREE.MeshLambertMaterial({ map: poster })), x, 330, Z + 4)
   // Sign.
-  const sign = k.paint(1024, 256, c => { c.font = font(170); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; for (const [w, color] of [[34, '#ff2f6d33'], [20, '#ff2f6d88'], [9, '#ff86b4']] as const) { c.lineWidth = w; c.strokeStyle = color; c.strokeText('TEKNO K.O.', 512, 130, 960) } c.fillStyle = '#fff4f8'; c.fillText('TEKNO K.O.', 512, 130, 960) })
-  const signMat = k.keep(new THREE.MeshBasicMaterial({ map: sign, transparent: true, depthWrite: false, fog: false })), board = k.put(new THREE.PlaneGeometry(860, 215), signMat, 0, 530, Z + 40); board.renderOrder = 3
-  const signGlow = k.halo(0xff3d8b, 0, 520, Z + 20, 1300, 520, 0.5)
-  const flowers = [-1, 1].map(side => k.put(neonFlower(74), k.keep(new THREE.MeshBasicMaterial({ color: side > 0 ? 0xffc46a : 0x6fd8ff })), side * 520, 545, Z + 34))
+  const write = (c: CanvasRenderingContext2D, word: string, tube: string) => { c.clearRect(0, 0, 1024, 256); c.font = font(170); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; for (const [w, color] of [[34, `${tube}33`], [20, `${tube}88`]] as const) { c.lineWidth = w; c.strokeStyle = color; c.strokeText(word, 512, 130, 960) } c.lineWidth = 9; c.strokeStyle = `color-mix(in srgb, ${tube} 55%, #fff)`; c.strokeText(word, 512, 130, 960); c.fillStyle = '#fff4f8'; c.fillText(word, 512, 130, 960) }
+  const sign = k.paint(1024, 256, c => write(c, 'TEKNO K.O.', '#ff2f6d'))
+  const signMat = k.keep(new THREE.MeshBasicMaterial({ map: sign, transparent: true, depthWrite: false, fog: false })), board = k.put(new THREE.PlaneGeometry(680, 170), signMat, 0, 492, Z + 40); board.renderOrder = 3
+  const signGlow = k.halo(0xff3d8b, 0, 486, Z + 20, 1100, 420, 0.5)
+  const flowers = [-1, 1].map(side => k.put(neonFlower(74), k.keep(new THREE.MeshBasicMaterial({ color: side > 0 ? 0xffc46a : 0x6fd8ff })), side * 440, 486, Z + 34))
   const pools = [-1, 1].map(side => k.pool(side > 0 ? 0xffa53a : 0x3f9fe0, side * 560, 20, 760, 420, 0.24))
+  const tone = new THREE.Color(); let said = 'TEKNO K.O.'
   // Rain.
   const drops = 220, rainGeo = new THREE.BufferGeometry(), pos = new Float32Array(drops * 6); rainGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
   const rain = new THREE.LineSegments(k.keep(rainGeo), k.keep(new THREE.LineBasicMaterial({ color: 0xa8c4ff, transparent: true, opacity: 0.34 }))); rain.frustumCulled = false; group.add(rain)
   return {
-    group, mood: { back: 0x120d24, sky: 0xb0b8ff, soil: 0x5a3a72, ambient: 1.9, key: 0xe8ecff, keyPower: 2, left: 0x4fb8ff, right: 0xffa04f },
+    group, mood: { back: 0x120d24, sky: 0xb0b8ff, soil: 0x5a3a72, ambient: 1.9, key: 0xe8ecff, keyPower: 2, left: 0x4fb8ff, right: 0xffa04f, floor: [0x3f9fe0, 0xff4f9a, 0xffa53a] },
     update(b) {
-      const flick = b.reduced ? 1 : hash(Math.floor(b.time * 14)) > 0.96 ? 0.45 : 0.86 + b.pulse * 0.14; signMat.color.setScalar(flick); (signGlow.material as THREE.MeshBasicMaterial).opacity = 0.4 * flick
-      ;(glow.material as THREE.MeshBasicMaterial).opacity = 0.5 + b.pulse * 0.4; (spill.material as THREE.MeshBasicMaterial).opacity = 0.34 + b.pulse * 0.26
-      for (const p of pools) (p.material as THREE.MeshBasicMaterial).opacity = 0.2 + b.pulse * 0.08
-      flowers.forEach((f, i) => { f.rotation.z = b.reduced ? 0 : Math.sin(b.time + i) * 0.08 })
-      dance.uTime.value = b.time; dance.uHop.value = b.reduced ? 0 : 14
+      const mood = b.mood ?? QUIET, heat = Math.max(mood.drop, mood.party), says = mood.word ?? 'TEKNO K.O.'
+      // The sign of the club says whose night it is.
+      if (says !== said) { said = says; write((sign.image as HTMLCanvasElement).getContext('2d')!, says, mood.word ? `#${mood.color.toString(16).padStart(6, '0')}` : '#ff2f6d'); sign.needsUpdate = true }
+      const flick = b.reduced ? 1 : mood.word ? 0.82 + b.pulse * 0.18 : hash(Math.floor(b.time * 14)) > 0.96 - mood.tense * 0.06 ? 0.45 : 0.86 + b.pulse * 0.14; signMat.color.setScalar(flick); (signGlow.material as THREE.MeshBasicMaterial).color.set(0xff3d8b).lerp(tone.set(mood.color), heat); (signGlow.material as THREE.MeshBasicMaterial).opacity = (0.5 + heat * 0.3) * flick
+      ;(glow.material as THREE.MeshBasicMaterial).color.set(0xff5fa8).lerp(tone, heat); (glow.material as THREE.MeshBasicMaterial).opacity = 0.5 + b.pulse * 0.4
+      ;(spill.material as THREE.MeshBasicMaterial).color.set(0xff4f9a).lerp(tone, heat); (spill.material as THREE.MeshBasicMaterial).opacity = 0.34 + b.pulse * (0.26 + mood.tense * 0.2) + heat * 0.2
+      pools.forEach((p, i) => { const m = p.material as THREE.MeshBasicMaterial; m.color.set(i ? 0xffa53a : 0x3f9fe0).lerp(tone, heat); m.opacity = 0.2 + b.pulse * 0.08 + heat * 0.14 })
+      flowers.forEach((f, i) => { f.rotation.z = b.reduced ? 0 : Math.sin(b.time + i) * 0.08 + mood.party * b.time * 1.5 })
+      dance(b, 14)
       rain.visible = !b.reduced; if (b.reduced) return
       for (let i = 0; i < drops; i++) { const y = 900 - (hash(i) * 900 + b.time * (1300 + hash(i + 2) * 500)) % 900, x = (hash(i + 5) - 0.5) * 2600 + y * 0.06, z = -390 + hash(i + 8) * 620; pos.set([x, y, z, x + 3, y + 46, z], i * 6) }
       rainGeo.attributes.position.needsUpdate = true
