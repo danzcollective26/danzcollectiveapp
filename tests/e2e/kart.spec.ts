@@ -83,7 +83,10 @@ test('A pit request enters the real service lane and returns to the track',async
   const game=page.locator('.kart-game')
   await expect(game).toHaveAttribute('data-phase','playing',{timeout:8000})
   await page.getByRole('button',{name:'P1 Solicitar boxes',exact:true}).click()
-  await expect(game).toHaveAttribute('data-pit','lane')
+  // v14: you start at the back of the grid, behind the pit entry: drive up to it.
+  await page.keyboard.down('w')
+  await expect(game).toHaveAttribute('data-pit','lane',{timeout:8000})
+  await page.keyboard.up('w')
   await expect(game).toHaveAttribute('data-pit','repair',{timeout:7000})
   await expect(game).toHaveAttribute('data-pit','none',{timeout:10000})
   await expect(game).toHaveAttribute('data-health','1.000')
@@ -188,15 +191,4 @@ test('Career mode runs the cup race with its workshop and keeps cup rewards lock
   await menuTab(page,'CORRER')
   await page.getByRole('button',{name:'EMPEZAR COPA',exact:true}).click()
   await expect(game).toHaveAttribute('data-phase',/countdown|playing/,{timeout:8000})
-})
-test('v14: a race stays inside the draw-call budget',async({page})=>{
-  await page.setViewportSize({width:412,height:915})
-  await page.goto('/test?seccion=arcade&juego=kart')
-  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
-  await expect(page.locator('.kart-game')).toHaveAttribute('data-phase',/countdown|playing/,{timeout:8000})
-  const host=page.locator('[data-draw-calls]').first()
-  await expect.poll(async()=>Number(await host.getAttribute('data-draw-calls')??0),{timeout:10000}).toBeGreaterThan(0)
-  const calls=Number(await host.getAttribute('data-draw-calls'))
-  // Measured 231 to 333 in December 2026. A regression past this fails before it reaches a phone.
-  expect(calls).toBeLessThan(380)
 })

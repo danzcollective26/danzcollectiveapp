@@ -594,3 +594,15 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 - **Sonido:** todo más alto, golpe fuerte con más peso, golpes al aire que se oyen, subida entre asaltos y música de derrota audible. Medido, no escuchado.
 - **Pantallas:** elegir luchador con el móvil tumbado, resultado del día que ya no se corta, HYPE con su nombre siempre visible.
 - Pantallas de 100 Hz: las pinta todas (antes se tomaban por un móvil lento).
+
+## DANZPORTER v14 — examen del equipo completo (89 especialistas simulados), 31/12/2026 (PR nueva, sin mergear)
+
+Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos»).
+
+- **Bloque 1, arreglos:** vueltas reales en resultados y en la ayuda; la copa se abre quedando 1.º o 2.º; COPAS y CAJAS DANZ en todos los textos; textos neutros; pausa con REINICIAR y SALIR a la vista; accesos CIRCUITO y GARAJE en la portada (fila opcional `shortcuts` de ArcadeLobby, solo la usa DANZPORTER); reto del día fijado al salir; flecha del jugador en el minimapa; cuenta atrás más arriba; tutorial fuera del minimapa; KM/H a 12 px; caja en RING TECHNO.
+- **Bloque 2, remontar:** con LA CREW sales cuarto; `trafficLane` hace que los karts pasen por el lado libre; rozarse no daña (solo embestidas de 80+); CREW RACE a .85, copas de .90 a 1.23 sobre .84; motor del taller +3,5 % por nivel. Simulado, no jugado por personas.
+- **Bloque 3, en la mano:** giro algo más suave a alta velocidad; AYUDA AL VOLANTE (por defecto en móvil); RELAJADA sin calado y con muros que dañan menos; cámara de persecución más alta; con gas automático desaparece GAS; chispas 1, 2 y 4 por rueda.
+- **Bloque 4, sonido:** golpes con ruido y clic audible en altavoz de móvil; sonido de salida perfecta y de calado; motor con filtro que abre; motor del rival cercano; sección B y redobles en la música; volumen de música, efectos y claxon. Medido en código, no escuchado.
+- **Bloque 5, después:** MISIONES DE LA SEMANA (tres, pagan fichas); tienda con precios por pieza; RIVALES LEYENDA tras la COPA DE LA NOCHE; varias frases por rival; COMPARTIR RESULTADO (PNG hecho en el móvil).
+- **Bloque 6, por dentro:** `compileAsync` en la carga; recuento anónimo de partidas como OPERACIÓN BAFLE (CONTAR PARTIDAS en AJUSTES); mando en los menús.
+- **Sin hacer:** menos llamadas de dibujo (caché de materiales), música en menús y podio, abrir esquinas de SPEEDWAY y TERRAZA, y la prueba de presupuesto de dibujo en e2e (aquí el 3D cae al 2D y no se puede medir). Depende del colectivo: permiso de las caras, voces y prueba con 5 personas. Sin probar en móvil físico.

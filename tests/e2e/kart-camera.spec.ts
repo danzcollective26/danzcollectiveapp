@@ -45,7 +45,9 @@ for(const [name,width,height] of [['portrait',390,844],['landscape',844,390],['s
  expect(slot.width).toBeGreaterThanOrEqual(width-1)
  if(name==='landscape')expect(slot.height).toBeGreaterThanOrEqual(height-1)
  const boxes=[]
- for(const label of ['P1 Joystick','P1 Acelerar','P1 Derrapar','P1 Frenar','P1 Solicitar boxes','P1 Bocina','PAUSAR','Ajustes del kart','Salir de DANZPORTER']){
+ // v14: with automatic gas the GAS button is gone from the race.
+ await expect(page.getByRole('button',{name:'P1 Acelerar',exact:true})).toBeHidden()
+ for(const label of ['P1 Joystick','P1 Derrapar','P1 Frenar','P1 Solicitar boxes','P1 Bocina','PAUSAR','Ajustes del kart','Salir de DANZPORTER']){
   const b=(await page.getByRole('button',{name:label,exact:true}).boundingBox())!
   expect(Math.min(b.width,b.height),label).toBeGreaterThanOrEqual(43.5)
   expect(b.x,label).toBeGreaterThanOrEqual(0);expect(b.y,label).toBeGreaterThanOrEqual(0);expect(b.x+b.width,label).toBeLessThanOrEqual(width);expect(b.y+b.height,label).toBeLessThanOrEqual(height)
