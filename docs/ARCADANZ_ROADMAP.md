@@ -694,3 +694,14 @@ Encargo del propietario («Sigue», tras ofrecerle el sonido). Eligió publicarl
 - **Sitio para las voces** (`voices.ts`): una a la vez, la más importante primero, y la música baja mientras hablan. Sin grabaciones no descarga nada.
 - **iPhone:** al volver de una llamada se reanuda también desde el estado «interrupted». Sin comprobar en un iPhone.
 - **Elegido por Claude:** las tres melodías y los doce arranques. **Medido, no escuchado:** hace falta el oído del propietario. **Revertir:** revertir el PR.
+
+## TEKNO K.O. · Salas, enlaces y motivos para volver (31/12/2026, sin publicar)
+
+Encargo del propietario: «Lo que no [dependa de los chicos] hazlo y dejamos cerrado el juego». El motor y `RULES` (7) son los mismos. Sin cambios de servidor ni de base de datos.
+
+- **Salas:** el sitio se guarda 10 minutos al recargar y 45 segundos en plena pelea; revancha y ESPERARLE AQUÍ; se dice si se ha ido, si se ha cortado o si el corte es tuyo; tres barras de señal; irse con una ronda acabada cuenta como derrota.
+- **Carga:** la pelea empieza sin esperar al público; una actualización no vuelve a bajar lo que ya estaba y aguanta un fallo suelto; los enlaces del juego abren sin conexión.
+- **Compartir:** dirección corta `/tekno` con vista previa propia, imagen con dirección y QR, y SUPERA ESTE K.O.: el enlace lleva la última ronda y su marca (hasta 1600 puntos), calculada al reproducirla, no escrita en el enlace.
+- **Motivos:** LISTA DEL CLUB (60 estrellas y 12 ARCADE, en el móvil de cada uno), cuatro marcos por racha, el reto de mañana a la vista, «te faltó 1» en el resultado y tres lecciones propias por luchador. `tests/clash-classes.test.ts` pasa las 36.
+- Los nombres de rangos, marcos y lecciones son propuesta.
+- Sin probar: dos teléfonos reales con datos móviles, y el cierre de salas olvidadas en el servidor (solo cierra el cliente, a los 10 minutos). Fuera: una lista compartida entre todos, que necesita base de datos.

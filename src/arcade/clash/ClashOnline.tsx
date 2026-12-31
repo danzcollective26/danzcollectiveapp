@@ -23,7 +23,7 @@ export const canWait = (view: RoomView | null) => view?.status === 'left' && (vi
 export function ClashReturn({ cut }: { cut: boolean }) {
   const [left, setLeft] = useState(RETURN / 1000)
   useEffect(() => { const t = window.setInterval(() => setLeft(n => Math.max(0, n - 1)), 1000); return () => window.clearInterval(t) }, [])
-  return <p className="clash-wait" role="status">{cut ? 'TE HAS QUEDADO SIN RED. VOLVIENDO…' : 'TU RIVAL SE HA CORTADO. TIENE 45 SEGUNDOS PARA VOLVER'} <b aria-hidden="true">{left}</b></p>
+  return <p className="clash-wait" role="status">{cut ? 'TE HAS QUEDADO SIN RED. VOLVIENDO…' : 'TU RIVAL SE HA CORTADO. TIEMPO PARA VOLVER:'} <b aria-hidden="true">{left}</b></p>
 }
 /** Three bars: how the network between the two phones is doing. */
 export function ClashSignal({ room }: { room: RefObject<ClashRoom | null> }) {

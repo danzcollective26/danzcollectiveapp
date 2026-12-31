@@ -6,7 +6,7 @@ import { FIGHTERS, fighterFace, type FighterDef } from './fighters'
 export function ClashHud({ box, fighters, time, tag }: { box: RefObject<HTMLDivElement | null>; fighters: [FighterDef['id'], FighterDef['id']]; time: ReactNode; tag(i: PlayerId): ReactNode }) {
   return <div className="clash-hud" ref={box}>
     {([0, 1] as PlayerId[]).map(i => { const { name } = FIGHTERS[fighters[i]]; return <div key={i} className={`clash-side clash-side-${i}`}>
-      <div className="clash-name"><img src={fighterFace(fighters[i])} alt="" width={40} height={40} decoding="async" />{name}{tag(i)}</div>
+      <div className="clash-name"><img src={fighterFace(fighters[i])} alt="" width={40} height={40} decoding="async" /><span>{name}</span>{tag(i)}</div>
       <div className="clash-bar clash-hp" data-hp={i} role="img" aria-label={`Vida ${name}`}><u /><i /></div>
       <div className="clash-bar clash-guard" data-guard={i} role="img" aria-label={`Guardia ${name}`}><i /></div>
       <div className="clash-bar clash-hype" data-hype={i} role="img" aria-label={`HYPE ${name}`}><i /><span>HYPE</span><b>DROP</b></div>

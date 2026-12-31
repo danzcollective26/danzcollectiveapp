@@ -16,6 +16,12 @@ function shortMerendola(url) {
   const sala = url.searchParams.get('sala') || '', reto = url.searchParams.get('reto') || ''
   return `/?seccion=arcade&juego=merendola${MESA.test(sala) ? `&sala=${sala}` : ''}${MARCA.test(reto) ? `&reto=${encodeURIComponent(reto)}` : ''}`
 }
+/** TEKNO K.O.: a fight told again (and how hard to beat it), the code of a room, or the big screen. */
+const FIGHT = { ver: /^[\w-]{1,12000}$/, nivel: /^[023]$/, sala: /^[A-HJ-NP-Z2-9]{5}$/, pantalla: /^grande$/ }
+function shortTekno(url) {
+  if (!['/tekno', '/tekno/', '/tekno/index.html'].includes(url.pathname)) return null
+  return `/?seccion=arcade&juego=tekno-ko${Object.entries(FIGHT).map(([k, ok]) => ok.test(url.searchParams.get(k) || '') ? `&${k}=${url.searchParams.get(k)}` : '').join('')}`
+}
 /** The short address of LA MALETA is a page that jumps to the game: without a connection the jump is made here. */
 function shortMaleta(url) {
   if (!['/maleta', '/maleta/', '/maleta/index.html'].includes(url.pathname)) return null
@@ -30,8 +36,7 @@ function publicGameNavigation(url) {
   if (params.get('seccion') !== 'arcade') return false
   if (params.get('juego') === 'la-maleta' && DARE.test(params.get('r') || '')) params.delete('r')
   if (params.get('juego') === 'merendola') { if (MARCA.test(params.get('reto') || '')) params.delete('reto'); if (MESA.test(params.get('sala') || '')) params.delete('sala') }
-  // TEKNO K.O.: a fight told again, the code of a room, the big screen, and the mark a friend dares you to beat.
-  if (params.get('juego') === 'tekno-ko') { if (/^[\w-]{1,12000}$/.test(params.get('ver') || '')) { params.delete('ver'); if (params.get('pique') === '1') params.delete('pique') } if (/^[A-HJ-NP-Z2-9]{5}$/.test(params.get('sala') || '')) params.delete('sala'); if (params.get('pantalla') === 'grande') params.delete('pantalla') }
+  if (params.get('juego') === 'tekno-ko') for (const [k, ok] of Object.entries(FIGHT)) if (ok.test(params.get(k) || '')) params.delete(k)
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
   // PÍCALE: the whole challenge travels in the address, letters, digits and dashes only.
   if (['witzmi', 'butano'].includes(params.get('juego')) && /^[0-9A-Za-z-]{1,2700}$/.test(params.get('pique') ?? '')) params.delete('pique')
@@ -118,7 +123,7 @@ self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
-  const short = request.mode === 'navigate' && (shortMaleta(url) || shortMerendola(url))
+  const short = request.mode === 'navigate' && (shortMaleta(url) || shortMerendola(url) || shortTekno(url))
   if (short) {
     event.respondWith(fetch(request).catch(() => Response.redirect(new URL(short, self.location.origin), 302)))
     return

@@ -21,7 +21,16 @@ const RULE_IDS = Object.keys(RULES) as DailyRule[], PLACES: ClashStageName[] = [
 
 export interface Daily { day: string; seed: number; fighters: [FighterId, FighterId]; stage: ClashStageName; rule: DailyRule; level: number; difficulty: Difficulty }
 /** `stars` and `tries` belong to `day`; `streak` counts days fought, win or lose, up to `last`. One missed day a week is forgiven: `pardon` is the last time. */
-export interface DailySave { day: string; stars: number; tries: number; streak: number; last: string; pardon: string }
+export interface DailySave { day: string; stars: number; tries: number; streak: number; last: string; pardon: string; /** Longest streak ever: what it gave is never taken back. */ best: number }
+
+/** What a streak leaves you for good: a name on your picture and the colours of its frame. */
+export const SEALS: readonly { days: number; name: string; frame: readonly string[] }[] = [
+  { days: 3, name: 'HABITUAL', frame: ['#34e7f4'] }, { days: 7, name: 'DE LA CASA', frame: ['#ff2f6d', '#34e7f4'] },
+  { days: 14, name: 'CON LLAVE', frame: ['#ffd23f', '#fff3b8', '#ffd23f'] }, { days: 30, name: 'LEYENDA', frame: ['#ff2f6d', '#ffd23f', '#7dffda', '#4ad4ff', '#8b5cff'] },
+]
+export const sealOf = (save: DailySave) => SEALS.filter(s => save.best >= s.days).at(-1) ?? null
+export const nextSeal = (save: DailySave) => SEALS.find(s => save.best < s.days) ?? null
+export const dayAfter = (day: string) => new Date((dayNumber(day) + 1) * 86_400_000).toISOString().slice(0, 10)
 
 export const DAILY_KEY = 'danz-clash-daily-v1'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -72,9 +81,10 @@ function follows(save: DailySave, day: string): 'yes' | 'pardon' | 'no' {
 /** Score a try. Giving up in the middle (`finished` false) counts as a try, but not for the streak. */
 export function dailyResult(save: DailySave, day: string, stars: number, finished = true): DailySave {
   const today = save.day === day ? save : { ...save, day, stars: 0, tries: 0 }, first = finished && save.last !== day, next = follows(save, day)
+  const streak = first ? (next === 'no' ? 1 : save.streak + 1) : save.streak
   return {
-    day, tries: today.tries + 1, stars: Math.max(today.stars, stars),
-    streak: first ? (next === 'no' ? 1 : save.streak + 1) : save.streak, last: first ? day : save.last, pardon: first && next === 'pardon' ? day : save.pardon,
+    day, tries: today.tries + 1, stars: Math.max(today.stars, stars), best: Math.max(save.best, streak),
+    streak, last: first ? day : save.last, pardon: first && next === 'pardon' ? day : save.pardon,
   }
 }
 /** What the menu shows on `day`: a streak is alive while it can still go on. */
@@ -83,7 +93,7 @@ export function dailyView(save: DailySave, day: string) {
 }
 export function parseDaily(raw: string | null): DailySave {
   const count = (n: unknown, max = 1e6) => Number.isInteger(n) && (n as number) >= 0 ? Math.min(n as number, max) : 0, date = (d: unknown) => typeof d === 'string' && DAY.test(d) ? d : ''
-  try { const v = JSON.parse(raw ?? 'null'); return { day: date(v?.day), stars: count(v?.stars, 3), tries: count(v?.tries), streak: count(v?.streak), /* Older saves counted days won. */ last: date(v?.last) || date(v?.won), pardon: date(v?.pardon) } } catch { return { day: '', stars: 0, tries: 0, streak: 0, last: '', pardon: '' } }
+  try { const v = JSON.parse(raw ?? 'null'); return { day: date(v?.day), stars: count(v?.stars, 3), tries: count(v?.tries), streak: count(v?.streak), /* Older saves counted days won. */ last: date(v?.last) || date(v?.won), pardon: date(v?.pardon), best: Math.max(count(v?.best), count(v?.streak)) } } catch { return { day: '', stars: 0, tries: 0, streak: 0, last: '', pardon: '', best: 0 } }
 }
 export function shareDaily(daily: Daily, view: ReturnType<typeof dailyView>) {
   const [me, rival] = daily.fighters.map(id => FIGHTERS[id].name), [, month, day] = daily.day.split('-')

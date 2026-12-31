@@ -2,12 +2,15 @@
  * TEKNO K.O. — guided lessons of the training mode. They only read engine events, so a lesson
  * passes when the move really landed, never because of the buttons pressed.
  */
+import type { DummyMode } from './ai.ts'
+import { countFeats, newFeats } from './club.ts'
 import type { ClashState } from './engine.ts'
 import type { MoveSlot } from './fighters.ts'
 
 /** What passes a step: a move that lands, or something done with it. */
-type Goal = MoveSlot | 'cut' | 'block' | 'encore' | 'beat'
-export interface Trial { name: string; how: string; steps: { label: string; slot: Goal }[] }
+/** `own`: the rule of that fighter at work, the same thing their card counts. `dash` is only drawn. */
+export type Goal = MoveSlot | 'cut' | 'block' | 'encore' | 'beat' | 'own' | 'dash'
+export interface Trial { name: string; how: string; /** What the sparring does, when the lesson needs it. */ dummy?: DummyMode; steps: { label: string; slot: Goal; /** What to press, when it is not the goal itself. */ show?: Goal }[] }
 const step = (label: string, slot: Goal) => ({ label, slot })
 const JAB = step('GOLPE', 'jab'), HEAVY = step('ADELANTE + GOLPE', 'heavy'), LOW = step('ABAJO + GOLPE', 'low'), BEAT = step('GOLPE CON EL BOMBO ×2', 'beat')
 
@@ -34,10 +37,10 @@ export const FIRST_LESSON: Trial[] = [
   { name: 'REGALO: TU DROP', how: 'HYPE lleno. Acércate y pulsa DROP.', steps: [step('DROP', 'super')] },
 ]
 /** Lessons in which the sparring has to attack. */
-export const wantsAttack = (trial?: Trial) => trial?.steps[0].slot === 'cut' || trial?.steps[0].slot === 'block'
+export const wantsAttack = (trial?: Trial) => trial?.dummy === 'ataca' || trial?.steps[0].slot === 'cut' || trial?.steps[0].slot === 'block'
 
 /** Steps of the current lesson already done in this combo. */
-export interface TrialRun { index: number; lit: number; /** Blows off the beat in the lesson about it. */ off?: number }
+export interface TrialRun { index: number; lit: number; /** Blows off the beat in the lesson about it. */ off?: number; /** On which side the rival was. */ side?: number }
 /** Rhythm is not for everybody at the first go: after these many blows the class goes on. */
 export const BEAT_TRIES = 14
 
@@ -50,6 +53,10 @@ export function trackTrial(run: TrialRun, state: ClashState, list = TRIALS): Tri
     const mine = state.events.filter(e => e.type === 'hit' && e.player === 0), off = (run.off ?? 0) + mine.length
     if (!mine.length) return run
     return mine.some(e => e.onBeat) || off >= BEAT_TRIES ? { index: run.index + 1, lit: 0 } : { ...run, off }
+  }
+  if (trial.steps[0].slot === 'own') {
+    const feats = { ...newFeats(), side: run.side ?? 0 }; countFeats(feats, state, state.events, 0)
+    return feats.own > 0 ? { index: run.index + 1, lit: 0 } : feats.side === run.side ? run : { ...run, side: feats.side }
   }
   let lit = run.lit
   // The combo was dropped: start again.

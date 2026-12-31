@@ -1,13 +1,13 @@
 /** TEKNO K.O. — a move drawn as what you press: the arrow, and the button in its own colour. */
-import type { MoveSlot } from './fighters'
+import type { Goal } from './trials'
 import { nameOf, type Hands } from './pads'
 
 type Part = 'fwd' | 'back' | 'down' | 'a' | 'b' | 'c' | { say: string }
 const say = (text: string) => ({ say: text })
-const PARTS: Record<MoveSlot | 'cut' | 'block' | 'encore' | 'beat', Part[]> = {
+const PARTS: Record<Goal, Part[]> = {
   jab: ['a'], heavy: ['fwd', 'a'], low: ['down', 'a'], throw: [say('PEGADO'), 'fwd', 'a'], air: [say('EN EL AIRE'), 'a'],
   special: ['b'], special2: ['fwd', 'b'], antiair: ['down', 'b'], super: ['c'],
-  block: [say('MANTÉN'), 'back'], cut: ['back', say('JUSTO A TIEMPO')], beat: ['a', say('CON EL BOMBO ×2')], encore: ['a', say('CON EL BOMBO')],
+  block: [say('MANTÉN'), 'back'], cut: ['back', say('JUSTO A TIEMPO')], beat: ['a', say('CON EL BOMBO ×2')], encore: ['a', say('CON EL BOMBO')], dash: ['fwd', 'fwd'], own: [say('SU REGLA')],
 }
 const ARROW = { fwd: ['adelante', 'D', 'M4 12h14M12 5l7 7-7 7'], back: ['atrás', 'A', 'M20 12H6M12 5l-7 7 7 7'], down: ['abajo', 'S', 'M12 4v14M5 12l7 7 7-7'] } as const
 const BUTTON = { a: 'GOLPE', b: 'ESPECIAL', c: 'DROP' } as const

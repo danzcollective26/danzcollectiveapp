@@ -2,7 +2,7 @@
  * TEKNO K.O. — a finished fight written as the buttons of both sides, small enough to travel inside a link.
  * The engine is exact and repeatable, so playing the same buttons again gives the same fight; no video, no server.
  */
-import { FIRST_SIGN, HYPE_MAX, ROUNDS_TO_WIN, createClash, stepClash, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine.ts'
+import { FIRST_SIGN, FPS, HYPE_MAX, ROUNDS_TO_WIN, createClash, defOf, stepClash, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine.ts'
 import { FIGHTER_IDS, type FighterDef } from './fighters.ts'
 import { dailyFor, holdDailyRule, startDailyRound, type Daily } from './daily.ts'
 import { easyChain } from './help.ts'
@@ -16,6 +16,8 @@ type Run = number[]
 export interface Tape { fighters: [FighterId, FighterId]; stage: ClashStageName; /** The day of a daily challenge: its rule is part of the fight. */ day: string | null; /** Help of FÁCIL for P1. */ easy: boolean; /** Frame at which the presentation was cut short. */ skip: number; /** Where it begins, when it is only the last round. */ from: Start | null; runs: [Run, Run] }
 /** All that one round leaves to the next. */
 export interface Start { round: number; frame: number; hype: [number, number]; rounds: [number, number] }
+/** A fight that begins in a later round. */
+export function startAt(s: ClashState, from: Start) { s.round = from.round; s.frame = from.frame; s.fighters.forEach((f, i) => { f.hype = from.hype[i]!; f.rounds = from.rounds[i]! }) }
 export interface Terms { daily: Daily | null; easy: boolean }
 
 /** One frame of a fight with everything that surrounds the engine. The fight and its replay both go through here. */
@@ -53,8 +55,7 @@ export class Player {
   constructor(tape: Tape) {
     this.tape = tape; this.terms = { daily: tape.day ? dailyFor(tape.day) : null, easy: tape.easy }
     this.state = createClash({ p1: tape.fighters[0], p2: tape.fighters[1] })
-    const { from } = tape
-    if (from) { this.state.round = from.round; this.state.frame = from.frame; this.state.fighters.forEach((f, i) => { f.hype = from.hype[i]; f.rounds = from.rounds[i] }) }
+    if (tape.from) startAt(this.state, tape.from)
     if (this.terms.daily) startDailyRound(this.state, this.terms.daily)
   }
   private next(i: 0 | 1): ClashInput {
@@ -84,6 +85,25 @@ export function finale(tape: Tape): Finale | null {
   }
   return null
 }
+// --- SUPERA ESTE K.O. -----------------------------------------------------------------------------------------
+/** How good the winner of a last round was: the life they kept and the seconds they had left. It comes out of the replay itself, so nobody can write it by hand. */
+export interface Mark { points: number; life: number; seconds: number }
+export function markOf({ tape, winner }: Finale): Mark | null {
+  if (winner === 'draw') return null
+  const p = new Player(tape), last = framesOf(tape)
+  while (p.n < last) if (p.step().some(e => e.type === 'ko' || e.type === 'timeup')) break
+  const f = p.state.fighters[winner], life = Math.max(1, Math.round(100 * f.hp / defOf(f).health)), seconds = Math.ceil(Math.max(0, p.state.timer) / FPS)
+  return { points: life * 10 + seconds * 10, life, seconds }
+}
+/** The same round from the winner's place, against the machine: same rival, same club and same HYPE. One round decides. */
+export interface Dare { fighters: Tape['fighters']; stage: ClashStageName; from: Start; mark: Mark; level: DareLevel; seed: number }
+export type DareLevel = 0 | 1 | 2 | 3
+export function dareOf(f: Finale, level: DareLevel): Dare | null {
+  const mark = markOf(f); if (!mark || f.winner === 'draw' || f.tape.day) return null
+  const turn = <T>([a, b]: [T, T]): [T, T] => f.winner === 1 ? [b, a] : [a, b], { from } = f.tape
+  return { fighters: turn(f.tape.fighters), stage: f.tape.stage, from: { round: 3, frame: from?.frame ?? 0, hype: turn(from?.hype ?? [0, 0]), rounds: [ROUNDS_TO_WIN - 1, ROUNDS_TO_WIN - 1] }, mark, level, seed: f.tape.runs.reduce((h, run) => run.reduce((v, n) => Math.imul(v ^ n, 16777619), h), 0x811c9dc5) >>> 0 }
+}
+
 /** Frames `a` to `b` of one side. */
 function cut(run: Run, a: number, b: number): Run {
   const out: Run = []
@@ -142,13 +162,16 @@ export function decodeTape(code: string): Tape | 'old' | null {
   return at === bytes.length ? { fighters: [p1, p2], stage, day, easy: Boolean(flags & 4), skip, from, runs } : null
 }
 
-export const replayLink = (tape: Tape, origin = window.location.origin) => `${origin}/?seccion=arcade&juego=tekno-ko&ver=${encodeTape(tape)}`
+/** `level`: how hard the machine will be for whoever tries to beat it. */
+export const replayLink = (tape: Tape, level: DareLevel = 1, origin = window.location.origin) => `${origin}/tekno?ver=${encodeTape(tape)}${level === 1 ? '' : `&nivel=${level}`}`
+export const homeLink = (origin = window.location.origin) => `${origin}/tekno`
+export const invitedLevel = (): DareLevel => { try { const n = Number(new URLSearchParams(window.location.search).get('nivel') ?? 1); return n === 0 || n === 2 || n === 3 ? n : 1 } catch { return 1 } }
 /** The replay this page was opened with. */
 export const invitedTape = () => { try { return new URLSearchParams(window.location.search).get('ver') ?? '' } catch { return '' } }
 /** Once read, the address forgets it: leaving the replay, or the big screen, must not open it again. */
 export function forgetTape() {
   try {
     const url = new URL(window.location.href); if (!url.searchParams.has('ver') && !url.searchParams.has('pantalla')) return
-    url.searchParams.delete('ver'); url.searchParams.delete('pantalla'); window.history.replaceState(window.history.state, '', url)
+    url.searchParams.delete('ver'); url.searchParams.delete('nivel'); url.searchParams.delete('pantalla'); window.history.replaceState(window.history.state, '', url)
   } catch { /* The address stays as it was. */ }
 }

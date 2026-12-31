@@ -1,7 +1,7 @@
 /** TEKNO K.O. — the club card on screen: who is who when choosing, and the whole card with its trials and prizes. */
 import type { CSSProperties } from 'react'
 import { ClashPodium } from './ClashPodium'
-import { DYES, LINES, TRIALS_OF_CLUB, WHO, canDye, canPose, canSay, cardOf, rivalOf, starsOf, trialsOf, type ClubSave, type Wear } from './club'
+import { WINS, DYES, LINES, TRIALS_OF_CLUB, WHO, canDye, canPose, canSay, cardOf, rivalOf, starsOf, trialsOf, type ClubSave, type Wear } from './club'
 import { FIGHTERS, FIGHTER_IDS, fighterArt, fighterFace, type FighterDef } from './fighters'
 
 type Id = FighterDef['id']
@@ -33,7 +33,7 @@ export function ClashClub({ id, save, solid, reduced, onWear, onDone }: { id: Id
       </div>
     </div>
     <h2>CINCO PRUEBAS</h2>
-    <ol className="clash-club-trials">{trialsOf(id).map((t, i) => <li key={t.text} data-done={card.done[i] || undefined}><i aria-hidden="true">★</i><div><b>{t.text}</b><small>{card.done[i] ? 'Conseguido: ' : 'Premio: '}{t.prize}</small></div></li>)}</ol>
+    <ol className="clash-club-trials">{trialsOf(id).map((t, i) => <li key={t.text} data-done={card.done[i] || undefined}><i aria-hidden="true">★</i><div><b>{t.text}{i === 0 && !card.done[0] && card.wins > 0 ? ` (llevas ${Math.min(card.wins, WINS)})` : ''}</b><small>{card.done[i] ? 'Conseguido: ' : 'Premio: '}{t.prize}</small></div></li>)}</ol>
     <fieldset className="clash-field"><legend>COLOR</legend>{DYES.map((d, i) => <button key={d.name} type="button" className="clash-dye" style={{ '--d': d.color ?? f.color } as CSSProperties} disabled={!canDye(card, i)} aria-pressed={wear.dye === i} onClick={() => onWear({ dye: i as Wear['dye'] })}>{d.name}</button>)}</fieldset>
     <fieldset className="clash-field"><legend>FRASE AL GANAR</legend>{[f.quotes.win, LINES[id]].map((l, i) => <button key={l} type="button" disabled={i === 1 && !canSay(card)} aria-pressed={wear.line === (i === 1)} onClick={() => onWear({ line: i === 1 })}>«{l}»</button>)}</fieldset>
     <fieldset className="clash-field"><legend>POSE AL GANAR</legend>{['LA SUYA', 'LA OTRA'].map((l, i) => <button key={l} type="button" disabled={i === 1 && !canPose(card)} aria-pressed={wear.pose === (i === 1)} onClick={() => onWear({ pose: i === 1 })}>{l}</button>)}</fieldset>

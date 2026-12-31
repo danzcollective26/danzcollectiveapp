@@ -83,3 +83,13 @@ test('a challenge of LA FUGA opens offline only in its own shape',()=>{
   assert.equal(opens('j1-abc-2-rs'),true)
   for(const bad of ['j1-abc-9-rs','j1-abcdefg-1-rs','2-5','j1-abc-2-rs&token=x'])assert.equal(opens(bad),false,bad)
 })
+
+test('TEKNO K.O. opens offline from its short links: a replay, a room and the big screen, and nothing else gets in',()=>{
+  const context=createContext({BUILD:{version:'test',paths:[]},URL,self:{location:{origin:'https://danz.example'},addEventListener(){}}})
+  runInContext(source,context)
+  const ask=(call:string,path:string)=>{context.candidate=new URL(`https://danz.example${path}`);return runInContext(`${call}(candidate)`,context) as unknown}
+  for(const more of ['','&ver=AQ-_b1','&ver=AQ-_b1&nivel=2','&sala=ABCDE','&pantalla=grande'])assert.equal(ask('publicGameNavigation',`/?seccion=arcade&juego=tekno-ko${more}`),true,more)
+  for(const more of ['&ver=a%20b','&nivel=9','&sala=ABCDE1','&pantalla=otra','&sala=ABCDE&token=x'])assert.equal(ask('publicGameNavigation',`/?seccion=arcade&juego=tekno-ko${more}`),false,more)
+  assert.equal(ask('publicGameNavigation','/?seccion=arcade&juego=jack&ver=AQ'),false)
+  assert.equal(ask('shortTekno','/tekno?ver=AQ-1&nivel=3'),'/?seccion=arcade&juego=tekno-ko&ver=AQ-1&nivel=3'); assert.equal(ask('shortTekno','/tekno?sala=<b>'),'/?seccion=arcade&juego=tekno-ko'); assert.equal(ask('shortTekno','/photo?sala=ABCDE'),null)
+})

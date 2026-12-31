@@ -17,6 +17,6 @@ test('every route gets the baseline security headers', () => {
 })
 
 test('the /test lab rewrites are kept', () => {
-  // The two of the lab and the short addresses of HOTEL DANZ, LA MALETA and MERENDOLA BLINDADA, with their own link previews.
-  assert.deepEqual(config.rewrites.map((r: { source: string }) => r.source).sort(), ['/hotel', '/maleta', '/merendola', '/test', '/test/'])
+  // The two of the lab and the short addresses of HOTEL DANZ, LA MALETA, TEKNO K.O. and MERENDOLA BLINDADA, with their own link previews.
+  assert.deepEqual(config.rewrites.map((r: { source: string }) => r.source).sort(), ['/hotel', '/maleta', '/merendola', '/tekno', '/test', '/test/'])
 })

@@ -10,11 +10,12 @@ import { dropAlive, fightOf } from './music'
 import { FIGHTERS, FIGHTER_IDS, fighterArt, fighterFace } from './fighters'
 import { NIGHT_ROUND, fightersOf, newNight, placeOf, settle, stepNight, toShow, type Night } from './night'
 import { KEYS, merge, padInput, pads } from './pads'
+import { homeLink } from './replay'
 import { talkOf } from './rivals'
 import type { ClashStage, ClashStageHooks } from './show'
 import './clash.css'
 
-const STEP = 1000 / 60, LINK = () => `${window.location.origin}/?seccion=arcade&juego=tekno-ko`
+const STEP = 1000 / 60
 
 export default function ClashNight({ look, reduced, onExit }: { look: '3d' | 'retro'; reduced: boolean; onExit(): void }) {
   const night = useRef<Night | null>(null)
@@ -100,7 +101,7 @@ export default function ClashNight({ look, reduced, onExit }: { look: '3d' | 're
     const awake = () => { if (document.hidden) return; void (navigator as unknown as { wakeLock?: { request(kind: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').then(l => { if (gone) void l.release(); else lock = l }).catch(() => undefined) }
     wake(); awake()
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', drop); document.addEventListener('visibilitychange', awake)
-    void import('qrcode').then(q => q.default.toDataURL(LINK(), { margin: 2, width: 420 })).then(url => { if (!gone) setQr(url) }).catch(() => undefined)
+    void import('qrcode').then(q => q.default.toDataURL(homeLink(), { margin: 2, width: 420 })).then(url => { if (!gone) setQr(url) }).catch(() => undefined)
     return () => { gone = true; void lock?.release().catch(() => undefined); audio.current?.close(); audio.current = null; window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', drop); document.removeEventListener('visibilitychange', awake) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

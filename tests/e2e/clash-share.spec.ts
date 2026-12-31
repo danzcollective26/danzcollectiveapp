@@ -54,3 +54,47 @@ test('the big screen invites, lets two people pick and starts the fight', async 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
 })
+
+test('SUPERA ESTE K.O.: a link with a mark puts you in the same last round, one all', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { ver } = code()
+  await setup(page)
+  await page.goto(`/test?seccion=arcade&juego=tekno-ko&ver=${ver}&nivel=2`)
+  await expect(page.locator('.clash-dare')).toContainText(/\d+ PUNTOS/)
+  await page.getByRole('button', { name: 'SUPERA ESTE K.O.' }).click()
+  await expect(page.locator('.clash-controls')).toBeVisible()
+  await expect(page.locator('.clash-level')).toHaveText(/DURO/)
+  expect(page.url()).not.toMatch(/ver=|nivel=/)
+})
+
+test('LA LISTA DEL CLUB adds up the twelve and opens the card of each one', async ({ page }) => {
+  await setup(page)
+  await page.addInitScript(() => {
+    localStorage.setItem('danz-clash-club-v1', JSON.stringify({ mesm: { wins: 5, versus: {}, done: [true, true, false, false, false], wear: { dye: 0 } } }))
+    localStorage.setItem('danz-clash-arcade-v1', JSON.stringify({ climbs: {}, cleared: { mesm: 1 } }))
+  })
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await page.getByRole('button', { name: /LISTA DEL CLUB/ }).click()
+  const list = page.getByRole('region', { name: 'La lista del club' })
+  await expect(list.locator('.clash-roll-top')).toContainText('2 de 60 estrellas'); await expect(list.locator('.clash-roll-top')).toContainText('EN LA COLA')
+  await expect(list.locator('.clash-roll-list button')).toHaveCount(12)
+  await list.getByRole('button', { name: 'M$M: 2 de 5 estrellas, ARCADE completado' }).click()
+  await expect(page.getByRole('region', { name: 'Carné del club de M$M' })).toBeVisible()
+  await page.goBack(); await expect(list).toBeVisible()
+  await page.goBack(); await expect(page.getByRole('button', { name: /JUGAR AHORA/ })).toBeVisible()
+})
+
+test('APRENDE has the class of the fighter you picked, and it goes on where it was left', async ({ page }) => {
+  test.setTimeout(60_000)
+  await setup(page)
+  await page.addInitScript(() => {
+    localStorage.setItem('danz-clash-setup-v1', JSON.stringify({ mode: 'training', fighters: ['mesm', 'roncero'], controls: ['wasd', 'arrows'], muted: true }))
+    localStorage.setItem('danz-clash-class-v1', JSON.stringify({ base: 10, mesm: 1 }))
+  })
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await page.getByText('CAMBIAR', { exact: true }).first().click()
+  await page.getByText('APRENDE', { exact: true }).first().click()
+  await page.getByRole('button', { name: /LA DE M\$M/ }).click()
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await expect(page.locator('.clash-trial')).toContainText('INVERSIÓN', { timeout: 30_000 })
+})
