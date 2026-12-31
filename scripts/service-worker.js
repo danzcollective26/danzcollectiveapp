@@ -30,6 +30,8 @@ function publicGameNavigation(url) {
   if (params.get('seccion') !== 'arcade') return false
   if (params.get('juego') === 'la-maleta' && DARE.test(params.get('r') || '')) params.delete('r')
   if (params.get('juego') === 'merendola') { if (MARCA.test(params.get('reto') || '')) params.delete('reto'); if (MESA.test(params.get('sala') || '')) params.delete('sala') }
+  // TEKNO K.O.: a fight told again, the code of a room, the big screen, and the mark a friend dares you to beat.
+  if (params.get('juego') === 'tekno-ko') { if (/^[\w-]{1,12000}$/.test(params.get('ver') || '')) { params.delete('ver'); if (params.get('pique') === '1') params.delete('pique') } if (/^[A-HJ-NP-Z2-9]{5}$/.test(params.get('sala') || '')) params.delete('sala'); if (params.get('pantalla') === 'grande') params.delete('pantalla') }
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
   // PÍCALE: the whole challenge travels in the address, letters, digits and dashes only.
   if (['witzmi', 'butano'].includes(params.get('juego')) && /^[0-9A-Za-z-]{1,2700}$/.test(params.get('pique') ?? '')) params.delete('pique')
@@ -63,11 +65,24 @@ async function staticResponse(path, cache = 'reload') {
   return response
 }
 
+/** The name of a bundle carries its contents: if the version before has it, it is the same file. */
+async function kept(path) {
+  if (!/^\/assets\/.+-[\w-]{8}\.(?:js|css)$/.test(path)) return null
+  for (const name of (await caches.keys()).filter(name => name.startsWith(PREFIX) && name !== CACHE)) { const saved = await (await caches.open(name)).match(path); if (saved) return saved }
+  return null
+}
+/** One file that fails for a moment must not throw away all the others. 'no-cache' asks again and only downloads what has changed. */
+async function patient(path) {
+  try { return await staticResponse(path, 'no-cache') } catch { return staticResponse(path) }
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE)
     try {
-      await Promise.all(BUILD.paths.map(async path => { await cache.put(path, await staticResponse(path)) }))
+      // A few at a time, so that whoever is loading a game meanwhile keeps most of the network.
+      const left = [...BUILD.paths], work = async () => { for (let path = left.shift(); path; path = left.shift()) await cache.put(path, await kept(path) || await patient(path)) }
+      await Promise.all(Array.from({ length: 6 }, work))
     } catch (error) {
       await caches.delete(CACHE)
       throw error

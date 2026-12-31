@@ -1,5 +1,6 @@
 /** TEKNO K.O. — the picture for stories: the winner in 3D at the place of the fight, 1080×1920, painted in the phone. */
 import { FIGHTERS, fighterArt, fighterFace, type FighterDef } from './fighters'
+import { loadCrowd } from './pictures'
 import type { ClashStageName } from './scenery'
 
 type FighterId = FighterDef['id']
@@ -32,7 +33,7 @@ export async function paintCard({ who, over, place, tag, quote, line }: Card): P
   // The champion with the place behind; a phone that cannot do it gets the drawing.
   let solid = false
   try {
-    const [{ createPodium }, { loadSculpts }] = await Promise.all([import('./podium3d'), import('./sculpt3d')]); await loadSculpts([who])
+    const [{ createPodium }, { loadSculpts }] = await Promise.all([import('./podium3d'), import('./sculpt3d')]); await Promise.all([loadSculpts([who]), loadCrowd(place)])
     const podium = createPodium(document.createElement('div'), { fighters: [who], pose: 'win', place, reduced: false, size: [W, H] })
     if (podium) { g.drawImage(podium.picture(), 0, 0); podium.destroy(); solid = true }
   } catch { /* The drawing below. */ }

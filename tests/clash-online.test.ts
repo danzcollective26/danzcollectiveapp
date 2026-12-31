@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { FIGHTER_IDS } from '../src/arcade/clash/fighters.ts'
 import { clashSignature, createClash, type ClashEvent, type ClashInput, type PlayerId } from '../src/arcade/clash/engine.ts'
 import { MAX_AHEAD, Rollback, isPacket, packInput, unpackInput } from '../src/arcade/clash/rollback.ts'
-import { AWAY, ClashRoom, GONE, RETURN, cleanCode, savedSeat, type RoomView } from '../src/arcade/clash/room.ts'
+import { AWAY, ClashRoom, GONE, KEPT, RETURN, cleanCode, savedSeat, type RoomView } from '../src/arcade/clash/room.ts'
 import { Cap } from '../src/arcade/clash/cap.ts'
 
 function random(seed: number) { return () => { seed = Math.imul(seed ^ seed >>> 15, seed | 1); seed ^= seed + Math.imul(seed ^ seed >>> 7, seed | 61); return ((seed ^ seed >>> 14) >>> 0) / 4294967296 } }
@@ -183,4 +183,86 @@ test('if both reload in the middle of a fight nobody has it any more, and they a
   const open = hub(), seat = (host: boolean) => ({ code: 'ABCDE', host, id: host ? 'AAAAAAAAAA' : 'BBBBBBBBBB', rival: host ? 'BBBBBBBBBB' : 'AAAAAAAAAA', match: 1, fighters: ['roncero', 'mesm'] as RoomView['fighters'], stage: 'pista' as const, wins: [0, 0] as [number, number], at: 0 })
   const [a, b] = [true, false].map(host => { const r = new ClashRoom(open, 'ABCDE', host, 'roncero', 'pista', () => {}, () => 0, undefined, null, seat(host)); t.after(() => r.close()); return r }) as [ClashRoom, ClashRoom]
   await settle(); a.beat(); b.beat(); assert.deepEqual([a.view.status, b.view.status], ['left', 'left'])
+})
+
+/** A store for the seat of each phone, so that a page can go away and come back. */
+function store(t: { after: (f: () => void) => void }) {
+  const kept = new Map<string, string>(), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) } })
+  t.after(() => { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete (globalThis as { localStorage?: unknown }).localStorage })
+  return kept
+}
+/** The page dies without a goodbye. */
+const die = (room: ClashRoom) => { const r = room as unknown as { closed: boolean; timer: ReturnType<typeof setInterval>; live: { cierra: () => void } }; r.closed = true; clearInterval(r.timer); r.live.cierra() }
+const seatOf = (room: ClashRoom, now: number) => { (room as unknown as { keep: () => void }).keep(); return savedSeat(now)! }
+
+test('whoever invites can reload while waiting and the link still works', async t => {
+  store(t); const open = hub(), clock = { t: 1000 }, now = () => clock.t
+  const host = new ClashRoom(open, 'ABCDE', true, 'chicharro', 'puerta', () => {}, now); await settle()
+  const seat = seatOf(host, clock.t); assert.equal(seat.rest, true); die(host); clock.t += 5 * 60000; assert.ok(savedSeat(clock.t)); assert.equal(savedSeat(clock.t + KEPT), null)
+  const back = new ClashRoom(open, seat.code, seat.host, 'chicharro', 'pista', () => {}, now, undefined, null, seat); t.after(() => back.close()); await settle()
+  assert.deepEqual([back.view.status, back.view.stage], ['waiting', 'puerta'])
+  const guest = new ClashRoom(open, 'ABCDE', false, 'roncero', 'pista', () => {}, now, AWAY); t.after(() => guest.close()); await settle()
+  assert.deepEqual([back.view.status, guest.view.status], ['room', 'room'])
+})
+
+test('after a fight either of them can go away to share it, or reload, and play again with the same score', async t => {
+  store(t)
+  for (const who of [0, 1]) {
+    const { open, clock, host, guest } = await pair(t), hands = [masher(5), masher(6)]; host.ready(); guest.ready()
+    for (let i = 0; i < 9000 && (host.view.status !== 'over' || guest.view.status !== 'over'); i++) { host.step(hands[0]!()); guest.step(hands[1]!()) }
+    clock.t += 60000; host.beat(); guest.beat(); assert.deepEqual([host.view.status, guest.view.status], ['over', 'over'], 'a minute in another app is not a goodbye')
+    const goes = who ? guest : host, stays = who ? host : guest, seat = seatOf(goes, clock.t), wins = [...stays.view.wins]; die(goes); clock.t += 100000; stays.beat(); assert.equal(stays.view.quiet, true)
+    const back = new ClashRoom(open, seat.code, seat.host, 'monolito', 'pista', () => {}, () => clock.t, undefined, null, seat); t.after(() => back.close()); await settle(); stays.beat(); back.beat()
+    assert.equal(back.view.status, 'room'); assert.deepEqual(back.view.wins, wins); assert.equal(stays.view.quiet, false)
+    back.ready(); stays.ready(); assert.deepEqual([back.view.status, stays.view.status, back.view.match, stays.view.match], ['fight', 'fight', 2, 2])
+    back.close(); stays.close()
+  }
+})
+
+test('two versions of the game: both are told, and once updated the room is still there', async t => {
+  store(t); const { open, host, guest, clock } = await pair(t); host.close(); guest.close()
+  const a = new ClashRoom(open, 'FGHJK', true, 'chicharro', 'pista', () => {}, () => clock.t); t.after(() => a.close()); await settle()
+  let said: { v: number }[] = []; const ear = open('clash-FGHJK', m => { if ((m as { t?: string }).t === 'h') said.push(m as { v: number }) }, () => {})
+  a.beat(); const hello = said.at(-1)!; said = []; ear.manda({ ...hello, id: 'OLDPHONE11', host: false, to: '', v: 1 })
+  assert.equal(a.view.status, 'old'); assert.equal(said.length, 1, 'the other one hears which version this is')
+  const seat = seatOf(a, clock.t); assert.equal(seat.code, 'FGHJK')
+  ear.manda({ ...hello, id: 'OLDPHONE11', host: false, to: '' }); assert.equal(a.view.status, 'room', 'they came back updated')
+})
+
+test('leaving at the K.O., or with a round lost, does not save anybody from the defeat', async t => {
+  const play = async (until: (s: { fighters: { rounds: number }[] }) => boolean) => { const p = await pair(t), hands = [masher(5), masher(6)]; p.host.ready(); p.guest.ready(); for (let i = 0; i < 9000 && !until(p.host.net!.state); i++) { p.host.step(hands[0]!()); p.guest.step(hands[1]!()) } for (let i = 0; i < 6; i++) { p.host.step(hands[0]!()); p.guest.step(hands[1]!()) } return p }
+  const end = await play(s => s.fighters.some(f => f.rounds >= 2)), won = end.host.net!.sure.fighters.findIndex(f => f.rounds >= 2)
+  assert.equal(end.host.view.status, 'fight', 'the K.O. is still being shown'); const loser = won ? end.host : end.guest, winner = won ? end.guest : end.host
+  assert.equal(loser.verdict(loser.view.me), won); loser.close(); assert.deepEqual([winner.view.status, winner.view.walk, winner.view.wins[won as PlayerId]], ['left', won, 1])
+  const half = await play(s => s.fighters.some(f => f.rounds > 0)); half.host.close(); assert.deepEqual([half.guest.view.walk, half.guest.view.wins], [1, [0, 1]])
+  const early = await play(() => true); early.host.close(); assert.deepEqual([early.guest.view.walk, early.guest.view.why], [null, 'bye'])
+  // A cut is nobody's fault.
+  const cut = await play(s => s.fighters.some(f => f.rounds > 0)); die(cut.host); cut.clock.t += RETURN + LOADED; cut.guest.beat(); assert.deepEqual([cut.guest.view.status, cut.guest.view.walk, cut.guest.view.why], ['left', null, 'lost'])
+  cut.guest.wait(); assert.equal(cut.guest.view.status, 'waiting')
+})
+const LOADED = 30001
+
+test('the phone that loses the network says so, and the other one is not blamed', async t => {
+  let ready: (r: boolean) => void = () => {}
+  const room = new ClashRoom((_n, _m, r) => { ready = r; queueMicrotask(() => r(true)); return { manda() {}, cierra() {} } }, 'ABCDE', true, 'roncero', 'pista', () => {}, () => 0, undefined, null, { rest: true, code: 'ABCDE', host: true, id: 'AAAAAAAAAA', rival: 'BBBBBBBBBB', match: 1, fighters: ['roncero', 'mesm'], stage: 'pista', wins: [1, 0], at: 0 })
+  t.after(() => room.close()); await settle(); assert.deepEqual([room.view.status, room.view.cut], ['room', false]); ready(false); assert.equal(room.view.cut, true); ready(true); assert.equal(room.view.cut, false)
+})
+
+test('a room with nobody else in it closes by itself after ten minutes', async t => {
+  const clock = { t: 0 }, room = new ClashRoom(hub(), 'ABCDE', true, 'roncero', 'pista', () => {}, () => clock.t); t.after(() => room.close()); await settle()
+  clock.t = KEPT - 1; room.beat(); assert.equal(room.view.status, 'waiting'); clock.t = KEPT + 1; room.beat(); assert.equal(room.view.status, 'idle')
+})
+
+test('a slow phone does not leave the fast one in fits and starts', () => {
+  for (const [slow, most] of [[5, .06], [4, .12]] as const) {
+    const wire: { at: number; to: number; p: unknown }[] = [], fighters = { p1: 'mesm', p2: 'roncero' } as const, hands = [masher(3), masher(4)]
+    let time = 0, waited = 0
+    const phones = ([0, 1] as PlayerId[]).map(me => new Rollback(createClash(fighters), me, p => { wire.push({ at: time + 3, to: me ? 0 : 1, p: JSON.parse(JSON.stringify(p)) }) }))
+    for (; time < 5000; time++) {
+      for (let i = wire.length - 1; i >= 0; i--) if (wire[i]!.at <= time) { const [m] = wire.splice(i, 1); phones[m!.to]!.receive(m!.p as never) }
+      phones.forEach((ph, i) => { if (i === 1 && time % (slow + 1) === 0) return; ph.step(hands[i]!()); if (i === 0 && ph.waiting) waited++ })
+    }
+    assert.ok(waited / time < most, `${slow}: waited ${(waited / time * 100).toFixed(1)} %`)
+  }
 })

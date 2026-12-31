@@ -20,10 +20,8 @@ const SCALE: Record<FighterId, number> = { juanfranela: 1.03, chicharro: 1, joka
 const ready = new Map<FighterId, Sculpt>(), coming = new Map<FighterId, Promise<void>>()
 /** Null until it has arrived: the plain body is used meanwhile. */
 export const sculptOf = (id: FighterId): Sculpt | null => ready.get(id) ?? null
-/** The crowd of the stages, so it is already there when the fight starts. */
-const picture = (name: string) => { const i = new Image(); i.src = `/arcade/tekno-ko/${name}.webp`; return i.decode().catch(() => {}) }
 /** Fetches the bodies these fighters need, and says how much is there, from 0 to 1. It never fails nor waits for ever: without them the plain bodies fight. */
-export const loadSculpts = (ids: readonly FighterId[], seen: (share: number) => void = () => {}): Promise<unknown> => Promise.race([new Promise(done => { setTimeout(done, 15000) }), whole(seen, [...['publico', 'dj'].map(picture), ...ids.filter(id => SCULPTED.includes(id)).map(id => {
+export const loadSculpts = (ids: readonly FighterId[], seen: (share: number) => void = () => {}): Promise<unknown> => Promise.race([new Promise(done => { setTimeout(done, 15000) }), whole(seen, [...ids.filter(id => SCULPTED.includes(id)).map(id => {
   const old = coming.get(id); if (old) { coming.delete(id); coming.set(id, old); return old }
   const job = fetchSculpt(id).then(s => { ready.set(id, s) }).catch(() => { coming.delete(id) }); coming.set(id, job)
   // Six bodies at hand are enough; whoever is on stage keeps theirs.

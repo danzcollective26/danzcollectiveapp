@@ -28,9 +28,10 @@ import { ClashMoves } from './ClashMoves'
 import { ClashClub, ClubBrief, Stars } from './ClashClub'
 import { CLUB_KEY, LINES, cardOf, countFeats, dress, newFeats, parseClub, signCard, starsOf, trialsOf, type ClubSave, type Wear } from './club'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
+import { loadCrowd } from './pictures'
 import type { ClashStageName } from './scenery'
 import type { ClashStage, ClashStageHooks } from './show'
-import { ClashOnline } from './ClashOnline'
+import { ClashOnline, ClashReturn, ClashSignal, canWait } from './ClashOnline'
 import ClashNight from './ClashNight'
 import { savedSeat, type ClashRoom, type RoomView } from './room'
 import { ClashButtons, ClashDirection, type ClashControlKind, type PadValue } from './ClashPad'
@@ -359,7 +360,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const soon = setup.look !== '3d' ? '' : nextRung ? `${bout!.fighters[0]},${nextRung.rival}` : screen !== 'lobby' ? '' : (setup.mode === 'daily' ? dailyFor(dayKey(new Date())).fighters : setup.mode === 'arcade' ? [setup.fighters[0], arcadeLadder(setup.fighters[0])[climbOf(arcade, setup.fighters[0]).step].rival] : setup.fighters).join()
   useEffect(() => {
     if (!soon || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
-    const t = window.setTimeout(() => { void Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts(soon.split(',') as FighterId[]))]).catch(() => undefined) }, 900)
+    const t = window.setTimeout(() => { void Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts(soon.split(',') as FighterId[]))]).then(() => loadCrowd()).catch(() => undefined) }, 900)
     return () => window.clearTimeout(t)
   }, [soon])
   /** Your own replay gives way to the result you had; a visitor gets one of their own. */
@@ -565,7 +566,15 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }, [match])
   useEffect(() => () => { room.current?.close(); room.current = null }, [])
   const leaveRoom = () => { room.current?.close(); room.current = null; setOnline(null) }
-  const toMenu = () => { if (screen === 'fight') giveUp(); const friend = setupRef.current.mode === 'online'; if (friend) leaveRoom(); stopCount(); setVisit(null); before.current = null; setScreen(friend ? 'menu' : 'lobby'); setEnding(null); setPaused(false); setPanel(null); setResult(null); pausedRef.current = false }
+  const toMenu = () => { if (screen === 'fight') giveUp(); const friend = setupRef.current.mode === 'online', me = room.current?.view.me ?? 0
+    // Leaving with the K.O. given, or a round finished, is losing: it goes on the card too.
+    const taken = friend && !result ? room.current?.verdict(me) : null; if (taken != null && state.current) sign({ ...state.current, winner: taken }, me, null)
+    if (friend) leaveRoom(); stopCount(); setVisit(null); before.current = null; setScreen(friend ? 'menu' : 'lobby'); setEnding(null); setPaused(false); setPanel(null); setResult(null); pausedRef.current = false }
+  /** The rival has gone: back to the same room, in case they return. */
+  const stay = () => { room.current?.wait(); setResult(null); setScreen('menu') }
+  // They left a fight that was already decided.
+  const walk = online?.status === 'left' ? online.walk : null
+  useEffect(() => { if (walk !== null && state.current && !result) sign({ ...state.current, winner: walk }, room.current?.view.me ?? 0, null) }, [walk]) // eslint-disable-line react-hooks/exhaustive-deps
   const toLobby = () => { setPanel(null); if (setup.mode === 'online' || setup.mode === 'versus') { leaveRoom(); update({ mode: 'arcade' }) } setScreen('lobby') }
   /** One step back from the menu: from the duel on one phone, to the ways of playing with a friend. */
   const leaveMenu = () => { if (online) leaveRoom(); else if (setup.mode === 'versus') update({ mode: 'online' }); else toLobby() }
@@ -759,16 +768,18 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     {count > 0 && <div className="clash-count" key={`n${count}`} role="status">{count}</div>}
     {paused && !result && panel === 'settings' && <ClashSettings {...settings} onDone={() => setPanel(null)} />}
     {paused && !result && panel === 'moves' && <ClashMoves fighter={bout.fighters[0]} hands={hands} onDone={() => setPanel(null)} />}
-    {together && !gone && !result && online?.quiet && <p className="clash-wait" role="status">TU RIVAL SE HA CORTADO. TIENE 45 SEGUNDOS PARA VOLVER</p>}
+    {together && !gone && !result && (online?.quiet || online?.cut) && <ClashReturn cut={online.cut} />}
+    {together && !gone && !result && <ClashSignal room={room} />}
     {broken && !gone && <div className="clash-overlay" role="dialog" aria-modal="true" aria-label="No ha cargado">
       <h2>NO HA CARGADO</h2><p>Se ha cortado la conexión mientras se montaba la sala.</p>
       {!together && <button type="button" className="clash-go" onClick={() => setMatchId(id => id + 1)}>REINTENTAR</button>}
       <button type="button" className={together ? 'clash-go' : undefined} onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
     {gone && <div className="clash-overlay" role="dialog" aria-modal="true" aria-label="Combate cortado">
-      <h2>{online?.status === 'left' ? 'TU RIVAL SE HA IDO' : 'COMBATE CORTADO'}</h2>
-      <p>{online?.status === 'left' ? 'Ha salido o se ha quedado sin conexión.' : 'Los dos móviles han dejado de ver lo mismo. Abrid otra sala.'} Este combate no cuenta.</p>
-      <button type="button" className="clash-go" onClick={toMenu}>SALIR AL MENÚ</button>
+      <h2>{online?.status !== 'left' ? 'COMBATE CORTADO' : walk === side ? '¡GANAS!' : online.why === 'cut' ? 'TE HAS QUEDADO SIN RED' : 'TU RIVAL SE HA IDO'}</h2>
+      <p>{online?.status !== 'left' ? 'Los dos móviles han dejado de ver lo mismo. Abrid otra sala.' : online.why === 'cut' ? 'Tu conexión no ha vuelto a tiempo.' : online.why === 'lost' ? 'Se ha quedado sin conexión.' : 'Ha abandonado el combate.'} {walk === null ? 'Este combate no cuenta.' : walk === side ? 'La victoria es tuya.' : 'Ya te había ganado, así que cuenta como derrota.'}</p>
+      {canWait(online) && <button type="button" className="clash-go" onClick={stay}>ESPERARLE AQUÍ</button>}
+      <button type="button" className={canWait(online) ? undefined : 'clash-go'} onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
     {together && !gone && paused && !result && <div className="clash-overlay" role="dialog" aria-modal="true" aria-label="Salir del combate">
       <h2>EL COMBATE SIGUE</h2><p>Contra un amigo no hay pausa.</p>
@@ -800,7 +811,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       {result.tip && <p className="clash-tip"><b>CONSEJO</b> {result.tip}</p>}
       {setup.mode === 'cpu' && won && <small>Ganados a la máquina: {record.wins}</small>}
       {together && online && <><small>En esta sala: tú {online.wins[side]}, tu rival {online.wins[side === 0 ? 1 : 0]}</small>
-        {online.status === 'left' || online.status === 'broken' ? <small role="status">Tu rival se ha ido.</small> : <button type="button" className="clash-go" disabled={online.ready[side]} onClick={() => { prepare(); room.current?.ready() }}>{online.ready[side] ? online.queue ? 'EN LA COLA…' : 'ESPERANDO A TU RIVAL…' : online.ready[side === 0 ? 1 : 0] ? 'TU RIVAL QUIERE LA REVANCHA' : 'REVANCHA'}</button>}{online.queue !== 0 && online.status === 'over' && <small role="status">{turnText(online.queue)}</small>}</>}
+        {online.status === 'left' || online.status === 'broken' ? <><small role="status">Tu rival se ha ido.</small>{canWait(online) && <button type="button" className="clash-go" onClick={stay}>ESPERARLE AQUÍ</button>}</> : <button type="button" className="clash-go" disabled={online.ready[side]} onClick={() => { prepare(); room.current?.ready() }}>{online.ready[side] ? online.queue ? 'EN LA COLA…' : 'ESPERANDO A TU RIVAL…' : online.ready[side === 0 ? 1 : 0] ? 'TU RIVAL QUIERE LA REVANCHA' : 'REVANCHA'}</button>}{(online.quiet || online.cut) && online.status === 'over' && <small role="status">{online.cut ? 'Te has quedado sin red. Volviendo…' : 'Tu rival está fuera un momento. Si vuelve, la revancha sigue en pie.'}</small>}{online.queue !== 0 && online.status === 'over' && <small role="status">{turnText(online.queue)}</small>}</>}
       {bout.rung && <small>{champion ? `ARCADE completado con ${FIGHTERS[bout.fighters[0]].name}. Mejor marca: ${continues(arcade.cleared[bout.fighters[0]] ?? 0)}.` : won ? `Llevas ${bout.step + 1} de ${ARCADE_STEPS}. Siguiente: ${FIGHTERS[arcadeLadder(bout.fighters[0])[bout.step + 1].rival].name}.` : 'No pierdes el sitio: el mismo rival te espera.'}</small>}
       {bout.daily && <DailyCard daily={bout.daily} view={dailyView(daily, bout.daily.day)} />}
       {champion && <button type="button" className="clash-go" onClick={() => setEnding(bout.fighters[0])}>VER EL FINAL</button>}

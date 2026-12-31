@@ -74,6 +74,15 @@ export class Rollback {
     while (net.n < mine.length - DELAY) { net.play(net.n, []); net.n++ }
     return net
   }
+  /** The fight as far as both sides have really said, without guesses. */
+  get sure(): ClashState {
+    const from = Math.min(this.n, this.theirs.length, this.redo), s = cloneClash(from >= this.n ? this.state : this.saved.get(from) ?? this.state)
+    // Buttons that have arrived and are still to be shown count too: the rival may have left with the last blow.
+    for (let k = from; k < Math.min(this.theirs.length, this.mine.length) && s.phase !== 'over'; k++) { const mine = unpackInput(this.mine[k]!), their = unpackInput(this.theirs[k]!); stepClash(s, this.me === 0 ? [mine, their] : [their, mine]) }
+    return s
+  }
+  /** There and back between the phones, in frames. */
+  get trip() { return Math.max(0, this.lead + this.theirLead) }
   /** Last frame known of the rival. */
   get known() { return this.theirs.length - 1 }
 
@@ -98,7 +107,8 @@ export class Rollback {
     this.sinceSkip++; this.sinceSend++
     this.waiting = this.n - this.known > MAX_AHEAD
     // Whoever is ahead lets one frame go by now and then, so neither phone carries all the guessing.
-    const skip = !this.waiting && this.sinceSkip > 12 && this.lead - this.theirLead > 3
+    // The further ahead, the more often: a slow phone must not leave the fast one going in fits and starts.
+    const ahead = this.lead - this.theirLead, skip = !this.waiting && ahead > 3 && this.sinceSkip > (ahead > 14 ? 3 : ahead > 8 ? 6 : 12)
     if (skip) this.sinceSkip = 0
     if (!this.waiting && !skip) {
       const v = packInput(input) | this.owed; this.owed = 0

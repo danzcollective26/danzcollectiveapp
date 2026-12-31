@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { QUIET, type Mood } from './buzz'
+import { pictureOf } from './pictures'
 import type { ClashStageName } from './scenery'
 
 export interface Beat { /** Seconds of fight. */ time: number; /** 1 on the beat, falling to 0. */ pulse: number; beat: number; reduced: boolean; /** What the fight does to the room; without it, a quiet night. */ mood?: Readonly<Mood> }
@@ -78,7 +79,13 @@ outgoingLight *= mix(vec3(.66, .56, .86), vec3(1.), smoothstep(.45, .85, seen)) 
   /** Pool of coloured light lying on the floor. */
   const pool = (color: Color, x: number, z: number, w: number, d: number, opacity: number) => { const m = put(new THREE.PlaneGeometry(w, d), light(color, opacity), x, 1.5, z); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; return m }
   const halo = (color: Color, x: number, y: number, z: number, w: number, h: number, opacity: number) => { const m = put(new THREE.PlaneGeometry(w, h), light(color, opacity), x, y, z); m.renderOrder = 2; return m }
-  const picture = (file: string) => { const t = keep(new THREE.TextureLoader().load(`/arcade/tekno-ko/${file}.webp`)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t }
+  /** Empty until it arrives: whoever uses it stays hidden meanwhile, or it would be painted black. */
+  const picture = (file: string) => {
+    const p = pictureOf(file), t = keep(new THREE.Texture()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+    const fill = () => { t.image = p.image; t.needsUpdate = true }
+    if (p.ready) fill(); else void p.done.then(ok => { if (ok) fill() })
+    return t
+  }
   /** Soft shadow under something that stands on the floor. */
   const shade = (x: number, z: number, w: number, d: number, opacity = 0.5) => { const m = put(new THREE.PlaneGeometry(w, d), keep(new THREE.MeshBasicMaterial({ color: 0x05030a, map: soft, opacity, transparent: true, depthWrite: false, fog: false })), x, 1, z); m.rotation.x = -Math.PI / 2; return m }
   /**
@@ -87,7 +94,7 @@ outgoingLight *= mix(vec3(.66, .56, .86), vec3(1.), smoothstep(.45, .85, seen)) 
    */
   const crowd = (places: { x: number; y: number; z: number; s: number; tint: Color; calm?: boolean; who: number }[]) => {
     const uniforms = { uTime: { value: 0 }, uHop: { value: 0 }, /** ooh, wild, party, seconds of party */ uMood: { value: new THREE.Vector4() }, uHero: { value: 0 }, uTint: { value: new THREE.Color() } }, W = 184, H = 368
-    const material = keep(new THREE.MeshBasicMaterial({ map: picture('publico'), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }))
+    const map = picture('publico'), material = keep(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }))
     material.onBeforeCompile = s => {
       Object.assign(s.uniforms, uniforms)
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uHop, uHero; uniform vec4 uMood; attribute vec4 own; varying float vUp, vWild;')
@@ -117,6 +124,7 @@ vWild = wild; vUp = tall;`)
     /** `hop` is how high they jump on a usual beat. */
     return (b: Beat, hop: number) => {
       const mood = b.mood ?? QUIET
+      mesh.visible = Boolean(map.image)
       uniforms.uTime.value = b.time; uniforms.uHop.value = b.reduced ? 0 : hop * (1 + mood.tense * 0.5); uniforms.uHero.value = mood.x; uniforms.uTint.value.set(mood.color)
       uniforms.uMood.value.set(mood.party > 0.5 ? 0.6 : mood.ooh, mood.wild, mood.party, b.reduced ? 9 : mood.partyAge)
     }
@@ -258,6 +266,7 @@ function night(): Venue {
       wall(b); const pump = 1 + (b.reduced ? 0 : b.pulse * 0.35); for (const o of cones) o.scale.z = pump
       dance(b, 24)
       const jump = mood.wild > 0.5 || mood.party > 0.5
+      dj.visible = Boolean(djMap.image)
       if (!b.reduced) { djMap.offset.x = (jump ? [3, 1][b.beat % 2] : mood.ooh > 0.5 ? 1 : [0, 1, 0, 2, 0, 3][(b.beat >> 2) % 6]) / 4; dj.scale.set(1 + b.pulse * 0.012, 1 - b.pulse * 0.025, 1); dj.position.y = 196 + (jump ? b.pulse * 16 : 0); for (const r of records) r.rotation.y = -b.time * 4 }
       ball.rotation.y = b.reduced ? 0 : b.time * (0.6 + mood.party * 2); (shine.material as THREE.MeshBasicMaterial).opacity = 0.22 + b.pulse * 0.2
       // Beams: few and calm, more and faster as somebody weakens; dark for an instant and then all on the DROP; a sweep for the winner.
