@@ -3,7 +3,7 @@
  * advice after losing, taken from what really happened, and the list of moves of each fighter.
  */
 import type { ClashEvent, ClashInput, ClashState } from './engine.ts'
-import { FIGHTERS, type FighterDef, type MoveSlot } from './fighters.ts'
+import { FIGHTERS, common, type FighterDef, type MoveSlot } from './fighters.ts'
 
 /** On FÁCIL the third GOLPE in a row, if the first two landed, comes out as the heavy one. */
 export function easyChain(state: ClashState, input: ClashInput): ClashInput {
@@ -56,6 +56,8 @@ export function moveList(id: FighterDef['id']) {
     const m = FIGHTERS[id].moves[slot]
     const what = m.level === 'throw' ? 'No se puede bloquear.' : m.projectile ? 'Llega de lejos.' : m.armor ? 'Aguanta un golpe sin pararse.'
       : slot === 'antiair' ? 'Tumba a quien salta.' : m.level === 'low' ? 'Hay que bloquearlo agachado.' : m.level === 'high' ? 'Hay que bloquearlo de pie.' : m.launch ? 'Levanta al rival.' : m.knockdown ? 'Tira al suelo.' : ''
-    return { slot, how, name: m.name, what }
+    // One of the four moves everybody shares is their own.
+    const own = slot in common && m.name !== common[slot as keyof typeof common].name
+    return { slot, how, name: m.name, what: [own ? 'Solo suyo.' : '', what].filter(Boolean).join(' ') }
   })
 }

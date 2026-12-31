@@ -60,6 +60,11 @@ const CUT_PENALTY = 16
 /** Repeating one move back to back makes it slower, weaker and easier to punish. */
 export const STALE_FRAMES = 110
 const STALE_MAX = 5
+/** A special tires even with other moves in between: the third one within the last few attacks. GOLPE and the blows with a
+ *  direction do not, so whoever only knows those can still fight with them. */
+const PAST = 6
+/** An attack on the beat hits harder, from the second in a row. */
+export const BEAT_POWER = 1.12
 const DASH = { tap: 12, forward: 16, back: 18, speed: 2.4, free: 7, safe: 6 } as const
 const CANCEL_FRAMES = 14
 const JUGGLE_MAX = 5
@@ -114,8 +119,10 @@ export interface Fighter {
   lastSlot: MoveSlot | null
   streak: number
   sinceMove: number
+  /** Last few attacks, while they follow one another. */
+  past: MoveSlot[]
   /** Repetition count before the current attack, in case a late direction turns it into another. */
-  before: [MoveSlot | null, number, number, number]
+  before: [MoveSlot | null, number, number, number, MoveSlot[]]
   /** Attacks started this round; tells two uses of the same move apart. */
   attacks: number
   /** Frames holding back, and frames since it was last released. */
@@ -164,7 +171,7 @@ function makeFighter(def: FighterDef['id'], player: PlayerId): Fighter {
     def, x: player === 0 ? 480 : 920, y: 0, vx: 0, vy: 0, facing: player === 0 ? 1 : -1, hp: FIGHTERS[def].health, hype: 0,
     state: 'idle', frame: 0, stun: 0, move: null, moveHits: 0, moveOnBeat: false, beats: 0, onTime: 0, quiet: ENCORE.rest, encore: false, wake: 0, armorUsed: false, airUsed: false, airJumps: 0, crouchBlock: false,
     pushVx: 0, pushFrames: 0, combo: 0, comboDamage: 0, rounds: 0, calm: 0,
-    guard: GUARD_MAX, guardRest: 0, contact: null, contactAge: 0, extra: 0, rep: 0, lastSlot: null, streak: 0, sinceMove: STALE_FRAMES, before: [null, 0, STALE_FRAMES, 0], attacks: 0,
+    guard: GUARD_MAX, guardRest: 0, contact: null, contactAge: 0, extra: 0, rep: 0, lastSlot: null, streak: 0, sinceMove: STALE_FRAMES, past: [], before: [null, 0, STALE_FRAMES, 0, []], attacks: 0,
     backAge: 0, backRest: CUT_REST, aimX: 0, aimY: 0, aimAge: 99, tapDir: 0, tapAge: 99, dash: 0, dashBuffer: 0, throwSafe: 0, buffer: { a: 0, b: 0, c: 0 }, prev: { ...NO_INPUT },
   }
 }
@@ -218,16 +225,18 @@ export function hitbox(f: Fighter, move: MoveData) {
 const overlap = (a: { x0: number; x1: number; y0: number; y1: number }, b: { x0: number; x1: number; y0: number; y1: number }) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
 
 function startMove(state: ClashState, f: Fighter, slot: MoveSlot, player: PlayerId) {
-  f.before = [f.lastSlot, f.streak, f.sinceMove, f.beats]
+  f.before = [f.lastSlot, f.streak, f.sinceMove, f.beats, f.past]
   f.state = 'attack'; f.move = slot; f.frame = 0; f.moveHits = 0; f.armorUsed = false; f.encore = false
   f.beats = !isOnBeat(state.frame) ? 0 : f.sinceMove < STALE_FRAMES ? f.beats + 1 : 1
   const { beat } = defOf(f).perk
   f.moveOnBeat = f.beats > (beat ? 0 : 1)
   if (beat && slot === 'special2' && f.beats) f.frame = beat
   f.streak = f.lastSlot === slot && f.sinceMove < STALE_FRAMES ? f.streak + 1 : 0
+  const past = f.sinceMove < STALE_FRAMES ? f.past : []
   f.lastSlot = slot; f.sinceMove = 0; f.attacks += 1; f.contact = null; f.contactAge = 0
   // Three jabs in a row are fair game; any other move is stale from its second use.
-  f.rep = slot === 'super' ? 0 : Math.min(STALE_MAX, Math.max(0, f.streak - (slot === 'jab' ? 2 : 0)))
+  f.rep = slot === 'super' ? 0 : Math.min(STALE_MAX, Math.max(0, f.streak - (slot === 'jab' ? 2 : 0), RANK[slot] === 3 ? past.filter(m => m === slot).length - 1 : 0))
+  f.past = [...past, slot].slice(-PAST)
   f.extra = f.rep * 3
   if (grounded(f)) f.vx = 0
   if (slot === 'air') f.airUsed = true
@@ -296,7 +305,7 @@ function lateAim(state: ClashState, f: Fighter, input: ClashInput, player: Playe
   if (!down && !forward) return
   const slot: MoveSlot = f.move === 'special' ? (down ? 'antiair' : 'special2') : down ? 'low' : grab ? 'throw' : 'heavy'
   const { moveOnBeat, beats } = f
-  ;[f.lastSlot, f.streak, f.sinceMove] = f.before
+  ;[f.lastSlot, f.streak, f.sinceMove, , f.past] = f.before
   startMove(state, f, slot, player)
   f.moveOnBeat = moveOnBeat; f.beats = beats; f.aimX = input.x; f.aimY = input.y
 }
@@ -559,7 +568,7 @@ function applyContact(state: ClashState, attackerId: PlayerId, move: MoveData, o
   }
   const encore = attacker.encore && slot === 'heavy'
   // Catching the rival in the middle of an attack hurts more and holds longer.
-  const damage = Math.round((isSuper ? dropDamage(move, d.combo, hit, perk.fade) : move.damage * comboScale(d.combo, perk.fade)) * fresh * (counter ? 1.2 : 1) * (encore ? ENCORE.power : 1))
+  const damage = Math.round((isSuper ? dropDamage(move, d.combo, hit, perk.fade) : move.damage * comboScale(d.combo, perk.fade) * (onBeat && !encore ? BEAT_POWER : 1)) * fresh * (counter ? 1.2 : 1) * (encore ? ENCORE.power : 1))
   if (!ranged) { attacker.contact = 'hit'; attacker.contactAge = 0 }
   d.hp = Math.max(0, d.hp - damage)
   d.combo += 1; d.comboDamage += damage

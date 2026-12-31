@@ -4,14 +4,14 @@ import { dummyInput } from '../src/arcade/clash/ai.ts'
 import { ARCADE_STEPS, arcadeLadder, arcadeResult, bossFor, climbOf, easeRung, parseArcade, rungLevel, type ArcadeSave } from '../src/arcade/clash/arcade.ts'
 import { NO_INPUT, createClash, moveOf, stepClash, type ClashInput } from '../src/arcade/clash/engine.ts'
 import { FIGHTER_IDS } from '../src/arcade/clash/fighters.ts'
-import { FIRST_LESSON, TRIALS, trackTrial, wantsAttack, type Trial, type TrialRun } from '../src/arcade/clash/trials.ts'
+import { BEAT_TRIES, FIRST_LESSON, TRIALS, trackTrial, wantsAttack, type Trial, type TrialRun } from '../src/arcade/clash/trials.ts'
 
 test('the arcade ladder meets the other 11 once and ends at the door with the boss', () => {
   for (const id of FIGHTER_IDS) {
     const ladder = arcadeLadder(id)
     assert.equal(ladder.length, ARCADE_STEPS)
     assert.deepEqual([id, ...ladder.map(r => r.rival)].sort(), [...FIGHTER_IDS].sort())
-    assert.deepEqual(ladder.filter(r => r.boss), [{ rival: bossFor(id), boss: true, level: 0.9, difficulty: 'dificil', stage: 'puerta' }])
+    assert.deepEqual(ladder.filter(r => r.boss), [{ rival: bossFor(id), boss: true, level: 0.9, difficulty: 'duro', stage: 'puerta' }])
     assert.ok(ladder.at(-1)!.boss)
     assert.equal(ladder[0].level, 0)
     // Always up, never a jump.
@@ -49,7 +49,7 @@ test('a saved climb survives a reload and a broken one starts from zero', () => 
   for (const raw of [null, '{', '[]', '7', '{"climbs":{"leonidas":{"step":99}},"cleared":{"nadie":1,"mesm":-2}}']) assert.deepEqual(parseArcade(raw), { climbs: {}, cleared: {} }, String(raw))
 })
 
-const PRESS: Record<string, Partial<ClashInput>> = { jab: { a: true }, heavy: { x: 1, a: true }, low: { y: 1, a: true }, throw: { x: 1, a: true }, encore: { a: true }, super: { c: true }, special: { b: true } }
+const PRESS: Record<string, Partial<ClashInput>> = { jab: { a: true }, beat: { a: true }, heavy: { x: 1, a: true }, low: { y: 1, a: true }, throw: { x: 1, a: true }, encore: { a: true }, super: { c: true }, special: { b: true } }
 
 for (const [name, list] of [['every lesson, one after another', TRIALS], ['the first fight lesson', FIRST_LESSON]] as [string, Trial[]][]) test(`all 12 fighters can finish ${name}`, () => {
   for (const p1 of FIGHTER_IDS) {
@@ -93,4 +93,13 @@ test('a dropped combo does not count as finished', () => {
   assert.deepEqual(half, { index: at, lit: 1 })
   s.events = []; s.fighters[1].combo = 0
   assert.deepEqual(trackTrial(half, s), { index: at, lit: 0 })
+})
+
+test('the lesson about rhythm passes with two blows on the beat, and lets anybody go on after a while', () => {
+  const s = createClash({ p1: 'chicharro', p2: 'roncero', training: true }), at = FIRST_LESSON.findIndex(t => t.name === 'AL RITMO')
+  const hit = (onBeat: boolean, run: TrialRun) => { s.events = [{ type: 'hit', player: 0, x: 0, y: 0, onBeat }]; return trackTrial(run, s, FIRST_LESSON) }
+  assert.deepEqual(hit(true, { index: at, lit: 0 }), { index: at + 1, lit: 0 })
+  let run: TrialRun = { index: at, lit: 0 }
+  for (let i = 1; i < BEAT_TRIES; i++) { run = hit(false, run); assert.equal(run.index, at) }
+  assert.equal(hit(false, run).index, at + 1)
 })

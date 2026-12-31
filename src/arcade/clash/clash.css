@@ -467,3 +467,9 @@
 /* The card stays up while the place is on its way, and says how much is left. */
 .clash .clash-intro[data-load]{animation-play-state:paused!important}
 .clash-load i{display:block;width:min(300px,60vw);height:8px;margin:6px auto 0;border-radius:4px;background:linear-gradient(90deg,#ffd23f calc(var(--v)*100%),#ffffff33 0)}
+/* The lesson about rhythm: the button lights up with the kick, and so does the clock. */
+.clash-fight[data-teach=beat] .clash-btn-a.on-beat{animation:clash-kick .45s ease-out}
+.clash-fight[data-teach=beat] .clash-center{transform:scale(1.25);transform-origin:50% 0}
+@keyframes clash-kick{0%{box-shadow:0 0 0 7px #ffd23f,0 0 30px #ffd23f}100%{box-shadow:0 0 0 0 transparent}}
+.clash-lag{width:min(480px,100%);font-size:13px;line-height:1.35;text-align:left}
+@media (orientation:landscape) and (max-height:500px){.clash-lag{align-self:center}}
