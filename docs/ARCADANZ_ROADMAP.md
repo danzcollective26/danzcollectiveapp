@@ -645,9 +645,9 @@ Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos�
 - **Bloque 6, por dentro:** `compileAsync` en la carga; recuento anónimo de partidas como OPERACIÓN BAFLE (CONTAR PARTIDAS en AJUSTES); mando en los menús.
 - **Sin hacer:** menos llamadas de dibujo (caché de materiales), música en menús y podio, abrir esquinas de SPEEDWAY y TERRAZA, y la prueba de presupuesto de dibujo en e2e (aquí el 3D cae al 2D y no se puede medir). Depende del colectivo: permiso de las caras, voces y prueba con 5 personas. Sin probar en móvil físico.
 
-## TEKNO K.O. · Club vivo y los doce más suyos (31/12/2026, sin publicar)
+## TEKNO K.O. · Club vivo y los doce más suyos (31/12/2026)
 
-Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Club vivo y los doce», con enlace antes de publicar). Solo cambia lo que se ve: el motor y `RULES` (7) son los mismos y una prueba lo comprueba.
+Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Club vivo y los doce», con enlace antes de publicar). **Publicado** por orden suya el 31/12 (PR 252). Solo cambia lo que se ve: el motor y `RULES` (7) son los mismos y una prueba lo comprueba.
 
 - **Un ánimo para toda la sala** (`buzz.ts`): escucha la pelea y dice cuánta tensión hay, si acaba de haber un golpazo, un DROP o un K.O., y de quién es el momento. No toca el combate. Al acabar, la música y la sala siguen.
 - **Público:** se lleva la mano a la boca con los golpazos, salta más cuando queda poca vida y celebra el K.O. en una ola que sale de quien gana. El DJ también.
@@ -660,3 +660,20 @@ Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»
 - **Medido sin tarjeta gráfica:** peleando cuesta lo mismo que antes (entre un 8 % menos y un 4 % más); solo la celebración de LA NOCHE cuesta más (26 %).
 - **Con «reducir movimiento»:** luces fijas, sin confeti ni ola.
 - **Sin probar** en un teléfono real. **Revertir:** revertir el PR.
+
+## TEKNO K.O. · Menús, letras y mandos (31/12/2026, sin publicar)
+
+Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Menús, letras y mandos», con enlace antes de publicar). El motor y `RULES` (7) son los mismos.
+
+- **Un solo estilo** (`clashMenu.css`): Lilita One en títulos y botones, como la portada; Anton en nombres, marcador y K.O.; una paleta corta (crema, dos lilas, amarillo, rosa, celeste y menta). Lo elegido va siempre en amarillo. Nada por debajo de 14 px, y una prueba lo vigila.
+- **Elegir pelea en una pantalla:** los dos luchadores arriba y a tamaño grande, las doce caras, la dificultad encima de JUGAR y JUGAR siempre a la vista, de 360×640 a ordenador.
+- **Fuera lo repetido:** aspecto, control y sonido viven solo en Ajustes; el récord sale al ganar; el jefe final se llama JEFE y no «CPU»; el resultado se dice una vez.
+- **Carteles de los modos** nuevos, con los trajes de ahora.
+- **PAUSA responde siempre**, también con el otro pulgar en el joystick. Escape y el botón de atrás van paso a paso.
+- **Mando en todas las pantallas** (`menuPad.ts`, `spots.ts`): cruceta para moverse, A aceptar, B volver, START pausa. Si se desconecta, la pelea se pausa. Un mando que se duerme conserva su jugador.
+- **Teclas a la vista en ordenador** y botones del mando si se juega con mando.
+- **Los golpes se dibujan** (flecha, botón y tecla) en vez de explicarse con frases.
+- **Una ayuda para el pulgar:** adelante o abajo cuentan 4 pasos más después de soltarlos (unas 7 centésimas), solo en táctil y antes del motor, así que no cambia repeticiones ni duelos.
+- **Ajustes nuevos:** marcador grande (para la tele) y destellos suaves (sin fogonazos, sacudidas ni parpadeos).
+- **Elegido por Claude:** las dos letras, el amarillo como color de lo elegido, los carteles y los nombres de los ajustes.
+- **Sin probar** en un teléfono, un mando ni una tele reales. **Revertir:** revertir el PR.
