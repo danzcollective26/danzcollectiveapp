@@ -7,6 +7,8 @@ import { authErrorMessage } from './config'
 import { accountBrowserUrl, danzAuthOrigin, type SocialProvider } from './oauth'
 import { readPendingPass } from '../events/pass'
 import './Account.css'
+import { inAppBrowser } from './inApp'
+import InAppNotice from './InAppNotice'
 import InstagramLink from './InstagramLink'
 import YeppoToggle from '../yeppo/YeppoToggle'
 import RadioUpload from '../music/RadioUpload'
@@ -122,6 +124,7 @@ export default function Account({ focusInstagram = false }: { focusInstagram?: b
   const [providerAttempt, setProviderAttempt] = useState(0)
   const [openingProvider, setOpeningProvider] = useState<SocialProvider | null>(null)
   const embedded = window.self !== window.top
+  const insideApp = inAppBrowser(navigator.userAgent)
   const action = useRef(false)
   const mounted = useRef(true)
 
@@ -203,7 +206,7 @@ export default function Account({ focusInstagram = false }: { focusInstagram?: b
   }
 
   const enterWithProvider = async (provider: SocialProvider) => {
-    if (!client || action.current || embedded || !providers.includes(provider)) return
+    if (!client || action.current || embedded || insideApp || !providers.includes(provider)) return
     // A PKCE verifier cannot cross origins. First move from an old QR demo or
     // preview to production, *then* create the OAuth verifier in that browser.
     const canonical = danzAuthOrigin(window.location.origin)
@@ -256,7 +259,8 @@ export default function Account({ focusInstagram = false }: { focusInstagram?: b
         <h2>{providers.length || providersLoading ? 'Entra en DANZ' : 'Entra con tu correo'}</h2>
         {providersLoading && <p className="account-note" role="status">Comprobando las formas de acceso…</p>}
         {providersUnavailable && <div className="account-browser-login" role="alert"><p>No hemos podido cargar las opciones de acceso. Vuelve a intentarlo o utiliza tu correo.</p><button className="outline-btn" type="button" disabled={busy} onClick={() => setProviderAttempt(value => value + 1)}>RECARGAR ACCESOS</button></div>}
-        {providers.length > 0 && (embedded ? <div className="account-browser-login">
+        {insideApp && !embedded && <InAppNotice app={insideApp} address={accountBrowserUrl(danzAuthOrigin(window.location.origin), readPendingPass())}/>}
+        {providers.length > 0 && !(insideApp && !embedded) && (embedded ? <div className="account-browser-login">
           <p>Para usar este acceso, abre DANZ en tu navegador.</p>
           <a className="primary-btn external-btn" href={accountBrowserUrl(danzAuthOrigin(window.location.origin), readPendingPass())} target="_blank" rel="noopener noreferrer">ABRIR DANZ PARA ENTRAR</a>
         </div> : <div className="account-social" role="group" aria-label="Acceso con tu cuenta">

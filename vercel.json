@@ -1,5 +1,5 @@
 {
-  "rewrites": [{ "source": "/maleta", "destination": "/maleta/index.html" }, { "source": "/hotel", "destination": "/hotel/index.html" }, { "source": "/merendola", "destination": "/merendola/index.html" }, { "source": "/test", "destination": "/index.html" }, { "source": "/test/", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/invita", "destination": "/invita/index.html" }, { "source": "/invitacion", "destination": "/invitacion/index.html" }, { "source": "/maleta", "destination": "/maleta/index.html" }, { "source": "/hotel", "destination": "/hotel/index.html" }, { "source": "/merendola", "destination": "/merendola/index.html" }, { "source": "/test", "destination": "/index.html" }, { "source": "/test/", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/arcade/merendola/gente/(.*)",

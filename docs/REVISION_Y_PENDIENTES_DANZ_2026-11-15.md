@@ -2604,3 +2604,15 @@ Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos�
 - **Bloque 5, después:** MISIONES DE LA SEMANA (tres, pagan fichas); tienda con precios por pieza; RIVALES LEYENDA tras la COPA DE LA NOCHE; varias frases por rival; COMPARTIR RESULTADO (PNG hecho en el móvil).
 - **Bloque 6, por dentro:** `compileAsync` en la carga; recuento anónimo de partidas como OPERACIÓN BAFLE (CONTAR PARTIDAS en AJUSTES); mando en los menús.
 - **Sin hacer:** menos llamadas de dibujo (caché de materiales), música en menús y podio, abrir esquinas de SPEEDWAY y TERRAZA, y la prueba de presupuesto de dibujo en e2e (aquí el 3D cae al 2D y no se puede medir). Depende del colectivo: permiso de las caras, voces y prueba con 5 personas. Sin probar en móvil físico.
+
+## INV01 — Invitaciones a DANZ, 31/12/2026 (PR nueva, sin mergear)
+
+- **Pedido del propietario (31/12):** un vídeo de Instagram para que entre gente que no conoce la app. La app sigue abierta; una invitación general para todo el mundo y otra diferente para gente concreta.
+- **General:** `/invita`, con bienvenida, título e imagen propios al pegarlo en un chat. Es el enlace para Instagram.
+- **Personal:** `/invitacion#para=…&de=…&a=…`, tarjeta con los dos nombres y lo primero que verá. Los nombres van detrás de la almohadilla: no llegan al servidor ni se guardan. No da permisos: cualquiera puede escribir cualquier nombre.
+- **Crear:** «Invitar a DANZ» en Tú, sin cuenta.
+- **Acceso dentro de Instagram, Facebook y TikTok:** Google bloquea su acceso ahí. En lugar del botón se ofrece abrir el navegador (Android) o copiar el enlace. El correo sigue disponible.
+- **Sin cambios en Supabase.** No queda registrado quién invitó a quién: haría falta una migración y su sí.
+- **Sin aprobar:** textos, foto y diseño, elegidos por Claude.
+- **Sin probar:** Instagram real en Android y iPhone, y las vistas previas en un chat real.
+- **Volver atrás:** revertir el PR; no deja datos.
