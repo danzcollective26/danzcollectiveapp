@@ -9,7 +9,7 @@ export function ClashHud({ box, fighters, time, tag }: { box: RefObject<HTMLDivE
       <div className="clash-name"><img src={fighterFace(fighters[i])} alt="" width={40} height={40} decoding="async" />{name}{tag(i)}</div>
       <div className="clash-bar clash-hp" data-hp={i} role="img" aria-label={`Vida ${name}`}><u /><i /></div>
       <div className="clash-bar clash-guard" data-guard={i} role="img" aria-label={`Guardia ${name}`}><i /></div>
-      <div className="clash-bar clash-hype" data-hype={i} role="img" aria-label={`HYPE ${name}`}><i /><span>HYPE</span></div>
+      <div className="clash-bar clash-hype" data-hype={i} role="img" aria-label={`HYPE ${name}`}><i /><span>HYPE</span><b>DROP</b></div>
       <div className="clash-pips" data-rounds={i} data-won="0"><b /><b /></div>
       <div className="clash-combo" data-combo={i} aria-live="polite" />
     </div> })}
@@ -54,6 +54,9 @@ export function createHud(root: HTMLElement, who: () => { sides: PlayerId[]; pad
       const combo = [other.combo >= 2 ? `${other.combo} GOLPES` : '', beats].filter(Boolean).join(' · ')
       write(`combo${i}`, combo, () => { if (cache.combo[i]) cache.combo[i].textContent = combo })
     })
+    // In the lessons the stick points forward until you are near enough.
+    const far = String(Math.abs(s.fighters[0].x - s.fighters[1].x) > 190)
+    if (s.training) write('far', far, () => root.parentElement?.setAttribute('data-far', far))
     const timer = s.training ? '∞' : String(Math.max(0, Math.ceil(s.timer / 60)))
     write('timer', timer, () => { if (cache.timer) cache.timer.textContent = timer })
     const clock = events.some(e => e.type === 'timeup')

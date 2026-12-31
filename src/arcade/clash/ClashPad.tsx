@@ -1,4 +1,5 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
+import { nameOf, type Hands } from './pads'
 import { STICK_RUN, eightWay, nearest, stickWay, type PadValue } from './pad'
 
 export type { PadValue }
@@ -89,9 +90,9 @@ function Stick({ player, active, onChange }: { player: 0 | 1; active: boolean; o
   </button></div>
 }
 
-export function ClashDirection({ player, kind, active, onChange }: { player: 0 | 1; kind: ClashControlKind; active: boolean; onChange: (v: PadValue) => void }) {
+export function ClashDirection({ player, kind, active, hands, onChange }: { player: 0 | 1; kind: ClashControlKind; active: boolean; hands: Hands; onChange: (v: PadValue) => void }) {
   const Kind = kind === 'joystick' ? Stick : ArrowPad
-  return <Kind player={player} active={active} onChange={onChange} />
+  return <div className="clash-way"><Kind player={player} active={active} onChange={onChange} />{hands === 'keys' && <span className="clash-way-keys" aria-hidden="true">{(player ? ['↑', '←', '↓', '→'] : ['W', 'A', 'S', 'D']).map(k => <kbd key={k}>{k}</kbd>)}</span>}</div>
 }
 
 type Button = 'a' | 'b' | 'c'
@@ -103,7 +104,7 @@ const KEYS = ['c', 'b', 'a'] as const
  * The three buttons are one surface: a touch anywhere on it, gaps included, presses the nearest one.
  * Each finger owns one button and can slide between GOLPE and ESPECIAL; DROP only answers to a tap.
  */
-export function ClashButtons({ player, active, onChange }: { player: 0 | 1; active: boolean; onChange: (button: Button, held: boolean) => void }) {
+export function ClashButtons({ player, active, hands, onChange }: { player: 0 | 1; active: boolean; /** With keys or a pad, each button says its own. */ hands: Hands; onChange: (button: Button, held: boolean) => void }) {
   const fingers = useRef(new Map<number, Button>()), box = useRef<HTMLDivElement>(null)
   const change = useRef(onChange); change.current = onChange
   const element = (key: Button) => box.current!.querySelector<HTMLElement>(`.clash-btn-${key}`)!
@@ -133,6 +134,6 @@ export function ClashButtons({ player, active, onChange }: { player: 0 | 1; acti
   }
   const up = (e: PointerEvent<HTMLDivElement>) => drop(e.pointerId)
   return <div ref={box} className="clash-buttons" role="group" aria-label={`P${player + 1} botones`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={(e: MouseEvent) => e.preventDefault()}>
-    {KEYS.map(key => <button key={key} type="button" className={`clash-btn clash-btn-${key}`} data-player={player} disabled={!active} aria-label={`P${player + 1} ${LABEL[key]}`}>{LABEL[key]}</button>)}
+    {KEYS.map(key => <button key={key} type="button" className={`clash-btn clash-btn-${key}`} data-player={player} disabled={!active} aria-label={`P${player + 1} ${LABEL[key]}`}>{LABEL[key]}{hands !== 'touch' && <kbd>{nameOf(hands, player, key)}</kbd>}</button>)}
   </div>
 }

@@ -30,3 +30,18 @@ export const STICK_RUN = 1.3
 export function nearest<T extends { x: number; y: number }>(spots: T[], x: number, y: number): T {
   return spots.reduce((a, b) => Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a)
 }
+/** Steps a thumb that has just let go still counts for the button pressed next. */
+export const GRACE = 4
+export interface Trail { x: Axis; y: Axis; left: number }
+/**
+ * Forward and GOLPE at the same time is the strong one, but a thumb often lets go a hair before. For a moment
+ * the last forward or down still counts, only for a button that has just been pressed. Never a jump nor a block.
+ */
+export function lingering(trail: Trail, now: { x: Axis; y: Axis }, facing: number, pressed: boolean): { x: Axis; y: Axis } {
+  if (now.x || now.y) { trail.x = now.x === facing ? now.x : 0; trail.y = now.y === 1 ? 1 : 0; trail.left = GRACE; return now }
+  if (trail.left <= 0) return now
+  trail.left--
+  if (!pressed) return now
+  trail.left = 0
+  return { x: trail.x, y: trail.y }
+}

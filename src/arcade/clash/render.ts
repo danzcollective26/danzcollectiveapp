@@ -154,7 +154,7 @@ export function createClashStage(parent: HTMLElement, hooks: ClashStageHooks, re
       const W = this.scale.width, H = this.scale.height
       const time = state.frame / 60 * 1000
       const { zoom, ground, pulse, shakeX, sx, sy } = show.view(state, W, H, k)
-      this.backdrop(state, W, ground, zoom, shakeX, pulse, reduced)
+      this.backdrop(state, W, ground, zoom, shakeX, pulse, reduced || Boolean(hooks.calm?.()))
       this.vignette.setDisplaySize(W, H)
 
       this.over.clear(); this.fx.clear(); this.under.clear()

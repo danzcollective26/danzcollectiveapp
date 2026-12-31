@@ -12,7 +12,11 @@ import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef
 import { ARCADE_KEY, ARCADE_STEPS, PATIENCE, arcadeLadder, arcadeResult, climbOf, easeRung, rungLevel, parseArcade, type ArcadeSave, type Rung } from './arcade'
 import { DAILY_KEY, RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, parseDaily, shareDaily, startDailyRound, type Daily } from './daily'
 import { ENDINGS } from './endings'
-import { KEYS, merge, padInput, pads } from './pads'
+import { KEYS, anyPad, merge, padInput } from './pads'
+import { focusFirst, press, surface, useMenuPad } from './menuPad'
+import { lingering, type Trail } from './pad'
+import { ClashCombo } from './ClashCombo'
+import { keepTabInside } from '../menuSurface'
 import { talkOf } from './rivals'
 import { ClashHud, createHud } from './ClashHud'
 import { ClashPodium } from './ClashPodium'
@@ -24,7 +28,6 @@ import { ClashMoves } from './ClashMoves'
 import { ClashClub, ClubBrief, Stars } from './ClashClub'
 import { CLUB_KEY, LINES, cardOf, countFeats, dress, newFeats, parseClub, signCard, starsOf, trialsOf, type ClubSave, type Wear } from './club'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
-import SelectionReel from '../SelectionReel'
 import type { ClashStageName } from './scenery'
 import type { ClashStage, ClashStageHooks } from './show'
 import { ClashOnline } from './ClashOnline'
@@ -32,8 +35,9 @@ import ClashNight from './ClashNight'
 import { savedSeat, type ClashRoom, type RoomView } from './room'
 import { ClashButtons, ClashDirection, type ClashControlKind, type PadValue } from './ClashPad'
 import { canVibrate, createFeel } from './feel'
-import { DEFAULT_PAD, ClashSettings, parsePad, type PadSetup } from './ClashSettings'
+import { DEFAULT_PAD, ClashSettingRows, ClashSettings, parsePad, type PadSetup, type SettingsProps } from './ClashSettings'
 import './clash.css'
+import './clashMenu.css'
 
 type Mode = 'arcade' | 'daily' | 'cpu' | 'versus' | 'online' | 'training'
 type FighterId = FighterDef['id']
@@ -47,10 +51,10 @@ const RECORD_KEY = 'danz-clash-record-v1'
 const LESSON_KEY = 'danz-clash-lesson-v1'
 const DEFAULT_SETUP: Setup = { mode: 'arcade', difficulty: 'normal', fighters: ['chicharro', 'roncero'], controls: ['joystick', 'joystick'], dummy: 'quieto', muted: false, pad: DEFAULT_PAD, stage: 'pista', look: '3d', stick: 2 }
 const POSTERS: (LobbyMode & { id: Mode })[] = [
-  { id: 'arcade', name: 'ARCADE', note: 'Escalera hasta el jefe', image: '/arcade/modos/tekno-arcade.webp', at: '14% 50%' },
-  { id: 'daily', name: 'EL DE HOY', note: 'Igual para todos', image: '/arcade/modos/tekno-hoy.webp', today: true },
-  { id: 'cpu', name: 'CONTRA LA IA', note: 'Eliges tú el rival', image: '/arcade/modos/tekno-ia.webp' },
-  { id: 'training', name: 'APRENDE', note: 'Los golpes, sin perder', image: '/arcade/modos/tekno-aprende.webp' },
+  { id: 'arcade', name: 'ARCADE', note: 'Escalera hasta el jefe', image: '/arcade/modos/tekno-arcade-2.webp', at: '14% 50%' },
+  { id: 'daily', name: 'EL DE HOY', note: 'Igual para todos', image: '/arcade/modos/tekno-hoy-2.webp', today: true },
+  { id: 'cpu', name: 'CONTRA LA IA', note: 'Eliges tú el rival', image: '/arcade/modos/tekno-ia-2.webp' },
+  { id: 'training', name: 'APRENDE', note: 'Los golpes, sin perder', image: '/arcade/modos/tekno-aprende-2.webp' },
 ]
 const MODE_LABEL: Record<Mode, string> = { arcade: 'ARCADE', daily: 'EL DE HOY', cpu: 'CONTRA LA IA', versus: 'DUELO LOCAL', online: 'ONLINE', training: 'APRENDE' }
 
@@ -68,12 +72,11 @@ const HELP = <ul>
     <li><b>REMATE A COMPÁS:</b> acierta un golpe fuerte o un barrido y pulsa GOLPE una sola vez, justo con el siguiente bombo. Levanta al rival y pega más; a destiempo no sale.</li>
     <li><b>DROP:</b> con la barra de HYPE llena, el súper de tu personaje.</li>
     <li>Teclado: P1 WASD + F/G/H · P2 flechas + K/L/Ñ · Esc pausa.</li>
+    <li>Con un mando: cruceta o palanca para moverte, A golpe, B especial, los de arriba DROP y START pausa. También maneja los menús.</li>
   </ul>
 const SOFTER: Record<Difficulty, Difficulty> = { facil: 'facil', normal: 'facil', duro: 'normal', dificil: 'duro' }
-const LOOKS = [{ id: '3d', name: '3D' }, { id: 'retro', name: 'RETRO' }] as const
-const CONTROLS = [{ id: 'joystick', name: 'JOYSTICK' }, { id: 'arrows', name: 'FLECHAS' }] as const
-const SOUND = [{ id: 'si', name: 'SÍ' }, { id: 'no', name: 'NO' }] as const
 const DUMMY_LABEL: Record<DummyMode, string> = { quieto: 'SE QUEDA QUIETO', bloquea: 'BLOQUEA TODO', ataca: 'ATACA DESPACIO' }
+const DUMMY_SHORT: Record<DummyMode, string> = { quieto: 'QUIETO', bloquea: 'BLOQUEA', ataca: 'ATACA' }
 const STAGES: Record<ClashStageName, [string, string]> = {
   pista: ['LA NOCHE', 'Noche DANZ: cabina, focos y público al ritmo.'],
   estudio: ['EL ESTUDIO', 'El estudio: música, moda e impresión 3D.'],
@@ -115,9 +118,9 @@ const isFirstTime = () => { try { return localStorage.getItem(LESSON_KEY) === nu
 const lockLandscape = () => { try { void (window.screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape')?.catch(() => undefined) } catch { /* Orientation lock is optional. */ } }
 /** `line`: what your fighter says instead, if you earned it. */
 const verdict = (winner: PlayerId | 'draw', s: ClashState, line?: string) => {
-  if (winner === 'draw') return 'EMPATE — «Nadie cierra la pista hoy.»'
+  if (winner === 'draw') return '«Nadie cierra la pista hoy.»'
   const { def } = s.fighters[winner]
-  return `${FIGHTERS[def].name} GANA — «${line ?? talkOf(def, s.fighters[winner ? 0 : 1].def).win}»`
+  return `«${line ?? talkOf(def, s.fighters[winner ? 0 : 1].def).win}»`
 }
 const continues = (n: number) => n === 0 ? 'ninguna continuación' : n === 1 ? '1 continuación' : `${n} continuaciones`
 const emptyHeld = (): Held => ({ x: 0, y: 0, run: 0, a: false, b: false, c: false })
@@ -125,6 +128,8 @@ const clampAxis = (v: number): Axis => (v > 0 ? 1 : v < 0 ? -1 : 0)
 
 /** Out, in, out, in: what the engine takes for a run. */
 const RUN_TAPS = 4
+/** Fingers that were still hitting do not choose for you when the result comes up, in ms. */
+const RESULT_WAIT = 450
 /** How long the VS card stays, in ms. */
 const CARD_MS = 2700
 /** Seconds of the last round shown before the final blow. */
@@ -180,7 +185,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const menuUp = useRef(false); menuUp.current = paused
   /** 3, 2, 1 before the first blow and after a pause. */
   const [count, setCount] = useState(0), counting = useRef(0)
-  const [panel, setPanel] = useState<'settings' | 'moves' | null>(null)
+  const [panel, setPanel] = useState<'settings' | 'moves' | null>(null), panelRef = useRef(panel); panelRef.current = panel
+  /** When the result came up: for an instant it ignores the fingers that were still hitting. */
+  const ended = useRef(0)
+  const trails = useRef<[Trail, Trail]>([{ x: 0, y: 0, left: 0 }, { x: 0, y: 0, left: 0 }])
   const tally = useRef(newTally())
   /** Losses in a row against the machine at this level. */
   const [falls, setFalls] = useState(0)
@@ -231,7 +239,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const latch = latched.current[player]
     // Pushing the stick to the edge runs: the engine reads it as the two quick taps it already knows.
     const held = t.run ? RUN_TAPS - t.run-- : 1
-    let x = held % 2 ? t.x as number : 0, y = t.y as number, a = t.a || latch.has('a'), b = t.b || latch.has('b'), c = t.c || latch.has('c')
+    const me = room.current ? room.current.view.me : player, thumb = lingering(trails.current[player], { x: t.x, y: t.y }, state.current?.fighters[me].facing ?? 1, latch.has('a') || latch.has('b'))
+    let x = held % 2 ? thumb.x as number : 0, y = thumb.y as number, a = t.a || latch.has('a'), b = t.b || latch.has('b'), c = t.c || latch.has('c')
     latch.clear()
     const versus = setupRef.current.mode === 'versus'
     for (const code of keys.current) {
@@ -241,7 +250,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       const [, field, value] = map
       if (field === 'x') x += value; else if (field === 'y') y += value; else if (field === 'a') a = true; else if (field === 'b') b = true; else c = true
     }
-    const pad = pads().length ? padInput(player) : NO_INPUT
+    const pad = versus ? padInput(player) : anyPad()
     return merge({ x: clampAxis(x), y: clampAxis(y), a, b, c }, pad)
   }
 
@@ -383,7 +392,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       // Signs and labels are painted once, so the lettering has to be there first; a slow network does not hold the fight.
       await Promise.race([document.fonts?.load('40px "Clash Anton"').catch(() => undefined), new Promise(done => setTimeout(done, 900))])
       if (cancelled || !stage.current) return
-      const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, entrance: () => entry.current === 'count' && pausedRef.current && !menuUp.current, reducedMotion: reduced, boxes: mode === 'training' && !cfg.film, stage: cfg.stage, wear: wears, lost: () => { destroy?.(); destroy = null; void raise('plain') } }
+      const hooks: ClashStageHooks = { tick: () => tickRef.current(), read: () => state.current!, paused: () => pausedRef.current, entrance: () => entry.current === 'count' && pausedRef.current && !menuUp.current, reducedMotion: reduced, calm: () => setupRef.current.pad.calm, boxes: mode === 'training' && !cfg.film, stage: cfg.stage, wear: wears, lost: () => { destroy?.(); destroy = null; void raise('plain') } }
       if (look === '3d') { const [{ createStage3d }] = await Promise.all([import('./stage3d'), import('./sculpt3d').then(m => m.loadSculpts(state.current!.fighters.map(f => f.def), share => { if (!cancelled) setLoaded(0.2 + share * 0.75) }))]); if (cancelled || !stage.current) return; handle = createStage3d(stage.current, hooks) }
       if (!handle) { const { createClashStage } = await import('./render'); if (cancelled || !stage.current) return; handle = createClashStage(stage.current, hooks, look === 'retro') }
       destroy = handle.destroy; setLoaded(1)
@@ -407,7 +416,8 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (screen !== 'fight') return
     const down = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) { if (pausedRef.current && !counting.current) resume(); else pause() } return }
+      if (e.key === 'Tab') { keepTabInside(e as unknown as Parameters<typeof keepTabInside>[0], document.querySelector<HTMLElement>('.clash-overlay')); return }
+      if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) { if (panelRef.current) setPanel(null); else if (menuUp.current) resume(); else if (pausedRef.current && !counting.current) resume(); else pause() } return }
       if (!KEYS[e.code] || (pausedRef.current && !counting.current)) return
       e.preventDefault(); keys.current.add(e.code); if (!e.repeat) skipIntroRef.current()
       const [owner, field] = KEYS[e.code]
@@ -428,11 +438,15 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       if (menuUp.current || filming() || entry.current === 'card' || !state.current || state.current.phase === 'over') return
       releaseAll(); countDown()
     }
+    // A pad that runs out of battery stops the fight.
+    const unplugged = () => { if (!online() && !filming() && !menuUp.current && entry.current === 'done') pause() }
     const orientation = window.matchMedia?.('(orientation: portrait)')
+    window.addEventListener('gamepaddisconnected', unplugged)
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
     window.addEventListener('blur', blur); document.addEventListener('visibilitychange', hide)
     orientation?.addEventListener?.('change', turn)
     return () => {
+      window.removeEventListener('gamepaddisconnected', unplugged)
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', hide)
       orientation?.removeEventListener?.('change', turn)
@@ -544,10 +558,13 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }, [match])
   useEffect(() => () => { room.current?.close(); room.current = null }, [])
   const leaveRoom = () => { room.current?.close(); room.current = null; setOnline(null) }
-  const toMenu = () => { if (screen === 'fight') giveUp(); const friend = setupRef.current.mode === 'online'; if (friend) leaveRoom(); stopCount(); setVisit(null); before.current = null; setScreen(friend ? 'menu' : 'lobby'); setEnding(null); setPaused(false); setResult(null); pausedRef.current = false }
-  const toLobby = () => { if (setup.mode === 'online' || setup.mode === 'versus') { leaveRoom(); update({ mode: 'arcade' }) } setScreen('lobby') }
+  const toMenu = () => { if (screen === 'fight') giveUp(); const friend = setupRef.current.mode === 'online'; if (friend) leaveRoom(); stopCount(); setVisit(null); before.current = null; setScreen(friend ? 'menu' : 'lobby'); setEnding(null); setPaused(false); setPanel(null); setResult(null); pausedRef.current = false }
+  const toLobby = () => { setPanel(null); if (setup.mode === 'online' || setup.mode === 'versus') { leaveRoom(); update({ mode: 'arcade' }) } setScreen('lobby') }
+  /** One step back from the menu: from the duel on one phone, to the ways of playing with a friend. */
+  const leaveMenu = () => { if (online) leaveRoom(); else if (setup.mode === 'versus') update({ mode: 'online' }); else toLobby() }
   useBackStep(badge && screen === 'menu', () => setBadge(false))
-  useBackStep(screen === 'menu' && ending === null && !badge, () => { if (online) leaveRoom(); else if (setup.mode === 'versus') update({ mode: 'online' }); else toLobby() })
+  useBackStep(screen === 'menu' && ending === null && !badge, leaveMenu)
+  useBackStep(screen === 'menu' && panel !== null, () => setPanel(null))
   useBackStep(screen === 'fight' || ending !== null, () => { if (panel) setPanel(null); else if (screen !== 'fight' || paused || result) toMenu(); else pause() })
   const setPad = (player: PlayerId) => (v: PadValue) => {
     const t = touch.current[player]; t.x = v.x; t.y = v.y
@@ -575,6 +592,17 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       text: bout.daily && view ? `${shareDaily(bout.daily, view)}\nMira el K.O.:` : `${FIGHTERS[who].name} le gana a ${FIGHTERS[beaten].name} en TEKNO K.O. Mira el K.O.:`,
     }
   }
+  const hands = useMenuPad({ off: screen === 'night', onStart: () => { if (screen !== 'fight' || result) return; if (paused) resume(); else pause() } })
+  // Every panel that comes up has its main button ready for the keyboard or the pad.
+  const showing = `${screen} ${paused} ${panel} ${result !== null} ${ending} ${badge} ${broken} ${online?.status}`
+  useEffect(() => {
+    if (result) ended.current = performance.now()
+    const frame = requestAnimationFrame(() => { const root = surface(); if (root && !root.closest('.arcade-lobby')) focusFirst(root) })
+    return () => cancelAnimationFrame(frame)
+  }, [showing]) // eslint-disable-line react-hooks/exhaustive-deps
+  const settings: SettingsProps = { pad: setup.pad, control: setup.controls[0], muted: setup.muted, vibration: canVibrate(), onControl: k => pickControl(0, k), onMuted: muted => update({ muted }),
+    onPad: pad => { update({ pad }); if (pad.vibrate && !setup.pad.vibrate) navigator.vibrate?.(25) } }
+  const looks = { ...settings, look: setup.look, onLook: (look: Setup['look']) => update({ look }) }
   const job = useMemo(() => jobFor(), [last, ending, bout]), share = useClashShare(job) // eslint-disable-line react-hooks/exhaustive-deps
   if (ending) return <ClashEnding id={ending} look={setup.look} reduced={reduced} onDone={toMenu} onShare={() => void share.send()} note={share.note} />
   if (screen === 'night') return <ClashNight look={setup.look} reduced={reduced} onExit={() => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); forgetTape(); setScreen('lobby') }} />
@@ -586,11 +614,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     return <ArcadeLobby title="TEKNO K.O." art="/arcade/tekno-ko/portada-v3.webp" artTitle accent="#ffd23f" modesLabel="Modo" onBack={onBack}
       modes={POSTERS.map(m => ({ ...m, setup: () => { setDay(dayKey(new Date())); setNewDay(false); setScreen('menu') } }))} mode={setup.mode} onMode={id => update({ mode: id as Mode })} summary={summary}
       action={{ label: 'JUGAR AHORA', onClick: start }} onFriend={() => { update({ mode: 'online' }); setScreen('menu') }}
-      settings={<>
-        <SelectionReel label="Aspecto" choices={LOOKS} value={setup.look} onChange={look => update({ look: look as Setup['look'] })}/>
-        <SelectionReel label="Control" choices={CONTROLS} value={setup.controls[0]} onChange={kind => pickControl(0, kind as ClashControlKind)}/>
-        <SelectionReel label="Sonido" choices={SOUND} value={setup.muted ? 'no' : 'si'} onChange={v => update({ muted: v === 'no' })}/>
-      </>}
+      settings={<ClashSettingRows {...looks} />}
       help={HELP}/>
   }
 
@@ -604,70 +628,67 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const unknown = together && !(online && ['room', 'over'].includes(online.status))
     const side: PlayerId = climbing || today || together ? 0 : picking
     const rival = climbing ? (ladder[climb.step].boss ? 'JEFE FINAL' : `RIVAL ${climb.step + 1} DE ${ARCADE_STEPS}`) : setup.mode === 'cpu' || today ? 'CPU' : setup.mode === 'training' ? 'SPARRING' : together ? 'TU RIVAL' : 'P2'
-    return <section className="clash clash-menu" aria-label="TEKNO K.O.">
+    const title = together ? 'CON AMIGO' : local ? 'DOS EN UN MÓVIL' : MODE_LABEL[setup.mode], two = !today && !climbing && !together
+    return <section className="clash clash-menu" data-kind={setup.mode} data-bare={!pickers || undefined} aria-label="TEKNO K.O.">
       <header className="clash-menu-head">
-        <button type="button" className="clash-back" onClick={toLobby}>← Volver</button>
-        <h1>{together ? 'CON AMIGO' : MODE_LABEL[setup.mode]}</h1>
+        <button type="button" className="clash-back" onClick={together ? toLobby : leaveMenu}><i aria-hidden="true">←</i>Volver</button>
+        <h1>{title}</h1>
+        <button type="button" className="clash-icon" aria-label="Ajustes" aria-haspopup="dialog" onClick={() => setPanel('settings')}><svg viewBox="0 0 24 24" aria-hidden="true"><path className="line" d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle className="line" cx="16" cy="7" r="2.600" /><circle className="line" cx="8" cy="17" r="2.600" /></svg></button>
       </header>
-      <div className="clash-menu-grid">
-        {local && <fieldset className="clash-field"><legend>LOS DOS EN ESTE MÓVIL</legend><button type="button" onClick={() => update({ mode: 'online' })}>← VOLVER</button></fieldset>}
-        {together && <ClashOnline room={room} view={online} fighter={me} stage={setup.stage} invited={invitedRoom} onView={onRoom} onReady={prepare} onLocal={() => update({ mode: 'versus' })} onNight={() => { requestArcadeFullscreen(); setScreen('night') }} onBack={toLobby} />}
-        {pickers && <fieldset className="clash-field clash-select"><legend>{today ? 'EL COMBATE DE HOY' : 'SELECCIONA LUCHADOR'}</legend>
-          <div className="clash-select-vs" aria-hidden="true">
-            {setup.look === '3d' && !unknown && <ClashPodium fighters={pair} pose="guard" reduced={reduced} wear={today ? null : cardOf(club, pair[0]).wear}>{null}</ClashPodium>}
-            {([0, 1] as PlayerId[]).map(player => { const f = FIGHTERS[pair[player]]; return <figure key={player} className={`clash-select-side clash-select-side-${player}`} data-unknown={player === 1 && unknown || undefined} style={{ '--c': f.color } as CSSProperties}>
-              <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" />
-              <figcaption><small>{player === 0 ? 'P1' : rival}</small>{player === 1 && unknown ? '¿?' : f.name}</figcaption>
-            </figure> })}
-            <b className="clash-select-vs-mark">VS</b>
-          </div>
-          {today && newDay && <p className="clash-news" role="status">Ha pasado la medianoche: este es el reto de hoy.</p>}
-          {today ? <DailyCard daily={today} view={dailyView(daily, today.day)} /> : climbing ? <ol className="clash-ladder" aria-label={`Escalera: combate ${climb.step + 1} de ${ARCADE_STEPS}`}>
+      {together && <ClashOnline room={room} view={online} fighter={me} stage={setup.stage} invited={invitedRoom} onView={onRoom} onReady={prepare} onLocal={() => update({ mode: 'versus' })} onNight={() => { requestArcadeFullscreen(); setScreen('night') }} onBack={toLobby} />}
+      {pickers && <>
+        <div className="clash-select-vs">
+          {setup.look === '3d' && !unknown && <ClashPodium fighters={pair} pose="guard" reduced={reduced} wear={today ? null : cardOf(club, pair[0]).wear}>{null}</ClashPodium>}
+          {([0, 1] as PlayerId[]).map(player => { const f = FIGHTERS[pair[player]]; return <figure key={player} aria-hidden="true" className={`clash-select-side clash-select-side-${player}`} data-unknown={player === 1 && unknown || undefined} style={{ '--c': f.color } as CSSProperties}>
+            <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" />
+            <figcaption><small>{player === 0 ? local ? 'P1' : 'TÚ' : rival}</small>{player === 1 && unknown ? '¿?' : f.name}</figcaption>
+          </figure> })}
+          <b className="clash-select-vs-mark" aria-hidden="true">VS</b>
+          {two && <div className="clash-select-who" role="group" aria-label="Elegir luchador para">
+            {([0, 1] as PlayerId[]).map(player => <button key={player} type="button" aria-label={`ELIGE ${player === 0 ? 'P1' : rival}`} aria-pressed={picking === player} onClick={() => setPicking(player)}><span aria-hidden="true">{picking === player ? 'ELIGE' : 'CAMBIAR'}</span></button>)}
+          </div>}
+        </div>
+        {today ? <div className="clash-options">
+          {newDay && <p className="clash-news" role="status">Ha pasado la medianoche: este es el reto de hoy.</p>}
+          <DailyCard daily={today} view={dailyView(daily, today.day)} />
+        </div> : <div className="clash-fighters" role="group" aria-label="Luchadores">
+          {ROSTER.map(entry => {
+            if (!entry.id || !FIGHTER_IDS.includes(entry.id)) return <button key={entry.name} type="button" className="clash-fighter-locked" disabled aria-label={`${entry.name}: próximamente`}><i aria-hidden="true">?</i><strong>{entry.name}</strong></button>
+            const id = entry.id, f = FIGHTERS[id]
+            const tags = [setup.fighters[0] === id ? local ? 'P1' : 'TÚ' : '', two && setup.fighters[1] === id ? (setup.mode === 'cpu' ? 'CPU' : local ? 'P2' : 'ÉL') : ''].filter(Boolean)
+            return <button key={id} type="button" aria-pressed={setup.fighters[side] === id} aria-label={`${f.name}, ${f.studio}${arcade.cleared[id] !== undefined ? ', ARCADE completado' : ''}`} style={{ '--c': f.color, '--a': f.accent } as CSSProperties} disabled={together && online?.ready[online.me]} onClick={() => { pickFighter(side, id); if (together) room.current?.choose(id); else if (!climbing && side === 0) setPicking(1) }}>
+              <img src={fighterFace(id)} alt="" width={96} height={96} decoding="async" /><strong>{f.name}</strong>
+              {starsOf(club, id) > 0 && <b className="clash-fighter-stars" aria-hidden="true">{starsOf(club, id)}★</b>}
+              {arcade.cleared[id] !== undefined && <b className="clash-crown" title="ARCADE completado">★</b>}
+              {tags.length > 0 && <span className="clash-fighter-tags">{tags.map(t => <em key={t} data-tag={t}>{t}</em>)}</span>}
+            </button>
+          })}
+        </div>}
+        {climbing && <div className="clash-options">
+          <ol className="clash-ladder" aria-label={`Escalera: combate ${climb.step + 1} de ${ARCADE_STEPS}`}>
             {ladder.map((r, i) => <li key={r.rival} data-state={i < climb.step ? 'won' : i === climb.step ? 'next' : 'later'} data-boss={r.boss || undefined}><img src={fighterFace(r.rival)} alt={FIGHTERS[r.rival].name} width={96} height={96} decoding="async" /></li>)}
-          </ol> : !together && <div className="clash-select-who" role="group" aria-label="Elegir luchador para">
-            {([0, 1] as PlayerId[]).map(player => <button key={player} type="button" aria-pressed={picking === player} onClick={() => setPicking(player)}>ELIGE {player === 0 ? 'P1' : rival}</button>)}
-          </div>}
-          {!today && <div className="clash-fighters">
-            {ROSTER.map(entry => {
-              if (!entry.id || !FIGHTER_IDS.includes(entry.id)) return <button key={entry.name} type="button" className="clash-fighter-locked" disabled aria-label={`${entry.name}: próximamente`}><i aria-hidden="true">?</i><strong>{entry.name}</strong></button>
-              const id = entry.id, f = FIGHTERS[id]
-              const tags = [setup.fighters[0] === id ? 'P1' : '', !climbing && !together && setup.fighters[1] === id ? (setup.mode === 'cpu' ? 'CPU' : 'P2') : ''].filter(Boolean)
-              return <button key={id} type="button" aria-pressed={setup.fighters[side] === id} aria-label={`${f.name}, ${f.studio}${arcade.cleared[id] !== undefined ? ', ARCADE completado' : ''}`} style={{ '--c': f.color, '--a': f.accent } as CSSProperties} disabled={together && online?.ready[online.me]} onClick={() => { pickFighter(side, id); if (together) room.current?.choose(id); else if (!climbing && side === 0) setPicking(1) }}>
-                <img src={fighterFace(id)} alt="" width={96} height={96} decoding="async" /><strong>{f.name}</strong>
-                {starsOf(club, id) > 0 && <b className="clash-fighter-stars" aria-hidden="true">{starsOf(club, id)}★</b>}
-                {arcade.cleared[id] !== undefined && <b className="clash-crown" title="ARCADE completado">★</b>}
-                {tags.length > 0 && <span className="clash-fighter-tags">{tags.map(t => <em key={t} data-tag={t}>{t}</em>)}</span>}
-              </button>
-            })}
-          </div>}
-          {climbing && arcade.cleared[me] !== undefined && <button type="button" onClick={() => setEnding(me)}>VER EL FINAL DE {FIGHTERS[me].name}</button>}
-          {climbing && <small>{arcade.cleared[me] !== undefined ? `★ ARCADE completado con ${continues(arcade.cleared[me])}. ` : ''}{climb.continues > 0 ? `Continuaciones: ${climb.continues}. ` : ''}Cada luchador guarda su propia escalera.</small>}
-          <ClubBrief id={pair[side]} save={club} mine={side === 0 && !(together && online?.ready[online.me])} onOpen={() => setBadge(true)} />
-        </fieldset>}
-        {setup.mode === 'cpu' && <fieldset className="clash-field"><legend>DIFICULTAD</legend>
-          {(['facil', 'normal', 'duro', 'dificil'] as Difficulty[]).map(d => <button key={d} type="button" aria-pressed={setup.difficulty === d} onClick={() => update({ difficulty: d })}>{DIFFICULTY_LABEL[d]}</button>)}
-          <small>Récord local contra la máquina: {record.wins} G · {record.losses} P</small>
-        </fieldset>}
-        {setup.mode === 'training' && <fieldset className="clash-field"><legend>SPARRING</legend>
-          {(['quieto', 'bloquea', 'ataca'] as DummyMode[]).map(d => <button key={d} type="button" aria-pressed={setup.dummy === d} onClick={() => update({ dummy: d })}>{DUMMY_LABEL[d]}</button>)}
-          <small>{TRIALS.length} lecciones guiadas. Vida y HYPE se recargan y se ven las cajas de golpe.</small>
-        </fieldset>}
-        {!climbing && !today && pickers && !(together && online?.me === 1) && <fieldset className="clash-field"><legend>ESCENARIO</legend>
-          {(Object.keys(STAGES) as ClashStageName[]).map(st => <button key={st} type="button" aria-pressed={setup.stage === st} onClick={() => { update({ stage: st }); room.current?.place(st) }}>{STAGES[st][0]}</button>)}
-          <small>{STAGES[setup.stage][1]}</small>
-        </fieldset>}
-        {!together && <fieldset className="clash-field"><legend>ASPECTO</legend>
-          {(['3d', 'retro'] as const).map(look => <button key={look} type="button" aria-pressed={setup.look === look} onClick={() => update({ look })}>{look === '3d' ? '3D' : 'RETRO'}</button>)}
-          <small>{setup.look === '3d' ? 'Luchadores y locales en 3D, con focos, sombras y reflejos.' : 'Recreativa de los 90: dibujo plano y píxel gordo.'}</small>
-        </fieldset>}
-        {pickers && ([0, 1] as PlayerId[]).filter(p => p === 0 || local).map(player => <fieldset key={`c${player}`} className="clash-field"><legend>CONTROL P{player + 1}</legend>
-          {(['joystick', 'arrows'] as ClashControlKind[]).map(k => <button key={k} type="button" aria-pressed={setup.controls[player] === k} onClick={() => pickControl(player, k)}>{k === 'arrows' ? 'FLECHAS' : 'JOYSTICK'}</button>)}
-        </fieldset>)}
-      </div>
-      <div className="clash-menu-actions">
-        {!together && <button type="button" className="clash-go" onClick={start}>JUGAR AHORA{climbing && climb.step > 0 ? ` COMBATE ${climb.step + 1}` : ''} ↗</button>}
-        <button type="button" className="clash-mute" aria-pressed={setup.muted} onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'SONIDO: NO' : 'SONIDO: SÍ'}</button>
-      </div>
+          </ol>
+          <small>{arcade.cleared[me] !== undefined ? `★ ARCADE completado con ${continues(arcade.cleared[me])}. ` : ''}{climb.continues > 0 ? `Continuaciones: ${climb.continues}. ` : ''}Cada luchador guarda su propia escalera.</small>
+          {arcade.cleared[me] !== undefined && <button type="button" onClick={() => setEnding(me)}>VER EL FINAL DE {FIGHTERS[me].name}</button>}
+        </div>}
+        {!climbing && !today && <div className="clash-options">
+          {setup.mode === 'cpu' && <fieldset className="clash-field clash-quiet"><legend>DIFICULTAD</legend>
+            {(['facil', 'normal', 'duro', 'dificil'] as Difficulty[]).map(d => <button key={d} type="button" aria-pressed={setup.difficulty === d} onClick={() => update({ difficulty: d })}>{DIFFICULTY_LABEL[d]}</button>)}
+          </fieldset>}
+          {setup.mode === 'training' && <fieldset className="clash-field clash-quiet"><legend>EL SPARRING</legend>
+            {(['quieto', 'bloquea', 'ataca'] as DummyMode[]).map(d => <button key={d} type="button" aria-label={DUMMY_LABEL[d]} aria-pressed={setup.dummy === d} onClick={() => update({ dummy: d })}>{DUMMY_SHORT[d]}</button>)}
+          </fieldset>}
+          {!(together && online?.me === 1) && <fieldset className="clash-field clash-quiet clash-places"><legend>LOCAL</legend>
+            {(Object.keys(STAGES) as ClashStageName[]).map(st => <button key={st} type="button" title={STAGES[st][1]} aria-pressed={setup.stage === st} onClick={() => { update({ stage: st }); room.current?.place(st) }}>{STAGES[st][0]}</button>)}
+          </fieldset>}
+          {local && ([0, 1] as PlayerId[]).map(player => <fieldset key={`c${player}`} className="clash-field"><legend>CONTROL P{player + 1}</legend>
+            {(['joystick', 'arrows'] as ClashControlKind[]).map(k => <button key={k} type="button" aria-pressed={setup.controls[player] === k} onClick={() => pickControl(player, k)}>{k === 'arrows' ? 'FLECHAS' : 'JOYSTICK'}</button>)}
+          </fieldset>)}
+        </div>}
+        <ClubBrief id={pair[side]} save={club} mine={side === 0 && !(together && online?.ready[online.me])} onOpen={() => setBadge(true)} />
+      </>}
+      {!together && <div className="clash-menu-actions"><button type="button" className="clash-go" aria-label={`JUGAR AHORA${climbing && climb.step > 0 ? ` COMBATE ${climb.step + 1}` : ''}`} onClick={start}>JUGAR AHORA{climbing && climb.step > 0 && <small>COMBATE {climb.step + 1}</small>}</button></div>}
+      {panel === 'settings' && <ClashSettings {...looks} onDone={() => setPanel(null)} />}
     </section>
   }
 
@@ -680,9 +701,9 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const won = result?.winner === side, champion = Boolean(bout.rung?.boss && won)
   const active = !paused && !result && !gone
   const names = bout.fighters.map(id => FIGHTERS[id].name)
-  return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`} data-hand={setup.pad.left ? 'left' : undefined} data-teach={bout.lesson ? lesson?.steps[0].slot : undefined} style={{ '--pad': setup.pad.size / 100, '--pad-see': setup.pad.see / 100 } as CSSProperties}>
+  return <section className={`clash clash-fight${versus ? ' clash-versus' : ''}`} aria-label={`TEKNO K.O. — ${MODE_LABEL[setup.mode]}`} data-hand={setup.pad.left ? 'left' : undefined} data-hands={hands} data-big={setup.pad.big || undefined} data-teach={bout.lesson ? lesson?.steps[0].slot : undefined} style={{ '--pad': setup.pad.size / 100, '--pad-see': setup.pad.see / 100 } as CSSProperties}>
     <div className="clash-stage" ref={stage} aria-hidden="true" />
-    <ClashHud box={hud} fighters={bout.fighters} time={lessons ? '∞' : ROUND_FRAMES / 60} tag={i => i === 1 && cpuFight ? <span className="clash-level"> · CPU {DIFFICULTY_LABEL[levelName(bout.level)]}</span> : together && i === side ? <b className="clash-you">TÚ</b> : null} />
+    <ClashHud box={hud} fighters={bout.fighters} time={lessons ? '∞' : ROUND_FRAMES / 60} tag={i => versus ? <b className="clash-seat" data-p={i + 1}>P{i + 1}</b> : i === 1 && cpuFight && bout.rung?.boss ? <span className="clash-level"> · JEFE</span> : i === 1 && cpuFight ? <span className="clash-level"> · CPU {DIFFICULTY_LABEL[levelName(bout.level)]}</span> : together && i === side ? <b className="clash-you">TÚ</b> : null} />
     {!watching && <div className="clash-intro" key={matchId} data-skip={!together || undefined} data-gone={skipped === matchId || undefined} data-load={loaded < 1 || undefined} aria-hidden="true" onPointerDown={skipIntro}>
       {([0, 1] as PlayerId[]).map(i => { const f = FIGHTERS[bout.fighters[i]], talk = talkOf(bout.fighters[i], bout.fighters[i ? 0 : 1]); return <figure key={i} className={`clash-intro-side clash-intro-side-${i}`} style={{ '--c': f.color } as CSSProperties}>
         <img src={fighterArt(f.id)} alt="" width={262} height={560} decoding="async" /><figcaption>{f.name}<small data-late={(talk.rivals ? talk.answers : i === 1) || undefined}>«{talk.intro}»</small></figcaption>
@@ -697,65 +718,66 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     {lessons && <div className="clash-trial" role="status">
       {lesson ? <>
         <strong>{trial.index + 1}/{lessons.length} · {lesson.name}</strong>
-        <span>{lesson.steps.map((st, i) => <i key={st.slot} data-lit={i < trial.lit || undefined}>{st.label}</i>)}</span>
+        <span>{lesson.steps.map((st, i) => <em key={st.slot} data-lit={i < trial.lit || undefined}><ClashCombo slot={st.slot} hands={hands} /></em>)}</span>
         <small>{lesson.how}</small>
-        <button type="button" onClick={bout.lesson ? endLesson : skipTrial}>{bout.lesson ? 'YA SÉ JUGAR' : 'SALTAR'}</button>
+        <button type="button" {...press(bout.lesson ? endLesson : skipTrial)}>{bout.lesson ? 'YA SÉ JUGAR' : 'SALTAR'}</button>
       </> : bout.lesson ? <><strong>¡YA LO TIENES!</strong><small>Ahora de verdad: contra {names[1]}.</small></> : <><strong>LECCIONES COMPLETAS</strong><small>Practica libre: ya sabes todo lo que hace falta para el ARCADE.</small></>}
     </div>}
-    <button type="button" className="clash-pause" aria-label="Pausa" onClick={() => paused ? resume() : pause()}>II</button>
+    <button type="button" className="clash-pause" aria-label="Pausa" {...press(() => { if (paused) resume(); else pause() })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4.500v16H6zM13.500 4H18v16h-4.500z" /></svg></button>
     {!watching && <div className="clash-controls">
       <div className="clash-player clash-player-0">
-        <ClashDirection player={0} kind={setup.controls[0]} active={active} onChange={setPad(0)} />
-        <ClashButtons player={0} active={active} onChange={setButton(0)} />
+        <ClashDirection player={0} kind={setup.controls[0]} active={active} hands={hands} onChange={setPad(0)} />
+        <ClashButtons player={0} active={active} hands={hands} onChange={setButton(0)} />
       </div>
       {versus && <div className="clash-player clash-player-1">
-        <ClashButtons player={1} active={active} onChange={setButton(1)} />
-        <ClashDirection player={1} kind={setup.controls[1]} active={active} onChange={setPad(1)} />
+        <ClashButtons player={1} active={active} hands={hands} onChange={setButton(1)} />
+        <ClashDirection player={1} kind={setup.controls[1]} active={active} hands={hands} onChange={setPad(1)} />
       </div>}
     </div>}
     <div className="clash-rotate" aria-hidden="true">Gira el móvil en horizontal para jugar más cómodo.</div>
     {count > 0 && <div className="clash-count" key={`n${count}`} role="status">{count}</div>}
-    {paused && !result && panel === 'settings' && <ClashSettings pad={setup.pad} control={setup.controls[0]} muted={setup.muted} vibration={canVibrate()} onPad={pad => { update({ pad }); if (pad.vibrate && !setup.pad.vibrate) navigator.vibrate?.(25) }} onControl={k => pickControl(0, k)} onMuted={muted => update({ muted })} onDone={() => setPanel(null)} />}
-    {paused && !result && panel === 'moves' && <ClashMoves fighter={bout.fighters[0]} onDone={() => setPanel(null)} />}
+    {paused && !result && panel === 'settings' && <ClashSettings {...settings} onDone={() => setPanel(null)} />}
+    {paused && !result && panel === 'moves' && <ClashMoves fighter={bout.fighters[0]} hands={hands} onDone={() => setPanel(null)} />}
     {together && !gone && !result && online?.quiet && <p className="clash-wait" role="status">TU RIVAL SE HA CORTADO. TIENE 45 SEGUNDOS PARA VOLVER</p>}
-    {broken && !gone && <div className="clash-overlay" role="dialog" aria-label="No ha cargado">
+    {broken && !gone && <div className="clash-overlay" role="dialog" aria-modal="true" aria-label="No ha cargado">
       <h2>NO HA CARGADO</h2><p>Se ha cortado la conexión mientras se montaba la sala.</p>
       {!together && <button type="button" className="clash-go" onClick={() => setMatchId(id => id + 1)}>REINTENTAR</button>}
       <button type="button" className={together ? 'clash-go' : undefined} onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
-    {gone && <div className="clash-overlay" role="dialog" aria-label="Combate cortado">
+    {gone && <div className="clash-overlay" role="dialog" aria-modal="true" aria-label="Combate cortado">
       <h2>{online?.status === 'left' ? 'TU RIVAL SE HA IDO' : 'COMBATE CORTADO'}</h2>
       <p>{online?.status === 'left' ? 'Ha salido o se ha quedado sin conexión.' : 'Los dos móviles han dejado de ver lo mismo. Abrid otra sala.'} Este combate no cuenta.</p>
       <button type="button" className="clash-go" onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
-    {together && !gone && paused && !result && <div className="clash-overlay" role="dialog" aria-label="Salir del combate">
+    {together && !gone && paused && !result && <div className="clash-overlay" role="dialog" aria-modal="true" aria-label="Salir del combate">
       <h2>EL COMBATE SIGUE</h2><p>Contra un amigo no hay pausa.</p>
       <button type="button" className="clash-go" onClick={resume}>VOLVER AL COMBATE</button>
       <button type="button" onClick={() => update({ muted: !setup.muted })}>{setup.muted ? 'ACTIVAR SONIDO' : 'SILENCIAR'}</button>
       <button type="button" onClick={toMenu}>ABANDONAR</button>
     </div>}
-    {!together && paused && !result && !panel && <div className="clash-overlay" role="dialog" aria-label="Pausa">
+    {!together && paused && !result && !panel && <div className="clash-overlay" role="dialog" aria-modal="true" aria-label="Pausa">
       <h2>PAUSA</h2>
       <button type="button" className="clash-go" onClick={resume}>CONTINUAR</button>
       <button type="button" onClick={() => { giveUp(); setMatchId(id => id + 1) }}>{watching ? 'VER DESDE EL PRINCIPIO' : 'REINICIAR'}</button>
-      <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
       {!watching && <button type="button" onClick={() => setPanel('moves')}>GOLPES</button>}
       {!watching && <button type="button" onClick={() => setPanel('settings')}>AJUSTES</button>}
+      <button type="button" className="clash-leave" onClick={toMenu}>SALIR AL MENÚ</button>
+      {bout.daily && !watching && <small>Reiniciar o salir cuenta como intento.</small>}
     </div>}
-    {result && guest && <div className="clash-overlay" role="dialog" aria-label="Fin de la repetición">
+    {result && guest && <div className="clash-overlay" role="dialog" aria-modal="true" aria-label="Fin de la repetición">
       <h2>{result.winner === 'draw' ? 'EMPATE' : `GANA ${names[result.winner]}`}</h2>
       <p>{result.text}</p>
       <button type="button" className="clash-go" onClick={() => answer(guest)}>TE TOCA CONTRA {names[guest.winner === 0 ? 0 : 1]}</button>
       <button type="button" onClick={() => setMatchId(id => id + 1)}>VER OTRA VEZ</button>
       <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
     </div>}
-    {result && !watching && !gone && <div className="clash-overlay clash-result" role="dialog" aria-label="Fin del combate" style={{ '--c': FIGHTERS[bout.fighters[result.winner === 1 ? 1 : 0]].color } as CSSProperties}>
+    {result && !watching && !gone && <div className="clash-overlay clash-result" role="dialog" aria-modal="true" aria-label="Fin del combate" onClickCapture={e => { if (performance.now() - ended.current < RESULT_WAIT) e.stopPropagation() }} style={{ '--c': FIGHTERS[bout.fighters[result.winner === 1 ? 1 : 0]].color } as CSSProperties}>
       {result.winner !== 'draw' && <img key={bout.fighters[result.winner]} className="clash-champ" src={fighterArt(bout.fighters[result.winner])} alt="" width={262} height={560} decoding="async" />}
       <h2>{champion ? '¡CAMPEÓN DE LA PISTA!' : result.winner === 'draw' ? 'EMPATE' : together ? (won ? '¡GANAS!' : 'GANA TU RIVAL') : result.winner === 0 ? (versus ? 'GANA P1' : '¡GANAS!') : (versus ? 'GANA P2' : `TE GANA ${names[1]}`)}</h2>
       <p className="clash-said">{result.text}</p>
       {news.length > 0 && <div className="clash-prize" role="status"><Stars n={starsOf(club, bout.fighters[side])} />{news.map(i => <p key={i}><b>¡PRUEBA SUPERADA!</b> {trialsOf(bout.fighters[side])[i].prize}</p>)}</div>}
       {result.tip && <p className="clash-tip"><b>CONSEJO</b> {result.tip}</p>}
-      {setup.mode === 'cpu' && <small>Récord local: {record.wins} G · {record.losses} P</small>}
+      {setup.mode === 'cpu' && won && <small>Ganados a la máquina: {record.wins}</small>}
       {together && online && <><small>En esta sala: tú {online.wins[side]}, tu rival {online.wins[side === 0 ? 1 : 0]}</small>
         {online.status === 'left' || online.status === 'broken' ? <small role="status">Tu rival se ha ido.</small> : <button type="button" className="clash-go" disabled={online.ready[side]} onClick={() => { prepare(); room.current?.ready() }}>{online.ready[side] ? online.queue ? 'EN LA COLA…' : 'ESPERANDO A TU RIVAL…' : online.ready[side === 0 ? 1 : 0] ? 'TU RIVAL QUIERE LA REVANCHA' : 'REVANCHA'}</button>}{online.queue !== 0 && online.status === 'over' && <small role="status">{turnText(online.queue)}</small>}</>}
       {bout.rung && <small>{champion ? `ARCADE completado con ${FIGHTERS[bout.fighters[0]].name}. Mejor marca: ${continues(arcade.cleared[bout.fighters[0]] ?? 0)}.` : won ? `Llevas ${bout.step + 1} de ${ARCADE_STEPS}. Siguiente: ${FIGHTERS[arcadeLadder(bout.fighters[0])[bout.step + 1].rival].name}.` : 'No pierdes el sitio: el mismo rival te espera.'}</small>}
@@ -765,7 +787,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
       {bout.rung ? !champion && <button type="button" className="clash-go" onClick={() => open(arcade)}>{won ? 'SIGUIENTE COMBATE' : 'CONTINUAR'}</button> : !together && <button type="button" className="clash-go" onClick={() => { if (bout.daily && bout.daily.day !== dayKey(new Date())) toMenu(); else setMatchId(id => id + 1) }}>{bout.daily ? 'OTRO INTENTO' : 'REVANCHA'}</button>}
       {job && <button type="button" onClick={() => void share.send()}>COMPARTIR</button>}
       {last && !together && <button type="button" onClick={rewatch}>VER EL K.O.</button>}
-      <button type="button" onClick={toMenu}>SALIR AL MENÚ</button>
+      <button type="button" className="clash-leave" onClick={toMenu}>SALIR AL MENÚ</button>
       {share.note && <small role="status">{share.note}</small>}
     </div>}
   </section>

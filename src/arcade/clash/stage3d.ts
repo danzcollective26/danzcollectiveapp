@@ -113,7 +113,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     c.globalAlpha = 1; c.clearRect(0, 0, W, H)
     waiting = Boolean(hooks.entrance?.()); if (waiting) walked += k
     buzz.step(state, k, waiting)
-    const now = { time: buzz.time, pulse: buzz.pulse, beat: buzz.beat, reduced, mood: buzz }
+    const now = { time: buzz.time, pulse: buzz.pulse, beat: buzz.beat, reduced: reduced || Boolean(hooks.calm?.()), mood: buzz }
     venue.update(now); party.update(now, [a.x - STAGE.width / 2, b.x - STAGE.width / 2], tones)
     // The lens drifts with the fight and swings low and wide for a DROP or a K.O.
     const drop = state.fighters.findIndex(f => f.state === 'attack' && f.move === 'super'), ended = state.phase === 'ko' || state.phase === 'over'
@@ -127,7 +127,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     // Always a thin veil between the place and the fighters, so they stand out; thicker during a DROP.
     dim.position.set(lensX, 300, -30); dim.material.opacity = Math.max(VEIL[hooks.stage ?? 'pista'], Math.min(0.62, Math.max(show.superDim, drop >= 0 && !reduced ? 22 : 0) / 34)); if (show.superDim > 0) show.superDim -= k
     // The first instant of a K.O. is two inks: the winner's colour and the bodies.
-    const blow = !reduced && show.ko && !show.ko.time && show.ko.winner !== null && show.ko.age < 18 ? show.ko : null
+    const blow = !reduced && !hooks.calm?.() && show.ko && !show.ko.time && show.ko.winner !== null && show.ko.age < 18 ? show.ko : null
     flat.value = blow ? 1 : Math.min(1, Math.max(0, (dim.material.opacity - 0.38) * 2)); dim.material.color.set(0x07040c); if (blow) { dim.material.color.lerp(ink2.set(blow.color), Math.min(0.92, 0.25 + blow.age / 6)); dim.material.opacity = Math.max(dim.material.opacity, blow.age < 10 ? 1 : 1 - (blow.age - 10) / 8) }
     const order: PlayerId[] = a.state === 'attack' || (b.state !== 'attack' && a.state === 'win') ? [1, 0] : [0, 1]
     order.forEach((i, n) => drawFighter(state, i, n === 1, k, view))
