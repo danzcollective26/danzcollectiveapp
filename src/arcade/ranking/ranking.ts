@@ -88,7 +88,8 @@ const isRow = (r: unknown): r is Row => { const v = r as Row; return Boolean(v) 
 export async function table(client: Client, board: BoardId, scope: Scope): Promise<Table | Problem> {
   if (!await account(client)) return 'signin'
   const { data, error } = await rpc(client)('arcade_board', { p_board: board, p_scope: scope })
-  if (error) return problemOf(error)
+  // A table this server does not know yet is not the person's mistake.
+  if (error) { const why = problemOf(error); return why === 'invalid' ? 'unavailable' : why }
   const t = data as Table | null
   return t && Array.isArray(t.rows) ? { total: Number(t.total) || 0, rows: t.rows.filter(isRow), mine: t.mine && Number.isFinite(t.mine.place) ? t.mine : null } : 'failed'
 }

@@ -16,9 +16,11 @@ export type Stage = {
   effect: (fx: Fx, g: Night) => void
   dispose: () => void
 }
+/** Something of its own in the foreground, drawn with the same light and the same frame. */
+export type Deck = { resize: (field: { w: number; h: number }) => void; update: (now: number, dt: number) => void; dispose: () => void }
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 
-export function createStage(host: HTMLElement, options: { faces: readonly string[]; flower: string; reduced: boolean; onLost: () => void }): Stage | null {
+export function createStage(host: HTMLElement, options: { faces: readonly string[]; flower: string; reduced: boolean; onLost: () => void; /** Scratch puts its own plate in front instead of the booth and the katana. */ deck?: (scene: THREE.Scene) => Deck }): Stage | null {
   let renderer: THREE.WebGLRenderer
   try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) } catch { return null }
   const { reduced } = options
@@ -227,10 +229,12 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
   }
   const person = (o: THREE.InstancedMesh, i: number, grow = 1) => { m4.compose(v, q, s3.multiplyScalar(grow)); o.setMatrixAt(i, m4); s3.divideScalar(grow) }
 
+  const deck = options.deck?.(scene); if (deck) booth.visible = false
+
   return {
     resize(width, height, next) {
       W = width; H = height; field = next; renderer.setSize(width, height, false); camera.aspect = width / height; camera.fov = 2 * Math.atan(next.h / 2 / EYE) * 180 / Math.PI; camera.updateProjectionMatrix()
-      const wide = next.w > next.h, floor = wide ? -5.8 : -9.6
+      const wide = next.w > next.h, floor = deck ? (wide ? -5.3 : -5.6) : wide ? -5.8 : -9.6; deck?.resize(next)
       crowd.position.y = floor; wall.position.y = wide ? 2 : 4; emblem.position.y = wall.position.y; emblem.scale.setScalar(wide ? .8 : 1)
       for (const t of towers) { t.position.set((t.userData.side as number) * (wide ? next.w * .5 + 1.1 : next.w * .72 + .5), floor + 3.2, -12); t.rotation.y = -(t.userData.side as number) * .38 }
       beams.forEach((b, i) => { b.position.set((i - 1.5) * next.w * .75, next.h * 1.35, -32) })
@@ -314,7 +318,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       const rest = { x: .62, y: field.w > field.h ? .24 : .17 }, goal = blade.down ? blade : rest, follow = blade.down ? 1 : ease(7, dt); hand.x += (goal.x - hand.x) * follow; hand.y += (goal.y - hand.y) * follow
       tip.set(hand.x * field.w / 2, (hand.y - .5) * field.h, 0); const gx = field.w * .5 + 1.4, gy = -field.h * .5 - 4, aim = Math.atan2(tip.y - gy, tip.x - gx) - Math.PI / 2
       hand.angle += (aim - hand.angle) * (blade.down ? ease(26, dt) : ease(8, dt)); katana.position.copy(tip); katana.rotation.z = hand.angle; katana.scale.setScalar(field.w > field.h ? .72 : .92); steel.color.set(g.time < g.jam ? RED : hot ? '#ffd65c' : '#b9c6cb')
-      katana.visible = g.phase !== 'over' && g.phase !== 'win'
+      katana.visible = !deck && g.phase !== 'over' && g.phase !== 'win'
       const pts = blade.trail.slice(-POINTS), n = pts.length; for (const r of ribbons) {
         r.o.visible = n > 1 && g.time >= g.jam; if (!r.o.visible) continue
         for (let i = 0; i < POINTS; i++) { const j = Math.min(n - 1, i), a = pts[Math.max(0, j - 1)], c = pts[Math.min(n - 1, j + 1)], dx = (c.x - a.x) * field.w / 2, dy = (c.y - a.y) * field.h, l = Math.hypot(dx, dy) || 1, wide = r.width * (j / Math.max(1, n - 1)) ** .7 * (g.upgrades.filo ? 1.45 : 1) * .55, px = pts[j].x * field.w / 2, py = (pts[j].y - .5) * field.h; r.a.setXYZ(i * 2, px - dy / l * wide, py + dx / l * wide, 0); r.a.setXYZ(i * 2 + 1, px + dy / l * wide, py - dx / l * wide, 0) }
@@ -322,10 +326,10 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       }
       shake = Math.max(0, shake - dt * 3); punch = Math.max(0, punch - dt * 6); const jolt = reduced ? 0 : shake * shake * .5
       camera.position.set(Math.sin(now * 71) * jolt, Math.cos(now * 83) * jolt, EYE - (reduced ? 0 : Math.min(1, punch) * .28 + beat * .05))
-      renderer.render(scene, camera); measure(dt)
+      deck?.update(now, dt); renderer.render(scene, camera); measure(dt)
     },
     dispose() {
-      gone = true; el.removeEventListener('webglcontextlost', lost); faces.forEach(m => { m.map?.dispose(); m.dispose() }); bossMat.map?.dispose(); trash.forEach(o => o.dispose())
+      gone = true; deck?.dispose(); el.removeEventListener('webglcontextlost', lost); faces.forEach(m => { m.map?.dispose(); m.dispose() }); bossMat.map?.dispose(); trash.forEach(o => o.dispose())
       scene.traverse(o => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()) })
       renderer.dispose(); renderer.forceContextLoss(); el.remove()
     },

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { BOARD, ENEMIES, MAPS, TUNE, defenseStats, enemyPoint, jammedPads, pathLength, pointAt, type Defense, type DefenseType, type DropDifficulty, type DropEvent, type DropState, type EnemyType, type Point } from './engine'
+import { BOARD, ENEMIES, MAPS, isDark, reachOf, defenseStats, enemyPoint, jammedPads, pathLength, pointAt, type Defense, type DefenseType, type DropDifficulty, type DropEvent, type DropState, type EnemyType, type Point } from './engine'
 import { BPM } from './audio'
 import { BRANCH_TONE, CROWD, FOOT, GOLD, LIME, MIKE, THEMES, build, buildTower, disposeLibrary, post, stickerMaterials, type Model, type TowerModel } from './models3d'
 
@@ -169,7 +169,7 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
   const padMat = glass(LIME, 1, padTex), pads = Array.from({ length: 12 }, () => { const o = new THREE.Mesh(flat, padMat); o.renderOrder = 1; scene.add(o); return o })
   const circle = keep(new THREE.RingGeometry(.955, 1, 72).rotateX(-Math.PI / 2)), disc = keep(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2))
   const rangeRing = new THREE.Mesh(circle, glass(LIME, .95)), rangeDisc = new THREE.Mesh(disc, glass(LIME, .16)); rangeRing.renderOrder = 3; rangeDisc.renderOrder = 2; rangeRing.position.y = rangeDisc.position.y = .06; scene.add(rangeRing, rangeDisc)
-  const jams = [0, 1, 2].map(() => { const g = new THREE.Group(), r = new THREE.Mesh(circle, glass('#ff3b5c', .9)), c = new THREE.Mesh(disc, glass('#ff3b5c', .2)); r.renderOrder = 3; c.renderOrder = 2; g.add(r, c); g.position.y = .07; g.scale.set(TUNE.jamRange / U, 1, TUNE.jamRange / U); scene.add(g); return g })
+  const jams = [0, 1, 2, 3, 4, 5].map(() => { const g = new THREE.Group(), r = new THREE.Mesh(circle, glass('#ff3b5c', .9)), c = new THREE.Mesh(disc, glass('#ff3b5c', .2)); r.renderOrder = 3; c.renderOrder = 2; g.add(r, c); g.position.y = .07; scene.add(g); return g })
 
   // --- Towers ------------------------------------------------------------------------
   type TowerView = { group: THREE.Group; key: string; base: THREE.Mesh; baseEdge: THREE.Mesh; head: THREE.Group; headBody: THREE.Mesh; headEdge: THREE.Mesh; kind: TowerModel['kind']; headY: number; yaw: number; shot: number; fired: number; born: number }
@@ -189,6 +189,7 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
   cast.segurata.body.onBeforeRender = () => { if (!cast.segurata.body.count) return; renderer.state.buffers.depth.setMask(true); renderer.clearDepth() }
   const marker = new THREE.Mesh(keep(new THREE.ConeGeometry(.42, .62, 4).rotateX(Math.PI)), keep(new THREE.MeshBasicMaterial({ color: '#ff2f4e', transparent: true, depthTest: false }))), markerEdge = new THREE.Mesh(marker.geometry, keep(new THREE.MeshBasicMaterial({ color: '#fff8e6', transparent: true, depthTest: false })))
   marker.renderOrder = 25; markerEdge.renderOrder = 24; markerEdge.scale.setScalar(1.35); const pointer = new THREE.Group(); pointer.add(markerEdge, marker); pointer.visible = false; scene.add(pointer)
+  const bossRing = new THREE.Mesh(circle, glass('#ff2f4e', 1)); bossRing.renderOrder = 4; bossRing.matrixAutoUpdate = false; bossRing.visible = false; scene.add(bossRing); let crowding = 1
   const footModel = model(build(FOOT)), feet = crowdMesh(footModel.body, paint.body, MAX * 2), feetEdge = crowdMesh(footModel.edge, paint.edge, MAX * 2)
   const blobs = crowdMesh(flat, glass(0x05030a, .55, soft), MAX * 2, 1), wires = crowdMesh(circle, glass('#7df3ff', .95), MAX, 2)
   const hpBack = crowdMesh(card, keep(new THREE.MeshBasicMaterial({ color: 0x0b0716, transparent: true, depthTest: false, depthWrite: false })), MAX, 20), hpFill = crowdMesh(card, keep(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false })), MAX, 21)
@@ -217,7 +218,7 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
   const PARTY = ['#ff2fb0', '#ffe03a', '#2fd0ff', '#d9ff3d', '#ffffff']
 
   const mike = new THREE.Group(); figure(model(build(MIKE)), mike, false); mike.visible = false; scene.add(mike); let mikeAt = -9
-  let shake = 0, punch = 0, clock = 0, slow = 1 / 60, frames = 0
+  let gloom = 0, shake = 0, punch = 0, clock = 0, slow = 1 / 60, frames = 0
 
   // --- Camera: the largest board that fits between the bars ------------------------------
   let distance = 40; const corner = new THREE.Vector3(), rest = new THREE.Vector3()
@@ -283,19 +284,21 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
 
   function drawCrowd(g: DropState, now: number, dt: number, pace?: Pace) {
     tick++; for (const t of TYPES) cast[t].n = 0
-    pointer.visible = false; let foot = 0, blob = 0, wired = 0, bars = 0, jam = 0
+    pointer.visible = bossRing.visible = false; let foot = 0, blob = 0, wired = 0, bars = 0, jam = 0; const shown: { x: number; z: number }[] = []
+    // A full path: everyone shrinks a little, so they are people in a queue and not one pile.
+    const want = 1 - Math.min(.24, Math.max(0, g.enemies.length - 8) * .016); crowding = clock ? crowding + (want - crowding) * ease(3, dt) : want
     const put = (type: EnemyType, tone: THREE.Color) => { const c = cast[type]; if (c.n >= MAX) return; c.body.setMatrixAt(c.n, M); c.edge.setMatrixAt(c.n, M); c.body.setColorAt(c.n, tone); c.n++ }
     const shadow = (x: number, z: number, r: number) => { if (blob >= MAX * 2) return; M.makeScale(r * 2, 1, r * 2).setPosition(x, .03, z); blobs.setMatrixAt(blob++, M) }
     for (const v of towers.values()) shadow(v.group.position.x + .1, v.group.position.z + .12, 1.35)
     for (const real of g.enemies) {
       const was = pace?.before.get(real.id), e = was === undefined ? real : { ...real, distance: was + (real.distance - was) * pace!.share }
       const p = enemyPoint(g, e), ahead = enemyPoint(g, { lane: e.lane, distance: e.distance + 10 }), info = CROWD[e.type], boss = Boolean(ENEMIES[e.type].boss)
-      const dx = X(ahead) - X(p), dz = Z(ahead) - Z(p), l = Math.hypot(dx, dz) || 1, side = boss ? 0 : (((e.id * 37) % 15) - 7) / 7 * (e.cheap ? .5 : .3)
+      const dx = X(ahead) - X(p), dz = Z(ahead) - Z(p), l = Math.hypot(dx, dz) || 1, side = boss ? 0 : ((e.id * .618034 % 1) * 2 - 1) * (e.cheap ? .66 : .5)
       const x = X(p) - dz / l * side, z = Z(p) + dx / l * side, stunned = e.stunUntil > g.elapsed, slowed = e.slowUntil > g.elapsed, want = Math.atan2(dx, dz)
       let s = seen.get(e.id); if (!s) { s = { x, z, yaw: want, hp: e.hp, hit: -9, tick }; seen.set(e.id, s) }
       if (e.hp < s.hp - .01) s.hit = now; s.hp = e.hp; s.x = x; s.z = z; s.tick = tick; s.yaw = turnTo(s.yaw, want, ease(10, dt))
       // Steps follow the distance walked, so slowed people really walk slower.
-      const stride = e.distance / (boss ? 13 : 9) + e.id, moving = stunned || reduced ? 0 : 1, swing = Math.sin(stride) * moving, hurt = Math.max(0, 1 - (now - s.hit) / .12), k = info.scale * CROWD_SIZE * (e.cheap ? .8 : 1)
+      const stride = e.distance / (boss ? 13 : 9) + e.id, moving = stunned || reduced ? 0 : 1, swing = Math.sin(stride) * moving, hurt = Math.max(0, 1 - (now - s.hit) / .12), k = info.scale * CROWD_SIZE * (boss ? 1 : crowding) * (e.cheap ? .8 : 1)
       const hop = info.step ? Math.abs(Math.cos(stride)) * .09 * moving * k : 0, tone = hurt > .3 ? HIT : stunned ? COLD : e.cheap ? MOB[e.id % MOB.length] : WHITE
       E.set(0, s.yaw, stunned ? Math.sin(now * 16 + e.id) * .12 : swing * .1); Q.setFromEuler(E).premultiply(LEAN)
       M.compose(T.set(x, hop + .02, z), Q, S.set(k * (1 + hurt * .1), k * (1 - hurt * .08), k * (1 + hurt * .1))); put(e.type, tone)
@@ -303,8 +306,11 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
       shadow(x, z, .55 * k)
       if ((slowed || stunned) && wired < MAX) { M.makeScale(.52 * k, 1, .52 * k).setPosition(x, .05, z); wires.setMatrixAt(wired++, M) }
       if (boss && !pointer.visible) { pointer.visible = true; pointer.position.set(x, 2.75 * k + (reduced ? 0 : Math.abs(Math.sin(now * 4)) * .25), z) }
-      if (boss && jam < jams.length) { const j = jams[jam++]; j.visible = true; j.position.set(x, .07, z); j.children[1].scale.setScalar(reduced ? 1 : .5 + (now * .8 % 1) * .5) }
-      if (!boss && e.hp < e.maxHp && !(e.cheap && e.hp > e.maxHp * .5) && bars < MAX) {
+      const walkie = ENEMIES[e.type].jam; if (walkie && jam < jams.length) { const j = jams[jam++]; j.visible = true; j.scale.set(walkie / U, 1, walkie / U); j.position.set(x, .07, z); j.children[1].scale.setScalar(reduced ? 1 : .5 + (now * .8 % 1) * .5) }
+      if (boss) { M.makeScale(1.05 * k, 1, 1.05 * k).setPosition(x, .08, z); bossRing.matrix.copy(M); bossRing.visible = true }
+      // One bar for each knot of people: the one in front, who is the one about to get in, speaks for the rest.
+      if (!boss && e.hp < e.maxHp && !(e.cheap && e.hp > e.maxHp * .5) && bars < MAX && !shown.some(b => Math.abs(b.x - x) < .85 && Math.abs(b.z - z) < .5)) {
+        shown.push({ x, z })
         const share = Math.max(0, e.hp / e.maxHp), w = .8 * k, y = 1.72 * k + .12
         M.compose(T.set(x, y, z), camera.quaternion, S.set(w + .08, .2, 1)); hpBack.setMatrixAt(bars, M); F.set(-(1 - share) * w / 2, 0, 0).applyQuaternion(camera.quaternion)
         M.compose(T.set(x + F.x, y + F.y, z + F.z), camera.quaternion, S.set(Math.max(.01, w * share), .12, 1)); hpFill.setMatrixAt(bars, M); hpFill.setColorAt(bars++, tint.set(share > .5 ? '#a8f03a' : share > .25 ? '#ffb627' : '#ff3b5c'))
@@ -371,6 +377,8 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
       beats = now * BPM / 60 + drift
       clock = now; const map = MAPS[g.difficulty], beat = reduced ? .3 : Math.exp(-((beats) % 1) * 4), mikeOn = g.mikeUntil > g.elapsed && g.phase !== 'won' && g.phase !== 'lost'
       LEAN.setFromAxisAngle(T.set(1, 0, 0), -.42)
+      // Blackout: the lights go down and stay down until the wave is over.
+      gloom += ((isDark(g) ? 1 : 0) - gloom) * (dt ? ease(4, dt) : 1); hemi.intensity = 1.9 - gloom * 1.25; sun.intensity = 2.2 - gloom * 1.7
       drawFloor(g, now); drawScreen(g, now); drawTowers(g, now, dt); restoring = false; drawCrowd(g, now, dt, pace); drawShots(now)
       if (pathTex && !reduced) pathTex.offset.x = -(now * .45) % 1
       const theme = THEMES[g.difficulty]; frame?.color.set(theme.rim).multiplyScalar(.82 + beat * .18)
@@ -380,7 +388,7 @@ export function createDropStage(host: HTMLElement, options: { reduced: boolean; 
       pads.forEach((o, i) => { const p = map.pads[i]; o.visible = Boolean(p) && !busy.has(i); if (!o.visible) return; o.position.set(X(p), .05, Z(p)); const s = 1.34 * (view.plan?.pad === i ? 1.3 : view.hint && !view.plan ? 1.12 + Math.sin(now * 6 + i * .5) * .1 : 1); o.scale.set(s, 1, s) })
       const plan = view.plan, focus = plan || view.focus === null ? undefined : g.defenses.find(d => d.pad === view.focus); rangeRing.visible = rangeDisc.visible = Boolean(focus || plan)
       const spot: Pick<Defense, 'pad' | 'type' | 'level' | 'branch'> | null = plan ? { ...plan, level: 1 } : focus ?? null
-      if (spot) { const p = map.pads[spot.pad], r = defenseStats(spot).range / U; for (const o of [rangeRing, rangeDisc]) { o.position.x = X(p); o.position.z = Z(p); o.scale.set(r, 1, r); o.material.color.set(plan && !view.canPay ? '#ff5d73' : spot.branch ? BRANCH_TONE[spot.branch] : LIME) } }
+      if (spot) { const p = map.pads[spot.pad], r = reachOf(g, spot, defenseStats(spot).range) / U; for (const o of [rangeRing, rangeDisc]) { o.position.x = X(p); o.position.z = Z(p); o.scale.set(r, 1, r); o.material.color.set(plan && !view.canPay ? '#ff5d73' : spot.branch ? BRANCH_TONE[spot.branch] : LIME) } }
       mike.visible = mikeOn; if (mikeOn) { const t = now - mikeAt, land = Math.max(0, 1 - t / .22), left = (g.mikeUntil - g.elapsed) / 1000, k = 2.7 * Math.min(1, left * 5); mike.position.set(0, land * 9 + (reduced ? 0 : Math.abs(Math.sin(now * 9)) * .16), .6); mike.rotation.set(-.42, Math.sin(now * 5) * .22, 0); mike.scale.set(k, k * (t > .22 && t < .36 ? .82 : 1), k) }
       for (let i = 0; i < SPARKS; i++) { const s = sparks[i]; if (s.life <= 0) continue; s.life -= dt; const k = i * 3; if (s.life <= 0) { sparkPos[k + 1] = -99; continue } s.vy -= 14 * dt; sparkPos[k] += s.vx * dt; sparkPos[k + 1] = Math.max(.08, sparkPos[k + 1] + s.vy * dt); sparkPos[k + 2] += s.vz * dt; sparkCol[k] = s.color.r; sparkCol[k + 1] = s.color.g; sparkCol[k + 2] = s.color.b }
       sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true

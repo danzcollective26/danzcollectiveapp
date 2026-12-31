@@ -29,7 +29,7 @@ export function follow(view: View, game: Game, before: Game | null, level: numbe
 export function events(game: Game, before: Game, level: number, levelBefore: number): Fx[] {
   const at = game.snake[0], list: Fx[] = []
   if (game.score > before.score) list.push({ type: 'pick', at: game.levelUp ? before.snake[0] : at, points: game.score - before.score, count: 1 + (game.score / 10 - 1) % 5 })
-  if (game.won && !before.won) list.push({ type: 'clear', bonus: 0 })
+  if (game.won && !before.won) list.push({ type: 'clear', bonus: 0, room: 0, points: 0 })
   else if (level > levelBefore && game.score > before.score) list.push({ type: 'tied', at, points: 0 })
   if (game.over && !game.won && !before.over) list.push({ type: 'crash', at, cause: 'muro' })
   return list

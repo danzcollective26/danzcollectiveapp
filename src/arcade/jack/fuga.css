@@ -1,15 +1,15 @@
 /* LA FUGA · full-screen 3D board; the bars take as little as possible and never cover it. */
 .fuga{--fuga-side:0;--display:'Jack Anton',Impact,'Arial Narrow',sans-serif;position:fixed;inset:0;z-index:1100;height:100dvh;overflow:hidden;background:#07040f;color:#fff8e6;font-family:Inter,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.fuga *{box-sizing:border-box}
+:is(.fuga,.jack-ui) *{box-sizing:border-box}
 .fuga-stage,.fuga-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.fuga button{min-height:46px;padding:0 14px;border:2px solid #fff8e6;border-radius:10px;background:#1b1233;color:#fff8e6;font:400 16px/1 var(--display);letter-spacing:.04em;cursor:pointer}
-.fuga button:focus-visible{outline:3px solid #2fd0ff;outline-offset:2px}
-.fuga button:active{transform:translateY(2px)}
-.fuga .fuga-main{width:100%;min-height:58px;border-color:#0b0716;background:#d9ff3d;color:#0b0716;font-size:25px;box-shadow:0 5px 0 #ff1fc7}
+:is(.fuga,.jack-ui) button{min-height:46px;padding:0 14px;border:2px solid #fff8e6;border-radius:10px;background:#1b1233;color:#fff8e6;font:400 16px/1 var(--display);letter-spacing:.04em;cursor:pointer}
+:is(.fuga,.jack-ui) button:focus-visible{outline:3px solid #2fd0ff;outline-offset:2px}
+:is(.fuga,.jack-ui) button:active{transform:translateY(2px)}
+:is(.fuga,.jack-ui) .fuga-main{width:100%;min-height:58px;border-color:#0b0716;background:#d9ff3d;color:#0b0716;font-size:25px;box-shadow:0 5px 0 #ff1fc7}
 .fuga-top{position:absolute;top:0;left:0;right:0;display:grid;gap:7px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 4px max(10px,env(safe-area-inset-left));pointer-events:none}
 .fuga-top button{pointer-events:auto}
 .fuga-line{display:flex;align-items:center;gap:12px}
-.fuga .fuga-pause{display:flex;align-items:center;justify-content:center;gap:5px;width:46px;padding:0;flex-shrink:0}
+:is(.fuga,.jack-ui) .fuga-pause{display:flex;align-items:center;justify-content:center;gap:5px;width:46px;padding:0;flex-shrink:0}
 .fuga-pause i{width:5px;height:17px;border-radius:2px;background:#fff8e6}
 .fuga-score{display:grid;gap:1px;flex:1;min-width:0}
 .fuga-score small{font-size:11px;font-weight:800;color:#b9aede}
@@ -55,6 +55,46 @@
 .fuga-card dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:3px}
 .fuga-card dt{font-size:12px;font-weight:650;color:#c9bff0}.fuga-card dd{margin:0;font:400 25px/1 var(--display)}
 .fuga-failed{display:grid;place-content:center;gap:14px;padding:24px;text-align:center}.fuga-failed h2{margin:0;font:400 34px/1.05 var(--display)}
+/* Five sockets on a narrow phone still fit on one row. */
+.fuga-devices[data-many=true]{gap:4px}.fuga-devices[data-many=true] span{padding:5px 5px 8px}.fuga-devices[data-many=true] b{font-size:clamp(10px,2.9vw,13px);letter-spacing:0}.fuga-devices[data-many=true] small{font:400 clamp(10px,2.9vw,13px)/1 var(--display)}
+.fuga-prize{padding:9px 12px;border-radius:9px;background:#d9ff3d;color:#0b0716!important;font:400 17px/1.15 var(--display)!important}
+.fuga-over[data-won=true]{border-color:#d9ff3d}
+.fuga-over:has(.fuga-prize){gap:9px}
+/* Buttons under the thumb that plays. */
+.fuga[data-hand=left] .fuga-pad{justify-self:start}.fuga[data-hand=right] .fuga-pad{justify-self:end}
+/* Classic, Maze and Retro: the same line and cards over their own board. */
+.jack-ui{--display:'Jack Anton',Impact,'Arial Narrow',sans-serif;color:#fff8e6;font-family:Inter,system-ui,sans-serif}
+.site-shell .game-panel.is-immersive.has-hud{background:#07040f}
+.game-panel.is-immersive.has-hud .jack-line.game-heading{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;justify-content:flex-start;margin:0;padding:4px 6px;letter-spacing:0;flex-shrink:0}
+.has-hud .jack-line .fuga-score strong{margin:0;font-size:34px;color:#fff8e6;text-shadow:none}
+.has-hud .jack-line .fuga-score small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.has-hud .jack-line .jack-record{flex:0 0 auto;text-align:right}.has-hud .jack-line .jack-record strong{font-size:22px;color:#b9aede;animation:none}
+.has-hud .jack-goal{flex-shrink:0;padding:0 6px}.game-panel.is-immersive.has-hud .snake-marquee{display:none}
+.game-panel.is-immersive.has-hud .game-board-space{place-items:center}
+.jack-shield{padding:6px 9px;border-radius:7px;background:#c9d2dc;color:#0b0716;font:400 15px/1 var(--display)}
+.jack-ui.fuga-veil{z-index:120}.jack-ui.fuga-banner{z-index:110}
+.jack-tech{width:120px;height:120px;margin:-6px auto -4px;transform:rotate(4deg)}
+.game-panel.has-hud .fuga-card .game-overlay-title{justify-self:center;-webkit-text-stroke:0;position:static;margin:0;font:400 40px/1 var(--display);color:#fff8e6;text-shadow:none;transform:none;animation:none}
+.has-hud .controls[data-hand=left]{align-self:flex-start;margin-left:12px}.has-hud .controls[data-hand=right]{align-self:flex-end;margin-right:12px}
+.has-hud .controls button{border:2px solid #fff8e6;border-radius:10px;background:#2a1d4d}
+/* The cover: a friend's dare, the weekly table, the map of the night and what has been unlocked. */
+.arcade-console-menu .jack-dare{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border:3px solid #0b0716;border-radius:14px;background:#d9ff3d;color:#0b0716}
+.jack-dare p{flex:1 1 100%;margin:0;font:400 19px/1.1 'Lilita One',Impact,sans-serif}
+.arcade-console-menu .jack-dare button{min-height:46px;padding:0 14px;border:0;border-radius:10px;background:#0b0716;color:#fff8e6;font:400 18px/1 'Lilita One',Impact,sans-serif}
+.arcade-console-menu .jack-week{min-height:44px;padding:0 16px;border:2px solid #fff;border-radius:12px;background:#0d0818e6;color:#fff;font:400 16px/1 'Lilita One',Impact,sans-serif}
+.jack-map,.jack-skins{display:grid;gap:8px}.jack-map h4,.jack-skins h4{margin:4px 0 0;font:400 19px/1 'Lilita One',Impact,sans-serif;color:#fff8e6}
+.jack-map p{margin:0;font:600 13px/1.4 system-ui;color:#c9bff0}
+.jack-map>div{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.arcade-console-menu :is(.jack-map,.jack-skins) button{position:relative;display:grid;justify-items:start;align-content:center;gap:4px;min-height:58px;padding:8px 10px;border:2px solid #ffffff1f;border-radius:12px;background:#1b1233;color:#fff8e6;text-align:left;overflow:hidden}
+.arcade-console-menu .jack-map button{padding-left:42px}
+.arcade-console-menu .jack-map button b{position:absolute;left:0;top:0;bottom:0;width:32px;display:grid;place-items:center;background:#2c2147;font:400 20px/1 'Lilita One',Impact,sans-serif}
+.arcade-console-menu .jack-map button[data-lit=true] b{background:var(--led);color:#0b0716}
+.jack-map button span,.jack-skins button b{font:400 15px/1.05 'Lilita One',Impact,sans-serif}
+.jack-map button small,.jack-skins button small{font:600 12px/1.25 system-ui;color:#c9bff0;text-transform:none;letter-spacing:0}
+.arcade-console-menu.arcade-lobby :is(.jack-map,.jack-skins) button[aria-pressed=true]{color:#fff8e6;border-color:var(--menu-accent);background:#33245f}
+.arcade-console-menu :is(.jack-map,.jack-skins) button:disabled{opacity:1;background:#120c22;color:#9d92c4}
+.jack-skins>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:7px}
+.jack-skins button i{width:100%;height:12px;border-radius:6px}.jack-skins button:disabled i{filter:saturate(.35) brightness(.6)}
 /* Phone on its side: the bars become columns and the board takes the full height. */
 @media (orientation:landscape) and (max-height:560px){
  .fuga{--fuga-side:1}
@@ -62,8 +102,11 @@
  .fuga-line{flex-wrap:wrap;gap:9px}.fuga-score{flex:0 0 100%;order:3}.fuga-score strong{font-size:28px}.fuga-devices{flex-direction:column;gap:5px}
  .fuga-bottom{left:auto;top:0;width:132px;align-content:center}.fuga-cargo{white-space:normal;flex-wrap:wrap;justify-content:center;text-align:center}
  .fuga-power{position:static;white-space:normal}.fuga-pad{display:grid;grid-template-columns:1fr 1fr}.fuga .fuga-pad button{width:54px;min-height:54px}
+ .fuga[data-hand] .fuga-pad{justify-self:center}.fuga-devices[data-many=true] b{font-size:13px}.fuga-devices[data-many=true] small{font-size:13px}
+ .game-panel.is-immersive.has-hud .jack-line.game-heading{grid-column:2;grid-row:1;flex-wrap:wrap;align-content:start}.has-hud .jack-line .jack-record{flex:0 0 100%;order:4;text-align:left}.has-hud .jack-goal{grid-column:2;grid-row:2}.has-hud .controls[data-hand]{align-self:end;margin:0}.fuga-card{width:min(100%,460px)}.fuga-card.fuga-over{width:min(100%,690px);grid-template-columns:1fr 1fr;grid-auto-flow:dense;column-gap:16px;align-items:center}.fuga-over>:is(h2,strong,p,dl){grid-column:1}.fuga-over>:is(button,.fuga-pair){grid-column:2}.fuga-over .fuga-prize{font-size:15px!important}.jack-tech{display:none}.fuga-card h2,.game-panel.has-hud .fuga-card .game-overlay-title{font-size:30px}
  .fuga-hint{font-size:15px;padding:9px}.fuga-over{margin-top:0;padding-top:18px}.fuga-over img{display:none}.fuga-card{gap:8px;padding:14px}.fuga-total{font-size:42px}
 }
+@media (orientation:portrait) and (max-height:680px){.fuga-card{gap:8px;padding:14px}.fuga-over{margin-top:0}.fuga-over>img,.jack-tech{display:none}.fuga-card h2,.game-panel.has-hud .fuga-card .game-overlay-title{font-size:31px}.fuga-total{font-size:46px}:is(.fuga,.jack-ui) .fuga-main{min-height:50px}}
 @media (min-width:900px) and (min-height:561px){.fuga-top{padding-inline:28px}.fuga-devices{max-width:760px}.fuga-hint{font-size:23px}}
 @keyframes fuga-tick{from{transform:scale(1.12);color:#d9ff3d}}
 @keyframes fuga-pop{0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}18%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-190%)}}

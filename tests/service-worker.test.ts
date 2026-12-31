@@ -75,3 +75,11 @@ test('MERENDOLA BLINDADA opens without a connection from its short address, with
   for(const path of ['&sala=K7QXP','&reto=2026-12-30_1640_Nora','&reto=hoy',''])assert.equal(ask('publicGameNavigation',`/?seccion=arcade&juego=merendola${path}`),true,path)
   for(const path of ['/?seccion=arcade&juego=merendola&token=x','/?seccion=arcade&juego=merendola&sala=private-token'])assert.equal(ask('publicGameNavigation',path),false,path)
 })
+
+test('a challenge of LA FUGA opens offline only in its own shape',()=>{
+  const context=createContext({BUILD:{version:'test',paths:[]},URL,self:{location:{origin:'https://danz.example'},addEventListener(){}}})
+  runInContext(source,context)
+  const opens=(q:string)=>{context.candidate=new URL(`https://danz.example/?seccion=arcade&juego=jack&pique=${q}`);return runInContext('publicGameNavigation(candidate)',context)}
+  assert.equal(opens('j1-abc-2-rs'),true)
+  for(const bad of ['j1-abc-9-rs','j1-abcdefg-1-rs','2-5','j1-abc-2-rs&token=x'])assert.equal(opens(bad),false,bad)
+})

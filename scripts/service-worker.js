@@ -33,6 +33,7 @@ function publicGameNavigation(url) {
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
   // PÍCALE: the whole challenge travels in the address, letters, digits and dashes only.
   if (['witzmi', 'butano'].includes(params.get('juego')) && /^[0-9A-Za-z-]{1,2700}$/.test(params.get('pique') ?? '')) params.delete('pique')
+  if (params.get('juego') === 'jack' && /^j1-[0-9a-z]{1,6}-[0-6]-[0-9a-z]{1,6}$/.test(params.get('pique') ?? '')) params.delete('pique')
   // Pinball links carry the table and, when a friend dares you, the score to beat.
   if (params.get('juego') === 'pinball' && ['antro', 'amazonia', 'shango'].includes(params.get('mesa'))) { params.delete('mesa'); if (/^[1-9]\d{0,8}$/.test(params.get('reto') ?? '')) params.delete('reto') }
   return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta', 'operacion-bafle', 'letra-pequena', 'merendola', 'idle-local'].includes(params.get('juego')))

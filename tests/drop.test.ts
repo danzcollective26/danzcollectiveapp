@@ -188,6 +188,9 @@ test('balance: spamming one tower is not enough on the full house, a varied defe
   assert.equal(night('lleno', i => (['luz', 'altavoz', 'altavoz', 'luz'] as T[])[i], 4, 3, false).phase, 'lost', 'four towers cannot hold the full house without Mike')
   assert.equal(night('normal', i => (['luz', 'altavoz', 'altavoz', 'luz'] as T[])[i], 4, 3, false).phase, 'lost')
   assert.equal(night('lleno', i => (['luz', 'altavoz'] as T[])[i], 2, 3).phase, 'lost')
+  // Exam of 30/12: two cannons and two bombos with Mike used to carry the three nights.
+  assert.equal(night('normal', i => (['luz', 'altavoz', 'altavoz', 'luz'] as T[])[i], 4, 3).phase, 'lost', 'four towers lose Saturday, Mike or not')
+  assert.equal(night('lleno', i => (['luz', 'altavoz', 'altavoz', 'luz'] as T[])[i], 4, 3).phase, 'lost', 'and the full house')
 })
 
 test('selling refunds 70% of everything spent; calling a wave early pays the skipped seconds', async () => {
@@ -352,4 +355,54 @@ test('AFTER HOURS counts the waves dealt with, not the ones called, and stopping
   assert.equal(stop.phase, 'lost'); assert.ok(stop.retired); assert.equal(clearedWaves(stop), 12)
   const night = startDrop(createDrop()); assert.equal(leaveAfter(night), night, 'only the after can be left with a mark')
   assert.equal(startDrop(stop).cleared, undefined, 'the next night starts clean')
+})
+
+test('waves 7, 8 and 9 have a moment of their own, back every ten in AFTER HOURS', async () => {
+  const { momentOf, waveSummary, isDark, reachOf, defenseStats } = await import('../src/arcade/drop/engine.ts')
+  assert.deepEqual([1, 6, 7, 8, 9, 10, 17, 18, 19].map(momentOf), [null, null, 'prisa', 'apagon', 'practicas', null, 'prisa', 'apagon', 'practicas'])
+  assert.ok(waveQueue(7).slice(0, 8).every(q => q.type === 'patinetero' || q.type === 'guysong'), 'rush hour opens with a sprint')
+  assert.equal(waveQueue(9).filter(q => q.type === 'becario').length, 3); assert.ok(!waveQueue(8).some(q => q.type === 'becario')); assert.equal(waveSummary(9).moment, 'practicas')
+  for (let w = 1; w < 40; w++) { const at = waveQueue(w).map(q => q.at); assert.deepEqual(at, [...at].sort((a, b) => a - b), `wave ${w} walks in in order`); assert.ok(at.every(t => t >= 0)) }
+  const night = (wave: number, type: 'altavoz' | 'luz'): DropState => ({ ...startDrop(createDrop()), phase: 'wave', wave, queue: [{ type: 'hippies', at: 1e9 }], defenses: [{ pad: 0, type, level: 1, cooldown: 0, shotAt: 0, target: null }] })
+  assert.ok(isDark(night(8, 'altavoz')) && !isDark(night(7, 'altavoz')) && !isDark({ ...night(8, 'altavoz'), phase: 'build' })); assert.ok(isDark(pauseDrop(night(8, 'altavoz'))))
+  assert.ok(reachOf(night(8, 'altavoz'), { type: 'altavoz' }, 100) < 100); assert.equal(reachOf(night(8, 'luz'), { type: 'luz' }, 100), 100, 'the bombo does not need to see')
+  // Somebody just inside the cannon's usual reach is out of it in the dark.
+  const far = defenseStats({ type: 'altavoz', level: 1 }).range * .9; let d = 0; while (Math.hypot(pointAt(d).x - PADS[0].x, pointAt(d).y - PADS[0].y) > far) d++
+  const hp = (wave: number) => stepDrop({ ...night(wave, 'altavoz'), enemies: [{ id: 1, type: 'waterparty', distance: d, hp: 50, maxHp: 50, slowUntil: 0, stunUntil: 0 }] }, 10).enemies[0].hp
+  assert.ok(hp(7) < 50); assert.equal(hp(8), 50)
+})
+
+test('calling waves on top of each other has a price: they come harder and faster until the floor is empty', async () => {
+  const { hpFor, TUNE, ENEMIES } = await import('../src/arcade/drop/engine.ts')
+  const guy = { id: 99, type: 'waterparty' as const, distance: 10, hp: 9, maxHp: 9, slowUntil: 0, stunUntil: 0 }
+  let s: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 2, queue: [], enemies: [guy] }
+  s = callWave(s); assert.equal(s.heat, 1); assert.match(s.message, /con prisa/)
+  s = stepDrop(s, 10); const fresh = s.enemies.find(e => e.id !== 99)!
+  assert.ok(Math.abs(fresh.maxHp - hpFor(fresh.type, 3) * (1 + TUNE.heatHp)) < 1e-9); assert.equal(fresh.hot, 1)
+  const before = fresh.distance; s = stepDrop(s, 100); assert.ok(Math.abs(s.enemies.find(e => e.id === fresh.id)!.distance - before - ENEMIES[fresh.type].speed * .1 * (1 + TUNE.heatSpeed)) < 1e-9)
+  for (let i = 0; i < 6; i++) s = callWave({ ...s, queue: [], enemies: [guy] })
+  assert.equal(s.heat, TUNE.heatMax, 'it has a ceiling')
+  const calm = stepDrop({ ...s, queue: [], enemies: [] }, 10); assert.equal(calm.phase, 'build'); assert.equal(calm.heat, 0)
+  assert.equal(callWave({ ...calm, defenses: [{ pad: 0, type: 'luz', level: 1, cooldown: 0, shotAt: 0, target: null }] }).heat, 0, 'skipping the build time is not a rush')
+})
+
+test('a varied bill hits harder, pairs help each other, and the booth takes the door money', async () => {
+  const { varietyOf, comboOf, TUNE } = await import('../src/arcade/drop/engine.ts')
+  const tower = (pad: number, type: 'altavoz' | 'luz' | 'barrera' | 'laser' | 'taquilla') => ({ pad, type, level: 1 as const, cooldown: 0, shotAt: 0, target: null })
+  assert.equal(varietyOf({ defenses: [tower(0, 'altavoz'), tower(1, 'altavoz'), tower(2, 'luz')] }), 0); assert.ok(Math.abs(varietyOf({ defenses: [tower(0, 'altavoz'), tower(1, 'barrera'), tower(2, 'luz'), tower(3, 'laser')] }) - TUNE.variety * 2) < 1e-9)
+  const base: DropState = { ...startDrop(createDrop()), phase: 'wave', wave: 1, queue: [{ type: 'hippies', at: 1e9 }], enemies: [{ id: 1, type: 'waterparty', distance: 120, hp: 100, maxHp: 100, slowUntil: 0, stunUntil: 0 }] }
+  const hurt = (defenses: DropState['defenses']) => 100 - stepDrop({ ...base, defenses }, 10).enemies[0].hp
+  assert.ok(Math.abs(hurt([tower(0, 'luz'), { ...tower(0, 'barrera') }]) - hurt([tower(0, 'luz')]) * TUNE.combo) < 1e-9, 'the bombo hits slowed people harder')
+  assert.ok(Math.abs(hurt([tower(0, 'laser'), { ...tower(0, 'taquilla') }]) - hurt([tower(0, 'laser')]) * TUNE.combo) < 1e-9, 'the laser hits harder by a booth')
+  assert.match(comboOf({ ...base, defenses: [tower(0, 'luz'), tower(1, 'barrera')] }, tower(0, 'luz'))!, /25 %/); assert.equal(comboOf({ ...base, defenses: [tower(0, 'luz'), tower(10, 'barrera')] }, tower(0, 'luz')), null, 'too far apart')
+  const cleared = (defenses: DropState['defenses']) => stepDrop({ ...base, money: 0, queue: [], enemies: [], defenses }, 10)
+  const plain = cleared([]), door = cleared([tower(0, 'taquilla')]); assert.ok(door.money > plain.money); assert.equal(door.defenses[0].earned, door.money - plain.money)
+  assert.equal(cleared([tower(0, 'taquilla'), tower(1, 'taquilla')]).money, door.money, 'there is only one door')
+})
+
+test('the night remembers who got in, by kind, for the results', () => {
+  const s = startDrop(createDrop()), who = (id: number, type: 'hippies' | 'tentacion') => ({ id, type, distance: PATH_LENGTH + 200, hp: 1, maxHp: 1, slowUntil: 0, stunUntil: 0 })
+  const after = stepDrop({ ...s, phase: 'wave', wave: 2, queue: [], enemies: [who(1, 'hippies'), who(2, 'hippies'), who(3, 'tentacion')] }, 50)
+  assert.deepEqual(after.leaks, { hippies: 2, tentacion: 1 }); assert.equal(after.leaked, 3)
+  assert.equal(startDrop({ ...after, phase: 'lost' }).leaks, undefined, 'a new night starts clean')
 })

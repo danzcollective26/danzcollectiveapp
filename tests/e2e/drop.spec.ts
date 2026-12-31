@@ -79,6 +79,8 @@ test('tapping a tower opens its sheet with both branches, upgrades it and can se
   await page.locator('.drop-pad').first().click()
   const sheet = page.getByRole('dialog', { name: 'CAÑÓN BAFLE nivel 1' })
   await expect(sheet.getByRole('button', { name: /SUBWOOFER/ })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /LINE ARRAY/ })).not.toContainText('→')
+  await sheet.getByRole('button', { name: 'NÚMEROS' }).click()
   await expect(sheet.getByRole('button', { name: /LINE ARRAY/ })).toContainText('→')
   await sheet.getByRole('button', { name: /LINE ARRAY/ }).click()
   await expect(sheet).toHaveCount(0)
@@ -191,9 +193,10 @@ test('the first tap shows the reach, the second one builds, and a cannon can be 
   await pads.nth(2).click()
   await expect(page.locator('.drop-pad.is-built')).toHaveCount(1); await expect(game).toHaveAttribute('data-money', '60')
   await pads.nth(2).click()
-  const aim = page.getByRole('group', { name: 'A quién apunta' })
-  await aim.getByRole('button', { name: 'MÁS DURO' }).click()
-  await expect(aim.getByRole('button', { name: 'MÁS DURO' })).toHaveAttribute('aria-pressed', 'true')
+  // One button goes round the four ways of aiming.
+  const aim = page.locator('.drop-aim')
+  await expect(aim).toContainText('PRIMERO'); await aim.click(); await aim.click()
+  await expect(aim).toContainText('MÁS DURO')
 })
 
 test('the laser and the ticket booth open with stars', async ({ page }) => {
@@ -212,7 +215,7 @@ test('the laser and the ticket booth open with stars', async ({ page }) => {
 })
 
 /** Opens the game on a night prepared with the real engine, paused. */
-async function openNight(page: import('@playwright/test').Page, make: { mode?: string; wave: number; after?: boolean; phase?: string; pads?: number }) {
+async function openNight(page: import('@playwright/test').Page, make: { mode?: string; wave: number; after?: boolean; phase?: string; pads?: number; enemy?: string }) {
   await page.addInitScript(quiet)
   await page.goto('/test?seccion=arcade&juego=drop-defense')
   await page.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
@@ -221,7 +224,7 @@ async function openNight(page: import('@playwright/test').Page, make: { mode?: s
   await page.evaluate(o => {
     const s = JSON.parse(localStorage.getItem('danz-drop-night-v1')!), one = s.defenses[0]
     const night = { ...s, wave: o.wave, after: o.after, phase: o.phase ?? 'paused', resumePhase: 'wave', queue: [], money: 500, defenses: Array.from({ length: o.pads ?? 1 }, (_, pad) => ({ ...one, pad })),
-      enemies: o.phase === 'won' ? [] : [{ id: 90, type: 'tentacion', wave: o.wave, distance: 0, hp: 9999, maxHp: 9999, slowUntil: 0, stunUntil: 0 }] }
+      enemies: o.phase === 'won' ? [] : [{ id: 90, type: o.enemy ?? 'tentacion', wave: o.wave, distance: 0, hp: 9999, maxHp: 9999, slowUntil: 0, stunUntil: 0 }] }
     window.addEventListener('pagehide', () => localStorage.setItem('danz-drop-night-v1', JSON.stringify(night)))
   }, make)
   await page.reload()
@@ -255,22 +258,22 @@ test('with the keyboard, Space on a defense opens its sheet', async ({ page }) =
   await expect(page.locator('.drop-sheet')).toBeVisible(); await expect(page.locator('.drop-game')).toHaveAttribute('data-phase', 'wave')
 })
 
-test('the sheet never hides the defense it is about', async ({ page }) => {
+// One test per screen: twelve sheets over a software-drawn 3D board already fill a slow machine's minute.
+for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 844, height: 390 }]) test(`the sheet never hides the defense it is about at ${size.width}x${size.height}`, async ({ page }) => {
   test.setTimeout(60_000)
+  await page.setViewportSize(size)
   await openNight(page, { wave: 3, pads: 12 })
   await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
-  for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 844, height: 390 }]) {
-    await page.setViewportSize(size); await page.waitForTimeout(400)
-    const hidden: number[] = []
-    for (let i = 0; i < 12; i++) {
-      await page.locator('.drop-pad').nth(i).evaluate(b => (b as HTMLElement).click()); await expect(page.locator('.drop-sheet')).toBeVisible(); await page.waitForTimeout(40)
-      const [pad, sheet] = await page.evaluate(n => [document.querySelectorAll('.drop-pad')[n].getBoundingClientRect(), document.querySelector('.drop-sheet')!.getBoundingClientRect()].map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom })), i)
-      expect(sheet.t).toBeGreaterThanOrEqual(0); expect(sheet.b).toBeLessThanOrEqual(size.height)
-      if (pad.x > sheet.l && pad.x < sheet.r && pad.y > sheet.t && pad.y < sheet.b) hidden.push(i)
-      await page.keyboard.press('Escape')
-    }
-    expect(hidden, `${size.width}x${size.height}`).toEqual([])
+  await page.waitForTimeout(400)
+  const hidden: number[] = []
+  for (let i = 0; i < 12; i++) {
+    await page.locator('.drop-pad').nth(i).evaluate(b => (b as HTMLElement).click()); await expect(page.locator('.drop-sheet')).toBeVisible(); await page.waitForTimeout(40)
+    const [pad, sheet] = await page.evaluate(n => [document.querySelectorAll('.drop-pad')[n].getBoundingClientRect(), document.querySelector('.drop-sheet')!.getBoundingClientRect()].map(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2, l: r.left, r: r.right, t: r.top, b: r.bottom })), i)
+    expect(sheet.t).toBeGreaterThanOrEqual(0); expect(sheet.b).toBeLessThanOrEqual(size.height)
+    if (pad.x > sheet.l && pad.x < sheet.r && pad.y > sheet.t && pad.y < sheet.b) hidden.push(i)
+    await page.keyboard.press('Escape')
   }
+  expect(hidden).toEqual([])
 })
 
 test('muting DROP DEFENSE stays in DROP DEFENSE, and an old mute stops reaching the other games', async ({ page }) => {
@@ -310,4 +313,24 @@ test('the night has music, the defenses are heard, pausing silences it and each 
   await expect.poll(made, { timeout: 10_000 }).toBeGreaterThan(before + 12)
   await page.getByRole('button', { name: 'Silenciar', exact: true }).click()
   const muted = await made(); await page.waitForTimeout(1500); expect(await made()).toBe(muted)
+})
+
+test('calling a wave on top of another says what it costs, and wave 8 turns the lights out', async ({ page }) => {
+  await openNight(page, { wave: 7 })
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  const game = page.locator('.drop-game'), call = page.getByRole('button', { name: /^Llamar ya la siguiente oleada: más \d+ de caja, pero vienen un \d+ % más duros/ })
+  await expect(page.locator('.drop-preview')).toHaveAttribute('aria-label', /APAGÓN/); await expect(call).toContainText('CON PRISA ×1')
+  await expect(game).not.toHaveClass(/is-dark/)
+  await call.click()
+  await expect(game).toHaveAttribute('data-wave', '8'); await expect(game).toHaveClass(/is-dark/); await expect(page.locator('.drop-message')).toContainText('vienen con prisa')
+})
+
+for (const size of [{ width: 360, height: 640 }, { width: 844, height: 390 }]) test(`the boss bar, the scoreboard and the sheet stay off the path at ${size.width}x${size.height}`, async ({ page }) => {
+  await page.setViewportSize(size)
+  await openNight(page, { wave: 10, pads: 3, enemy: 'segurata' })
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  const bar = page.locator('.drop-boss3d'); await expect(bar).toBeVisible(); await expect(bar).toContainText('EL SEGURATA')
+  const over = await page.evaluate(() => { const boxes = ['.drop-boss3d', '.drop-top .drop-hud'].map(s => document.querySelector(s)!.getBoundingClientRect()); return [...document.querySelectorAll('.drop-pad')].filter(p => { const b = p.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2; return boxes.some(r => x > r.left && x < r.right && y > r.top && y < r.bottom) }).length })
+  expect(over).toBe(0)
+  expect(await page.locator('.drop-hud b').evaluateAll(all => Math.min(...all.map(b => parseFloat(getComputedStyle(b).fontSize))))).toBeGreaterThanOrEqual(26)
 })

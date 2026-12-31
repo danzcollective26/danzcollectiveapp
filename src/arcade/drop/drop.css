@@ -15,8 +15,6 @@
 .drop-hud>span{display:grid;gap:2px;padding:6px 8px;border:1px solid #3d2a3c;border-radius:8px;background:#160f1a;font-size:9px;letter-spacing:.12em;font-weight:800;color:#bfa8b8;min-width:0}
 .drop-hud b{font-family:'Drop Anton',Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;font-size:20px;color:#f2efe4;letter-spacing:.02em}
 .drop-hud b.is-low{color:#ff6b5a}
-.drop-mike-meter i{display:block;height:8px;border-radius:4px;background:#0b0810;overflow:hidden;margin-top:6px}
-.drop-mike-meter s{display:block;height:100%;background:linear-gradient(90deg,#2fd3e0,#d9ff6b);transition:width .2s}
 .drop-board-slot{flex:1;min-height:0}
 .drop-board{display:block;width:100%;height:100%;background:#0d0912 center/100% 100% no-repeat}
 .drop-sign{font:900 14px Inter,Arial,sans-serif;letter-spacing:.2em;fill:#d6b8cf}
@@ -71,14 +69,14 @@
  .drop-picker button svg{width:24px;height:24px}
  .drop-actions button{font-size:11px}
 }
-@media (prefers-reduced-motion:reduce){.drop-mike-meter s{transition:none}.drop-art.is-firing image{animation:none}}
+@media (prefers-reduced-motion:reduce){.drop-art.is-firing image{animation:none}}
 
 .drop-fast{font-family:'Drop Anton',Impact,'Arial Narrow',Arial,sans-serif!important;font-size:20px!important;font-weight:400!important}.drop-fast[aria-pressed=true]{background:#2fd3e0!important;color:#0d0b12!important;border-color:#2fd3e0!important}
 /* Common ARCADANZ lobby: chip and settings bits. */
 .drop-lobby-chip{margin:0;display:inline-block;padding:6px 10px;border-radius:999px;background:#160f1ae6;border:1px solid #ff6fa8;color:#f2efe4;font-size:11px;font-weight:850;letter-spacing:.06em}
 .drop-lobby-settings{display:grid;gap:10px}
 .drop-lobby-note{margin:0;font-size:13px;line-height:1.4}
-.drop-menu{background:transparent!important;font-size:11px!important}
+.drop-menu{background:transparent!important;font-size:14px!important}
 /* D-ART v2 names are longer: let them wrap inside the picker. */
 .drop-picker button span{font-size:11px;overflow-wrap:normal;word-break:keep-all;letter-spacing:.01em}
 @media (orientation:portrait){.drop-picker button{gap:4px;padding:4px 6px}.drop-picker button svg{width:32px;height:32px}}
@@ -154,7 +152,6 @@
 .drop-top .drop-hud b{font-size:18px;line-height:1;white-space:nowrap}
 .drop-top .drop-hud b small{font-size:11px;color:#9d8796}
 .drop-top .drop-hud .drop-coin{width:.6em;height:.6em;vertical-align:.12em}
-.drop-top .drop-mike-meter i{margin-top:7px}
 .drop-ticker{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px;flex-shrink:0}
 .drop-ticker .drop-message{text-align:left;flex:1;min-width:0;min-height:0;line-height:1.2}
 .drop-ticker .drop-preview{flex-shrink:0;min-height:0}
@@ -234,10 +231,6 @@
 .drop-plan{stroke:#d9ff6b;fill:#d9ff6b1f}.drop-plan.is-short{stroke:#ff3b5c;fill:#ff3b5c1f}
 .drop-pad.is-plan .drop-pad-ring{stroke:#d9ff6b;stroke-dasharray:none;stroke-width:5;fill:#3c5218}
 .drop-ray{stroke:#39e6a0;stroke-width:7;stroke-linecap:round;opacity:.85;pointer-events:none}.drop-ray.is-a{stroke:#d9ff6b}.drop-ray.is-b{stroke:#2fd3e0}
-.drop-aim{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.drop-aim>span{grid-column:1/-1;font-size:12px;font-weight:850;color:#d6c8d2}
-.drop-game .drop-aim button{padding:0 2px;font-size:12px;letter-spacing:0}
-.drop-game .drop-aim button[aria-pressed=true]{background:#d9ff6b;border-color:#d9ff6b;color:#0d0b12}
 .drop-picker{grid-template-columns:repeat(5,minmax(0,1fr))}
 .drop-picker button,.is-3d .drop-picker button{flex-direction:column;justify-content:flex-start;gap:2px;padding:3px 2px 5px;text-align:center}
 .drop-picker button span{justify-items:center}
@@ -248,3 +241,10 @@
 .drop-opened{border-color:#d9ff6b}
 @media (orientation:landscape) and (min-width:900px) and (min-height:541px){.drop-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .drop-sheet-preview img.is-whole{position:static;width:100%;height:100%;object-fit:contain}
+
+/* Block 3: the risk of calling early, the moments of waves 7 to 9, pairs of defenses and the blackout. */
+.drop-next small{display:block;font:900 11px/1.1 Arial,sans-serif;letter-spacing:.06em}
+.drop-preview em.is-moment{background:#5ff0ff}
+.drop-combo{margin:0;padding:6px 10px;border-radius:8px;background:#5ff0ff1f;border:1px solid #5ff0ff;color:#d6fbff;font-size:13px;line-height:1.3}
+.drop-game:not(.is-3d).is-dark .drop-board{box-shadow:inset 0 0 0 999px #04020a99}
+.drop-preview em.is-moment{font-size:10px;letter-spacing:.02em}
