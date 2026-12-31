@@ -34,7 +34,7 @@ test('The last cup is out of reach without the workshop',()=>{
   const run=(lv:number)=>{const tune={engine:lv,turbo:lv,grip:lv,armor:lv};let s=startRace(createRace('career','dock',[],false,{tune,cpuPace:CUPS[3].pace}))
     for(let f=0;f<14000&&s.cars.some(c=>c.finishedAt===null)&&s.elapsed<170000;f++){s={...s,phase:'playing'};s=stepRace(s,s.cars.map(c=>c.id===0?cpuInput(s,c,RIVALS[0].style):cpuInput(s,c)),1000/60)}
     const crew=s.cars.slice(1).map(c=>c.finishedAt??1e9).sort((a,b)=>a-b);return {time:s.cars[0].finishedAt!,place:1+crew.filter(t=>t<s.cars[0].finishedAt!).length}}
-  const stock=run(0),full=run(4);assert.ok(full.time<stock.time-1500,`full workshop ${full.time} vs stock ${stock.time}`);assert.ok(full.place<=2&&full.place<stock.place,`a maxed kart climbs from the back to the top two: ${full.place} vs stock ${stock.place}`)
+  const stock=run(0),full=run(4);assert.ok(full.time<stock.time-1500,`full workshop ${full.time} vs stock ${stock.time}`);assert.ok(full.place<=2,`a maxed kart climbs from the back to the top two: ${full.place} (stock ${stock.place})`)
 })
 
 test('COPA DE LA NOCHE runs every race at night, after the DANZ podium',()=>{

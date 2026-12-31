@@ -18,7 +18,7 @@ import { hapticFor, pulse } from './haptics'
 import { NO_STATS, trackStats, type RaceStats } from './stats'
 import { wantsDaily } from '../dailyBoard'
 import { dailyChallenge, isDaily, saveDailyBest, type DailyChallenge } from './daily'
-import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, lapsOf, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, DISC_MAX, DRIFT_TIERS, driftTier, type Race, type KartMode, type TrackId, type KartInput, type Point } from './engine'
+import { createRace, cpuInput, PLAIN, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, lapsOf, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, DISC_MAX, DRIFT_TIERS, driftTier, type Race, type KartMode, type TrackId, type KartInput, type Point } from './engine'
 import '../versusControls.css'
 import { recordResult } from './unlocks'
 import { createGhostRecorder, crewGhost, readGhost, saveGhost } from './ghost'
@@ -44,7 +44,7 @@ function readGamepad():PadState|null{
 const mergePad=(input:KartInput,pad:PadState):KartInput=>({...input,vector:pad.vector??input.vector,throttle:pad.gas?1:input.throttle,brake:input.brake||pad.brake,drift:input.drift||pad.drift,item:input.item||pad.item,pit:input.pit||pad.pit})
 const freshInputs=():[KartInput,KartInput]=>[{...NO_INPUT},{...NO_INPUT}]
 const grid=(mode:KartMode,track:TrackId,prefs:KartPreferences,career?:Career):Race=>{if(mode==='career'){const c=career??readCareer(),ev=nextEvent(c);return createRace('career',ev.track,[prefs.builds[0]],ev.reverse,{tune:c.tune,cpuPace:ev.pace})}
-  const race=createRace(mode,track,mode==='duel'?prefs.builds:[prefs.builds[0]],prefs.reverse);if(mode==='race'&&prefs.difficulty!=='normal')race.cpuPace=DIFFICULTY_PACE[prefs.difficulty];if(!prefs.items&&race.items){race.items=false;race.boxes=undefined;race.drops=undefined;race.discs=undefined}return mode==='time'?{...race,ghost:friendGhostFor(recordKey(race))??readGhost(recordKey(race))}:race}
+  const race=createRace(mode,track,mode==='duel'?prefs.builds:[prefs.builds[0]],prefs.reverse);if(mode==='race'&&prefs.difficulty!=='normal')race.cpuPace=DIFFICULTY_PACE[prefs.difficulty];if(mode==='race'&&prefs.difficulty==='relajada')race.easy=true;if(!prefs.items&&race.items){race.items=false;race.boxes=undefined;race.drops=undefined;race.discs=undefined}return mode==='time'?{...race,ghost:friendGhostFor(recordKey(race))??readGhost(recordKey(race))}:race}
 
 export default function KartMini({onBack}:{onBack:()=>void}){
   const [preferences,setPreferences]=useState(readKartPreferences),preferencesRef=useRef(preferences);preferencesRef.current=preferences
@@ -132,7 +132,10 @@ export default function KartMini({onBack}:{onBack:()=>void}){
         // At the wheel and in PERSECUCIÓN (3D) the stick steers left/right, because the view turns with the kart.
         const cam=effectiveCamera(preferencesRef.current.camera,state.current.mode),firstPerson=cam==='cockpit'||(cam==='chase'&&parent.dataset.renderMode!=='2d')
         const vector=firstPerson?undefined:input.vector&&(view.current.duel?worldVector(input.vector,id as 0|1,view.current.landscape):cam==='follow'&&parent.dataset.renderMode!=='2d'?isometricVector(input.vector):input.vector)
-        return {...input,vector,turn:firstPerson?cockpitSteering(input.vector,turn):turn,throttle:(preferencesRef.current.autoThrottle&&state.current.phase!=='countdown')||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
+        const own=firstPerson?cockpitSteering(input.vector,turn):turn
+        // v14 AYUDA AL VOLANTE: a gentle pull towards the crew's line, weaker the harder you steer yourself.
+        const helped=id===0&&!view.current.duel&&preferencesRef.current.assist&&vector===undefined&&state.current.phase==='playing'?Math.max(-1,Math.min(1,own+cpuInput(state.current,state.current.cars[0],PLAIN).turn*.45*(1-Math.abs(own)*.6))):own
+        return {...input,vector,turn:helped,throttle:(preferencesRef.current.autoThrottle&&state.current.phase!=='countdown')||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
       })
       const previous=state.current,next=stepRace(previous,control,dt);state.current=next
       if(preferencesRef.current.vibration){const p=hapticFor(previous,next);if(p!==null)pulse(p)}

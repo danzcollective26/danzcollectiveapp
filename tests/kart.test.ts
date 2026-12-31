@@ -348,3 +348,7 @@ test('RALLY ISOMÉTRICA: stick up drives away from the camera, not north',async(
   assert.ok(Math.abs(up.x+FOLLOW_OFFSET.x/len)<1e-9&&Math.abs(up.y+FOLLOW_OFFSET.z/len)<1e-9)
   const right=isometricVector({x:1,y:0});assert.ok(Math.abs(right.x*up.x+right.y*up.y)<1e-9,'right stays at a right angle')
 })
+test('v14 RELAJADA: gas held through the lights never stalls the engine',()=>{
+  const run=(easy:boolean)=>{let s:Race={...startRace(createRace('race','dock')),...(easy?{easy:true}:{})};for(let i=0;i<61;i++)s=stepRace(s,[GAS],1000/20);return s.cars[0]}
+  assert.equal(run(false).launch,'early');assert.ok((run(false).stall??0)>0,'normal still stalls');assert.equal(run(true).stall??0,0)
+})

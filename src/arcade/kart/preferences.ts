@@ -4,14 +4,14 @@ export type KartQuality = 'auto' | 'lite' | 'high' | 'flat'
 export type KartDifficulty = 'relajada' | 'normal' | 'picante'
 export const DIFFICULTY_PACE: Record<KartDifficulty, number> = { relajada: .9, normal: 1, picante: 1.08 }
 export type KartCamera = 'follow' | 'track' | 'cockpit' | 'chase'
-export type KartPreferences = { quality:KartQuality; camera:KartCamera; sound:boolean; music:boolean; livery:number;autoThrottle:boolean;builds:[KartBuild,KartBuild];venue:VenueId;reverse:boolean;items:boolean;vibration:boolean;calm:boolean;bigText:boolean;difficulty:KartDifficulty }
+export type KartPreferences = { quality:KartQuality; camera:KartCamera; sound:boolean; music:boolean; livery:number;autoThrottle:boolean;builds:[KartBuild,KartBuild];venue:VenueId;reverse:boolean;items:boolean;vibration:boolean;calm:boolean;bigText:boolean;difficulty:KartDifficulty;assist:boolean }
 export const KART_PREFERENCES_KEY='danzporter-preferences-v3'
 export const KART_LIVERIES=[{name:'LIMA CLUB',color:'#d9fa69'},{name:'CREW ROSÉ',color:'#f595b7'},{name:'PETROL RUN',color:'#82dadd'},{name:'COPPER RS',color:'#edb56f'}] as const
 /** v10: PERSECUCIÓN is the default view. Preferences saved before that move over once; RALLY ISOMÉTRICA chosen afterwards stays. */
 const CAMERA_DEFAULTS=2
 /** v11: NOCHE DE CLUB is the default look. A saved DÍA from before (it was the default) moves over once; DÍA chosen afterwards stays. */
 const LOOK_DEFAULTS=1
-export const DEFAULT_KART_PREFERENCES:KartPreferences={quality:'auto',camera:'chase',sound:true,music:true,livery:0,autoThrottle:false,venue:'night',reverse:false,items:true,vibration:true,calm:false,bigText:false,difficulty:'normal',builds:[{...DEFAULT_BUILD},{...DEFAULT_BUILD,color:'#82dadd'}]}
+export const DEFAULT_KART_PREFERENCES:KartPreferences={quality:'auto',camera:'chase',sound:true,music:true,livery:0,autoThrottle:false,venue:'night',reverse:false,items:true,vibration:true,calm:false,bigText:false,difficulty:'normal',assist:false,builds:[{...DEFAULT_BUILD},{...DEFAULT_BUILD,color:'#82dadd'}]}
 /** A brand-new player on a touch screen starts with automatic gas (one thumb less); anyone can switch it off. */
 const touchFirst=()=>{try{return typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(pointer: fine)').matches}catch{return false}}
 export function readKartPreferences():KartPreferences{
@@ -22,7 +22,7 @@ export function readKartPreferences():KartPreferences{
     return {
       quality:['auto','lite','high','flat'].includes(v?.quality)?v.quality:'auto',camera:['follow','track','cockpit','chase'].includes(v?.camera)&&!(v.camera==='follow'&&v.cameraDefaults!==CAMERA_DEFAULTS)?v.camera:'chase',
       sound:typeof v?.sound==='boolean'?v.sound:true,music:v?.music!==false,livery,autoThrottle:typeof v?.autoThrottle==='boolean'?v.autoThrottle:v===null&&touchFirst(),
-      venue:VENUES.some(x=>x.id===v?.venue)&&!(v.venue==='harbor'&&v.lookDefaults!==LOOK_DEFAULTS)?v.venue:'night',reverse:v?.reverse===true,items:v?.items!==false,vibration:v?.vibration!==false,calm:v?.calm===true,bigText:v?.bigText===true,difficulty:['relajada','normal','picante'].includes(v?.difficulty)?v.difficulty:'normal',
+      venue:VENUES.some(x=>x.id===v?.venue)&&!(v.venue==='harbor'&&v.lookDefaults!==LOOK_DEFAULTS)?v.venue:'night',reverse:v?.reverse===true,items:v?.items!==false,vibration:v?.vibration!==false,calm:v?.calm===true,bigText:v?.bigText===true,difficulty:['relajada','normal','picante'].includes(v?.difficulty)?v.difficulty:'normal',assist:typeof v?.assist==='boolean'?v.assist:touchFirst(),
       builds:[normalizeBuild(v?.builds?.[0],first),normalizeBuild(v?.builds?.[1],legacy?{...DEFAULT_BUILD,color:KART_LIVERIES[(livery+1)%4].color}:DEFAULT_KART_PREFERENCES.builds[1])],
     }
   }catch{return {...DEFAULT_KART_PREFERENCES,builds:[{...DEFAULT_BUILD},{...DEFAULT_KART_PREFERENCES.builds[1]}]}}

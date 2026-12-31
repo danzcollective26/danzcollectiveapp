@@ -758,7 +758,7 @@ function addPitLane(scene:THREE.Scene,track:Track,accent:THREE.Material,metal:TH
 }
 
 /** PERSECUCIÓN: how far behind and above the kart the camera rides (world units; a kart is about 44 long). */
-const CHASE_BACK=122,CHASE_HEIGHT=78
+const CHASE_BACK=146,CHASE_HEIGHT=94
 /** Actual 3D presentation over the same deterministic, tested race simulation. */
 export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advance:(dt:number)=>void,ready:()=>void,options:()=>KartPreferences,onFailure:()=>void){
   let followImpacts=0,followShakeAt=-1e9,disposed=false,frame=0,last=performance.now(),lastReport=last,lastRaf=last,budget=0,slowFrames=0
@@ -997,7 +997,8 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
       if(car.drifting&&!reduced.matches&&s.phase==='playing'){
         if(Math.random()<.5)smoke?.emit(x-Math.cos(car.angle)*18,z-Math.sin(car.angle)*18,car.build.color,now,lift)
         // Turbo tiers show at the rear wheels: blue, orange, then purple sparks.
-        const tier=driftTier(car.charge);if(tier>0)for(const side of [-1,1])smoke?.emit(x-Math.cos(car.angle)*16-Math.sin(car.angle)*side*11,z-Math.sin(car.angle)*16+Math.cos(car.angle)*side*11,SPARK_TIERS[tier],now,lift)
+        // v14: more sparks each tier (1, 2, 4 a wheel), so the tier reads without its colour.
+        const tier=driftTier(car.charge);if(tier>0)for(let n=0;n<(tier===3?4:tier);n++)for(const side of [-1,1])smoke?.emit(x-Math.cos(car.angle)*16-Math.sin(car.angle)*side*11,z-Math.sin(car.angle)*16+Math.cos(car.angle)*side*11,SPARK_TIERS[tier],now,lift)
         skidPosition.set(x-Math.cos(car.angle)*16,5.2+lift,z-Math.sin(car.angle)*16)
         const previous=lastMarks[id]
         if(previous&&previous.distanceToSquared(skidPosition)>1){const i=markIndex*6;marks.set([previous.x,previous.y,previous.z,skidPosition.x,skidPosition.y,skidPosition.z],i);markIndex=(markIndex+1)%256;markCount=Math.min(256,markCount+1);markGeometry.attributes.position.needsUpdate=true;markGeometry.setDrawRange(0,markCount*2)}

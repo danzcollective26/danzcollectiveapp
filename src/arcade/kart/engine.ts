@@ -63,6 +63,8 @@ export type Race = {
   discs?: number[]
   /** Career cups make the crew faster: a multiplier on CPU top speed (1 = Crew Race). */
   cpuPace?: number
+  /** v14 RELAJADA: no stall on an early launch and walls hurt the player's kart about half as much. */
+  easy?: boolean
 }
 export const KART_WIDTH = 1000, KART_HEIGHT = 720, ROAD_WIDTH = 116, KART_RADIUS = 18
 export const LAUNCH_WINDOW = 500, EARLY_REV = 1500
@@ -418,7 +420,7 @@ export function startRace(s: Race): Race {
   if (s.phase === 'paused') return { ...s, phase: s.resume, carry: 0 }
   const fresh = createRace(s.mode, s.track,s.cars.map(c=>c.build),Boolean(s.reverse),{tune:s.cars[0]?.tune,cpuPace:s.cpuPace})
   // OBJETOS switched off in AJUSTES stays off for the restart.
-  return { ...fresh, ...(s.items === false ? { items: false, boxes: undefined, drops: undefined, discs: undefined } : {}), ghost: s.ghost, phase: 'countdown' }
+  return { ...fresh, ...(s.easy ? { easy: true } : {}), ...(s.items === false ? { items: false, boxes: undefined, drops: undefined, discs: undefined } : {}), ghost: s.ghost, phase: 'countdown' }
 }
 export function pauseRace(s: Race): Race {
   return s.phase === 'playing' || s.phase === 'countdown' ? { ...s, phase: 'paused', resume: s.phase, carry: 0 } : s
@@ -586,7 +588,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     // A turbo shoves you to its speed fast; it should feel like a kick, not a slope.
     const rate=input.brake?7:boosting>0?Math.max(4,stats.acceleration):throttle>0?stats.acceleration:.38
     const speed=Math.max(0,car.speed+kick+(target-car.speed)*Math.min(1,dt*rate))
-    const angle=car.angle+arc*stats.steering*(drifting?1.2:1)*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
+    const angle=car.angle+arc*stats.steering*(drifting?1.2:1-.22*clamp((speed-110)/110,0,1))*dt*Math.min(1,speed/70)*(.8+.2*car.tires)*grip
     const slip=(drifting?-arc*.28*stats.drift/stats.grip:0)+(grip<1?-steering*.18:0)
     let x=car.x+Math.cos(angle+slip)*speed*dt,y=car.y+Math.sin(angle+slip)*speed*dt,nextSpeed=speed
     if(pad?.kind==='spin'){const road=trackPoint(track,car.progress);x+=-Math.sin(road.angle)*pad.force*dt;y+=Math.cos(road.angle)*pad.force*dt}
@@ -595,7 +597,7 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
       const nx=(x-projection.x)/projection.distance,ny=(y-projection.y)/projection.distance
       const vx=Math.cos(angle+slip)*speed,vy=Math.sin(angle+slip)*speed
       const outward=Math.max(0,vx*nx+vy*ny)
-      car=hit(car,outward)
+      car=hit(car,s.easy&&car.id===0?outward*.6:outward)
       // A side scrape preserves forward motion. Only the velocity into the barrier
       // is cancelled; steer gently back along the road to avoid repeated sticking.
       const tangentX=vx-outward*nx,tangentY=vy-outward*ny
@@ -690,7 +692,7 @@ export function stepRace(s: Race, inputs: readonly KartInput[], delta: number): 
     remaining = Math.max(0,remaining-s.countdown)
     const cars = s.cars.map(car => { const at = revs[car.id]; if (at === undefined || at === null) return car
       if (at <= LAUNCH_WINDOW) return { ...car, launch: 'perfect' as const, boosting: Math.max(car.boosting, .9*kartStats(car.build,car.tune).boostTime), speed: Math.max(car.speed, 40) }
-      return at >= EARLY_REV ? { ...car, launch: 'early' as const, stall: .7 } : car })
+      return at >= EARLY_REV ? { ...car, launch: 'early' as const, stall: s.easy ? 0 : .7 } : car })
     s = { ...s, phase:'playing', countdown:0, cars, revs: undefined }
   }
   let next = s, carry = s.carry+remaining
