@@ -25,7 +25,9 @@ const STYLES: Record<string, Style> = {
 }
 /** Lo que dura medio tiempo en cada sala, para bailar a compás. */
 export const medioTiempo = (zone: string) => 30_000 / (STYLES[zone] ?? STYLES.music!).bpm
-const VOLUMEN = 0.2
+const VOLUMEN = 0.4
+/** Salas de estar, un poco por debajo de las de baile. */
+const suave = (s: Style) => (s === STYLES.manager ? 0.7 : 1)
 
 export class HotelSound {
   private ctx: AudioContext | null = null
@@ -64,6 +66,13 @@ export class HotelSound {
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
   }
   private get sounding() { return this.playing && this.musica }
+  /** Medios tiempos que lleva la música, para bailar con lo que de verdad suena; null, no suena. */
+  latido(): number | null {
+    const { ctx } = this
+    if (!ctx || !this.on || !this.sounding || ctx.state !== "running" || !this.step) return null
+    return (this.step - (this.nextAt - ctx.currentTime) / (60 / this.estilo.bpm / 4)) / 2
+  }
+  private get estilo() { return STYLES[this.zone ?? ""] ?? STYLES.manager! }
   private ramp(g: GainNode | null, v: number, t: number) { if (g && this.ctx) g.gain.setTargetAtTime(v, this.ctx.currentTime, t) }
 
   setOn(on: boolean) { this.on = on; this.ramp(this.master, on ? 0.6 : 0, 0.05) }
@@ -76,7 +85,8 @@ export class HotelSound {
 
   blip(freq: number, len = 0.12, type: OscillatorType = "triangle", gain = 0.12) {
     const ctx = this.ctx
-    if (!ctx || !this.master || !this.on) return
+    // con el reloj parado (una recreativa, una llamada) los ruidos se quedarían en cola y saldrían todos juntos al volver
+    if (!ctx || !this.master || !this.on || ctx.state !== "running") return
     const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain()
     o.type = type; o.frequency.value = freq
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len)
@@ -90,7 +100,7 @@ export class HotelSound {
     if (!ctx || !this.music) return
     // en silencio no se prepara nada: solo se deja el reloj listo para volver
     if (!this.on || !this.sounding || ctx.state !== "running") { this.nextAt = Math.max(this.nextAt, ctx.currentTime + 0.05); return }
-    const s = STYLES[this.zone ?? ""] ?? STYLES.manager!, paso = 60 / s.bpm / 4, hz = (n: number, oct = 1) => s.root * oct * Math.pow(2, n / 12)
+    const s = this.estilo, k = suave(s), baile = s.kick.length > 3, paso = 60 / s.bpm / 4, hz = (n: number, oct = 1) => s.root * oct * Math.pow(2, n / 12)
     // tras una pausa larga se sigue desde ahora, sin soltar de golpe lo atrasado
     if (this.nextAt < ctx.currentTime - 0.2) this.nextAt = ctx.currentTime + 0.05
     while (this.nextAt < ctx.currentTime + 0.25) {
@@ -102,10 +112,16 @@ export class HotelSound {
       if (s.open?.includes(i)) this.hiss(t, 0.13, 6000, 0.2)
       if (s.clap?.includes(i)) { this.hiss(t, 0.11, 1300, 0.5); this.hiss(t + 0.012, 0.09, 1700, 0.3) }
       const b = s.bass[this.step % s.bass.length] ?? null
-      if (b !== null) this.tone(t, hz(b), paso * (s.kick.length > 3 ? 1.5 : 3.4), "sawtooth", 0.5, s.cut)
-      if (s.stab.includes(i)) for (const n of s.chords[bar % s.chords.length]!) this.tone(t, hz(n, 4), paso * s.largo, s.largo > 5 ? "triangle" : "sawtooth", s.largo > 5 ? 0.17 : 0.1, s.largo > 5 ? 1800 : 1500 + 700 * Math.sin(bar / 3))
+      if (b !== null) {
+        const largo = paso * (baile ? 1.5 : 3.4)
+        this.tone(t, hz(b), largo, "sawtooth", 0.5 * k, s.cut)
+        // la misma nota más arriba: es lo que se oye del bajo en el altavoz de un móvil
+        let alta = hz(b, 2); while (alta < 200) alta *= 2
+        this.tone(t, alta, largo, "square", 0.16 * k, 2200)
+      }
+      if (s.stab.includes(i)) for (const n of s.chords[bar % s.chords.length]!) this.tone(t, hz(n, 4), paso * s.largo, s.largo > 5 ? "triangle" : "sawtooth", (s.largo > 5 ? 0.17 : 0.2) * k, s.largo > 5 ? 1800 : 1500 + 700 * Math.sin(bar / 3))
       const a = s.acid && bar % 16 >= 8 ? s.acid[i] ?? null : null
-      if (a !== null) this.tone(t, hz(a, 4), paso * 0.9, "sawtooth", 0.13, 700 + 1500 * ((bar % 8) / 8), 9)
+      if (a !== null) this.tone(t, hz(a, 4), paso * 0.9, "sawtooth", 0.26, 700 + 1500 * ((bar % 8) / 8), 9)
       this.step++; this.nextAt += paso
     }
   }
@@ -121,7 +137,8 @@ export class HotelSound {
     o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.11)
     g.gain.setValueAtTime(0.95, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24)
     o.connect(g).connect(this.music!); o.start(t); o.stop(t + 0.26)
-    // el chasquido es lo que se oye en un altavoz pequeño
+    // el golpe medio y el chasquido son lo que se oye en un altavoz pequeño
+    this.tone(t, 420, 0.07, "triangle", 0.7, 2500)
     this.hiss(t, 0.014, 1800, 0.45)
   }
   private hiss(t: number, len: number, hp: number, gain: number) {

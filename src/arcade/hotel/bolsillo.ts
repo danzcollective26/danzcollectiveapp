@@ -10,7 +10,7 @@ import { JOBS, type Job } from "./trabajos.ts"
 export type Event =
   | { e: "game"; kind: Kind; won: boolean; bots: boolean }
   | { e: "room"; id: RoomId } | { e: "way"; way: Way } | { e: "ride"; r: number } | { e: "job"; pay: number; job?: Job; /** Encargos cumplidos. */ n?: number } | { e: "strike" }
-  | { e: "film" } | { e: "maze" } | { e: "drink" } | { e: "visit" } | { e: "guest" } | { e: "place" } | { e: "serve" } | { e: "bag" } | { e: "clean" }
+  | { e: "film" } | { e: "maze" } | { e: "drink" } | { e: "visit" } | { e: "guest" } | { e: "place"; /** Qué se ha colocado: cuentan objetos distintos. */ id?: string } | { e: "serve" } | { e: "bag" } | { e: "clean" }
   /** Un tipo de objeto que se prueba por primera vez, Bau en su escondite de hoy y un diez en una prueba. */
   | { e: "find"; id: string } | { e: "bau"; id: RoomId } | { e: "pleno"; id: string }
   /** Una nota de la llave de la 207, en su orden. */
@@ -32,7 +32,7 @@ export const FOREVER: Challenge[] = [
   { id: "vias", name: "Baja por barra, tubo y trampilla", goal: 3, coins: 25, hit: (e) => (e.e === "way" && ["barra", "tubo", "trampilla"].includes(e.way) ? e.way : 0) },
   { id: "laberinto", name: "Llega al centro del laberinto", goal: 1, coins: 25, hit: (e) => n(e.e === "maze") },
   { id: "cine", name: "Ve tres cortos enteros en el cine", goal: 3, coins: 30, hit: (e) => n(e.e === "film") },
-  { id: "decorar", name: "Coloca 12 objetos en tu habitación", goal: 12, coins: 40, hit: (e) => n(e.e === "place") },
+  { id: "decorar", name: "Coloca 12 objetos distintos en tu habitación", goal: 12, coins: 40, hit: (e) => (e.e === "place" && e.id ? e.id : 0) },
   { id: "visitar", name: "Visita la habitación de alguien", goal: 1, coins: 30, hit: (e) => n(e.e === "visit") },
   { id: "anfitrion", name: "Recibe tres visitas en tu habitación", goal: 3, coins: 40, hit: (e) => n(e.e === "guest") },
   { id: "camarero", name: "Sirve 30 vasos en la cafetería", goal: 30, coins: 50, hit: (e) => n(e.e === "serve") },
@@ -111,7 +111,7 @@ export function happen(b: Bolsillo, e: Event): { b: Bolsillo; news: string[] } {
       const id = where === "daily" ? `${next.day}:${c.id}` : c.id, hit = c.hit(e)
       if (!hit || (where === "daily" ? countOf(next.daily[c.id]) >= c.goal : next.done.includes(id))) continue
       const old = next[where][c.id]
-      const now = typeof hit === "string" ? (Array.isArray(old) ? (old.includes(hit) ? old : [...old, hit]) : [hit]) : countOf(old) + hit
+      const now = typeof hit === "string" ? (Array.isArray(old) ? (old.includes(hit) ? old : [...old, hit]) : [...Array.from({ length: countOf(old) }, (_, i) => `antes${i}`), hit]) : countOf(old) + hit
       next = { ...next, [where]: { ...next[where], [c.id]: now } }
       if (countOf(now) < c.goal) continue
       next = { ...next, coins: next.coins + c.coins, done: where === "ever" ? [...next.done, id] : next.done, inv: c.prize ? add(next.inv, c.prize, 1) : next.inv }

@@ -11,5 +11,7 @@ export const NOTAS_207: Array<{ kind: string; room: RoomId; dice: string }> = [
   { kind: "relojes", room: "mercadillo", dice: "Detrás del cuco: «Tarde. Se fue a la hora del café, y sonaba bien»." },
   { kind: "piano", room: "cafeteria", dice: "Había una tecla que no bajaba. ¡Es la llave de la 207!" },
 ]
+/** La última nota encontrada, para volver a leerla. */
+export const ultimaNota = (n: number): string | null => NOTAS_207[Math.min(n, NOTAS_207.length) - 1]?.dice ?? null
 /** Objetos del hotel que saben algo de Luismi. */
 export const RASTROS = ["telefono", "telescopio", "globo", "direcciones", "maletas", "barca", "parabolica", "perchero"]

@@ -1642,7 +1642,7 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **G35 · 30/12/2026 · Groove Ninja, bloque 1 de 5: arreglos y clasificación justa.** Petición: examen del equipo completo y, en la tarjeta, «Todo, bloque a bloque» (enseñar cada bloque antes de publicar). Hecho: los discos salen por un carril central igual de ancho en vertical y horizontal; mismos puntos con cualquier música (AL BEAT queda como efecto); con teclado hay que elegir lado y fallar cuesta el combo y medio segundo; en pausa no se gasta el DROP ni se eligen mejoras; efectos suaves, vibración y retraso del sonido en los ajustes de la portada, en la pausa y en Arcade Retro (`GrooveSettings.tsx`); aviso al momento si el tema no suena; en Retro y Scratch, discos y flechas redondos en vertical, letra de 11 px o más y botones de 44 px. Los récords anteriores se conservan, aunque con temas DANZ se consiguieron con algo más de puntos por corte. Pendiente: visto bueno del propietario. Siguen: 2 Scratch con plato, 3 sonido de club, 4 noches que no se repiten, 5 Retro con sentido.
 - **G36 · 30/12/2026 · Groove Ninja, bloque 2 de 5: Scratch de verdad.** Motor nuevo con semilla (`src/arcade/scratchnight/engine.ts`): el disco sigue al dedo y cuenta el momento en que la mano ARRANCA; las largas piden no parar; cuatro temas con frases distintas en cada partida; fallar vacía la pista y girar sin parar o hacer vaivén no gana (probado con 6 semillas). Misma sala, público, DROP, ajustes y pausa que Vinyl Cut (`plate3d.ts`, `ScratchNight.tsx`, opción `deck` de `stage3d.ts`) y sonido de aguja sintetizado. Récord local aparte (`danz-groove-plate-v1-…`); el del Scratch anterior no se compara. Cartel del modo: escena real del juego. El Scratch de flechas ya no se puede abrir; su código sale con el bloque 5 (Retro). Sin probar en móvil físico: tacto, sonido y rendimiento.
 - **G37 · 30/12/2026 · Groove Ninja, bloque 3 de 5: que suene a club.** `groovenight/audio.ts`: estéreo (charles, acordes, arpegio, eco y cada corte en su lado), la música empuja más con cada multiplicador (medido con render sin conexión: de −26,6 dB en ×1 a −20 dB en ×5 y −18,3 dB en el DROP; antes −25,3 dB siempre y en mono), redoble que sube desde el 60 % del DROP, silencio de una décima antes del golpe y un tema propio para cada jefe. Volumen de música y de efectos por separado en portada, pausa y Arcade Retro (`GrooveSettings.tsx`, preferencias `music` y `sounds`). La base sigue el tempo de la partida cuando un tema DANZ no puede sonar. Límite conocido: el iPhone no deja bajar por web el volumen de los temas DANZ; ahí el control solo los calla en 0. Sin escuchar en móvil físico.
-- **G38 · 30/12/2026 · Groove Ninja, bloque 4 de 5: noches que no se repiten.** Cada noche sale de una semilla: segundo tema entre tres, dos temas de cuatro para la segunda mitad en cualquier orden, jefe de mitad (EL RALLADO o LA BOLA) y jefe final (EL MÁSTER DE ORO o EL ALTAVOZ, que pide dos tajos seguidos), cada jefe con cara y música propias. **NOCHE DE HOY:** los mismos lanzamientos, temas y jefes para todos según la fecha de Madrid (lo que se lanza no depende de cómo se juegue; solo cambian las bebidas y dorados que añaden las mejoras), entra en «Retos de hoy» y tiene clasificación diaria. **NOCHE DIFÍCIL:** se abre al cerrar una noche; más densa, puntos ×1,5 y tabla propia. **Cinco parejas de mejoras** (ONDA EXPANSIVA, PULSO DE ORO, AFTER, LA FAMILIA, RESACA), avisadas en la tienda. Simulación de 120 noches por nivel, no con personas: bueno cierra el 49 % (antes 43 %), normal 28 % (15 %), flojo 0 %; difícil 11 %, 3 % y 0 %. **Base de datos:** `20261230220000_groove_night_boards.sql` añade dos filas a `danz_private.arcade_boards`; **sin aplicar**, necesita el permiso del propietario y va antes de publicar. Nombres, frases y números elegidos por Claude. Sin probar: móvil real, sonido oído por una persona y fluidez. Revertir: revertir el PR; los récords guardados se conservan.
+- **G38 · 30/12/2026 · Groove Ninja, bloque 4 de 5: noches que no se repiten.** Cada noche sale de una semilla: segundo tema entre tres, dos temas de cuatro para la segunda mitad en cualquier orden, jefe de mitad (EL RALLADO o LA BOLA) y jefe final (EL MÁSTER DE ORO o EL ALTAVOZ, que pide dos tajos seguidos), cada jefe con cara y música propias. **NOCHE DE HOY:** los mismos lanzamientos, temas y jefes para todos según la fecha de Madrid (lo que se lanza no depende de cómo se juegue; solo cambian las bebidas y dorados que añaden las mejoras), entra en «Retos de hoy» y tiene clasificación diaria. **NOCHE DIFÍCIL:** se abre al cerrar una noche; más densa, puntos ×1,5 y tabla propia. **Cinco parejas de mejoras** (ONDA EXPANSIVA, PULSO DE ORO, AFTER, LA FAMILIA, RESACA), avisadas en la tienda. Simulación de 120 noches por nivel, no con personas: bueno cierra el 49 % (antes 43 %), normal 28 % (15 %), flojo 0 %; difícil 11 %, 3 % y 0 %. **Base de datos:** `20261230223000_groove_night_boards.sql` añade dos filas a `danz_private.arcade_boards`; **sin aplicar**, necesita el permiso del propietario y va antes de publicar. Nombres, frases y números elegidos por Claude. Sin probar: móvil real, sonido oído por una persona y fluidez. Revertir: revertir el PR; los récords guardados se conservan.
 
 ### SE-AUDIT: revisión móvil del SEIS (2026-12-13)
 - **Petición:** "Sigamos": revisión a fondo en móvil (pantallas pequeñas, manos grandes, rendimiento).
@@ -1792,6 +1792,11 @@ Segunda ronda en la misma rama y el mismo PR 171, pedida tras ver LA FUGA («el 
 | J22 | Clasificación online de LA FUGA | Propuesta, sin hacer. Hoy el récord es local y no da DANZPOINTS. |
 | J23 | Modo arcade retro | **ARCADE RETRO**: el Clásico en 2D con monitor de tubo; mismas reglas y mismo récord. El 2D también es el respaldo si no hay WebGL. |
 | J24 | DANZ-APP-3: error al volver de segundo plano | Corregido: si el móvil pierde el contexto gráfico, la partida queda en pausa y la escena se reconstruye. |
+| J25 | Examen con el equipo completo (30/12): bloque 1, fallos y partida justa | En versión de prueba, sin publicar. Récord guardado al salir o reiniciar, marcador de la sala 8, SALIR vuelve al menú de Jack, giros que no se pierden al enchufar, primeras salas más amables, práctica al ritmo de la competición (150 ms). |
+| J26 | Bloque 2, noche con final y técnico peligroso | En versión de prueba. Trucos del técnico y su primo, ocho lugares con norma propia (`rooms.ts`), interruptor general y final «Local encendido», cinco modos con el mismo marcador (`JackHud.tsx`), cinta y cámara lenta en la práctica de Clásico y Laberinto (`practice.ts`). |
+| J27 | Bloque 3, sonido | En versión de prueba. Una canción sintetizada por sala, el técnico se oye venir, RETRO con pitidos, música y efectos por separado (`volume.ts`). |
+| J28 | Bloque 4, volver y ayudas | En versión de prueba. EL DE HOY pasa a ser LA FUGA de hoy, pique por enlace, mapa de salas, jacks y cables que se ganan, foto para compartir, modo tranquilo, mando y botones a la izquierda. |
+| J29 | Tabla «La Fuga de hoy» | Migración `20261230220000_jack_hoy.sql` escrita y probada en local, **sin aplicar**: espera el sí del propietario. Las marcas de LA FUGA siguen sin comprobarse repitiendo la partida en el servidor; solo baja el tope. |
 
 - **LA FUGA:** ocho salas en 3D (Three.js). Se recoge a la crew, se enchufa en cada equipo y cada uno enciende la sala y añade una capa de música sintetizada. El técnico de la portada tira de la cola; rodearlo con el cable lo enreda. Objetos: cerezas (sobrecarga), cinta, birra e imán. Eventos: apagón, tanda de crew y cubatas al suelo. Tres fusibles.
 - **Código:** reglas puras y con semilla en `src/arcade/jack/engine.ts`, salas en `rooms.ts`, escena en `stage3d.ts`, sonido en `audio.ts`. La cabeza del técnico (`public/arcade/jack/tecnico-head.webp`) es un recorte sin retocar de la portada aprobada, que no cambia.
@@ -2028,8 +2033,8 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 
 ### HD11 — Mejoras de HOTEL DANZ tras la revisión, 28/12/2026
 
-- **Pedido**: «Vamos con las mejoras».
-- **Implementado en rama, sin publicar**:
+- **Pedido**: «Vamos con las mejoras». **Publicado** el 30/12 por orden del propietario (PR 202), con su migración aplicada.
+- **Hecho**:
   - Jugar juntos: quién busca gente, otra ronda sin salir, apuntarse a la siguiente, bots mientras se espera y La Hora DANZ.
   - Chat: normas al entrar, bloqueo que sigue a la cuenta, filtro de insultos y de arrobas, motes reservados, denuncias que guardan la primera prueba, y en Administración un interruptor para cerrar el chat.
   - Noche en El Club y La Nave, tres bailes, siluetas y sonido propio del hotel.
@@ -2037,10 +2042,22 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
   - Fichas: jugar con gente es lo que mejor paga; turnos con tope diario; caprichos, ahorro y marcas por trabajo.
   - La llave de la 207, el rastro de Luismi y las noches reales de la agenda en los carteles.
   - Fondos ya pintados y menos fotogramas en reposo.
-- **Directo por Cloudflare** (`linea.ts`): escrito y probado con el código del servidor en local y dos móviles simulados. Falta actualizar el servidor publicado `danz-salas`; mientras, el hotel sigue por Supabase.
-- **Migración sin aplicar**: `20261228210000_danz_hotel_safe.sql`. Sin ella el hotel funciona, pero no se puede cerrar el chat ni llevar los bloqueos en la cuenta.
+- **Directo por Cloudflare** (`linea.ts`): escrito y probado con el código del servidor en local y dos móviles simulados. Servidor `danz-salas` actualizado el 30/12; falta verlo entre dos móviles reales.
 - **Decide el propietario**: quién vigila el chat, día y hora de La Hora DANZ, y los textos nuevos.
 - **Pendiente**: dos móviles reales, sonido de oído, equilibrio de precios con gente y revisión legal para menores.
+
+### HD12 — Fallos del examen completo de HOTEL DANZ, 30/12/2026
+
+- **Pedido**: examen con el equipo completo y «Todo, empezando por los fallos», enseñando cada bloque antes de publicar.
+- **Implementado y probado en rama, sin publicar**:
+  - Premios: ganar deprisa a El Pato paga, la última nota de la 207 suena en el piano, el rastro de Luismi sale a la primera, la corona va con la persona, «12 objetos distintos», y La Hora DANZ se salta las noches de fiesta.
+  - Partidas: cortes de hasta doce segundos, relojes atrasados, finales que no llegan, expulsiones, y dos aparatos con la misma cuenta sin perder ninguna partida.
+  - Pantalla: reglas enteras antes de apuntarse, muñeco y «Ponérmelo» a la vista al vestirse, accesos escondidos con un cartel o panel delante, rótulos sin tapar y foto de cara.
+  - Sonido: sin estampido al volver, más volumen, final propio al perder y baile al compás de lo que suena.
+  - Convivencia, teclado, lector de pantalla y texto al 200 %: ver `docs/HOTEL_DANZ.md`.
+- **Autorizado el 30/12**: `worker.js` subido a `danz-salas`; la migración `20261230160000_danz_hotel_care.sql` la pega el propietario en Supabase.
+- **Sin comprobar**: dos móviles reales, sonido de oído y un lector de pantalla de verdad.
+- **Después**: los cinco bloques del informe (amigos, sonido, volver, arte, cuidar a la gente).
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 

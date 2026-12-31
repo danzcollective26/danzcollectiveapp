@@ -53,7 +53,15 @@ Usa la migración `20261228090000_danz_hotel_live.sql`, aplicada el 27/12/2026. 
 - Los pasos, gestos y partidas van por `cloudflare/salas` cuando toda la sala está conectada ahí (`linea.ts`). Si falta uno, o Cloudflare está lleno o no contesta, van por Supabase como siempre, sin cortar la partida.
 - Quién entra, quién está, el chat y las expulsiones siguen en Supabase. El nombre de la línea es una clave al azar que solo ven quienes tienen sitio en la sala, y cambia cuando se echa a alguien.
 - El hotel gasta como mucho la mitad del plan gratuito, para no dejar sin sitio a los juegos rápidos. A solas no abre línea.
-- **Servidor sin actualizar**: hasta que se suba el `worker.js` nuevo, rechaza las salas del hotel y todo sigue por Supabase.
+- Con una partida en marcha el latido va cada cuatro segundos en vez de quince. Al caerse la línea, quien no lleva la sala vuelve a preguntar cómo va.
+- **Contador del servidor (HD12)**: `worker.js` apunta el gasto cada veinte mensajes, porque una sala dormida lo olvidaba. Subido a `danz-salas` el 30/12 con el sí del propietario; sin probar en vivo.
+
+### Cortes, relojes y expulsiones (HD12)
+
+- A quien se le corta se le guarda el sitio doce segundos: la partida sigue en las dos pantallas y, si no vuelve, acaba o sigue sin esa persona. Salir a propósito avisa y no hace esperar.
+- Quien entra se pone detrás de quienes ya estaban, diga lo que diga la hora de su móvil, y no lleva la sala hasta saber cómo va.
+- A quien se echa se le ignora desde ese momento, aunque su app siga conectada.
+- Una fase que no llega se pregunta a los tres segundos de pasarse de hora.
 
 ## Aforo
 
@@ -154,13 +162,25 @@ con un botón para ir. «Probar con bots» completa hasta cuatro con bots, siemp
 
 - En el Vestíbulo, «Jugar» lista los juegos con quién busca gente. Al acabar, «Otra» apunta a la siguiente partida, que empieza sola con quien se haya apuntado. Quien llega a media partida también se apunta.
 - Mientras se espera se puede jugar con bots y el hotel sigue avisando a la gente.
-- **La Hora DANZ**: jueves de 21:00 a 21:30 (Madrid), un juego distinto cada semana (`hora.ts`). Día y hora elegidos por Claude, sin aprobar.
+- **La Hora DANZ**: jueves de 21:00 a 21:30 (Madrid), un juego distinto cada semana (`hora.ts`). Día y hora elegidos por Claude, sin aprobar. Se salta los jueves que caen en 24, 25 y 31 de diciembre y 1 y 5 de enero.
 
 ## Noche, música y fluidez
 
 - El Club y La Nave se ven de noche, con focos lentos y sin destellos; con «reducir movimiento» quedan quietos. Tres bailes al compás de la sala.
 - Sonido propio en `sonido.ts` (ya no usa el de Idle Studio): house a 124 en El Club y techno a 134 en La Nave, con limitador. Medido con un filtro que imita el altavoz de un móvil, la música suena unos 15 dB más que antes; **falta oírla en un móvil**. Sonido, música y vibración se quitan por separado.
 - El cielo y la viñeta se guardan ya pintados. En reposo se pinta a unos 30 fotogramas y con un panel abierto a unos 12. **Sin medir en un móvil real.**
+
+## Teclado, lector de pantalla y texto ampliado
+
+- Las flechas andan según se ve la sala, también en los juegos de correr; Intro usa lo más cercano y se dice qué es. El foco entra en el panel que se abre y vuelve a la sala.
+- El cartel de la partida solo se lee en voz alta cuando pasa algo, no a cada segundo.
+- Por debajo de 300 px de ancho (texto al 200 % en un móvil) los botones bajan de línea.
+
+## Convivencia (HD12)
+
+- El filtro de `modales.ts` entiende insultos letra a letra, amenazas, teléfonos con barras o en palabras y correos deletreados. Los motes ya no rechazan «Mari Conde».
+- Con quién has coincidido se recuerda media hora, aunque cambies de sala.
+- **Migración autorizada el 30/12, pendiente de que el propietario la pegue en Supabase**: `20261230160000_danz_hotel_care.sql`. Repite el filtro en el servidor, acepta denuncias hasta media hora después de coincidir y guarda para quien modera lo que se escribió antes de filtrarlo (tres días, o lo que dure la denuncia). Sin ella, denunciar desde otra sala responde «Ya se ha ido».
 
 ## Lo que se mueve solo
 

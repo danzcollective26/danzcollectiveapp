@@ -6,6 +6,7 @@ const list = [
   { id: 'vinyl-cut-dificil', game: 'Groove Ninja', name: 'Noche difícil', unit: 'points' },
   { id: 'destruccion', game: 'Destrucción', name: 'La Noche', unit: 'points' },
   { id: 'jack-fuga', game: 'Jack', name: 'La Fuga', unit: 'points' },
+  { id: 'jack-hoy', game: 'Jack', name: 'La Fuga de hoy', daily: true, unit: 'points' },
   { id: 'maleta-libre', game: 'La Maleta', name: 'Maleta libre', unit: 'points' },
   { id: 'maleta-hoy', game: 'La Maleta', name: 'La maleta de hoy', daily: true, unit: 'points' },
   { id: 'llaves-casa', game: '¿Y las llaves?', name: 'Volver a casa', unit: 'points' },
