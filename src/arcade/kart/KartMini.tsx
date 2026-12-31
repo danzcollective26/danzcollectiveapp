@@ -25,6 +25,7 @@ import { createGhostRecorder, crewGhost, readGhost, saveGhost } from './ghost'
 import { raceCallout, tutorialHint, TUTORIAL_KEY, TUTORIAL_MS } from './callouts'
 import { friendGhostFor, setFriendGhost, type FriendGhost } from './ghostShare'
 import { recordMissions } from './missions'
+import { createKartTally, type KartTally } from './tally'
 import { CUPS, buyCosmetic, buyUpgrade, nextEvent, readCareer, recordCareerRace, saveCareer, startCup, type Career, type CareerOutcome } from './career'
 import type { CareerAction } from './KartCareer'
 import './kart.css'
@@ -51,6 +52,8 @@ export default function KartMini({onBack}:{onBack:()=>void}){
   const [preferences,setPreferences]=useState(readKartPreferences),preferencesRef=useRef(preferences);preferencesRef.current=preferences
   // RETO DEL DÍA is decided when the lights go out: finishing after midnight or changing the ambience later keeps it.
   const dailyRun=useRef<DailyChallenge|null>(null)
+  // v14 RECUENTO anónimo de partidas (como OPERACIÓN BAFLE): AJUSTES, CONTAR PARTIDAS lo apaga.
+  const tally=useRef<KartTally|null>(null);if(tally.current===null)tally.current=createKartTally({calidad:preferences.quality,camara:preferences.camera,gas_auto:preferences.autoThrottle,ayuda:preferences.assist},preferences.tally)
   const state=useRef(grid('race','dock',preferences)),[hud,setHud]=useState<Race>(state.current)
   const [career,setCareerState]=useState(readCareer),careerRef=useRef(career),[outcome,setOutcome]=useState<CareerOutcome|null>(null)
   const setCareer=(next:Career)=>{careerRef.current=next;setCareerState(next);saveCareer(next)}
@@ -119,6 +122,21 @@ export default function KartMini({onBack}:{onBack:()=>void}){
     if(next!==c){setCareer(next);clear();sync(grid('career',state.current.track,preferencesRef.current,next))}
   }
   useEffect(()=>{saveKartPreferences(preferences);renderer.current?.wake()},[preferences])
+  // v14 MANDO EN LOS MENÚS: cruceta o stick para moverse, A para pulsar, B para volver. In a race the pad already drives.
+  useEffect(()=>{
+    if(moving||typeof navigator==='undefined'||!navigator.getGamepads)return
+    let raf=0,held=new Set<string>(),wait=0
+    const loop=()=>{raf=requestAnimationFrame(loop);const pad=Array.from(navigator.getGamepads()).find(Boolean);if(!pad)return
+      const now=performance.now(),y=pad.axes[1]??0,x=pad.axes[0]??0,pressed=(i:number)=>Boolean(pad.buttons[i]?.pressed)
+      const down=pressed(13)||y>.6||pressed(15)||x>.6,up=pressed(12)||y<-.6||pressed(14)||x<-.6,state={a:pressed(0),b:pressed(1),move:down?'down':up?'up':''}
+      const menu=host.current?.closest('.kart-game')?.querySelector<HTMLElement>('.arcade-console-menu');if(!menu)return
+      if(state.move&&now>wait){wait=now+180;const all=Array.from(menu.querySelectorAll<HTMLElement>('button:not([disabled]),summary,[tabindex="0"]')).filter(el=>el.offsetParent!==null&&!el.closest('[inert]'));const sheet=menu.querySelector('.lobby-sheet'),list=sheet?all.filter(el=>sheet.contains(el)):all
+        const at=list.indexOf(document.activeElement as HTMLElement),next=list[(at+(state.move==='down'?1:-1)+list.length)%list.length];next?.focus()}
+      if(state.a&&!held.has('a'))(document.activeElement as HTMLElement|null)?.click()
+      if(state.b&&!held.has('b'))menu.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
+      held=new Set(Object.entries({a:state.a,b:state.b}).filter(([,v])=>v).map(([k])=>k))}
+    raf=requestAnimationFrame(loop);return()=>cancelAnimationFrame(raf)
+  },[moving])
   useEffect(()=>{let live=true;listHeads().then(heads=>{if(!live)return;for(const head of heads)rememberPortrait(head.id,head.png);setHeadsReady(1)}).catch(()=>{if(live)setHeadsReady(1)});return()=>{live=false}},[])
   useEffect(()=>{
     const parent=host.current;if(!parent)return
@@ -139,6 +157,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
         return {...input,vector,turn:helped,throttle:(preferencesRef.current.autoThrottle&&state.current.phase!=='countdown')||input.throttle===1||keys.current.has(id===0?'w':'ArrowUp')?1:0,drift:input.drift||keys.current.has(id===0?'f':'l'),brake:input.brake||keys.current.has(id===0?'s':'ArrowDown')}
       })
       const previous=state.current,next=stepRace(previous,control,dt);state.current=next
+      if(preferencesRef.current.tally){if(next.phase==='playing')tally.current?.frame(dt/1000);const where={render:parent.dataset.renderMode??'3d',razon_2d:parent.dataset.compatibleReason??'',dificultad:next.mode==='race'?preferencesRef.current.difficulty:''};if(previous.phase==='countdown'&&next.phase==='playing')tally.current?.mark('empieza',next,where);if(previous.phase!=='finished'&&next.phase==='finished')tally.current?.mark('termina',next,where)}
       if(preferencesRef.current.vibration){const p=hapticFor(previous,next);if(p!==null)pulse(p)}
       stats.current=trackStats(stats.current,previous,next);if(next.phase==='finished'&&previous.phase!=='finished')setRaceStats(stats.current)
       // Edge presses (boxes, item) live until a physics step has read them: a frame with no step keeps them.
@@ -168,7 +187,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       }
       if(next!==previous&&(publish>=80||next.phase!==previous.phase)){publish=0;setHud(next)}
     },()=>{booted=true;window.clearTimeout(timeout);if(alive){setReady(true);setRenderMode(parent.dataset.renderMode??'3d')}},()=>{const p=preferencesRef.current,v=state.current.mode==='career'?nextEvent(careerRef.current).venue:undefined;return v?{...p,venue:v}:p})}catch{setError('No se ha podido cargar la parrilla. Prueba otra vez.')}
-    return()=>{alive=false;window.clearTimeout(timeout);renderer.current?.destroy();renderer.current=null;clear()}
+    return()=>{if(preferencesRef.current.tally&&['playing','paused'].includes(state.current.phase)&&state.current.elapsed>0)tally.current?.mark('abandona',state.current,{render:parent.dataset.renderMode??'3d'});alive=false;window.clearTimeout(timeout);renderer.current?.destroy();renderer.current=null;clear()}
   },[hud.track,hud.reverse,hud.mode,retry,preferences.quality,artKey])
   useEffect(()=>{
     const previous=document.body.style.overflow,element=panel.current;document.body.style.overflow='hidden';let native=Boolean(document.fullscreenElement)

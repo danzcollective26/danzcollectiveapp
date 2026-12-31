@@ -189,3 +189,14 @@ test('Career mode runs the cup race with its workshop and keeps cup rewards lock
   await page.getByRole('button',{name:'EMPEZAR COPA',exact:true}).click()
   await expect(game).toHaveAttribute('data-phase',/countdown|playing/,{timeout:8000})
 })
+test('v14: a race stays inside the draw-call budget',async({page})=>{
+  await page.setViewportSize({width:412,height:915})
+  await page.goto('/test?seccion=arcade&juego=kart')
+  await page.getByRole('button',{name:'JUGAR AHORA',exact:true}).click()
+  await expect(page.locator('.kart-game')).toHaveAttribute('data-phase',/countdown|playing/,{timeout:8000})
+  const host=page.locator('[data-draw-calls]').first()
+  await expect.poll(async()=>Number(await host.getAttribute('data-draw-calls')??0),{timeout:10000}).toBeGreaterThan(0)
+  const calls=Number(await host.getAttribute('data-draw-calls'))
+  // Measured 231 to 333 in December 2026. A regression past this fails before it reaches a phone.
+  expect(calls).toBeLessThan(380)
+})

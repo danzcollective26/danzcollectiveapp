@@ -1070,7 +1070,10 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   setPlainBoxes(false)
   for(const c of cars)c.root.traverse(o=>{o.castShadow=false})
   renderer.shadowMap.needsUpdate=true
-  observer.observe(parent);resize();ready();wake(true)
+  // v14: shaders compile while the grid loads (in parallel where the GPU allows it), not on the first frame of the
+  // countdown, which used to stutter. Never waits more than 2.5 s: a slow compile still starts the race.
+  let started=false;const go=()=>{if(started||disposed)return;started=true;observer.observe(parent);resize();ready();wake(true)}
+  try{void Promise.race([renderer.compileAsync(scene,camera),new Promise(done=>setTimeout(done,2500))]).then(go,go)}catch{go()}
   return {wake,destroy(){
     if(disposed)return;disposed=true;for(const m of cutMaterials){m.clippingPlanes=null;m.clipIntersection=false}cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener('webglcontextlost',lost)
     const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),allTextures=new Set<THREE.Texture>(textures)
