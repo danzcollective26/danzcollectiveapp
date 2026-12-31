@@ -136,7 +136,7 @@ export const CATALOG: Obj[] = [
   { id: "gallina", name: "Gallina de compañía", price: 0, group: "Rarezas", kind: "gallina", tint: "#fffdf5", won: "Reúne 7 sellos" },
   { id: "podio", name: "Podio de salón", price: 0, group: "Rarezas", kind: "podio", w: 3, won: "Reúne 15 sellos" },
   { id: "carretilla", name: "Carretilla elevadora", price: 0, group: "Rarezas", kind: "toro", w: 3, tint: "#f2a33c", won: "Reúne 30 sellos" },
-  { id: "seta", name: "Seta gigante", price: 0, group: "Rarezas", kind: "seta", tint: "#e3123d", won: "Completa tu primer día" },
+  { id: "seta", name: "Seta gigante", price: 0, group: "Rarezas", kind: "seta", tint: "#7f5bd6", won: "Completa tu primer día" },
 ]
 export const objIndex = (id: string) => CATALOG.findIndex((o) => o.id === id)
 

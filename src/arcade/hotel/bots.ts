@@ -4,7 +4,7 @@ import type { Bot } from "./partida.ts"
 export type Caracter = { /** Cuánto se equivoca respecto a lo normal. */ falla: number; /** Cuánto tarda en decidirse. */ ritmo: number; /** Lo que suma al volante. */ volante: number; gana: string }
 export const CARACTER: Record<string, Caracter> = {
   Paco: { falla: 1.6, ritmo: 1.15, volante: -0.15, gana: "Ah, ¿que era yo?" },
-  Loli: { falla: 1.25, ritmo: 0.65, volante: 0.1, gana: "¡Primera! ¿Quién viene detrás?" },
+  Lola: { falla: 1.25, ritmo: 0.65, volante: 0.1, gana: "¡Primera! ¿Quién viene detrás?" },
   Manolo: { falla: 0.55, ritmo: 1.35, volante: -0.05, gana: "Despacito y buena letra." },
   Puri: { falla: 0.4, ritmo: 0.85, volante: 0.25, gana: "Bip. Lo de siempre." },
 }

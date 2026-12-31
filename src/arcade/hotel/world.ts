@@ -339,7 +339,7 @@ export class HotelWorld {
         break
       case "st": p.dance = msg.dance; p.baile = msg.b ?? 0; p.drink = msg.drink; p.busy = msg.busy; p.corona = msg.c === true; break
       case "ph": this.say(p, PHRASES[msg.i]!); break
-      case "em": p.emote = { text: EMOTES[msg.i]!, born: performance.now() }; break
+      case "em": if (!this.muted.has(from)) p.emote = { text: EMOTES[msg.i]!, born: performance.now() }; break
       case "in": if (this.isHost && this.scene.def.kinds.includes(msg.k)) this.change(joinPartida(openPartida(this.game, msg.k, seed(), msg.b), from, p.name)); break
       case "nx": if (this.isHost) this.change(nextPartida(this.game, from, p.name, msg.on)); break
       case "off": if (this.isHost) this.change(leavePartida(this.game, from)); break
@@ -385,6 +385,22 @@ export class HotelWorld {
   // ---------- lo que hace quien juega ----------
   /** Lo que escribes. Al resto se lo reparte el servidor. */
   chat(text: string) { this.say(this.self, text) }
+  /** Luitzmi viene a presentar La Hora DANZ: entra por la puerta, dice lo suyo y, con null, se marcha. */
+  presenta(text: string | null) {
+    const id = "casa:Luitzmi", door = this.scene.portals[0], { spawn } = this.scene.def
+    // en el club ya está en su cabina
+    const vive = inside(this.scene.def.rect, HOUSE[0]!.x, HOUSE[0]!.y)
+    let p = this.people.get(id)
+    if (text === null) { if (p && !vive && door) { this.leaving.add(id); this.route(p, door) } return }
+    if (!p && door) {
+      p = { ...this.blank(id, "Luitzmi", specForName("Luitzmi", { acc: ["headphones"] })), house: true, x: door.x, y: door.y, placed: true }
+      p.trip = { way: "puerta", out: false, t: 0, d: this.toward(door), i: -1 }
+      this.people.set(id, p)
+      const sitio = [[2, 1], [1, 2], [2, 2], [1, 1], [0, 2], [2, 0]].map(([x, y]) => ({ x: spawn.x + x!, y: spawn.y + y! })).find((q) => findPath(this.scene.grid, door, q).length)
+      if (sitio) this.route(p, sitio)
+    }
+    if (p) this.say(p, text)
+  }
   /** Lo que escribe otra persona, ya firmado por el servidor. */
   hear(id: string, text: string) { const p = this.people.get(id); if (p && !p.house) this.say(p, text) }
   phrase(i: number) { this.say(this.self, PHRASES[i]!); this.send({ t: "ph", i }) }
@@ -1329,7 +1345,7 @@ export class HotelWorld {
     if (p.busy) return { dir: "ne", pose: "work", frame: Math.floor(now / 260), hop: 0 }
     if (p.moving) return { dir: p.dir, pose: "walk", frame: Math.floor(p.step), hop: 0 }
     if (p.corre > now) return { dir: p.dir, pose: "walk", frame: this.reducedMotion ? 0 : Math.floor(now / 70), hop: 0 }
-    if (p.dance) {
+    if (p.dance && !this.muted.has(p.id)) {
       const beat = this.reducedMotion ? 0 : Math.floor(this.latido() ?? now / this.compas)
       return pasoDe(p.baile, beat, this.reducedMotion)
     }
@@ -1704,7 +1720,9 @@ export class HotelWorld {
     const { dir, pose, frame, hop } = this.poseOf(p, now)
     const blink = pose !== "walk" && (now + p.id.length * 977 + p.x * 613) % 4200 < 140
     const oscuro = (this.room === "club" || this.room === "nave") && !(this.game.kind === "silla" && this.game.phase === "stop") && !(this.room === "club" && inside(DANCE, Math.round(p.x), Math.round(p.y)))
-    const base = avatarSprite(p.spec, dir, pose, frame, blink), sprite = oscuro ? iluminada(base) : base
+    // a quien has bloqueado se le ve pasar, pero como una sombra: sin cara, ropa ni nada en las manos
+    const nadie = this.muted.has(p.id)
+    const base = avatarSprite(p.spec, dir, pose, frame, blink), sprite = nadie ? silueta(base, SOMBRA) : oscuro ? iluminada(base) : base
     const at = worldPt(p.x + 0.5, p.y + 0.5)
     if (p.fall) {
       // se lo traga el suelo (o el tiburón)
@@ -1743,6 +1761,7 @@ export class HotelWorld {
     // respira: de cintura para arriba sube y baja medio píxel
     const aire = pose === "stand" && !p.moving && !this.reducedMotion && !p.spec.dog && (now + p.id.length * 613 + p.x * 377) % 2600 < 1300 ? 0.5 : 0, corte = 26
     if (aire) { const hd = sprite.height / AVATAR_H; ctx.drawImage(sprite, 0, corte * hd, sprite.width, sprite.height - corte * hd, x, y + corte, AVATAR_W, AVATAR_H - corte); ctx.drawImage(sprite, 0, 0, sprite.width, corte * hd, x, y + aire, AVATAR_W, corte) } else ctx.drawImage(sprite, x, y, AVATAR_W, AVATAR_H)
+    if (nadie) { ctx.restore(); return }
     if (p.gorro && now < p.gorro.until) gorro(ctx, p.gorro.k, x + 12, y + (pose === "sit" ? 9 : 3))
     if (p.moja > now) { ctx.fillStyle = "#8fe3ff"; for (let i = 0; i < 5; i++) { const q = this.reducedMotion ? 0.4 : (now / 700 + i * 0.37) % 1; ctx.globalAlpha = 1 - q; ctx.fillRect(x + 4 + ((i * 7) % 17), y + 8 + q * 26, 1.6, 3.4) } ctx.globalAlpha = 1 }
     if (p.id === this.me && this.job === "botones") {
@@ -1924,10 +1943,11 @@ export class HotelWorld {
       ctx.lineWidth = 3; ctx.strokeStyle = "#101011cc"
       ctx.fillStyle = p.id === this.me ? "#d9ff6b" : p.id.startsWith("bot:") ? "#6ad7ff" : p.house ? "#cbbfe0" : "#ffffff"
       // en el pelotón de karts solo se rotula el tuyo
-      const vuelve = this.vuelven.has(p.id), nombre = vuelve ? `${p.name}, volviendo…` : p.name
+      const vuelve = this.vuelven.has(p.id), nadie = this.muted.has(p.id), nombre = nadie ? "" : vuelve ? `${p.name}, volviendo…` : p.name
       if (vuelve || p.id === this.me || held?.id === p.id || (!p.kart && !apretada)) { ctx.strokeText(nombre, foot.x, foot.y + 11); ctx.fillText(nombre, foot.x, foot.y + 11) }
       // jugando pegados, los nombres se montan: a los demás se les reconoce por su punto de color
       else if (!p.kart && this.playing(p.id)) { const s = this.game.seats.findIndex((q) => q.id === p.id); ctx.beginPath(); ctx.arc(foot.x, foot.y + 8, 4, 0, 7); ctx.fillStyle = "#101011"; ctx.fill(); ctx.beginPath(); ctx.arc(foot.x, foot.y + 8, 2.6, 0, 7); ctx.fillStyle = this.game.kind === "futbol" ? TEAM[s % 2]! : SEAT_COLORS[s]!; ctx.fill() }
+      if (nadie) continue
       if (p.busy) { mando(ctx, top.x, top.y - 12) }
       if (p.emote) {
         const age = now - p.emote.born
@@ -2002,12 +2022,14 @@ function iluminada(s: HTMLCanvasElement): HTMLCanvasElement {
   encendidos.set(s, c)
   return c
 }
-const siluetas = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
-function silueta(s: HTMLCanvasElement): HTMLCanvasElement {
-  const hit = siluetas.get(s)
+const aros = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
+const SOMBRA = "#6d6880"
+const sombras = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
+function silueta(s: HTMLCanvasElement, color = "#d9ff6b"): HTMLCanvasElement {
+  const siluetas = color === SOMBRA ? sombras : aros, hit = siluetas.get(s)
   if (hit) return hit
   const c = document.createElement("canvas"); c.width = s.width; c.height = s.height
-  const x = c.getContext("2d")!; x.drawImage(s, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = "#d9ff6b"; x.fillRect(0, 0, c.width, c.height)
+  const x = c.getContext("2d")!; x.drawImage(s, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height)
   siluetas.set(s, c)
   return c
 }
