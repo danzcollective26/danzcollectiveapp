@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BOSS_TUNES, FORCE, loudness, tension } from '../src/arcade/groovenight/audio.ts'
-import { advance, beginStroke, choose, createNight, dropping, endStroke, fieldSize, keySlash, medalOf, multiplier, place, recordNight, resize, strokeTo, TEMAS, TICK, trigger, UPGRADES, type Fx, type Night } from '../src/arcade/groovenight/engine.ts'
+import { advance, beginStroke, choose, createNight, dropping, endStroke, fieldSize, keySlash, medalOf, multiplier, place, recordNight, resize, strokeTo, BOSSES, completes, daySeed, nightDay, nightKey, PAIRS, planOf, readDay, saveDay, TRACKS, TICK, trigger, UPGRADES, type Fx, type Night } from '../src/arcade/groovenight/engine.ts'
 
 const phone = fieldSize(390, 844), wide = fieldSize(844, 390)
 const run = (g: Night, until: (g: Night) => boolean, each: (g: Night) => void = () => {}, limit = 90_000) => { const seen: Fx[] = []; for (let i = 0; i < limit && !until(g); i++) { advance(g); seen.push(...g.fx.splice(0)); each(g) } return seen }
@@ -50,7 +50,7 @@ test('a full night goes through six tracks, five upgrades and two bosses in both
   for (const f of [phone, wide]) {
     const g = createNight(21, f.w, f.h), fx = run(g, g => g.phase === 'win' || g.phase === 'over', g => { g.energy = 100; player(g) }, 200_000)
     assert.equal(g.phase, 'win'); assert.equal(fx.filter(f => f.type === 'bossDown').length, 2)
-    assert.equal(Object.values(g.upgrades).reduce((a, n) => a + (n ?? 0), 0), TEMAS.length - 1)
+    assert.equal(Object.values(g.upgrades).reduce((a, n) => a + (n ?? 0), 0), TRACKS - 1)
     for (const id in g.upgrades) assert.ok(g.upgrades[id as keyof typeof UPGRADES]! <= UPGRADES[id as keyof typeof UPGRADES].max)
     const minutes = g.time / 60_000; assert.ok(minutes > 2.5 && minutes < 8, `${minutes} min`)
   }
@@ -70,8 +70,8 @@ test('multiplier, medals and the local record', () => {
 })
 
 /** A human who dodges feedback: one gesture every 430 ms on average, aimed with an error of `slip` world units. */
-const human = (seed: number, f: { w: number; h: number }, slip: number, exact = true) => {
-  const g = createNight(seed, f.w, f.h, 120, exact); let next = 0, s = seed * 7 + 1
+const human = (seed: number, f: { w: number; h: number }, slip: number, exact = true, mode: Night['mode'] = 'libre') => {
+  const g = createNight(seed, f.w, f.h, 120, exact, 0, mode); let next = 0, s = seed * 7 + 1
   const rnd = () => (s = s * 48271 % 2147483647) / 2147483647, off = () => (rnd() + rnd() + rnd() - 1.5) * 1.3 * slip
   run(g, g => g.phase === 'win' || g.phase === 'over', g => {
     if (g.phase === 'shop') choose(g, 0)
@@ -112,5 +112,52 @@ test('the house plays harder with every multiplier, the climb starts at 60 % of 
   for (let i = 1; i < FORCE.length; i++) assert.ok(FORCE[i] > FORCE[i - 1])
   assert.equal(tension(60, false), 0); assert.equal(tension(80, false), .5); assert.equal(tension(100, false), 1); assert.equal(tension(100, true), 0)
   assert.equal(loudness(0), 0); assert.equal(loudness(100), 1); assert.ok(loudness(50) > .2 && loudness(50) < .5)
-  assert.equal(BOSS_TUNES.length, 2); assert.notDeepEqual(BOSS_TUNES[0].lead, BOSS_TUNES[1].lead); for (const tune of BOSS_TUNES) { assert.equal(tune.bass.length, 16); assert.equal(tune.lead.length, 16); assert.equal(tune.chords.length, 4) }
+  assert.equal(BOSS_TUNES.length, Object.keys(BOSSES).length); assert.equal(new Set(BOSS_TUNES.map(tune => tune.lead.join())).size, BOSS_TUNES.length); for (const tune of BOSS_TUNES) { assert.equal(tune.bass.length, 16); assert.equal(tune.lead.length, 16); assert.equal(tune.chords.length, 4) }
+})
+
+test('the night of today throws the same for everyone, however they play', () => {
+  const thrown = (reckless: boolean, f = phone) => {
+    const g = createNight(daySeed(20261231), f.w, f.h, 120, true, 0, 'hoy'), list: string[] = []; let last = -1
+    run(g, g => g.phase === 'win' || g.phase === 'over', g => {
+      g.energy = 100; for (const q of g.queue) if (q.kind !== 'cubata' && !q.rain) list.push(`${g.tema}:${g.phrase}:${q.beat}:${q.kind === 'oro' ? 'vinilo' : q.kind}:${q.x0.toFixed(3)}`)
+      if (g.phase === 'shop') { if (g.tema !== last) { last = g.tema } choose(g, reckless ? g.offer.length - 1 : 0); return }
+      if (reckless ? g.time % 600 : false) return; player(g)
+    }, 200_000)
+    assert.equal(g.phase, 'win'); return [...new Set(list)].sort()
+  }
+  const careful = thrown(false), wild = thrown(true); assert.ok(careful.length > 100); assert.deepEqual(wild, careful)
+})
+
+test('nights differ: tracks, order and bosses change with the seed, and every boss and track appears', () => {
+  const plans = Array.from({ length: 200 }, (_, i) => planOf(daySeed(20260101 + i))), names = new Set(plans.map(p => p.map(t => t.name + (t.boss ?? '')).join()))
+  assert.ok(names.size > 60, `${names.size}`)
+  for (const id in BOSSES) assert.ok(plans.some(p => p.some(t => t.boss === id)), id)
+  for (const p of plans) { assert.equal(p.length, TRACKS); assert.notEqual(p[3].name, p[4].name); assert.equal(BOSSES[p[2].boss!].final, false); assert.equal(BOSSES[p[5].boss!].final, true) }
+  assert.equal(nightDay(new Date('2026-12-30T22:59:00Z')), 20261230); assert.equal(nightDay(new Date('2026-12-30T23:01:00Z')), 20261231)
+})
+
+test('the hard night is harder and pays more', () => {
+  const seeds = Array.from({ length: 40 }, (_, i) => i * 31 + 1), wins = (mode: Night['mode']) => seeds.filter(s => human(s, phone, .5, true, mode).phase === 'win').length
+  assert.ok(wins('dificil') < wins('libre')); const cut = (mode: Night['mode']) => { const g = createNight(5, phone.w, phone.h, 120, true, 0, mode); run(g, g => g.score > 0, player); return g.score }
+  assert.ok(cut('dificil') > cut('libre'))
+})
+
+test('two matching upgrades make a pair, announced once', () => {
+  for (const [id, pair] of Object.entries(PAIRS)) {
+    const g = createNight(3, phone.w, phone.h), [a, b] = pair.of; g.phase = 'shop'; g.tema = 1; g.upgrades = { [a]: 1 }; g.offer = [b]
+    assert.equal(completes(g, b), id); g.fx.length = 0; choose(g, 0); assert.deepEqual(g.fx.filter(f => f.type === 'pair').map(f => f.type === 'pair' && f.id), [id]); assert.equal(completes(g, b), undefined)
+  }
+})
+
+test('EL ALTAVOZ asks for two cuts in a row', () => {
+  const seed = Array.from({ length: 50 }, (_, i) => i + 1).find(s => planOf(s)[5].boss === 'altavoz')!, g = createNight(seed, phone.w, phone.h)
+  run(g, g => Boolean(g.tema === 5 && g.boss?.open), g => { g.energy = 100; if (!(g.tema === 5 && g.boss)) player(g) }, 200_000)
+  const b = g.boss!; slash(g, b.x, b.y, b.angle, b.r); assert.equal(b.chain, true); const from = g.time
+  run(g, () => b.open, g => { g.energy = 100 }); assert.ok(g.time - from <= g.beatMs); slash(g, b.x, b.y, b.angle, b.r); assert.equal(b.chain, false)
+})
+
+test('today and the hard night keep their own records', () => {
+  const store = new Map<string, string>(); Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) } })
+  const day = nightDay(); saveDay(day, 900); saveDay(day, 400); assert.equal(readDay(day), 900); assert.equal(readDay(day + 1), 0)
+  assert.equal(new Set((['libre', 'hoy', 'dificil'] as const).map(m => nightKey('practice', m))).size, 2) // Closing the night of today counts as closing a night.
 })

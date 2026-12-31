@@ -1642,6 +1642,7 @@ Implementado en la rama `claude/project-thread-i7xker`. No está publicado en `m
 - **G35 · 30/12/2026 · Groove Ninja, bloque 1 de 5: arreglos y clasificación justa.** Petición: examen del equipo completo y, en la tarjeta, «Todo, bloque a bloque» (enseñar cada bloque antes de publicar). Hecho: los discos salen por un carril central igual de ancho en vertical y horizontal; mismos puntos con cualquier música (AL BEAT queda como efecto); con teclado hay que elegir lado y fallar cuesta el combo y medio segundo; en pausa no se gasta el DROP ni se eligen mejoras; efectos suaves, vibración y retraso del sonido en los ajustes de la portada, en la pausa y en Arcade Retro (`GrooveSettings.tsx`); aviso al momento si el tema no suena; en Retro y Scratch, discos y flechas redondos en vertical, letra de 11 px o más y botones de 44 px. Los récords anteriores se conservan, aunque con temas DANZ se consiguieron con algo más de puntos por corte. Pendiente: visto bueno del propietario. Siguen: 2 Scratch con plato, 3 sonido de club, 4 noches que no se repiten, 5 Retro con sentido.
 - **G36 · 30/12/2026 · Groove Ninja, bloque 2 de 5: Scratch de verdad.** Motor nuevo con semilla (`src/arcade/scratchnight/engine.ts`): el disco sigue al dedo y cuenta el momento en que la mano ARRANCA; las largas piden no parar; cuatro temas con frases distintas en cada partida; fallar vacía la pista y girar sin parar o hacer vaivén no gana (probado con 6 semillas). Misma sala, público, DROP, ajustes y pausa que Vinyl Cut (`plate3d.ts`, `ScratchNight.tsx`, opción `deck` de `stage3d.ts`) y sonido de aguja sintetizado. Récord local aparte (`danz-groove-plate-v1-…`); el del Scratch anterior no se compara. Cartel del modo: escena real del juego. El Scratch de flechas ya no se puede abrir; su código sale con el bloque 5 (Retro). Sin probar en móvil físico: tacto, sonido y rendimiento.
 - **G37 · 30/12/2026 · Groove Ninja, bloque 3 de 5: que suene a club.** `groovenight/audio.ts`: estéreo (charles, acordes, arpegio, eco y cada corte en su lado), la música empuja más con cada multiplicador (medido con render sin conexión: de −26,6 dB en ×1 a −20 dB en ×5 y −18,3 dB en el DROP; antes −25,3 dB siempre y en mono), redoble que sube desde el 60 % del DROP, silencio de una décima antes del golpe y un tema propio para cada jefe. Volumen de música y de efectos por separado en portada, pausa y Arcade Retro (`GrooveSettings.tsx`, preferencias `music` y `sounds`). La base sigue el tempo de la partida cuando un tema DANZ no puede sonar. Límite conocido: el iPhone no deja bajar por web el volumen de los temas DANZ; ahí el control solo los calla en 0. Sin escuchar en móvil físico.
+- **G38 · 30/12/2026 · Groove Ninja, bloque 4 de 5: noches que no se repiten.** Cada noche sale de una semilla: segundo tema entre tres, dos temas de cuatro para la segunda mitad en cualquier orden, jefe de mitad (EL RALLADO o LA BOLA) y jefe final (EL MÁSTER DE ORO o EL ALTAVOZ, que pide dos tajos seguidos), cada jefe con cara y música propias. **NOCHE DE HOY:** los mismos lanzamientos, temas y jefes para todos según la fecha de Madrid (lo que se lanza no depende de cómo se juegue; solo cambian las bebidas y dorados que añaden las mejoras), entra en «Retos de hoy» y tiene clasificación diaria. **NOCHE DIFÍCIL:** se abre al cerrar una noche; más densa, puntos ×1,5 y tabla propia. **Cinco parejas de mejoras** (ONDA EXPANSIVA, PULSO DE ORO, AFTER, LA FAMILIA, RESACA), avisadas en la tienda. Simulación de 120 noches por nivel, no con personas: bueno cierra el 49 % (antes 43 %), normal 28 % (15 %), flojo 0 %; difícil 11 %, 3 % y 0 %. **Base de datos:** `20261230223000_groove_night_boards.sql` añade dos filas a `danz_private.arcade_boards`; **aplicada el 31/12/2026** en «danzcollectiveapp Project» con el permiso del propietario y comprobada; no figura en `schema_migrations`, no repetirla. Nombres, frases y números elegidos por Claude. Sin probar: móvil real, sonido oído por una persona y fluidez. Revertir: revertir el PR; los récords guardados se conservan.
 
 ### SE-AUDIT: revisión móvil del SEIS (2026-12-13)
 - **Petición:** "Sigamos": revisión a fondo en móvil (pantallas pequeñas, manos grandes, rendimiento).
@@ -2063,7 +2064,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 ### HD13 — HOTEL DANZ, bloque 1: que lleguen los amigos, 31/12/2026
 
 - **Pedido**: primer bloque de «Todo, empezando por los fallos» (30/12), enseñándolo antes de publicar.
-- **Implementado y probado en rama, sin publicar**:
+- **Publicado el 31/12 (PR 236, `b1eadfd`) por orden del propietario (tarjeta «Sí, publícalo y sigue»)**:
   - Enlace propio `/hotel?sala=…`, con título e imagen del hotel al pegarlo en un chat (recorte de la portada aprobada, que no se toca). Los enlaces antiguos siguen valiendo.
   - La entrada dice dónde te esperan. Sin cuenta ofrece entrar con ella o mirar a solas, y tras identificarse vuelve sola al hotel.
   - «Abrir e invitar» en la habitación propia. Sin cuenta, «Invitar» explica por qué hace falta.
@@ -2072,6 +2073,22 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
   - En la biblioteca pasa del puesto 18 al 4: «Con amigos, en directo».
 - **Sin hacer**: saber si la gente vuelve. Pide guardar días por cuenta en Supabase: permiso y consulta legal aparte.
 - **Sin comprobar**: la tarjeta en un WhatsApp real y dos móviles reales.
+
+### HD14 — HOTEL DANZ, bloque 2: que suene a DANZ, 31/12/2026
+
+- **Petición:** la misma tarjeta de HD13, «Sí, publícalo y sigue»: el bloque 2 se enseña antes de publicarlo.
+- **Implementado y probado en rama, sin publicar**:
+  - Quince músicas propias escritas en notas (`musica.ts`), con entrada, cambio, bajada y vuelta. Tardan entre 1:48 y 3 minutos en repetirse; El Club pasa de 15 segundos a 2:04. Ninguna suena en más de dos salas. En el vestíbulo, el bajo sigue a los acordes.
+  - Al cambiar de sala, una música baja y la otra entra en el golpe siguiente.
+  - Fondo propio en las dieciocho salas públicas (`ambiente.ts`): olas, vasos, coches, gente, gallinas, bolos, proyector.
+  - Juegos (`avisos.ts`): tres, dos, uno; tictac de La Bomba a ritmo fijo y más grave si la llevas; motor y campanada por vuelta en karts; gota al pintar; pitidos en los últimos cinco segundos de Fútbol y Pintura. La música espera sin bombo, acompaña y aprieta al final, solo para quien juega.
+  - Pasos propios según el suelo, ascensor, metro y un murmullo distinto por personaje (`voces.ts`): sílabas inventadas, no imitan a nadie.
+  - Los ruidos flojos suben: de 25 dB de diferencia a 14, medido con un filtro que imita el altavoz de un móvil.
+- **Elegido por Claude, sin aprobar:** las melodías, qué música va en cada sala y los tonos de los murmullos.
+- **Pruebas:** `hotelSonido.test.ts` (nueve) y una prueba de navegador que lee las notas que suenan.
+- **Sin probar:** oído por una persona, móvil real y iPhone con el interruptor de silencio.
+- **Falta del colectivo:** voces y un tema propio (lista de la reunión).
+- **Revertir:** revertir el PR. No toca cuentas, servidor ni partidas guardadas.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
@@ -2461,6 +2478,25 @@ Encargo del propietario (30/12, tarjeta «¿Qué mejoramos primero?»: «Fallos 
 - **Pruebas nuevas:** `letraNetwork.test.ts` (cortes de 25 a 120 s con 2 y 4 móviles), reglas y deudas en `letraRules.test.ts`, guardado sin conexión en `pwa.test.ts`.
 - **Sin probar:** móviles físicos y una partida online con dos móviles reales.
 - **Revertir:** revertir el PR. Las partidas guardadas y los premios se conservan (mismas claves `letra4.*`).
+
+## ME01 · Merendola Blindada: lo elegido en las 25 tarjetas (30/12/2026)
+
+El propietario contestó las 25 tarjetas de la revisión del equipo completo («Ya está», 30/12, 22:36). Vio la muestra y eligió «Sí, publícala» el 31/12 a las 7:50 (PR 234).
+
+| Id | Qué | Estado | Siguiente |
+| --- | --- | --- | --- |
+| ME02 | Golpe, mapas, música, volver y compartir, sin conexión, historia y jefes | Aprobado para publicar | Prueba en móviles reales |
+
+- **Golpe y mandos:** retroceso, esquiva de los rivales, ayuda al apuntar «Normal» desde el primer día y disparo automático solo contra la máquina.
+- **Mapas:** casi todos los muebles se rompen y vuelven a los 28 s (no las paredes ni el centro); un regalo cae cada medio minuto; aviso antes de cada trampa.
+- **Música:** segunda melodía, silencio y DROP al compás, sonido por el lado del que viene y murmullo propio por piloto. Los pilotos bailan con los brazos.
+- **Compartir:** `/merendola` con imagen propia para mensajes, foto de victoria con enlace y noveno reto en «Retos de hoy». Se guarda para jugar sin conexión la primera vez que se abre.
+- **Historia:** 12 encargos encadenados, final de cinco frases, frases nuevas para 40 personajes y seis misiones de episodio cambiadas a batalla (nunca la última). Jefes con tres momentos: a dos tercios y a un tercio de vida paran, avisan en el suelo, sueltan su golpe y quedan tres segundos mareados con daño doble.
+- **Disfraces:** Hilaraño y Zarpatijeras con color y material propios. Cinco frases cambiadas.
+- **Simulación, no personas:** jugador simulado que no esquiva; los jefes duran de 30 a 113 s y se ganan siempre, con 6-7 caídas en el último.
+- **Sin probar:** móviles reales, sonido oído por una persona y sala con dos móviles.
+- **Falta del propietario:** correo de contacto para privacidad, nombre nuevo de Ron007, cuatro pasos de baile en vídeo y base para el club.
+- **Revertir:** revertir el PR; las partidas guardadas conservan sus claves.
 
 ### SEIS · fase 1 del examen del 30/12: arreglar lo roto
 

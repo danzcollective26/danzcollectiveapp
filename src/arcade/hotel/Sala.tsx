@@ -6,6 +6,8 @@ import { useBackStep } from "../backStep.ts"
 import { shareInvite } from "../invite"
 import { nightDay, nightPlace, type Night } from "../../events/nights"
 import { medioTiempo, type HotelSound } from "./sonido.ts"
+import { silabas } from "./voces.ts"
+import { KART } from "./parque.ts"
 import { buy, buyStyle, countOf, CURIOSO, grow, put, quiero, store as stow, type Bolsillo, type Event } from "./bolsillo.ts"
 import type { Bloqueado } from "./bloqueo.ts"
 import type { Portal } from "./cuenta.ts"
@@ -136,12 +138,23 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       },
       onRuido: (r) => { if (soundRef.current) suena(soundRef.current, r) },
       onNota: (kind, semis, n) => { if (soundRef.current) nota(soundRef.current, kind, semis, n) },
-      onZone: (n) => { const s = soundRef.current, g = worldRef.current!.game; if (g.kind === "silla" && !["idle", "lobby"].includes(g.phase)) { setNote("En La Silla manda la música de la sala"); return } if (s) { s.zone = DISCOS[n] || def.music || "music"; s.setMusic(true) } },
+      onZone: (n) => { const s = soundRef.current, g = worldRef.current!.game; if (g.kind === "silla" && !["idle", "lobby"].includes(g.phase)) { setNote("En La Silla manda la música de la sala"); return } if (s) { const disco = DISCOS[n] ?? "", suya = def.music || "music"; s.zone = disco === suya ? "calle" : disco || suya; s.setMusic(true) } },
       onMachine: (game) => { if (MACHINE_GAMES[game]?.load) setMachine(game); else setNote("Esta máquina llega pronto") },
+      onVoz: (who, text, lejos) => {
+        const s = soundRef.current, cerca = 1 - lejos / 11
+        if (!s || cerca <= 0) return
+        // Taro es un perro: ladra, y dormido no dice nada
+        if (who === "casa:Taro") { if (text.includes("Guau")) suena(s, "guau") } else s.habla(silabas(who, text), cerca)
+      },
+      onAviso: (a) => soundRef.current?.aviso(a),
+      onNivel: (n) => { if (soundRef.current) soundRef.current.nivel = n },
+      onPaso: (donde) => soundRef.current?.paso(donde),
       onSound: (kind) => {
         const s = soundRef.current
         if (!s) return
-        if (kind === "say") s.blip(740, 0.05, "square", 0.03)
+        if (kind === "gota") s.gota()
+        if (kind === "vuelta") s.campana()
+        if (kind === "ascensor") s.ascensor()
         if (kind === "sit") s.blip(330, 0.12, "triangle", 0.14)
         if (kind === "drink") { s.blip(1200, 0.06, "sine", 0.08); window.setTimeout(() => s.blip(1500, 0.08, "sine", 0.08), 80) }
         if (kind === "alert") { s.blip(880, 0.1, "square", 0.07); window.setTimeout(() => s.blip(880, 0.1, "square", 0.07), 140); vibra(40) }
@@ -179,7 +192,11 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     if (!s) return
     s.zone = def.music
     s.setMusic(def.music !== "")
-  }, [def.music, soundRef])
+    s.nivel = "libre"
+    s.ambienta(here)
+    return () => s.motor(null)
+  }, [def.music, here, soundRef])
+  useEffect(() => { if (viaje) return soundRef.current?.metro() }, [viaje, soundRef])
   // con una recreativa abierta la sala calla, pero la conexión sigue
   useEffect(() => {
     if (!machine) return
@@ -285,6 +302,8 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       const dt = Math.min(0.25, (now - last) / 1000)
       last = now
       world.update(dt, now)
+      const kart = world.self.kart
+      soundRef.current?.motor(kart && world.game.phase === "music" ? Math.min(1, kart.v / KART.top) : null)
       // el reloj no para, pero con un panel delante o sin nada que se mueva no hace falta pintar tan seguido
       const cada = pointers.size ? 0 : tapada.current ? 80 : world.tranquila(now) ? 32 : 0
       if (now - shown >= cada - 4) { world.render(ctx, w, h, dpr, now, Math.min(0.25, (now - (shown || now)) / 1000) || dt); shown = now; if (first) { first = false; hotelRef.current.lista() } }

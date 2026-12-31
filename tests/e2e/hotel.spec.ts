@@ -860,3 +860,26 @@ test('the keyboard is enough: arrows walk, Enter uses what is near and the focus
   await page.keyboard.press('Escape'); await expect(page.locator('.hd-canvas')).toBeFocused()
   expect(solo.errors).toEqual([]); await solo.context.close()
 })
+
+test('each room has its own music and background, and a round tells you by ear what is going on', async ({ browser }, info) => {
+  const { page, context, errors } = await enter(browser, info, null, 'Ana')
+  // se apunta cada nota que arranca: a qué altura y con qué timbre
+  await page.evaluate(() => {
+    const w = window as any; w.__notas = []; w.__ruido = 0
+    const o = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (this: OscillatorNode, ...a: []) { w.__notas.push(`${Math.round(this.frequency.value)}:${this.type}`); return o.apply(this, a) }
+    const b = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...a: []) { if (this.loop) w.__ruido++; return b.apply(this, a) }
+  })
+  const notas = () => page.evaluate(() => [...new Set((window as any).__notas as string[])])
+  const limpia = () => page.evaluate(() => { (window as any).__notas = []; (window as any).__ruido = 0 })
+  await travel(page, 'playa'); await arrived(page, 'playa')
+  await expect.poll(() => page.evaluate(() => (window as any).__ruido)).toBe(2)
+  await travel(page, 'gimnasio'); await arrived(page, 'gimnasio')
+  await limpia()
+  await openGame(page, 'bomba', true)
+  await page.getByRole('button', { name: 'Empezar ya' }).click()
+  // tres, dos, uno; ya; y el tictac de la bomba
+  for (const n of ['587:square', '1175:square']) await expect.poll(notas, { timeout: 8_000 }).toContain(n)
+  await expect.poll(async () => (await notas()).some((n) => n === '1250:square' || n === '440:square'), { timeout: 8_000 }).toBe(true)
+  expect(errors).toEqual([])
+  await context.close()
+})

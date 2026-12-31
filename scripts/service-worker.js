@@ -4,10 +4,18 @@ const CACHE = PREFIX + BUILD.version
 const allowed = new Set(BUILD.paths)
 // Heavy games are not part of the first install: each one is saved once someone plays it.
 const games = BUILD.games || {}
+const heads = new Set(BUILD.heads || [])
 const playable = new Map(Object.entries(games).flatMap(([game, paths]) => paths.map(path => [path, game])))
 
 /** A dare of LA MALETA: what it is and the mark to beat, nothing about anybody. */
 const DARE = /^[lohgb]\d{1,6}-[0-9a-z]{1,8}$/
+/** MERENDOLA BLINDADA: the code of a room, or a friend's mark of one day (date, points and nickname). */
+const MESA = /^[A-Z0-9]{5}$/, MARCA = /^(?:hoy|\d{4}-\d\d-\d\d_\d{1,4}(?:_[^&#<>]{1,40})?)$/
+function shortMerendola(url) {
+  if (!['/merendola', '/merendola/', '/merendola/index.html'].includes(url.pathname)) return null
+  const sala = url.searchParams.get('sala') || '', reto = url.searchParams.get('reto') || ''
+  return `/?seccion=arcade&juego=merendola${MESA.test(sala) ? `&sala=${sala}` : ''}${MARCA.test(reto) ? `&reto=${encodeURIComponent(reto)}` : ''}`
+}
 /** The short address of LA MALETA is a page that jumps to the game: without a connection the jump is made here. */
 function shortMaleta(url) {
   if (!['/maleta', '/maleta/', '/maleta/index.html'].includes(url.pathname)) return null
@@ -21,13 +29,14 @@ function publicGameNavigation(url) {
   if (new Set(params.keys()).size !== [...params].length) return false
   if (params.get('seccion') !== 'arcade') return false
   if (params.get('juego') === 'la-maleta' && DARE.test(params.get('r') || '')) params.delete('r')
+  if (params.get('juego') === 'merendola') { if (MARCA.test(params.get('reto') || '')) params.delete('reto'); if (MESA.test(params.get('sala') || '')) params.delete('sala') }
   if (params.get('reto') === 'hoy' && params.has('juego')) params.delete('reto')
   // PÍCALE: the whole challenge travels in the address, letters, digits and dashes only.
   if (['witzmi', 'butano'].includes(params.get('juego')) && /^[0-9A-Za-z-]{1,2700}$/.test(params.get('pique') ?? '')) params.delete('pique')
   if (params.get('juego') === 'jack' && /^j1-[0-9a-z]{1,6}-[0-6]-[0-9a-z]{1,6}$/.test(params.get('pique') ?? '')) params.delete('pique')
   // Pinball links carry the table and, when a friend dares you, the score to beat.
   if (params.get('juego') === 'pinball' && ['antro', 'amazonia', 'shango'].includes(params.get('mesa'))) { params.delete('mesa'); if (/^[1-9]\d{0,8}$/.test(params.get('reto') ?? '')) params.delete('reto') }
-  return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta', 'operacion-bafle', 'letra-pequena', 'idle-local'].includes(params.get('juego')))
+  return params.size === 1 || (params.size === 2 && ['groove-ninja', 'jack', 'snake', 'arena', 'pilla-pilla', 'collecta', 'arena-solo', 'kart', 'danzporter', 'seis', 'danz-clash', 'tekno-ko', 'pinball', 'mike-money', 'witzmi', 'butano', 'la-maleta', 'operacion-bafle', 'letra-pequena', 'merendola', 'idle-local'].includes(params.get('juego')))
 }
 
 async function staticResponse(path, cache = 'reload') {
@@ -94,9 +103,20 @@ self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
-  const short = request.mode === 'navigate' && shortMaleta(url)
+  const short = request.mode === 'navigate' && (shortMaleta(url) || shortMerendola(url))
   if (short) {
     event.respondWith(fetch(request).catch(() => Response.redirect(new URL(short, self.location.origin), 302)))
+    return
+  }
+  // The heads of MERENDOLA BLINDADA are heavy and never change under the same number: each one stays once it has been seen.
+  if (heads.has(url.pathname) && /^\?v=\d+$/.test(url.search)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE), key = url.pathname + url.search, saved = await cache.match(key)
+      if (saved) return saved
+      const response = await fetch(request)
+      if (response.ok && !response.redirected && /javascript|ecmascript/.test(response.headers.get('content-type') || '')) event.waitUntil(cache.put(key, response.clone()).catch(() => {}))
+      return response
+    })())
     return
   }
   // Only explicit public game navigation can carry a query. Never callbacks,

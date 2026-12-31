@@ -31,8 +31,11 @@ const bodies = (await readdir(resolve(root, 'arcade/tekno-ko/cuerpos'))).map(nam
 paths.push(...fighters, ...scenes, ...bodies); paths.sort()
 // Letra pequeña weighs almost 3 MB: saved for offline play the first time someone opens it, not on install.
 const letra = '/arcade/letra-pequena'
+const mesa = '/arcade/merendola'
 const list = async (dir, keep) => (await readdir(resolve(root, `.${dir}`))).filter(name => keep.test(name)).map(name => `${dir}/${name}`).sort()
-const games = { 'letra-pequena': [`${letra}/index.html`, ...await list(letra, /\.(?:js|webp|woff2)$/), ...await list(`${letra}/gente`, /\.(?:bin|webp)$/), '/arcade/comun/portada.css', '/arcade/comun/portada.js', ...await list('/arcade/modos', /^letra-.*\.webp$/)] }
+const games = { 'letra-pequena': [`${letra}/index.html`, ...await list(letra, /\.(?:js|webp|woff2)$/), ...await list(`${letra}/gente`, /\.(?:bin|webp)$/), '/arcade/comun/portada.css', '/arcade/comun/portada.js', ...await list('/arcade/modos', /^letra-.*\.webp$/)],
+  merendola: [`${mesa}/index.html`, ...await list(mesa, /\.(?:js|webp|png)$/), ...await list(`${mesa}/caras`, /\.webp$/), '/arcade/comun/portada.css', '/arcade/comun/portada.js', ...await list('/arcade/modos', /^merendola-.*\.webp$/)] }
+const heads = await list(`${mesa}/gente`, /\.js$/)
 const digest = createHash('sha256').update(runtime)
 for (const path of paths) {
   const bytes = await readFile(resolve(root, `.${path}`))
@@ -41,5 +44,5 @@ for (const path of paths) {
 }
 for (const path of Object.values(games).flat()) digest.update(path).update(await readFile(resolve(root, `.${path}`)))
 const version = digest.digest('hex').slice(0, 16)
-await writeFile(resolve(root, 'sw.js'), `const BUILD = ${JSON.stringify({ version, paths, games })};\n${runtime}`)
+await writeFile(resolve(root, 'sw.js'), `const BUILD = ${JSON.stringify({ version, paths, games, heads })};\n${runtime}`)
 console.log(`DANZ offline shell: ${paths.length} static files, version ${version}`)

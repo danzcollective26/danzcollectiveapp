@@ -2,6 +2,8 @@
 export type Board = { id: string; game: string; name: string; /** The same challenge for everyone, only today. */ daily?: true; unit: 'points' | 'wave' | 'time' }
 const list = [
   { id: 'vinyl-cut', game: 'Groove Ninja', name: 'Vinyl Cut', unit: 'points' },
+  { id: 'vinyl-cut-hoy', game: 'Groove Ninja', name: 'Noche de hoy', daily: true, unit: 'points' },
+  { id: 'vinyl-cut-dificil', game: 'Groove Ninja', name: 'Noche difícil', unit: 'points' },
   { id: 'destruccion', game: 'Destrucción', name: 'La Noche', unit: 'points' },
   { id: 'jack-fuga', game: 'Jack', name: 'La Fuga', unit: 'points' },
   { id: 'jack-hoy', game: 'Jack', name: 'La Fuga de hoy', daily: true, unit: 'points' },

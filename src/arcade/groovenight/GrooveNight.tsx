@@ -10,7 +10,7 @@ import { GrooveMusic, grooveSong } from '../grooveMusic'
 import GrooveSettings from '../GrooveSettings'
 import type { GroovePreferences } from '../groovePreferences'
 import { createNightAudio, loudness, type NightAudio } from './audio'
-import { advance, beginStroke, choose, createNight, dropping, DROP_MS, endStroke, fieldSize, keySlash, medalOf, MEDALS, multiplier, place, readNight, recordNight, resize, saveNight, strokeTo, TEMAS, TICK, trigger, UPGRADES, type Fx, type Kind, type Night, type NightRecord, type UpgradeId } from './engine'
+import { advance, beginStroke, BOARD_OF, BOSSES, choose, completes, createNight, daySeed, hardOpen, nightDay, nightKey, PAIRS, readDay, saveDay, TRACKS, dropping, DROP_MS, endStroke, fieldSize, keySlash, medalOf, MEDALS, multiplier, place, readNight, recordNight, resize, saveNight, strokeTo, TICK, trigger, UPGRADES, type Fx, type Kind, type Night, type NightMode, type NightRecord, type UpgradeId } from './engine'
 import { createStage, type Blade, type Stage } from './stage3d'
 import './night.css'
 
@@ -23,6 +23,8 @@ const FACES = crewArt.faces.filter(face => face.frames === 3).map(face => face.i
 const MEET: Partial<Record<Kind, readonly [string, string]>> = {
   oro: ['DORADO', 'VALE EL TRIPLE'], acople: ['¡ACOPLE!', 'ESTE NO SE CORTA'], cubata: ['CUBATA', 'CÓRTALO Y TODO VA MÁS LENTO'], maleta: ['MALETA', 'DENTRO HAY SEIS SINGLES'], maxi: ['MAXI', 'NECESITA TRES TAJOS'], flecha: ['FLECHA', 'CORTA HACIA DONDE APUNTA'],
 }
+const BOSS_ORDER = Object.keys(BOSSES)
+const NAMES: Record<NightMode, string> = { libre: 'TEMA', hoy: 'HOY', dificil: 'DIFÍCIL' }
 const SOUNDS = ['¡ZAS!', '¡CRAC!', '¡RAS!', '¡CHAS!']
 const MULTI = ['', '', '', '¡TRIPLE!', '¡CUÁDRUPLE!', '¡REPÓQUER!', '¡BARRIDO!']
 const ARROWS: Record<string, number> = { ArrowRight: 0, ArrowUp: Math.PI / 2, ArrowLeft: Math.PI, ArrowDown: -Math.PI / 2, d: 0, w: Math.PI / 2, a: Math.PI, s: -Math.PI / 2 }
@@ -33,7 +35,7 @@ const ICONS: Record<UpgradeId, string> = {
 }
 type Hud = { phase: Night['phase']; score: number; times: number; combo: number; energy: number; flow: number; drop: number; tema: number; progress: number; shield: number; boss: number; jam: boolean; slow: boolean; offer: string }
 const hudOf = (g: Night): Hud => {
-  const t = TEMAS[g.tema], boss = g.boss ? g.boss.hp / g.boss.max : 0
+  const t = g.plan[g.tema], boss = g.boss ? g.boss.hp / g.boss.max : 0
   return { phase: g.phase, score: g.score, times: multiplier(g), combo: g.combo, energy: Math.ceil(g.energy), flow: Math.floor(g.flow / 4) * 4, drop: dropping(g) ? Math.ceil((g.dropUntil - g.time) / DROP_MS * 24) / 24 : 0, tema: g.tema, progress: Math.min(1, Math.round(g.beat / (t.phrases * 8) * 40) / 40), shield: g.shield, boss, jam: g.time < g.jam, slow: g.slowUntil > g.time, offer: g.offer.join() }
 }
 type Pop = { id: number; x: number; y: number; text: string; sub?: string; tone: string; tilt: number }
@@ -42,12 +44,14 @@ const stored = (key: string) => { try { return localStorage.getItem(key) } catch
 const store = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* Optional preference. */ } }
 const number = (n: number) => n.toLocaleString('es-ES')
 
-export default function GrooveNight({ music: musicId, preferences, onPreferences, onBack, onRetro }: { music: string; preferences: GroovePreferences; onPreferences: (change: Partial<GroovePreferences>) => void; onBack: () => void; onRetro: () => void }) {
+export default function GrooveNight({ mode, onMode, music: musicId, preferences, onPreferences, onBack, onRetro }: { mode: NightMode; onMode: (mode: NightMode) => void; music: string; preferences: GroovePreferences; onPreferences: (change: Partial<GroovePreferences>) => void; onBack: () => void; onRetro: () => void }) {
   const soft = preferences.effects === 'lite', { latency, vibration } = preferences
   const root = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), media = useRef<HTMLAudioElement>(null)
   const song = grooveSong(musicId), access = useMusicAccess(song?.id)
   const size = () => fieldSize(root.current?.clientWidth || window.innerWidth, root.current?.clientHeight || window.innerHeight)
-  const fresh = () => { const f = size(); return createNight(Date.now() % 2147483646 + 1, f.w, f.h, song?.bpm ?? 120, !song, latency) }
+  // A night of today that ends after midnight still belongs to the day it began.
+  const day = useRef(0), records = nightKey(musicId, mode)
+  const fresh = () => { const f = size(); day.current = nightDay(); return createNight(mode === 'hoy' ? daySeed(day.current) : Date.now() % 2147483646 + 1, f.w, f.h, song?.bpm ?? 120, !song, latency, mode) }
   const game = useRef<Night>(null!); if (!game.current) game.current = fresh()
   const stage = useRef<Stage | null>(null), audio = useRef<NightAudio | null>(null), track = useRef<GrooveMusic | null>(null)
   const blade = useRef<Blade & { id: number | null; trail: { x: number; y: number; at: number }[]; dist: number }>({ x: .6, y: .2, down: false, trail: [], id: null, dist: 0 })
@@ -84,13 +88,17 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
     else if (fx.type === 'cubata') { s?.drink(); say('CUBATA', 'TODO VA MÁS LENTO', 'ink', 900) }
     else if (fx.type === 'level') { s?.level(fx.times); say(`×${fx.times}`, fx.times === 5 ? 'AL MÁXIMO' : 'LA MÚSICA CRECE', 'gold', 750) }
     else if (fx.type === 'meet') { const text = MEET[fx.kind]; if (text && !seen.current.has(fx.kind)) say(text[0], text[1], fx.kind === 'acople' ? 'red' : 'ink', 1900); seen.current.add(fx.kind) }
-    else if (fx.type === 'tema') { s?.tema(); say(TEMAS[fx.tema].name, TEMAS[fx.tema].line, 'red', 1900, true) }
-    else if (fx.type === 'boss') { s?.boss(); buzz([80, 60, 80]); say(TEMAS[g.tema].boss!, 'CÓRTALO SIGUIENDO LA LÍNEA', 'red', 2100) }
+    else if (fx.type === 'tema') { s?.tema(); say(g.plan[fx.tema].name, g.plan[fx.tema].line, 'red', 1900, true) }
+    else if (fx.type === 'boss') { s?.boss(); buzz([80, 60, 80]); const boss = BOSSES[g.boss!.id]; say(boss.name, boss.line, 'red', 2100) }
+    else if (fx.type === 'pair') { const pair = PAIRS[fx.id]; buzz([30, 30, 60]); later(() => { audio.current?.ready(); say(pair.name, pair.text.toUpperCase(), 'gold', 2200, true) }, 1900) }
     else if (fx.type === 'bossHit') { s?.bossHit(); buzz(50); pop(fx.x, fx.y, SOUNDS[fx.left % 4], 'gold', `+${number(fx.points)}`) }
     else if (fx.type === 'bossMiss') { s?.miss(); blink('miss', 260); say('¡TARDE!', 'SE HA CABREADO', 'red', 900) }
     else if (fx.type === 'bossDown') { s?.bossDown(); buzz([60, 40, 60, 40, 200]); blink('drop', 500); say('¡HECHO TRIZAS!', `+${number(fx.points)}`, 'gold', 1800, true) }
     else if (fx.type === 'clear') { s?.clear(); say(fx.clean ? '¡TEMA PERFECTO!' : '¡TEMAZO!', `${fx.clean ? 'NI UN DISCO AL SUELO' : 'PISTA AL ' + Math.round(g.energy) + ' %'} · +${number(fx.bonus)}`, 'gold', 2300, true) }
-    else if (fx.type === 'over' || fx.type === 'win') { if (fx.type === 'win') s?.bossDown(); else s?.over(); track.current?.pause(); setBanner(null); const before = readNight(musicId), after = recordNight(g, before); saveNight(after, musicId); later(() => setResult({ before, after }), fx.type === 'over' ? 1300 : 300) }
+    else if (fx.type === 'over' || fx.type === 'win') { if (fx.type === 'win') s?.bossDown(); else s?.over(); track.current?.pause(); setBanner(null); const before = mode === 'hoy' ? { ...readNight(records), best: readDay(day.current) } : readNight(records), after = recordNight(g, before)
+      // Closing the night of today also opens the hard one, but its points stay in their own table.
+      if (mode === 'hoy') { saveDay(day.current, g.score); saveNight({ ...after, best: readNight(records).best }, records) } else saveNight(after, records)
+      later(() => setResult({ before, after }), fx.type === 'over' ? 1300 : 300) }
   }
   const reactRef = useRef(react); reactRef.current = react
 
@@ -149,7 +157,7 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
       const loading = tune.current.state === 'loading' && t - tune.current.since < 4000, go = !live.current.paused && !live.current.count && !document.hidden && !loading; still = go ? 0 : still + dt; if (still > 2) return
       if (go) { const song = track.current?.clock(); time += dt; acc += dt * 1000 + (song == null ? 0 : Math.max(-3, Math.min(6, song - (g.time - songFrom.current)))); while (acc >= TICK) { advance(g); acc -= TICK; if (g.fx.length) for (const fx of g.fx.splice(0)) reactRef.current(fx, g) } audio.current?.sync(g.time) }
       const b = blade.current; b.trail = b.trail.filter(p => t - p.at < (reduced.current ? 60 : 130))
-      audio.current?.state({ layers: multiplier(g), tema: g.tema, drop: dropping(g), muffled: !go || g.phase === 'shop' || g.phase === 'over' || g.time < g.jam, flow: g.phase === 'play' ? g.flow : 0, boss: g.boss ? g.tema > 3 ? 2 : 1 : 0 })
+      audio.current?.state({ layers: multiplier(g), tema: g.tema, drop: dropping(g), muffled: !go || g.phase === 'shop' || g.phase === 'over' || g.time < g.jam, flow: g.phase === 'play' ? g.flow : 0, boss: g.boss ? BOSS_ORDER.indexOf(g.boss.id) + 1 : 0 })
       view.render(g, time, go ? dt : 0, b)
       const next = hudOf(g), key = JSON.stringify(next); if (key !== shown) { shown = key; setHud(next) }
       if (g.tema === 0 && g.phase === 'play' && !seen.current.has('vinilo') && taught.current < 2) {
@@ -203,7 +211,7 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
   const toggle = () => { const next = !muted; setMuted(next); audio.current?.mute(next); track.current?.mute(next); store('danz-groove-muted', String(next)) }
 
   if (failed) return <div className="gv gv-failed" role="alertdialog" aria-label="Vinyl Cut no disponible"><h2>ESTE NAVEGADOR NO PUEDE CON EL 3D</h2><p>Arcade Retro sí funciona aquí.</p><button className="gv-main" onClick={onRetro}>JUGAR ARCADE RETRO</button><button onClick={onBack}>VOLVER</button></div>
-  const g = game.current, tema = TEMAS[hud.tema], low = hud.energy <= 30, medal = medalOf(g.score), won = hud.phase === 'win'
+  const g = game.current, tema = g.plan[hud.tema], low = hud.energy <= 30, medal = medalOf(g.score), won = hud.phase === 'win'
   const missing = (['bronce', 'plata', 'oro'] as const).find(m => g.score < MEDALS[m])
   return <div ref={root} className="gv" tabIndex={-1} role="application" aria-label="Vinyl Cut: corta los vinilos deslizando" data-phase={hud.phase} data-paused={paused} data-tema={hud.tema + 1} data-score={hud.score} data-energy={hud.energy} data-flash={flash} data-drop={hud.drop > 0} data-low={low} data-calm={reduced.current}
     onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
@@ -211,18 +219,18 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
     <div ref={host} className="gv-stage" /><div className="gv-edge" aria-hidden="true" />
     <div className="gv-top">
       <button type="button" className="gv-pause" aria-label="Pausar" onClick={pause}><i /><i /></button>
-      <div className="gv-score"><small>TEMA {hud.tema + 1}/{TEMAS.length}</small><strong>{number(hud.score)}</strong></div>
+      <div className="gv-score"><small>{NAMES[mode]} {hud.tema + 1}/{TRACKS}</small><strong>{number(hud.score)}</strong></div>
       <div key={hud.times} className="gv-times" data-hot={hud.times > 1} aria-label={`Multiplicador por ${hud.times}`}><b>×{hud.times}</b><i style={{ '--p': hud.times === 5 ? 1 : hud.combo % 8 / 8 } as CSSProperties} /></div>
       <div className="gv-floor" role="meter" aria-label="Gente en la pista" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.energy}><span>PISTA</span><i><b style={{ '--p': hud.energy / 100 } as CSSProperties} /></i>{hud.shield > 0 && <em title="Cascos">CASCOS {hud.shield}</em>}</div>
-      <div className="gv-line" data-boss={hud.boss > 0} aria-hidden="true"><b style={{ '--p': hud.boss || hud.progress } as CSSProperties} />{hud.boss > 0 && <span>{tema.boss}</span>}</div>
+      <div className="gv-line" data-boss={hud.boss > 0} aria-hidden="true"><b style={{ '--p': hud.boss || hud.progress } as CSSProperties} />{hud.boss > 0 && <span>{g.boss && BOSSES[g.boss.id].name}</span>}</div>
     </div>
     {hud.phase !== 'shop' && !result && <button type="button" className="gv-drop" data-ready={hud.flow >= 100} disabled={hud.flow < 100} aria-label={hud.flow >= 100 ? 'Soltar el DROP' : `DROP cargado al ${hud.flow} %`} style={{ '--p': hud.drop || hud.flow / 100 } as CSSProperties} onPointerDown={e => { e.stopPropagation(); fire() }} onClick={fire}><b>DROP</b></button>}
     <div className="gv-pops" aria-hidden="true">{pops.map(p => <span key={p.id} data-tone={p.tone} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--tilt': `${p.tilt}deg` } as CSSProperties}><b>{p.text}</b>{p.sub && <small>{p.sub}</small>}</span>)}</div>
     <div aria-live="polite">{banner && !result && !paused && hud.phase !== 'shop' && <div key={banner.id} className="gv-banner" data-tone={banner.tone} data-big={banner.big}><strong>{banner.title}</strong>{banner.line && <span>{banner.line}</span>}</div>}</div>
     {count > 0 && !paused && <div key={`c${count}`} className="gv-banner gv-count" data-tone="gold" aria-hidden="true"><strong>{count}</strong></div>}
     {hud.phase === 'shop' && !paused && <div className="gv-veil"><section className="gv-shop" role="dialog" aria-modal="true" aria-label="Elige una mejora">
-      <h2>ELIGE UNA MEJORA</h2><p>Siguiente: {TEMAS[hud.tema + 1]?.name}</p>
-      <div>{g.offer.map((id, i) => <button type="button" key={id} style={{ '--i': i } as CSSProperties} onClick={() => take(i)}><svg viewBox="0 0 52 52" aria-hidden="true"><path d={ICONS[id]} fillRule="evenodd" /></svg><span><b>{UPGRADES[id].name}{(g.upgrades[id] ?? 0) > 0 && ` ${(g.upgrades[id] ?? 0) + 1}`}</b><small>{UPGRADES[id].text}</small></span></button>)}</div>
+      <h2>ELIGE UNA MEJORA</h2><p>Siguiente: {g.plan[hud.tema + 1]?.name}</p>
+      <div>{g.offer.map((id, i) => { const pair = completes(g, id); return <button type="button" key={id} data-pair={pair} style={{ '--i': i } as CSSProperties} onClick={() => take(i)}><svg viewBox="0 0 52 52" aria-hidden="true"><path d={ICONS[id]} fillRule="evenodd" /></svg><span><b>{UPGRADES[id].name}{(g.upgrades[id] ?? 0) > 0 && ` ${(g.upgrades[id] ?? 0) + 1}`}</b><small>{UPGRADES[id].text}</small>{pair && <em>+ {UPGRADES[PAIRS[pair].of.find(u => u !== id)!].name} = {PAIRS[pair].name}. {PAIRS[pair].text}</em>}</span></button> })}</div>
     </section></div>}
     {paused && !result && tuning && <div className="gv-veil"><section className="gv-card gv-tuning" role="dialog" aria-modal="true" aria-label="Ajustes">
       <h2>AJUSTES</h2><GrooveSettings preferences={preferences} onChange={onPreferences} />
@@ -235,12 +243,13 @@ export default function GrooveNight({ music: musicId, preferences, onPreferences
     </section></div>}
     {result && <div className="gv-veil"><section className="gv-card gv-over" role="dialog" aria-modal="true" aria-label="Fin de la noche" data-medal={medal ?? 'none'}>
       <img src="/arcade/groove-ninja-approved-mobile.webp" alt="" width="1086" height="1448" />
-      <h2>{won ? 'NOCHE CERRADA' : 'PISTA VACÍA'}</h2><strong className="gv-total">{number(g.score)}</strong>
+      <h2>{won ? 'NOCHE CERRADA' : 'PISTA VACÍA'}</h2>{mode !== 'libre' && <small className="gv-kind">{mode === 'hoy' ? 'NOCHE DE HOY' : 'NOCHE DIFÍCIL'}</small>}<strong className="gv-total">{number(g.score)}</strong>
       <p>{medal && <b>VINILO DE {medal.toUpperCase()} · </b>}{result.after.best > result.before.best ? '¡Récord nuevo!' : `Récord: ${number(result.after.best)}`}</p>
-      <dl><div><dt>Tema</dt><dd>{hud.tema + 1}/{TEMAS.length}</dd></div><div><dt>Cortes</dt><dd>{g.stats.cuts}</dd></div><div><dt>Mejor combo</dt><dd>{g.best}</dd></div><div><dt>De un tajo</dt><dd>{g.stats.bestMulti || '–'}</dd></div></dl>
+      <dl><div><dt>Tema</dt><dd>{hud.tema + 1}/{TRACKS}</dd></div><div><dt>Cortes</dt><dd>{g.stats.cuts}</dd></div><div><dt>Mejor combo</dt><dd>{g.best}</dd></div><div><dt>De un tajo</dt><dd>{g.stats.bestMulti || '–'}</dd></div></dl>
       {missing && <p className="gv-next">Te faltan {number(MEDALS[missing] - g.score)} para el vinilo de {missing}.</p>}
-      <ScoreRank board="vinyl-cut" score={g.score}/>
-      <button autoFocus type="button" className="gv-main" onClick={restart}>OTRA NOCHE</button><button type="button" onClick={onBack}>SALIR AL MENÚ</button>
+      <ScoreRank board={BOARD_OF[mode]} score={g.score} day={mode === 'hoy' ? day.current : undefined}/>
+      {won && mode !== 'dificil' && hardOpen() && <button type="button" onClick={() => onMode('dificil')}>PROBAR LA NOCHE DIFÍCIL</button>}
+      <button autoFocus type="button" className="gv-main" onClick={restart}>{mode === 'hoy' ? 'REPETIR LA DE HOY' : 'OTRA NOCHE'}</button><button type="button" onClick={onBack}>SALIR AL MENÚ</button>
     </section></div>}
   </div>
 }

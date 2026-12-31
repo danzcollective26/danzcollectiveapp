@@ -143,7 +143,7 @@ const RED = (() => {
   // ---------- Partida ----------
   // Cada móvil se ve abajo y de azul: quien juega en el lado 1 gira el mapa media vuelta (esp = -1) al mandar y al recibir
   const P = () => S() && S().partida, R2 = v => Math.round(v * 100) / 100, enc = e => { const p = P(); if (p && p.cola.length < 60) p.cola.push(e); }, giro = p => p.esp < 0 ? PI : 0;
-  r.golpe = (t, by, n) => { const p = P(); if (!p) return; if (p.pend.length < 40) p.pend.push({ e: ['g', t.n, by.n, Math.round(n), ++p.ng], t: Date.now(), a: t }); }; r.tiro = (t, p, beat, mega) => { const q = P(); if (q) enc(['d', t.n, R2(p.x * q.esp), R2(p.y), R2(p.z * q.esp), beat ? 1 : 0, mega ? 1 : 0]); }; r.especial = t => enc(['e', t.n]);
+  r.golpe = (t, by, n) => { const p = P(); if (!p) return; if (p.pend.length < 40) p.pend.push({ e: ['g', t.n, by.n, Math.round(n), ++p.ng], t: Date.now(), a: t }); }; r.tiro = (t, p, beat, mega) => { const q = P(); if (q) enc(['d', t.n, R2(p.x * q.esp), R2(p.y), R2(p.z * q.esp), beat ? 1 : 0, mega ? 1 : 0]); }; r.especial = t => enc(['e', t.n]); r.mueble = i => { const p = P(); if (p) enc(['r', p.esp < 0 ? i ^ 1 : i]); };
   function envia(g, extra) {
     const p = P(), R = RETOS[g.mis.k]; if (!p) return; const ya = Date.now(); p.pend = p.pend.filter(x => ya - x.t < 5000 && !(p.otros[x.a.o.due] && p.otros[x.a.o.due].fuera)); const o = { de: r.yo, q: ++p.seq, ...(p.ok.length ? { c: p.ok.splice(0, 60) } : {}), l: g.tanks.filter(t => !t.o.red).map(t => [t.n, R2(t.x * p.esp), R2(t.z * p.esp), R2(t.yaw + giro(p)), R2(t.tyaw + giro(p)), R2(t.v), Math.ceil(t.hp), t.deaths, t.dead ? 1 : 0, R2(Math.max(t.sh, t.inv)), t.mato ?? -1, t.pts || 0]), e: p.cola.concat(p.pend.map(x => x.e)), ...extra };
     if (p.v) o.v = p.v; if (p.J < 0) o.nada = 1; if (p.jefe === r.yo) { o.T = R2(g.T); o.J = p.J; if (p.eq) o.A = Object.entries(p.ad); if (R.manda) R.manda(g, o, p); } p.canal.manda(o); p.cola = [];
@@ -192,6 +192,7 @@ const RED = (() => {
     for (const e of lista(k.e).slice(0, 60)) {
       if (!Array.isArray(e)) continue; const u = de(e[1]);
       if (e[0] === 'd' && u && u.red && !u.dead) { u.cool = u.dance = 0; u.mega = !!e[6]; u.tyaw = u.red.t; u.shoot({ x: num(e[2], -99, 99) * p.esp, y: num(e[3], -20, 60), z: num(e[4], -99, 99) * p.esp }, !!e[5]); }
+      if (e[0] === 'r') r.u.rompe(p.esp < 0 ? e[1] ^ 1 : e[1]);
       if (e[0] === 'e' && u && !u.dead) { u.acd = 0; u.special(); }
       if (e[0] === 'g') { if (Number.isInteger(e[4])) { p.ok.push([k.de, e[4]]); if (o.ya.has(e[4])) continue; o.ya.add(e[4]); } const t = g.tanks.find(t => t.n === e[1] && !t.o.red), by = de(e[2]); if (t && by && by.team !== t.team) { r.aplica = true; const d = cupo(o, by.n, num(e[3], 1, 95, 1)); if (d >= 1) t.damage(d, by, 0, ''); r.aplica = false; } }
     }

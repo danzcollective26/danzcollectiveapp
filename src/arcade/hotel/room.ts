@@ -510,6 +510,13 @@ function slope(ctx: Ctx, o: Pt, c: Cell, next: Cell, tint: string, wall: number)
   if (!open(1, 0)) { side(b, y0, b, y1, shade(tint, -0.12)); hair(ctx, P(b, y0, wall), P(b, y1, wall), shade(tint, 0.6)) }
 }
 
+/** A qué suena lo que se pisa: solo el agua y el mar callan, que ya chapotean. */
+export function pisadaEn(x: number, y: number): "madera" | "duro" | "hierba" | "arena" | null {
+  const g = floorAt(x, y)
+  if (g === "agua" || g === "mar") return null
+  return g === "sand" || g === "tierra" ? "arena" : g === "grass" || g === "carpet" || g === "velvet" || g === "moqueta" ? "hierba" : g === "wood" || g === "deck" || g === "arce" || g === "studio" || g === "cine" ? "madera" : "duro"
+}
+
 type Ground = FloorStyle | Suelo | "mar" | "adoquin" | "blanco" | "deck" | "grass" | "sand" | "azulejo" | "pista" | "agua" | "marmol" | "cine"
 function floorAt(x: number, y: number): Ground {
   if (y >= 74) return sueloDe(x, y)

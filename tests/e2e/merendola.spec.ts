@@ -78,9 +78,9 @@ test('two phones meet with one tap and a link, play live, and quitting gives the
   // A tab in the background barely draws, so each phone comes to the front when it is its turn.
   await page.bringToFront(); await game(page).getByRole('button', { name: 'Invitar a un amigo' }).click()
   const code = (await game(page).locator('#rdn').innerText()).replace('Sala ', ''); expect(code).toMatch(/^[A-Z2-9]{5}$/)
-  const link = await sentLink(page); expect(link).toBe(`/?seccion=arcade&juego=merendola&sala=${code}`)
+  const link = await sentLink(page); expect(link).toBe(`/merendola?sala=${code}`)
   // The link leaves the friend inside the room, with nothing to press.
-  await rival.bringToFront(); await rival.goto(link); await expect(game(rival).locator('#rdn')).toHaveText(`Sala ${code}`, { timeout: 60_000 })
+  await rival.bringToFront(); await rival.goto(link.replace('?', '/index.html?')); await expect(game(rival).locator('#rdn')).toHaveText(`Sala ${code}`, { timeout: 60_000 })
   await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
   await page.bringToFront(); await game(page).getByRole('button', { name: 'Empezar' }).click()
   // Over Cloudflare (DANZ_DIRECTO_URL, see cloudflare/salas) there is no queue to wait in.
@@ -103,7 +103,7 @@ async function duel(page: Page, rival: Page, context: BrowserContext) {
   await stubShare(page); await open(page); await game(page).locator('#pamigo').click()
   await game(page).locator('#apodo').fill('Nora'); await game(page).locator('#apodo').blur()
   await game(page).getByRole('button', { name: 'Invitar a un amigo' }).click()
-  await rival.bringToFront(); await rival.goto(await sentLink(page)); await expect(game(rival).locator('#sbox')).toContainText('Nora, con', { timeout: 60_000 })
+  await rival.bringToFront(); await rival.goto((await sentLink(page)).replace('?', '/index.html?')); await expect(game(rival).locator('#sbox')).toContainText('Nora, con', { timeout: 60_000 })
   await page.bringToFront(); await expect(game(page).locator('#sbox')).toContainText('¡Estáis todos!', { timeout: 20_000 })
   await game(page).getByRole('button', { name: 'Empezar' }).click()
   for (const p of [page, rival]) { await p.bringToFront(); await expect(game(p).locator('#hud')).toBeVisible({ timeout: 30_000 }) }
@@ -137,7 +137,7 @@ async function battle(page: Page, rival: Page, context: BrowserContext) {
   for (const p of [page, rival]) await p.setViewportSize({ width: 390, height: 844 })
   await stubShare(page); await open(page); await game(page).locator('#pamigo').click()
   await game(page).getByRole('button', { name: 'Invitar a varios' }).click()
-  await rival.bringToFront(); await rival.goto(await sentLink(page)); await expect(game(rival).locator('#sbox')).toContainText('Batalla, dos contra dos', { timeout: 60_000 })
+  await rival.bringToFront(); await rival.goto((await sentLink(page)).replace('?', '/index.html?')); await expect(game(rival).locator('#sbox')).toContainText('Batalla, dos contra dos', { timeout: 60_000 })
   await page.bringToFront(); await expect(game(page).locator('#rdgo')).toBeVisible({ timeout: 20_000 }); await game(page).locator('#rdgo').click()
   for (const p of [page, rival]) { await p.bringToFront(); await expect(game(p).locator('#hud')).toBeVisible({ timeout: 30_000 }) }
 }
@@ -170,7 +170,7 @@ test('reloading in the middle of a battle gives the tank back, with the score th
 
 test('whoever arrives with the match started waits inside the room and plays the next one', async ({ page, context }) => {
   test.setTimeout(180_000); const rival = await context.newPage(); await battle(page, rival, context)
-  const late = await context.newPage(); await late.setViewportSize({ width: 390, height: 844 }); await late.goto(await sentLink(page))
+  const late = await context.newPage(); await late.setViewportSize({ width: 390, height: 844 }); await late.goto((await sentLink(page)).replace('?', '/index.html?'))
   await expect(game(late).locator('#sbox')).toContainText('entras en la siguiente', { timeout: 60_000 })
   await page.bringToFront(); await inside(page).evaluate('merendola.RED.canta(true)'); await expect(game(page).locator('#end')).toBeVisible()
   await inside(page).evaluate('merendola.RED.quiere()'); await rival.bringToFront(); await expect(game(rival).locator('#end')).toBeVisible({ timeout: 30_000 })
