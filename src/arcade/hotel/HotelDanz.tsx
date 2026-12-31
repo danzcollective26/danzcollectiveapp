@@ -8,6 +8,8 @@ import { useBackStep } from "../backStep.ts"
 import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, SIN_CUENTA, type Bolsillo, type Event } from "./bolsillo.ts"
 import { abre, elige, Guardado, loadCopia, loadPendiente, saveCopia, savePendiente, vacia, type Ficha, type Portal } from "./cuenta.ts"
 import { GAMES } from "./Marcador.tsx"
+import { Ayuda } from "./ayuda.tsx"
+import { DESCANSO, lomio } from "./cuidado.ts"
 import { horaDanz } from "./hora.ts"
 import { bloquea, junta, loadBloqueo, saveBloqueo, type Bloqueado } from "./bloqueo.ts"
 import { HUESPED, moteMalo, NORMAS } from "./modales.ts"
@@ -30,7 +32,8 @@ function load(): Saved {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null
     if (raw) return { name: cleanName(raw.name), look: parseLook(raw.look) ?? DEFAULT_LOOK, wins: Number.isInteger(raw.wins) && raw.wins! >= 0 ? raw.wins! : 0, sound: raw.sound !== false, musica: raw.musica !== false, vibra: raw.vibra !== false, open: raw.open === true, home: raw.home === true, ...(typeof raw.de === "string" ? { de: raw.de } : {}) }
-    // quien ya jugaba al Idle Studio entra con su misma cara
+    // quien ya jugaba al Idle Studio entra con su misma cara; los demás, cada uno distinto
+    if (!localStorage.getItem("danz-idle-look-v1")) return { name: "", look: randomLook(), ...fresh }
     const d = loadIdleLook(localStorage)
     return { name: "", look: parseLook([d.skin, d.hair, d.cut, d.tee, d.gender, 0, 0]) ?? DEFAULT_LOOK, ...fresh }
   } catch { return { name: "", look: DEFAULT_LOOK, ...fresh } }
@@ -127,9 +130,11 @@ function Entrance({ cita, saved, ficha, store, portal, onBack, onAccount, onEnte
   const [name, setName] = useState(saved.name)
   const [look, setLook] = useState(saved.look)
   const [settings, setSettings] = useState(false)
+  const [ayuda, setAyuda] = useState(false)
   // la primera vez, lo justo: tu mote y entrar
   const [corta, setCorta] = useState(!saved.name)
   useBackStep(settings, () => setSettings(false))
+  useBackStep(ayuda, () => setAyuda(false))
   // el mote y el personaje de la cuenta llegan un poco después: solo se ponen si aún no has tocado los tuyos
   // se mira al aplicarlo, no antes: lo que estés escribiendo en ese instante manda
   const start = useRef({ name, look })
@@ -140,11 +145,13 @@ function Entrance({ cita, saved, ficha, store, portal, onBack, onAccount, onEnte
   }, [ficha])
   const ok = cleanName(name), malo = ok ? moteMalo(ok) : null
   const enter = (e: FormEvent) => { e.preventDefault(); if (!ok || malo) return; store({ ...saved, name: ok, look }); onEnter() }
+  if (ayuda) return <div className="hd-entrance"><header><h1>Normas y ayuda</h1></header><div className="hd-card hd-ayuda"><Ayuda /></div><footer><button type="button" className="hd-main" onClick={() => setAyuda(false)}>LISTO</button></footer></div>
   if (settings) return <div className="hd-entrance"><header><h1>Ajustes</h1></header><div className="hd-card hd-settings">
     <button type="button" className="hd-chip" aria-pressed={saved.sound} onClick={() => store({ ...saved, sound: !saved.sound })}>{saved.sound ? "Sonido: sí" : "Sonido: no"}</button>
     <button type="button" className="hd-chip" aria-pressed={saved.musica} disabled={!saved.sound} onClick={() => store({ ...saved, musica: !saved.musica })}>{saved.musica ? "Música: sí" : "Música: no, solo efectos"}</button>
     <button type="button" className="hd-chip" aria-pressed={saved.vibra} onClick={() => store({ ...saved, vibra: !saved.vibra })}>{saved.vibra ? "Vibración: sí" : "Vibración: no"}</button>
     <button type="button" className="hd-chip" aria-pressed={saved.open} onClick={() => store({ ...saved, open: !saved.open })}>{saved.open ? "Mi habitación: abierta a visitas" : "Mi habitación: cerrada"}</button>
+    <button type="button" className="hd-chip" onClick={() => setAyuda(true)}>Normas y ayuda</button>
   </div><footer><button type="button" className="hd-main" onClick={() => setSettings(false)}>LISTO</button></footer></div>
   return <form className="hd-entrance" onSubmit={enter}>
     <nav><button type="button" className="hd-ghost" onClick={onBack}>← Juegos</button><button type="button" className="hd-ghost" onClick={() => setSettings(true)}>Ajustes</button></nav>
@@ -166,6 +173,15 @@ function Entrance({ cita, saved, ficha, store, portal, onBack, onAccount, onEnte
       : portal?.why === "cerrado" ? <small>El hotel en directo todavía no está abierto. De momento entras a solas.</small>
       : <small>Quien esté en tu sala verá tu mote, tu personaje y lo que escribas. Los mensajes se borran a los tres días, salvo los que acompañen a una denuncia.</small>}</footer>
   </form>
+}
+
+/** Los tres últimos minutos antes de La Hora DANZ se cuentan en pantalla. */
+function CuentaAtras({ here, onIr }: { here: RoomId; onIr: (r: RoomId) => void }) {
+  const [now, setNow] = useState(() => Date.now())
+  const h = horaDanz(now), falta = Math.ceil((h.empieza - now) / 1000), ya = falta > 0 && falta <= 180
+  useEffect(() => { const t = window.setTimeout(() => setNow(Date.now()), ya ? 1000 - (Date.now() % 1000) : 10_000); return () => window.clearTimeout(t) }, [now, ya])
+  if (!ya) return null
+  return <p className="hd-cuenta"><span aria-hidden="true">La Hora DANZ en <b>{Math.floor(falta / 60)}:{String(falta % 60).padStart(2, "0")}</b></span><span className="hd-oculto">La Hora DANZ está a punto de empezar</span>{here !== h.room && <button type="button" onClick={() => onIr(h.room)}>Ir</button>}</p>
 }
 
 const LEIDAS = "danz-hotel-normas-v1"
@@ -363,6 +379,14 @@ function Hotel({ asked: invita, llave, lleva, saved, store, onExit: leave, onAcc
   // un mote que no vale, o que alguien del hotel ha retirado
   useEffect(() => { if (!aviso.renamed) return; store({ ...savedRef.current, name: HUESPED }); toast("Ese mote no vale aquí. Ahora te llamas Huésped: elige otro en la entrada") }, [aviso.renamed, store, toast])
   useEffect(() => { if (aviso.pending) toast(aviso.pending === 1 ? "Hay una denuncia por revisar en Administración" : `Hay denuncias de ${aviso.pending} personas por revisar en Administración`) }, [aviso.pending, toast])
+  const mio = useCallback(async () => {
+    const m = live && client ? await lomio(client) : null
+    if (m?.reviewed) toast(m.reviewed === 1 ? "Hemos revisado tu denuncia. Gracias por avisar" : "Hemos revisado tus denuncias. Gracias por avisar")
+    return m
+  }, [client, live, toast])
+  useEffect(() => { void mio() }, [mio])
+  // una hora seguida: se propone parar una vez, y nada más
+  useEffect(() => { const t = window.setTimeout(() => toast("Sol dice: «Llevas una hora por aquí. ¿Estiramos?»"), DESCANSO); return () => window.clearTimeout(t) }, [toast])
   const [normas, setNormas] = useState(() => live && !leidas())
   const aceptar = () => { try { localStorage.setItem(LEIDAS, "1") } catch { /* volverán a salir */ } setNormas(false) }
 
@@ -377,14 +401,14 @@ function Hotel({ asked: invita, llave, lleva, saved, store, onExit: leave, onAcc
     if (llave.propia && auth.user) savePendiente(localStorage, auth.user.id, null)
     setOtra(null)
   }
-  const api: HotelApi = { id, corona, idos, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, noches, setSeeking, chat: aviso.chat || mod, muted, bloqueados: bloqueo.list, bloquear, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, lista, onExit, onAccount }
+  const api: HotelApi = { id, corona, idos, desk: deskNow, why: portal.why, mod, saved, store, pocket, setPocket, event, sound, calla, cuenta: caja !== null, censo, noches, setSeeking, chat: aviso.chat || mod, mio, muted, bloqueados: bloqueo.list, bloquear, shift, startShift: (j: Job, at: RoomId) => { put(startShift(j, at)); sound.current?.blip(660, 0.12, "square", 0.06) }, served, endShift, travel, lista, onExit, onAccount }
   return <>
     <Sala key={stop.key} arrival={stop.at} hotel={api} />
     {normas && !otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Normas del hotel"><section><h2>Antes de pasar</h2><ol className="hd-normas">{NORMAS.map((n) => <li key={n}>{n}</li>)}</ol><button type="button" className="hd-main" onClick={aceptar}>De acuerdo</button></section></div>}
     {otra && <div className="hd-ask" role="dialog" aria-modal="true" aria-label="Dos partidas"><section><h2>Tienes dos partidas</h2><p>{llave.propia ? "Aquí jugaste sin conexión y luego seguiste en otro móvil." : "En este dispositivo habías jugado sin cuenta."} ¿Con cuál sigues? La otra se pierde.</p>
       {([["De tu cuenta", pocket, () => elegida(false)], ["De este dispositivo", otra.b, () => elegida(true)]] as const).map(([what, b, pick]) => <button key={what} type="button" className="hd-main" onClick={pick}><b>{what}</b><small>{b.coins} fichas · {b.casa.items.length + Object.values(b.inv).reduce((n, v) => n + v, 0)} objetos · {b.done.length} desafíos</small></button>)}
     </section></div>}
-    <div className="hd-toasts" aria-live="polite">{toasts.map((t) => <p key={t.key}>{t.text}{t.go && t.go !== here && !working && <button type="button" onClick={() => { setToasts((v) => v.filter((q) => q.key !== t.key)); travel({ room: t.go!, via: null }) }}>Ir</button>}</p>)}</div>
+    <div className="hd-toasts" aria-live="polite">{!working && <CuentaAtras here={here} onIr={(r) => travel({ room: r, via: null })} />}{toasts.map((t) => <p key={t.key}>{t.text}{t.go && t.go !== here && !working && <button type="button" onClick={() => { setToasts((v) => v.filter((q) => q.key !== t.key)); travel({ room: t.go!, via: null }) }}>Ir</button>}</p>)}</div>
     <div className="hd-dark" data-on={dark} aria-hidden="true" />
   </>
 }

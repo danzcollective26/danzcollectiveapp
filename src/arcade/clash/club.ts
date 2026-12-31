@@ -46,7 +46,7 @@ export const trialsOf = (id: Id): { text: string; prize: string }[] => [
   { text: `${OWN[id][0]} en un combate`, prize: `Frase: «${LINES[id]}»` },
   { text: `Haz ${ENCORES} REMATES A COMPÁS en un combate`, prize: `Color ${DYES[2].name}` },
   { text: `Gana a ${FIGHTERS[rivalOf(id)].name}, su rival`, prize: 'Otra pose al ganar' },
-  { text: 'Gana en DIFÍCIL o a un amigo sin perder una ronda', prize: `Color ${DYES[3].name}` },
+  { text: 'Gana en DURO, en DIFÍCIL o a un amigo sin perder una ronda', prize: `Color ${DYES[3].name}` },
 ]
 
 export interface Wear { dye: 0 | 1 | 2 | 3; line: boolean; pose: boolean }
@@ -86,7 +86,7 @@ export interface Report { me: Id; foe: Id; won: boolean; /** Rounds the rival to
 /** Writes a finished fight. `news` are the trials passed with it. A new prize is put on at once. */
 export function signCard(save: ClubSave, r: Report): { save: ClubSave; news: number[] } {
   const card = cardOf(save, r.me), [w, l] = card.versus[r.foe] ?? [0, 0], wins = card.wins + (r.won ? 1 : 0), hard: Difficulty | 'amigo' = r.level === null ? 'amigo' : levelName(r.level)
-  const passed = [wins >= WINS, r.feats.own >= OWN[r.me][1], r.feats.encores >= ENCORES, r.won && r.foe === rivalOf(r.me), r.won && r.lost === 0 && (hard === 'dificil' || hard === 'amigo')]
+  const passed = [wins >= WINS, r.feats.own >= OWN[r.me][1], r.feats.encores >= ENCORES, r.won && r.foe === rivalOf(r.me), r.won && r.lost === 0 && (hard === 'duro' || hard === 'dificil' || hard === 'amigo')]
   const news = passed.flatMap((p, i) => p && !card.done[i] ? [i] : []), wear = { ...card.wear }
   for (const i of news) { if (i === 1) wear.line = true; else if (i === 3) wear.pose = true; else wear.dye = ({ 0: 1, 2: 2, 4: 3 } as const)[i as 0 | 2 | 4] }
   return { news, save: { ...save, [r.me]: { wins, losses: card.losses + (r.won ? 0 : 1), versus: { ...card.versus, [r.foe]: r.won ? [w + 1, l] : [w, l + 1] }, done: card.done.map((d, i) => d || passed[i]), wear } } }

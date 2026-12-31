@@ -3,6 +3,7 @@ import { after, afterEach, before, beforeEach, test } from 'node:test'
 import { readFile, readdir } from 'node:fs/promises'
 import { cleanChat } from '../src/arcade/hotel/wire.ts'
 import { llano, moteMalo } from '../src/arcade/hotel/modales.ts'
+import { horaDanz, LIBRES } from '../src/arcade/hotel/hora.ts'
 import { PGlite } from '@electric-sql/pglite'
 
 const db = new PGlite()
@@ -30,6 +31,7 @@ before(async () => {
   await db.query("insert into auth.users(id) values('20000000-0000-4000-8000-000000000001')")
   await apply('_danz_hotel_safe.sql')
   await apply('_danz_hotel_care.sql')
+  await apply('_danz_hotel_cuidar.sql')
 })
 beforeEach(async () => { await db.exec('begin') })
 afterEach(async () => { await db.exec('rollback') })
@@ -218,4 +220,39 @@ test('the app and the server mask the same things', async () => {
 test('searching for people again right after leaving the room does not tell the hotel twice', async () => {
   await pulse(C, 'cine'); await pulse(A, 'club', { kind: 'silla' }); await as(A, () => db.query('select public.danz_hotel_leave($1)', [TAB])); await pulse(A, 'club', { kind: 'silla' })
   assert.equal((await sent('busca')).length, 1)
+})
+
+test('whoever is sanctioned is told why and until when, and whoever reported learns that it was looked at, once', async () => {
+  const mine = (id: string) => as(id, () => one('public.danz_hotel_mine()'))
+  const bad = (await pulse(A, 'club', { name: 'Malo' })).me; await say(A, 'dame tu cole')
+  assert.deepEqual(await mine(A), { reviewed: 0 })
+  for (const id of ids.slice(2, 5)) { await pulse(id, 'club'); await report(id, bad, 'datos') }
+  assert.equal((await mine(A)).muted.why, 'aviso'); assert.deepEqual(await mine(C), { reviewed: 0 })
+  const judge = async (what: string) => mod(async () => { const d = await one('public.danz_hotel_desk()'); await db.query('select public.danz_hotel_judge($1,$2)', [d.reports[0].id, what]) })
+  await judge('silencio'); const m = await mine(A); assert.equal(m.muted.why, 'datos'); assert.equal(m.banned, undefined); assert.equal(JSON.stringify(m).includes(C), false)
+  assert.deepEqual(await mine(C), { reviewed: 1 }); assert.deepEqual(await mine(C), { reviewed: 0 })
+  await report(C, bad, 'acoso'); await judge('dia'); assert.equal((await mine(A)).banned.why, 'acoso')
+  await mod(() => db.query('select public.danz_hotel_pardon($1)', [bad])); assert.deepEqual(await mine(A), { reviewed: 0 })
+  await pulse(A, 'club'); await pulse(ADMIN, 'club'); await as(ADMIN, () => one('public.danz_hotel_kick($1)', [bad])); assert.equal((await mine(A)).banned.why, null)
+  await as(null, () => denied('select public.danz_hotel_mine()'), { role: 'anon' }); await as(A, () => denied('select danz_private.hotel_desk_list()'))
+})
+
+test('the chat keeps the hours an admin picks, in Madrid time and with the same dates as the app', async () => {
+  const at = (h: string, t: number) => one('danz_private.hotel_open_at($1,$2)', [h, new Date(t).toISOString()])
+  for (const [t, open] of [['2026-07-01T14:59:00Z', false], ['2026-07-01T15:00:00Z', true], ['2026-07-01T19:59:00Z', true], ['2026-07-01T20:00:00Z', false], ['2027-01-13T15:59:00Z', false], ['2027-01-13T16:00:00Z', true]] as const) assert.equal(await at('tardes', Date.parse(t)), open, t)
+  for (let now = Date.parse('2026-12-01T00:00:00Z'), n = 0; n < 40; n++) { const h = horaDanz(now); assert.equal(await at('hora', h.empieza), true); assert.equal(await at('hora', h.acaba - 1000), true); assert.equal(await at('hora', h.empieza - 1000), false); assert.equal(await at('hora', h.acaba), false); now = h.acaba }
+  for (const d of LIBRES) assert.equal(await at('hora', Date.parse(`${d.startsWith('12') ? 2026 : 2027}-${d}T20:10:00Z`)), false, d)
+  await as(A, () => denied("select public.danz_hotel_hours('tardes')"), { aal: 'aal2' }); await mod(() => denied("select public.danz_hotel_hours('nunca')", [], '22023'))
+  await mod(() => db.query("select public.danz_hotel_hours('hora')")); assert.equal((await mod(() => one('public.danz_hotel_desk()'))).hours, 'hora')
+  assert.equal(await one("danz_private.hotel_chat_on() = danz_private.hotel_open_at('hora', now())"), true)
+})
+
+test('a serious report nobody has looked at in an hour closes the chat until an admin opens the desk', async () => {
+  const bad = (await pulse(A, 'club', { name: 'Malo' })).me, viejo = () => db.exec("update danz_private.hotel_reports set created_at = now() - interval '61 minutes'; update danz_private.hotel_settings set desk_seen_at = now() - interval '2 hours'")
+  await pulse(C, 'club'); await report(C, bad, 'acoso'); await viejo(); assert.equal((await pulse(A, 'club')).chat, true, 'nothing was written')
+  await db.exec('delete from danz_private.hotel_reports'); await say(A, 'ven solo'); await report(C, bad, 'insultos'); await viejo(); assert.equal((await pulse(A, 'club')).chat, true, 'not serious')
+  await db.exec('delete from danz_private.hotel_reports'); await report(C, bad, 'acoso'); assert.equal((await pulse(A, 'club')).chat, true, 'still fresh')
+  await viejo(); assert.equal((await pulse(A, 'club')).chat, false); assert.equal((await say(D, 'x')).state, 'out'); await pulse(D, 'club'); assert.equal((await say(D, 'hola')).state, 'closed')
+  const d = await mod(() => one('public.danz_hotel_desk()')); assert.equal(d.waited, true); assert.equal(d.chat, true); assert.equal(d.switch, true); assert.equal(d.reports.length, 1)
+  assert.equal((await say(D, 'hola')).state, 'said'); assert.equal((await mod(() => one('public.danz_hotel_desk()'))).waited, false)
 })

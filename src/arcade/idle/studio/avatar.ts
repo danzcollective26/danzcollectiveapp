@@ -3,7 +3,8 @@ import { CUTS, HAIRS, SKINS, type DollLook } from "../doll-look.ts"
 import { hashString, makeCanvas, scale2x, shade, type Ctx } from "./pixel.ts"
 
 export type Dir = "se" | "sw" | "ne" | "nw"
-export type Pose = "stand" | "walk" | "sit" | "work" | "up"
+/** patada, cadera y agacha son del hotel: dos dibujos cada una. */
+export type Pose = "stand" | "walk" | "sit" | "work" | "up" | "patada" | "cadera" | "agacha"
 export type Accessory = "cap" | "glasses" | "headphones" | "vest" | "beanie" | "apron" | "beard"
 
 export type AvatarSpec = {
@@ -18,6 +19,11 @@ export type AvatarSpec = {
   acc?: Accessory[]
   /** Perros del colectivo: se dibujan en vez de una persona. */
   dog?: DogId
+  /** Lo que lleva encima en vez de la camiseta, y debajo en vez del pantalón largo. */
+  prenda?: "sudadera" | "tirantes" | "chaqueta"
+  abajo?: "falda" | "corto"
+  /** Estampado grande a la espalda. */
+  espalda?: boolean
   /** Persona bajita: el cuerpo se dibuja unos píxeles más corto. */
   small?: boolean
 }
@@ -93,6 +99,83 @@ function r(ctx: Ctx, x: number, y: number, w: number, h: number, c: string) {
   ctx.fillRect(x, y, w, h)
 }
 
+const BAILA = new Set<Pose>(["patada", "cadera", "agacha"])
+
+/** Piernas que no andan: el chut (atrás y adelante) y agachado con las rodillas abiertas. */
+function piernas(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number, a: string, b: string) {
+  const suela = "#9a9a9a", shoe = s.shoes
+  if (pose === "agacha") {
+    r(ctx, 7, 28, 8, 3, a)
+    r(ctx, 4, 30, 5, 3, a); r(ctx, 13, 30, 5, 3, b)
+    r(ctx, 4, 32, 3, 5, a); r(ctx, 15, 32, 3, 5, b)
+    r(ctx, 2, 36, 5, 2, shoe); r(ctx, 2, 38, 5, 1, suela); r(ctx, 15, 36, 5, 2, shoe); r(ctx, 15, 38, 5, 1, suela)
+    return
+  }
+  r(ctx, 7, 24, 8, 3, a)
+  r(ctx, 7, 27, 3, 9, a); r(ctx, 6, 36, 5, 2, shoe); r(ctx, 6, 38, 5, 1, suela)
+  if (frame % 2) { r(ctx, 12, 26, 5, 3, b); r(ctx, 15, 28, 3, 3, b); r(ctx, 17, 27, 3, 5, shoe) } else { r(ctx, 12, 26, 3, 5, b); r(ctx, 13, 30, 5, 2, b); r(ctx, 17, 29, 3, 3, shoe) }
+}
+/** Brazos del chut y de los bailes. */
+function brazos(ctx: Ctx, pose: Pose, frame: number, tY: number, l: string, d: string, skin: string, skinD: string) {
+  if (pose === "patada") { const k = frame % 2; r(ctx, 3, tY + (k ? 0 : 3), 3, 3, l); r(ctx, 1, tY + (k ? -2 : 5), 3, 3, skin); r(ctx, 16, tY + (k ? 3 : 0), 3, 3, d); r(ctx, 18, tY + (k ? 5 : -2), 3, 3, skinD); return }
+  if (pose === "agacha") { const k = frame % 2 ? -2 : 1; r(ctx, 3, tY + 2 + k, 3, 3, l); r(ctx, 1, tY + 1 + k, 3, 3, skin); r(ctx, 16, tY + 2 - k, 3, 3, d); r(ctx, 18, tY + 1 - k, 3, 3, skinD); return }
+  // cadera: un brazo apunta arriba y el otro se queda en la cintura
+  const up = (x: number, m: number, c: string, h: string) => { r(ctx, x, tY - 4, 2, 7, c); r(ctx, x + m, tY - 8, 2, 4, h) }
+  const waist = (x: number, m: number, c: string, h: string) => { r(ctx, x, tY + 1, 2, 5, c); r(ctx, x + m, tY + 5, 2, 3, h) }
+  if (frame % 2) { up(4, -1, l, skin); waist(16, -1, d, skinD) } else { waist(4, 1, l, skin); up(16, 1, d, skinD) }
+}
+/** Falda y pantalón corto, por encima de las piernas largas. */
+function bajos(ctx: Ctx, s: AvatarSpec, pose: Pose, bob: number, back: boolean) {
+  if (!s.abajo || pose === "agacha" || pose === "patada") return
+  const d = shade(s.pants, -0.25), k = back ? d : s.skin, k2 = back ? s.skin : shade(s.skin, -0.18)
+  if (pose === "sit") { if (!back) { r(ctx, 9, 33, 3, 3, k); r(ctx, 13, 33, 3, 3, k2) } return }
+  const corte = s.abajo === "falda" ? 31 : 30, alto = 35 - corte
+  ctx.globalCompositeOperation = "source-atop"
+  r(ctx, 5, corte + bob, 6, alto, shade(s.skin, back ? -0.18 : 0)); r(ctx, 11, corte + bob, 6, alto, k2)
+  ctx.globalCompositeOperation = "source-over"
+  if (s.abajo === "falda") { r(ctx, 7, 25 + bob, 8, 2, s.pants); r(ctx, 6, 27 + bob, 10, 2, s.pants); r(ctx, 5, 29 + bob, 12, 3, s.pants); r(ctx, 5, 31 + bob, 12, 1, d); r(ctx, 9, 27 + bob, 1, 3, d); r(ctx, 12, 27 + bob, 1, 3, d) }
+}
+/** Lo que cambia en el tronco según la prenda. */
+function prenda(ctx: Ctx, s: AvatarSpec, tY: number, back: boolean) {
+  const l = shade(s.shirt, 0.2), d = shade(s.shirt, -0.3)
+  if (s.prenda === "sudadera") { r(ctx, 6, tY + 9, 10, 2, d); if (back) { r(ctx, 8, tY, 6, 4, d); r(ctx, 9, tY, 4, 3, l) } else { r(ctx, 7, tY, 8, 2, l); r(ctx, 9, tY, 1, 4, CORDON); r(ctx, 12, tY, 1, 4, CORDON); r(ctx, 8, tY + 6, 6, 3, d); r(ctx, 8, tY + 6, 6, 1, l) } }
+  if (s.prenda === "tirantes") { r(ctx, 6, tY, 2, 3, s.skin); r(ctx, 14, tY, 2, 3, shade(s.skin, -0.18)); r(ctx, 10, tY, 2, 2, s.skin) }
+  if (s.prenda === "chaqueta") { if (back) { r(ctx, 6, tY, 10, 2, d); r(ctx, 6, tY + 9, 10, 2, d) } else { r(ctx, 10, tY, 3, 11, "#f3eee2"); r(ctx, 9, tY, 1, 11, d); r(ctx, 13, tY, 1, 11, d); r(ctx, 8, tY, 2, 3, l); r(ctx, 13, tY, 2, 3, l); r(ctx, 7, tY + 6, 2, 1, d) } }
+}
+const CORDON = "#f3eee2"
+/** Manga larga o sin manga, en las posturas de brazos caídos. */
+function mangas(ctx: Ctx, s: AvatarSpec, pose: Pose, tY: number, swing: number) {
+  if (!s.prenda || !["stand", "walk", "sit"].includes(pose)) return
+  const larga = s.prenda !== "tirantes", c = larga ? s.shirt : s.skin
+  if (larga) { r(ctx, 4, tY + 5 + swing, 2, 3, shade(c, 0.1)); r(ctx, 16, tY + 5 - swing, 2, 3, shade(c, -0.22)) } else { r(ctx, 4, tY + 1 + swing, 2, 5, c); r(ctx, 16, tY + 1 - swing, 2, 5, shade(c, -0.18)) }
+}
+/** Rizos, trenzas, rapado y cresta. */
+function peinado(ctx: Ctx, s: AvatarSpec, top: number, back: boolean) {
+  const h = s.hair, l = shade(h, 0.22), d = shade(h, -0.25)
+  if (s.cut === 3) {
+    r(ctx, 5, top, 12, 2, h); r(ctx, 6, top - 1, 10, 1, h); r(ctx, 4, top + 1, 3, 7, h); r(ctx, 15, top + 1, 3, back ? 7 : 4, h)
+    for (const [x, y] of [[7, 0], [10, -1], [14, 1], [4, 3], [9, 1], [12, 0]] as const) r(ctx, x, top + y, 1, 1, l)
+    if (back) for (const [x, y] of [[7, 4], [11, 5], [14, 3], [9, 2]] as const) r(ctx, x, top + y, 1, 1, l)
+  } else if (s.cut === 4) {
+    r(ctx, 13, top + 3, 3, 1, h)
+    for (const x of back ? [6, 14] : [4, 16]) for (let i = 0; i < 5; i++) r(ctx, x, top + 5 + i * 2, 2, 2, i % 2 ? d : h)
+    for (const x of back ? [6, 14] : [4, 16]) r(ctx, x, top + 15, 2, 1, "#e94f6b")
+  } else if (s.cut === 5) {
+    // rapado: el pelo es una sombra pegada a la cabeza
+    const c = shade(s.skin, -0.3)
+    if (back) { r(ctx, 6, top, 10, 8, s.skin); r(ctx, 6, top, 10, 5, c) } else { r(ctx, 5, top, 11, 6, s.skin); r(ctx, 6, top, 10, 2, c); r(ctx, 5, top + 1, 1, 4, c); ctx.clearRect(5, top, 1, 1); r(ctx, 10, top + 4, 1, 1, c); r(ctx, 13, top + 4, 1, 1, c); if (BLINK) { r(ctx, 9, top + 6, 2, 1, shade(s.skin, -0.45)); r(ctx, 12, top + 6, 2, 1, shade(s.skin, -0.45)) } else { r(ctx, 10, top + 5, 1, 1, "#ffffff"); r(ctx, 13, top + 5, 1, 1, "#ffffff") } }
+  } else {
+    const c = shade(s.skin, -0.25)
+    if (back) { r(ctx, 6, top, 10, 7, c); r(ctx, 9, top - 1, 4, 9, h); r(ctx, 11, top - 1, 1, 8, l) } else { r(ctx, 5, top + 1, 2, 4, c); r(ctx, 6, top, 10, 2, c); r(ctx, 8, top - 1, 6, 3, h); r(ctx, 9, top - 1, 2, 1, l); r(ctx, 13, top, 2, 1, h); r(ctx, 12, top + 2, 2, 1, h) }
+  }
+}
+/** La cadera se va a un lado: se corren las filas de la cintura, y la cabeza compensa. */
+function ladea(ctx: Ctx, k: number) {
+  const src = ctx.getImageData(0, 0, AVATAR_W, AVATAR_H); ctx.clearRect(0, 0, AVATAR_W, AVATAR_H)
+  const fila = makeCanvas(AVATAR_W, AVATAR_H), f = fila.getContext("2d")!; f.putImageData(src, 0, 0)
+  for (let y = 0; y < AVATAR_H; y++) { const dx = y < 12 ? -k : y < 18 ? 0 : y < 21 ? k : y < 29 ? k * 2 : y < 33 ? k : 0; ctx.drawImage(fila, 0, y, AVATAR_W, 1, dx, y, AVATAR_W, 1) }
+}
+
 /** Dibuja la vista "delante" (mirando abajo a la derecha). */
 function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   const skinL = shade(s.skin, 0.12)
@@ -102,7 +185,7 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   const pantsD = shade(s.pants, -0.25)
   const hairL = shade(s.hair, 0.22)
   const sit = pose === "sit"
-  const dy = sit ? 6 : 0
+  const dy = sit ? 6 : pose === "agacha" ? 5 : 0
   const step = pose === "walk" ? (frame % 4 === 1 ? 1 : frame % 4 === 3 ? -1 : 0) : 0
   const bob = pose === "walk" && frame % 2 === 1 ? -1 : 0
   const top = 2 + dy + bob
@@ -121,7 +204,8 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
     r(ctx, 13, 32, 3, 4, pantsD)
     r(ctx, 9, 36, 4, 2, s.shoes)
     r(ctx, 13, 36, 4, 2, shade(s.shoes, -0.15))
-  } else {
+  } else if (pose === "patada" || pose === "agacha") piernas(ctx, s, pose, frame, s.pants, pantsD)
+  else {
     const hip = female ? 0 : 0
     r(ctx, 7 - hip, 24 + bob, 8 + hip * 2, 3, s.pants)
     r(ctx, 7, 24 + bob, 8, 1, shade(s.pants, -0.35))
@@ -138,6 +222,7 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
     r(ctx, 12 + (step < 0 ? 1 : 0), ry, 5, 2, shade(s.shoes, -0.12))
     r(ctx, 12 + (step < 0 ? 1 : 0), ry + 2, 5, 1, "#8a8a8a")
   }
+  bajos(ctx, s, pose, bob, false)
   // torso
   const tY = top + 11
   r(ctx, 6, tY, 10, 11, s.shirt)
@@ -157,6 +242,7 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   r(ctx, 11, tY + 3, 2, 1, m[0] ?? "#000")
   r(ctx, 11, tY + 4, 1, 1, m[1] ?? "#000")
   r(ctx, 12, tY + 4, 1, 1, m[2] ?? "#000")
+  prenda(ctx, s, tY, false)
   if (s.acc?.includes("vest")) {
     r(ctx, 6, tY + 1, 10, 9, "#2d2f33")
     r(ctx, 6, tY + 4, 10, 1, "#d9ff6b")
@@ -181,12 +267,14 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
     r(ctx, 3, tY - 9 - a, 2, 4, s.skin)
     r(ctx, 17, tY - 7 + a, 2, 10 - a, shirtD)
     r(ctx, 17, tY - 11 + a, 2, 4, skinD)
-  } else {
+  } else if (BAILA.has(pose)) brazos(ctx, pose, frame, tY, shirtL, shirtD, s.skin, skinD)
+  else {
     r(ctx, 4, tY + 1 + swing, 2, 5, shirtL)
     r(ctx, 4, tY + 6 + swing, 2, 4, s.skin)
     r(ctx, 16, tY + 1 - swing, 2, 5, shirtD)
     r(ctx, 16, tY + 6 - swing, 2, 4, skinD)
   }
+  mangas(ctx, s, pose, tY, swing)
   // cuello y cabeza
   r(ctx, 9, top + 9, 4, 2, skinD)
   r(ctx, 6, top + 1, 10, 9, s.skin)
@@ -227,7 +315,8 @@ function drawFront(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   } else if (s.cut === 1) {
     r(ctx, 5, top + 1, 2, 12, s.hair)
     r(ctx, 15, top + 2, 2, 5, s.hair)
-  } else {
+  } else if (s.cut > 2) peinado(ctx, s, top, false)
+  else {
     r(ctx, 8, top - 3, 5, 3, s.hair)
     r(ctx, 9, top - 3, 2, 1, hairL)
   }
@@ -268,22 +357,26 @@ function drawBack(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
   const step = pose === "walk" ? (frame % 4 === 1 ? 1 : frame % 4 === 3 ? -1 : 0) : 0
   const bob = pose === "walk" && frame % 2 === 1 ? -1 : 0
   const sit = pose === "sit"
-  const top = 2 + (sit ? 6 : 0) + bob
+  const top = 2 + (sit ? 6 : pose === "agacha" ? 5 : 0) + bob
   if (sit) {
     // de espaldas, los pies quedan delante: no se ven
     r(ctx, 7, 27, 9, 7, s.pants)
     r(ctx, 8, 34, 7, 1, pantsD)
-  } else {
+  } else if (pose === "patada" || pose === "agacha") piernas(ctx, s, pose, frame, pantsD, s.pants)
+  else {
     r(ctx, 7, 24 + bob, 8, 3, s.pants)
     r(ctx, 7, 27 + bob, 3, 9 - Math.max(0, step), pantsD)
     r(ctx, 12, 27 + bob, 3, 9 - Math.max(0, -step), s.pants)
     r(ctx, 6, 36 + bob - Math.max(0, step), 5, 2, shade(s.shoes, -0.12))
     r(ctx, 12, 36 + bob - Math.max(0, -step), 5, 2, s.shoes)
   }
+  bajos(ctx, s, pose, bob, true)
   const tY = top + 11
   r(ctx, 6, tY, 10, 11, s.shirt)
   r(ctx, 6, tY, 2, 11, shirtD)
   r(ctx, 13, tY, 3, 11, shirtL)
+  if (s.espalda) { r(ctx, 9, tY + 3, 4, 2, s.mark[0] ?? "#000"); r(ctx, 9, tY + 5, 2, 2, s.mark[1] ?? "#000"); r(ctx, 11, tY + 5, 2, 2, s.mark[2] ?? s.mark[0] ?? "#000") }
+  prenda(ctx, s, tY, true)
   if (s.acc?.includes("vest")) {
     r(ctx, 6, tY + 1, 10, 9, "#2d2f33")
     r(ctx, 7, tY + 3, 8, 2, "#d9ff6b")
@@ -296,18 +389,21 @@ function drawBack(ctx: Ctx, s: AvatarSpec, pose: Pose, frame: number) {
     r(ctx, 3, tY - 9 - a, 2, 4, skinD)
     r(ctx, 17, tY - 7 + a, 2, 10 - a, shirtL)
     r(ctx, 17, tY - 11 + a, 2, 4, s.skin)
-  } else {
+  } else if (BAILA.has(pose)) brazos(ctx, pose, frame, tY, shirtD, shirtL, skinD, s.skin)
+  else {
     r(ctx, 4, tY + 1 - swing, 2, work ? 4 : 5, shirtD)
     r(ctx, 16, tY + 1 + swing, 2, work ? 4 : 5, shirtL)
   }
-  if (!work && !up) {
+  if (!work && !up && !BAILA.has(pose)) {
     r(ctx, 4, tY + 6 - swing, 2, 4, skinD)
     r(ctx, 16, tY + 6 + swing, 2, 4, s.skin)
   }
+  mangas(ctx, s, pose, tY, -swing)
   r(ctx, 9, top + 9, 4, 2, skinD)
   r(ctx, 6, top + 1, 10, 9, s.skin)
   r(ctx, 6, top, 10, 8, s.hair)
   r(ctx, 12, top, 3, 1, hairL)
+  if (s.cut > 2) peinado(ctx, s, top, true)
   ctx.clearRect(6, top + 1, 1, 1)
   r(ctx, 5, top + 4, 1, 2, skinD)
   if (s.cut === 1) r(ctx, 6, top + 4, 10, 12, s.hair)
@@ -346,7 +442,7 @@ const DOG_LOOKS: Record<DogId, DogLook> = {
 /** Perro sentado (o de pie) mirando delante; mismo lienzo y pies que una persona. */
 function drawDog(ctx: Ctx, id: DogId, pose: Pose, frame: number) {
   const d = DOG_LOOKS[id]
-  const stand = pose === "stand" || pose === "walk"
+  const stand = pose === "stand" || pose === "walk" || BAILA.has(pose)
   const bob = pose === "walk" && frame % 2 === 1 ? -1 : 0
   const hy = (stand ? 18 : 20) + bob
   if (stand) {
@@ -464,12 +560,12 @@ function outline(canvas: HTMLCanvasElement) {
 const cache = new Map<string, HTMLCanvasElement>()
 
 export function specKey(s: AvatarSpec) {
-  return [s.skin, s.hair, s.cut, s.gender, s.shirt, s.mark.join(","), s.pants, s.shoes, (s.acc ?? []).join(","), s.dog ?? "", s.small ? 1 : 0].join("|")
+  return [s.skin, s.hair, s.cut, s.gender, s.shirt, s.mark.join(","), s.pants, s.shoes, (s.acc ?? []).join(","), s.dog ?? "", s.small ? 1 : 0, s.prenda ?? "", s.abajo ?? "", s.espalda ? 1 : 0].join("|")
 }
 
 /** Lienzo del avatar al doble (HD). Se dibuja a AVATAR_W x AVATAR_H; los pies quedan en (FOOT_X, FOOT_Y). */
 export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number, blink = false): HTMLCanvasElement {
-  const f = pose === "walk" ? frame % 4 : pose === "work" || pose === "up" ? frame % 2 : 0
+  const f = pose === "walk" ? frame % 4 : pose === "work" || pose === "up" || BAILA.has(pose) ? frame % 2 : 0
   const key = `${specKey(s)}#${dir}#${pose}#${f}#${blink ? 1 : 0}`
   const hit = cache.get(key)
   if (hit) return hit
@@ -491,6 +587,7 @@ export function avatarSprite(s: AvatarSpec, dir: Dir, pose: Pose, frame: number,
     lctx.putImageData(img, 0, 1)
   }
   BLINK = false
+  if (!s.dog && pose === "cadera") ladea(lctx, f ? 1 : -1)
   if (s.small && !s.dog && pose !== "sit") shorten(lctx)
   outline(layer)
   if (mirror) {

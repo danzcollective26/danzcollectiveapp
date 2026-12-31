@@ -64,8 +64,8 @@ test('SANGRE FRÍA: RON007 has a wider window for the CORTE', () => {
 })
 
 test('CAPA SOBRE CAPA, OFERTA IRRECHAZABLE and PUERTA CERRADA: combos, guard and pushes', () => {
-  const third = (id: Id) => { const s = ready(id, 'monolito', 120); s.fighters[1].combo = 3; s.fighters[1].state = 'hitstun'; s.fighters[1].stun = 40; return play(s, 12, at(0, { a: true })).find(e => e.type === 'hit')?.value }
-  assert.equal(third('jokannon'), Math.round(40 * 0.82)); assert.equal(third('mesm'), 28)
+  const third = (id: Id) => { const s = ready(id, 'monolito', 120); s.fighters[1].combo = 3; s.fighters[1].state = 'hitstun'; s.fighters[1].stun = 40; return play(s, 20, at(0, { x: 1, a: true })).find(e => e.type === 'hit')?.value }
+  assert.equal(third('jokannon'), Math.round(93 * 0.82)); assert.equal(third('mesm'), Math.round(86 * 0.7))
   const guard = (id: Id) => { const s = ready(id, 'alpixel', 120); s.fighters[0].x = 1210; s.fighters[1].x = 1330; play(s, 28, at(20, { a: true }), () => press({ x: 1 })); return 100 - s.fighters[1].guard }
   assert.ok(guard('cosanostra') > guard('leonidas') * 1.2)
   const pushed = (id: Id) => { const s = ready('jokannon', id, 165), x = s.fighters[1].x; play(s, 40, at(0, { x: 1, a: true })); return s.fighters[1].x - x }
