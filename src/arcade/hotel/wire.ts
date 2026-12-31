@@ -64,7 +64,7 @@ export function cleanChat(v: unknown): string {
   return sinFeas(sinDatos(clean(v, CHAT_MAX)).trim())
 }
 
-export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
+export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro", "¡Voy!", "Sígueme", "Gracias", "Perdona"]
 export const BAILES = ["House", "Disco", "Techno"]
 export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴", "🦆", "🦈", "⚽", "👑", "😱", "🍹", "🏁", "💣", "🎨", "🎡"]
 /** Los cuatro primeros los sirve cualquier barra; los de la cafetería son los que se llevan a las mesas. */

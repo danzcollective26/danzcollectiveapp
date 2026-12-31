@@ -6,13 +6,14 @@ type Report = { id: string; pub: string; name: string; name_now: string; reason:
 type Sanction = { pub: string; name: string; muted_until: string | null; banned_until: string | null }
 const reasons: Record<string, string> = { insultos: 'Insulta', acoso: 'Molesta o acosa', datos: 'Pide o cuenta datos personales', nombre: 'Su mote ofende', otro: 'Otra cosa' }
 const outcomes = [['nada', 'Sin problema'], ['silencio', 'Silenciar 1 día'], ['dia', 'Expulsar 1 día'], ['siempre', 'Expulsar para siempre'], ['mote', 'Quitarle el mote']] as const
+const hours = [['siempre', 'Siempre'], ['tardes', 'De 17:00 a 22:00'], ['hora', 'Solo en La Hora DANZ']] as const
 const decided: Record<string, string> = { nada: 'sin problema', silencio: 'un día en silencio', dia: 'un día fuera', siempre: 'expulsión', mote: 'mote retirado', hora: 'una hora fuera', perdon: 'sanción levantada' }
 const when = (v: string) => new Date(v).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const until = (v: string) => (Date.parse(v) > Date.now() + 366 * 864e5 ? 'para siempre' : `hasta ${when(v)}`)
 
 /** Denuncias del hotel. Quien denuncia no aparece; de quien recibe la denuncia, solo su mote y lo que escribió. */
 export default function HotelReports({ client }: { client: SupabaseClient<Database> }) {
-  const [data, setData] = useState<{ reports: Report[]; sanctions: Sanction[]; chat?: boolean } | null>(null)
+  const [data, setData] = useState<{ reports: Report[]; sanctions: Sanction[]; chat?: boolean; switch?: boolean; hours?: string; waited?: boolean } | null>(null)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const [refresh, setRefresh] = useState(0)
@@ -22,7 +23,7 @@ export default function HotelReports({ client }: { client: SupabaseClient<Databa
     void client.rpc('danz_hotel_desk').abortSignal(abort.signal).then(({ data, error }) => {
       if (!active) return
       setProblem(error ? 'No se han podido cargar las denuncias.' : '')
-      setData(error ? null : data as unknown as { reports: Report[]; sanctions: Sanction[]; chat?: boolean })
+      setData(error ? null : data as unknown as { reports: Report[]; sanctions: Sanction[]; chat?: boolean; switch?: boolean; hours?: string; waited?: boolean })
     })
     return () => { active = false; abort.abort() }
   }, [client, refresh])
@@ -36,7 +37,9 @@ export default function HotelReports({ client }: { client: SupabaseClient<Databa
   return <section className="account-card yeppo-inbox" aria-label="Denuncias del hotel">
     <div className="admin-heading"><h2>Denuncias de HOTEL DANZ</h2><button type="button" className="outline-btn" disabled={busy} onClick={() => setRefresh(n => n + 1)}>ACTUALIZAR</button></div>
     <p>Con tres denuncias de personas distintas en un día, el chat de esa persona se pausa una hora hasta que decidas. Tu decisión cierra todas las que tenga.</p>
-    {data?.chat !== undefined && <div className="admin-actions"><p role="status"><strong>{data.chat ? 'El chat está abierto.' : 'El chat está cerrado: solo frases y gestos.'}</strong> Ciérralo cuando no haya nadie pendiente; quien administra puede seguir escribiendo.</p><button type="button" className="outline-btn" disabled={busy} onClick={() => void act(() => client.rpc('danz_hotel_chat', { p_on: !data.chat }))}>{data.chat ? 'Cerrar el chat' : 'Abrir el chat'}</button></div>}
+    {data?.chat !== undefined && <div className="admin-actions"><p role="status"><strong>{data.chat ? 'El chat está abierto.' : 'El chat está cerrado: solo frases y gestos.'}</strong> Ciérralo cuando no haya nadie pendiente; quien administra puede seguir escribiendo.</p><button type="button" className="outline-btn" disabled={busy} onClick={() => void act(() => client.rpc('danz_hotel_chat', { p_on: !(data.switch ?? data.chat) }))}>{data.switch ?? data.chat ? 'Cerrar el chat' : 'Abrir el chat'}</button></div>}
+    {data?.waited && <p role="status">El chat se había cerrado solo: una denuncia de acoso o de datos llevaba más de una hora sin que nadie la mirase. Al abrir esta lista vuelve a su horario.</p>}
+    {data?.hours !== undefined && <div className="admin-actions" role="group" aria-label="Horario del chat"><span>Horario del chat:</span>{hours.map(([k, text]) => <button key={k} type="button" className="outline-btn" aria-pressed={data.hours === k} disabled={busy || data.hours === k} onClick={() => void act(() => client.rpc('danz_hotel_hours', { p_hours: k }))}>{data.hours === k ? `${text} ✓` : text}</button>)}</div>}
     {problem && <p role="alert" className="account-error">{problem}</p>}
     {!data && !problem && <p role="status">Cargando denuncias…</p>}
     {data && !data.reports.length && <p>No hay denuncias pendientes.</p>}

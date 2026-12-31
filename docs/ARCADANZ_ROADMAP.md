@@ -530,7 +530,9 @@ HD14 (31/12): bloque 2 del examen, «que suene a DANZ»: quince músicas largas,
 
 HD15 (31/12): bloque 3 del examen, «un motivo para volver, también a solas»: marcas personales, reto de hoy con sellos, bots con carácter, primer día guiado y álbum. Publicado el 31/12 (PR 242).
 
-HD16 (31/12): bloque 4 del examen, «que se vea de 10»: sombras, letra propia, Estadio, Gallinero y Gimnasio rehechos, gestos, bailes, ropa y mejoras de Club, karts y Colores. En rama, sin publicar.
+HD16 (31/12): bloque 4 del examen, «que se vea de 10»: sombras, letra propia, Estadio, Gallinero y Gimnasio rehechos, gestos, bailes, ropa y mejoras de Club, karts y Colores. Publicado el 31/12 (PR 244).
+
+HD17 (31/12): bloque 5 del examen, «cuidar a la gente»: normas y ayuda, bloqueo completo, avisos, motivos de sanción y horario del chat. Publicado el 31/12 (PR 247).
 
 ## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
 

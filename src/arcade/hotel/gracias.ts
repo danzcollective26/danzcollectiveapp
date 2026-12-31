@@ -144,7 +144,7 @@ export const GRACIAS: Record<string, Gracia> = {
   // ---------- cine ----------
   cartelera: g("Cartel de estreno", "tiembla", "papel", { estados: 7, dice: ["Próximamente: «Ahora».", "«La venganza del puf».", "«El Pato II: más Pato».", "«Chicharro ríe». Ciencia ficción.", "«Bau en todas partes». La estás viendo.", "«León contra la gravedad».", "«Luismi, vuelve». Basada en hechos reales."] }),
   proyector: g("Proyector", "tiembla", "motor", { echa: "estrellas", dice: ["Trrrrrrrr.", "No mires la luz. Ya la has mirado."] }),
-  estatuilla: g("Premio de cine", "late", "fanfarria", { echa: "estrellas", dice: ["Quiero dar las gracias a mi puf.", "¡Discurso! ¡Discurso!", "Mejor actor de reparto: el del ascensor."] }),
+  estatuilla: g("La Palomita Dorada", "late", "fanfarria", { echa: "estrellas", dice: ["Quiero dar las gracias a mi puf.", "¡Discurso! ¡Discurso!", "Mejor crujido en una escena de miedo."] }),
   palomitera: g("Palomitera", "tiembla", "palomitas", { don: { t: "toma", n: 5 }, echa: "maiz", dice: ["¡Pop, pop, pop!"] }),
   claqueta: g("Claqueta", "tiembla", "madera", { estados: 2, dice: ["Otra vez, desde el principio.", "¡Toma 47! ¡Acción!"] }),
   // ---------- azotea ----------
