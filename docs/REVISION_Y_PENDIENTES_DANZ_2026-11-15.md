@@ -1825,7 +1825,8 @@ Revisión hecha por Claude con la mirada de cada oficio; no hay opiniones de per
 - **Código:** modelos en `src/arcade/drop/models3d.ts`, escena en `stage3d.ts`, capa táctil en `Board3D.tsx`. Las reglas siguen en `engine.ts`; noches, estrellas y récords no cambian.
 - **Iconos y portada del menú:** `public/arcade/drop/3d/`, generados con `scripts/drop-art/icons3d.mjs` desde los mismos modelos.
 - **Equipo completo, bloque 1 (30/12, publicado, PR 228):** 108 oficios simulados dejan DROP DEFENSE en 6,4 y el propietario elige «Todo, bloque a bloque», viendo cada bloque antes de publicarlo. Arreglados los 18 fallos: silencio propio (`danz-drop-muted-v1`; el antiguo se retira y deja de callar a SEIS y OPERACIÓN BAFLE), AFTER HOURS cuenta oleadas superadas y no llamadas, plantarse guarda la marca, reglas a paso fijo de 25 ms, noche guardada en `localStorage` también tras ganar, pausa al perder el 3D, ficha que no tapa su defensa, vender en dos toques, letra mínima de 13 px en el marcador en vertical, Segurata por delante del grupo, teclado y textos. Las marcas de AFTER anteriores a este cambio contaban de otra manera. **Sin probar en móvil físico.** Bloque 2, publicado en el mismo PR: `src/arcade/drop/audio.ts`, tres temas propios sintetizados a 124 BPM que crecen con la oleada, un sonido por defensa a ritmo, Mike y Segurata con los suyos, y volúmenes de música y efectos (`danz-drop-music-v1`, `danz-drop-effects-v1`); medido, **sin escuchar**. Siguen: que haya que pensar, que se lea, motivos para volver, jugar con otros.
-- **Equipo completo, bloque 3, que haya que pensar (30/12, sin publicar):** cartel variado (+20 % de daño por cada tipo de defensa a partir del tercero), parejas ampli y mortero, láser y taquilla (+25 %), taquilla que cobra en cada oleada superada, oleadas 7 a 9 con momento propio (HORA PUNTA, APAGÓN, SEGURATAS EN PRÁCTICAS) y más vida, y llamar la oleada encima de otra trae a la gente con prisa (+16 % de vida y +10 % de velocidad por cada vez seguida, hasta tres). En simulación, dos cañones y dos morteros con Mike ya no salvan EL CLUB ni LA NAVE; LA TERRAZA sí, con una estrella. Ajustado con jugadores simulados, no con personas.
+- **Equipo completo, bloque 3, que haya que pensar (publicado el 30/12, PR 230):** cartel variado (+20 % de daño por cada tipo de defensa a partir del tercero), parejas ampli y mortero, láser y taquilla (+25 %), taquilla que cobra en cada oleada superada, oleadas 7 a 9 con momento propio (HORA PUNTA, APAGÓN, SEGURATAS EN PRÁCTICAS) y más vida, y llamar la oleada encima de otra trae a la gente con prisa (+16 % de vida y +10 % de velocidad por cada vez seguida, hasta tres). En simulación, dos cañones y dos morteros con Mike ya no salvan EL CLUB ni LA NAVE; LA TERRAZA sí, con una estrella. Ajustado con jugadores simulados, no con personas.
+- **Equipo completo, bloque 4, que se lea (30/12, sin publicar):** marcador con tres cifras grandes (oleada, caja, aforo) y la carga de Mike dentro de su botón; la flecha de volver solo sale fuera de la noche (pausa ya lleva al menú); ficha de defensa sin números hasta tocar NÚMEROS y con un solo botón para apuntar; vida del jefe fuera de la pista, con porcentaje y aro rojo en el suelo; colados repartidos a lo ancho, algo más pequeños si hay muchos y una sola barra de vida por grupo; cobros juntos en un número; el resultado dice quién se ha colado y cómo frenarlo (`leaks` en `engine.ts`); textos de 12 px o más. No cambia la dificultad. Probado en navegador, no en móvil físico.
 - **Equilibrio simulado:** dos torres pierden EL CLUB y LA NAVE aunque se mejoren todo lo posible; el AFTER acaba entre las oleadas 11 y 22 según noche y defensa.
 - **Sin WebGL** se abre solo el tablero retro.
 - **Hugging Face:** no se consultó; no se generó ninguna imagen con modelos.
@@ -2048,7 +2049,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 ### HD12 — Fallos del examen completo de HOTEL DANZ, 30/12/2026
 
 - **Pedido**: examen con el equipo completo y «Todo, empezando por los fallos», enseñando cada bloque antes de publicar.
-- **Implementado y probado en rama, sin publicar**:
+- **Publicado el 30/12** por orden del propietario («Si publica», PR 222):
   - Premios: ganar deprisa a El Pato paga, la última nota de la 207 suena en el piano, el rastro de Luismi sale a la primera, la corona va con la persona, «12 objetos distintos», y La Hora DANZ se salta las noches de fiesta.
   - Partidas: cortes de hasta doce segundos, relojes atrasados, finales que no llegan, expulsiones, y dos aparatos con la misma cuenta sin perder ninguna partida.
   - Pantalla: reglas enteras antes de apuntarse, muñeco y «Ponérmelo» a la vista al vestirse, accesos escondidos con un cartel o panel delante, rótulos sin tapar y foto de cara.
@@ -2057,6 +2058,19 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Autorizado el 30/12**: `worker.js` subido a `danz-salas`; la migración `20261230160000_danz_hotel_care.sql` la pega el propietario en Supabase.
 - **Sin comprobar**: dos móviles reales, sonido de oído y un lector de pantalla de verdad.
 - **Después**: los cinco bloques del informe (amigos, sonido, volver, arte, cuidar a la gente).
+
+### HD13 — HOTEL DANZ, bloque 1: que lleguen los amigos, 31/12/2026
+
+- **Pedido**: primer bloque de «Todo, empezando por los fallos» (30/12), enseñándolo antes de publicar.
+- **Implementado y probado en rama, sin publicar**:
+  - Enlace propio `/hotel?sala=…`, con título e imagen del hotel al pegarlo en un chat (recorte de la portada aprobada, que no se toca). Los enlaces antiguos siguen valiendo.
+  - La entrada dice dónde te esperan. Sin cuenta ofrece entrar con ella o mirar a solas, y tras identificarse vuelve sola al hotel.
+  - «Abrir e invitar» en la habitación propia. Sin cuenta, «Invitar» explica por qué hace falta.
+  - Fotos con HOTEL DANZ, la sala y la dirección; al compartirlas va también el enlace.
+  - Los carteles abren las noches de la agenda con cartel, fecha, entradas y su página. Hay uno nuevo en el vestíbulo.
+  - En la biblioteca pasa del puesto 18 al 4: «Con amigos, en directo».
+- **Sin hacer**: saber si la gente vuelve. Pide guardar días por cuenta en Supabase: permiso y consulta legal aparte.
+- **Sin comprobar**: la tarjeta en un WhatsApp real y dos móviles reales.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
