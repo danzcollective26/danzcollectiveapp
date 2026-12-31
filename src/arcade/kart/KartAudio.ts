@@ -20,7 +20,7 @@ export function warmHorn(ctx:BaseAudioContext,ref:string|undefined){const id=ref
 /** Garage horns: synthesised presets (no samples) or a clip you recorded. */
 export function playHorn(ctx:BaseAudioContext,destination:AudioNode,id:HornRef='clasica',volume=.22){
   const mic=micHornId(id)
-  if(mic){void clip(ctx,mic)?.then(({buffer,gain})=>{const source=ctx.createBufferSource(),level=ctx.createGain();source.buffer=buffer;level.gain.value=gain*volume*3.2;source.connect(level);level.connect(destination);source.start();source.onended=()=>{source.disconnect();level.disconnect()}}).catch(()=>{});return}
+  if(mic){void clip(ctx,mic)?.then(({buffer,gain})=>{const source=ctx.createBufferSource(),level=ctx.createGain();source.buffer=buffer;level.gain.value=gain*volume*1.4;source.connect(level);level.connect(destination);source.start();source.onended=()=>{source.disconnect();level.disconnect()}}).catch(()=>{});return}
   const now=ctx.currentTime
   const note=(type:OscillatorType,from:number,to:number,start:number,length:number,level=volume)=>{
     const o=ctx.createOscillator(),g=ctx.createGain(),at=now+start;o.type=type;o.frequency.setValueAtTime(from,at);o.frequency.linearRampToValueAtTime(to,at+length)
@@ -67,6 +67,16 @@ export class KartAudio {
   private phase='ready'
   private timer:ReturnType<typeof setTimeout>|null=null
   private music:KartMusic|null=null
+  /** v14: effects (motor, tyres, beeps, hits) have their own bus, so AJUSTES can set them apart from the music. */
+  private sfx:GainNode|null=null
+  private engineFilter:BiquadFilterNode|null=null
+  private rival:OscillatorNode|null=null
+  private rivalGain:GainNode|null=null
+  private noise:AudioBuffer|null=null
+  private launch:string|undefined
+  private levels={music:1,sfx:1,horn:1}
+  /** Levels 0..1 from AJUSTES: MÚSICA, EFECTOS and CLAXON. */
+  setLevels(levels:{music:number;sfx:number;horn:number}){this.levels=levels;const ctx=this.context;if(ctx&&this.sfx)this.sfx.gain.setTargetAtTime(levels.sfx,ctx.currentTime,.05);this.music?.setVolume(.3*levels.music)}
   /** MÚSICA in the settings: each circuit's own loop, under the engine. */
   musicOn=true
   start(){
@@ -77,15 +87,18 @@ export class KartAudio {
       // Master → limiter: the game used to sit ~15 dB under other apps. The limiter lets it be loud without clipping.
       const ctx=this.context=new Audio(),master=this.master=ctx.createGain(),limiter=ctx.createDynamicsCompressor();master.gain.value=.72
       limiter.threshold.value=-14;limiter.knee.value=6;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.25;master.connect(limiter);limiter.connect(ctx.destination)
-      const motor=this.motor=ctx.createGain(),filter=ctx.createBiquadFilter();motor.gain.value=0;filter.type='lowpass';filter.frequency.value=800;filter.Q.value=.8;motor.connect(filter);filter.connect(master)
+      const sfx=this.sfx=ctx.createGain();sfx.gain.value=this.levels.sfx;sfx.connect(master)
+      const motor=this.motor=ctx.createGain(),filter=ctx.createBiquadFilter();motor.gain.value=0;filter.type='lowpass';filter.frequency.value=800;filter.Q.value=.8;motor.connect(filter);filter.connect(sfx);this.engineFilter=filter
       this.engine=ctx.createOscillator();this.engine.type='sawtooth';this.engine.frequency.value=50;this.engine.connect(motor);this.engine.start()
       const h=this.harmonic=ctx.createOscillator();h.type='triangle';h.frequency.value=76;h.detune.value=7;h.connect(motor);h.start()
       const buffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),data=buffer.getChannelData(0)
-      let seed=42;for(let i=0;i<data.length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=(seed/4294967296*2-1)*.65}
+      let seed=42;for(let i=0;i<data.length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=(seed/4294967296*2-1)*.65};this.noise=buffer
       const source=this.source=ctx.createBufferSource();source.buffer=buffer;source.loop=true
       const band=ctx.createBiquadFilter();band.type='bandpass';band.frequency.value=1700;band.Q.value=.8
-      this.tires=ctx.createGain();this.tires.gain.value=0;source.connect(band);band.connect(this.tires);this.tires.connect(master);source.start()
-      this.music=new KartMusic(ctx,master,.3)
+      this.tires=ctx.createGain();this.tires.gain.value=0;source.connect(band);band.connect(this.tires);this.tires.connect(sfx);source.start()
+      // Traffic: the nearest rival's motor, louder as it closes in and bending in pitch as it passes (a cheap Doppler).
+      const rg=this.rivalGain=ctx.createGain(),rf=ctx.createBiquadFilter();rg.gain.value=0;rf.type='lowpass';rf.frequency.value=1100;const ro=this.rival=ctx.createOscillator();ro.type='sawtooth';ro.frequency.value=60;ro.connect(rf);rf.connect(rg);rg.connect(sfx);ro.start()
+      this.music=new KartMusic(ctx,master,.3*this.levels.music)
     }
     if(this.context.state==='suspended')void this.context.resume().catch(()=>{})
   }
@@ -94,20 +107,37 @@ export class KartAudio {
     const ctx=this.context;if(!ctx||ctx.state==='closed'||!this.master)return
     const oscillator=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+delay
     oscillator.type='triangle';oscillator.frequency.setValueAtTime(frequency,at);gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.2,at+.012);gain.gain.exponentialRampToValueAtTime(.001,at+duration)
-    oscillator.connect(gain);gain.connect(this.master);oscillator.start(at);oscillator.stop(at+duration+.02);oscillator.onended=()=>{gain.disconnect();oscillator.disconnect()}
+    oscillator.connect(gain);gain.connect(this.sfx??this.master);oscillator.start(at);oscillator.stop(at+duration+.02);oscillator.onended=()=>{gain.disconnect();oscillator.disconnect()}
+  }
+  /** A hit you hear on a phone speaker: filtered noise with a 1-3 kHz click on top, and a low body under it. */
+  private thud(body=110,duration=.18,level=.5,delay=0){
+    const ctx=this.context,out=this.sfx;if(!ctx||ctx.state==='closed'||!out||!this.noise)return
+    const at=ctx.currentTime+delay,src=ctx.createBufferSource(),band=ctx.createBiquadFilter(),g=ctx.createGain()
+    src.buffer=this.noise;band.type='bandpass';band.frequency.setValueAtTime(2600,at);band.frequency.exponentialRampToValueAtTime(700,at+duration);band.Q.value=1.1
+    g.gain.setValueAtTime(level,at);g.gain.exponentialRampToValueAtTime(.001,at+duration);src.connect(band);band.connect(g);g.connect(out);src.start(at,Math.random()*.5);src.stop(at+duration+.02)
+    src.onended=()=>{src.disconnect();band.disconnect();g.disconnect()}
+    const o=ctx.createOscillator(),og=ctx.createGain();o.type='square';o.frequency.setValueAtTime(body*2,at);o.frequency.exponentialRampToValueAtTime(body,at+duration*.6)
+    og.gain.setValueAtTime(level*.35,at);og.gain.exponentialRampToValueAtTime(.001,at+duration*.7);o.connect(og);og.connect(out);o.start(at);o.stop(at+duration);o.onended=()=>{o.disconnect();og.disconnect()}
   }
   tick(s:Race,enabled:boolean){
     const ctx=this.context;if(!ctx||ctx.state!=='running')return
     const car=s.cars[0],now=ctx.currentTime,playing=s.phase==='playing'&&enabled&&car.health>0&&car.service===0&&car.tow===0
     this.engine?.frequency.setTargetAtTime(48+car.speed*.62,now,.08);this.harmonic?.frequency.setTargetAtTime(72+car.speed*.93,now,.1)
-    this.motor?.gain.setTargetAtTime(playing ? .06+car.speed*.00018 : 0,now,.06);this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
+    this.motor?.gain.setTargetAtTime(playing ? .06+car.speed*.00018 : 0,now,.06);this.engineFilter?.frequency.setTargetAtTime(playing?800+Math.min(1700,car.speed*6)+(car.boosting>0?600:0):800,now,.08)
+    {const near=s.cars.slice(1).filter(o=>o.finishedAt===null).map(o=>({o,d:Math.hypot(o.x-car.x,o.y-car.y)})).sort((a,b)=>a.d-b.d)[0],closing=near?Math.cos(Math.atan2(near.o.y-car.y,near.o.x-car.x)-car.angle):0
+      this.rivalGain?.gain.setTargetAtTime(playing&&near&&near.d<240?.045*(1-near.d/240):0,now,.08);if(near)this.rival?.frequency.setTargetAtTime((46+near.o.speed*.6)*(1+(closing<0?.06:-.04)*Math.min(1,(near.o.speed-car.speed+40)/80)),now,.1)}
+this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
     const music=this.music,wantMusic=enabled&&this.musicOn&&s.phase==='playing'
     if(music){if(wantMusic){music.play(s.track);music.setFinal(car.laps>=lapsOf(s)-1)}else if(music.playing)music.stop()}
     const count=Math.ceil(s.countdown/1000)
     if(enabled&&s.phase==='countdown'&&count!==this.count)this.tone(270,.09)
     if(enabled&&this.phase==='countdown'&&s.phase==='playing')this.tone(810,.32)
     if(enabled&&car.boosting>0&&!this.boosted){this.tone(440,.12);this.tone(880,.2,.08)}
-    if(enabled&&car.impacts>this.impacts){this.tone(125,.08);this.tone(72,.14,.025)}
+    if(enabled&&car.impacts>this.impacts){this.thud(110,.2,.55);this.tone(72,.14,.025)}
+    // Start: a cheer of notes for a perfect launch, a sputter for an early one.
+    if(enabled&&car.launch!==this.launch&&car.launch==='perfect'){this.tone(784,.08);this.tone(1175,.08,.06);this.tone(1568,.16,.12)}
+    if(enabled&&car.launch!==this.launch&&car.launch==='early')for(let i=0;i<3;i++)this.thud(70,.09,.3,i*.11)
+    this.launch=car.launch
     if(enabled&&car.service>0&&!this.inService){this.tone(330,.1);this.tone(220,.14,.09)}
     if(enabled&&car.service===0&&this.inService){this.tone(660,.12);this.tone(880,.16,.12)}
     if(enabled&&car.laps>this.lap&&s.phase!=='finished'){this.tone(660,.15);this.tone(990,.18,.13)}
@@ -127,18 +157,18 @@ export class KartAudio {
     if(enabled&&(car.shield??0)>0&&!this.shield){this.tone(1320,.18);this.tone(1760,.22,.05)}
     if(enabled&&car.spun!==undefined&&car.spun!==this.spun){this.tone(620,.1);this.tone(420,.12,.08);this.tone(260,.2,.16)}
     // ONDA: a deep bass drop when one hits you.
-    if(enabled&&car.waved!==undefined&&car.waved!==this.waved){this.tone(110,.18);this.tone(55,.3,.06)}
+    if(enabled&&car.waved!==undefined&&car.waved!==this.waved){this.thud(90,.32,.6);this.tone(220,.18);this.tone(110,.3,.06)}
     this.item=Boolean(car.item);this.shield=(car.shield??0)>0;this.spun=car.spun;this.waved=car.waved
     this.phase=s.phase;this.count=count;this.lap=car.laps;this.boosted=car.boosting>0;this.impacts=car.impacts;this.inService=car.service>0
   }
   /** Prepares the recorded horns of this race's karts. */
   warm(refs:(string|undefined)[]){const ctx=this.context;if(ctx)for(const ref of refs)warmHorn(ctx,ref)}
-  horn(id:HornRef='clasica'){const ctx=this.context;if(ctx?.state==='running'&&this.master)playHorn(ctx,this.master,id)}
+  horn(id:HornRef='clasica'){const ctx=this.context;if(ctx?.state==='running'&&this.master)playHorn(ctx,this.master,id,.22*this.levels.horn)}
   pause(){
     const ctx=this.context;if(!ctx)return
     this.music?.stop(true)
-    this.motor?.gain.cancelScheduledValues(ctx.currentTime);this.motor?.gain.setValueAtTime(0,ctx.currentTime);this.tires?.gain.cancelScheduledValues(ctx.currentTime);this.tires?.gain.setValueAtTime(0,ctx.currentTime)
+    this.motor?.gain.cancelScheduledValues(ctx.currentTime);this.motor?.gain.setValueAtTime(0,ctx.currentTime);this.tires?.gain.cancelScheduledValues(ctx.currentTime);this.tires?.gain.setValueAtTime(0,ctx.currentTime);this.rivalGain?.gain.cancelScheduledValues(ctx.currentTime);this.rivalGain?.gain.setValueAtTime(0,ctx.currentTime)
     if(ctx.state==='running')void ctx.suspend().catch(()=>{})
   }
-  destroy(){if(this.timer)clearTimeout(this.timer);this.music?.stop(true);this.music=null;this.engine?.stop();this.harmonic?.stop();this.source?.stop();if(this.context)void this.context.close().catch(()=>{});this.context=null}
+  destroy(){if(this.timer)clearTimeout(this.timer);this.music?.stop(true);this.music=null;this.engine?.stop();this.harmonic?.stop();this.rival?.stop();this.source?.stop();if(this.context)void this.context.close().catch(()=>{});this.context=null}
 }

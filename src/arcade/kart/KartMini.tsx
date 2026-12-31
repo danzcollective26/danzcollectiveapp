@@ -147,7 +147,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       const was=previous.cars[0],is=next.cars[0];if(was?.drifting&&!is.drifting&&is.boosting>was.boosting)release.current={tier:driftTier(was.charge),until:next.elapsed+900}
       if(next.phase==='countdown'){release.current={tier:0,until:0}}
       if(next.phase==='countdown')callout.current={text:'',until:0}
-      publish+=dt;if(audio.current)audio.current.musicOn=preferencesRef.current.music;audio.current?.tick(next,preferencesRef.current.sound)
+      publish+=dt;if(audio.current){audio.current.musicOn=preferencesRef.current.music;audio.current.setLevels(preferencesRef.current.levels)}audio.current?.tick(next,preferencesRef.current.sound)
       if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;{const d=dailyRun.current;if(d)saveDailyBest(d.key,next.cars[0].finishedAt)}if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
         recorder.sample(next);if(saveGhost(recordKey(next),recorder.finish(next.cars[0].finishedAt,next.cars[0].build.color)))state.current={...state.current,ghost:friendGhostFor(recordKey(next))??readGhost(recordKey(next))}}
       if(next.mode==='time'&&next.phase==='playing')recorder.sample(next)

@@ -54,16 +54,20 @@ export function degreeNote(song: Song, degree: number, octave = 0) {
 }
 export type MusicEvent = { voice: 'kick' | 'snare' | 'hat' | 'open' | 'bass' | 'lead' | 'pad'; note?: number; length: number }
 /** Everything that plays on one sixteenth of the loop. `final` adds drive for the last lap. */
-export function eventsAt(song: Song, bar: number, step: number, final = false): MusicEvent[] {
+/** `loop` counts whole passes of the chords: every other pass is a B section (lead a third up, off-beat hats)
+ * and its last bar ends in a snare fill, so a 50-second race no longer hears the same eight seconds seven times. */
+export function eventsAt(song: Song, bar: number, step: number, final = false, loop = 0): MusicEvent[] {
+  const b = loop % 2 === 1, fillBar = b && bar === song.chords.length-1
   const s = step % 16, chord = song.chords[bar % song.chords.length], sixteenth = 60/song.bpm/4, out: MusicEvent[] = []
   const hit = (pattern: string | undefined) => pattern?.[s % pattern.length] === 'x'
   if (hit(song.kick)) out.push({ voice:'kick', length:.28 })
   if (hit(song.snare)) out.push({ voice:'snare', length:.16 })
-  else if (final && s === 15) out.push({ voice:'snare', length:.08 })
+  else if ((final && s === 15) || (fillBar && s >= 12)) out.push({ voice:'snare', length:.08 })
   if (hit(song.hat) || (final && s % 2 === 1)) out.push({ voice:'hat', length:.04 })
+  else if (b && s % 4 === 2) out.push({ voice:'open', length:.12 })
   if (hit(song.open)) out.push({ voice:'open', length:.18 })
   const bass = song.bass[s]; if (bass !== null) out.push({ voice:'bass', note:degreeNote(song, bass+chord), length:sixteenth*1.7 })
-  const lead = song.lead[s]; if (lead !== null) out.push({ voice:'lead', note:degreeNote(song, lead+chord, song.leadOctave), length:sixteenth*1.4 })
+  const lead = song.lead[s]; if (lead !== null && !(b && s % 2 === 1)) out.push({ voice:'lead', note:degreeNote(song, lead+chord+(b ? 2 : 0), song.leadOctave), length:sixteenth*1.4 })
   if (song.pad && s === 0) for (const d of [0, 2, 4]) out.push({ voice:'pad', note:degreeNote(song, d+chord, 1), length:sixteenth*15 })
   return out
 }
@@ -77,6 +81,7 @@ export class KartMusic {
   private next = 0
   private step = 0
   private final = false
+  private loop = 0
   private ctx: AudioContext
   private volume: number
   constructor(ctx: AudioContext, destination: AudioNode, volume = .5) {
@@ -90,12 +95,18 @@ export class KartMusic {
   play(track: TrackId) {
     const song = songFor(track)
     if (this.timer && this.song === song) return
-    this.stop(true); this.song = song; this.step = 0; this.final = false; this.next = this.ctx.currentTime+.06
+    this.stop(true); this.song = song; this.step = 0; this.loop = 0; this.final = false; this.next = this.ctx.currentTime+.06
     const now = this.ctx.currentTime; this.bus.gain.cancelScheduledValues(now); this.bus.gain.setValueAtTime(0, now); this.bus.gain.linearRampToValueAtTime(this.volume, now+.6)
     this.timer = setInterval(() => this.pump(), 25); this.pump()
   }
   /** Last lap: a touch faster with busier hats. */
-  setFinal(final: boolean) { this.final = final }
+  setFinal(final: boolean) {
+    // Into the last lap: a rising snare roll on top of the music, once.
+    if (final && !this.final && this.timer && this.song) { const sixteenth = 60/this.song.bpm/4; for (let i = 0; i < 8; i++) this.voice(this.song, { voice:'snare', length:.07+i*.006 }, this.ctx.currentTime+.03+i*sixteenth/2) }
+    this.final = final
+  }
+  /** AJUSTES, VOLUMEN DE MÚSICA. */
+  setVolume(volume: number) { this.volume = volume; if (this.timer) { const t = this.ctx.currentTime; this.bus.gain.cancelScheduledValues(t); this.bus.gain.setTargetAtTime(volume, t, .05) } }
   stop(now = false) {
     if (this.timer) clearInterval(this.timer); this.timer = null
     const t = this.ctx.currentTime; this.bus.gain.cancelScheduledValues(t); this.bus.gain.setValueAtTime(this.bus.gain.value, t); this.bus.gain.linearRampToValueAtTime(0, t+(now ? .02 : .4))
@@ -105,8 +116,8 @@ export class KartMusic {
     const sixteenth = 60/(song.bpm*(this.final ? 1.06 : 1))/4
     if (this.next < this.ctx.currentTime) this.next = this.ctx.currentTime+.02
     while (this.next < this.ctx.currentTime+.12) {
-      for (const e of eventsAt(song, Math.floor(this.step/16), this.step, this.final)) this.voice(song, e, this.next)
-      this.next += sixteenth; this.step = (this.step+1) % (16*song.chords.length)
+      for (const e of eventsAt(song, Math.floor(this.step/16), this.step, this.final, this.loop)) this.voice(song, e, this.next)
+      this.next += sixteenth; this.step = (this.step+1) % (16*song.chords.length); if (this.step === 0) this.loop++
     }
   }
   private env(at: number, peak: number, length: number) {
