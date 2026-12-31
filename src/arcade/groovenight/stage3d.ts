@@ -261,7 +261,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
     },
     render(g, now, dt, blade) {
       clock = now
-      const beatPhase = g.time % g.beatMs / g.beatMs, beat = reduced ? .3 : (1 - beatPhase) ** 2.2, hot = dropping(g), dark = g.tema === 3 && !hot && g.phase !== 'clear'
+      const beatPhase = g.time % g.beatMs / g.beatMs, beat = reduced ? .3 : (1 - beatPhase) ** 2.2, hot = dropping(g), dark = Boolean(g.plan[g.tema].dark) && !hot && g.phase !== 'clear'
       const key = `${g.tema}${dark}${hot}`; if (themeKey !== key) { themeKey = key; paintCrowd(THEMES[hot ? 5 : g.tema], dark) }
       const palette = target[hot ? (reduced ? 5 : Math.floor(g.time / g.beatMs) % 2 ? 1 : 5) : g.tema], rate = hot ? 1 : ease(4, dt)
       uniforms.a.value.lerp(palette[0], rate); uniforms.b.value.lerp(palette[1], rate); uniforms.c.value.lerp(palette[2], rate); uniforms.d.value.lerp(palette[3], rate)
@@ -302,7 +302,7 @@ export function createStage(host: HTMLElement, options: { faces: readonly string
       // Boss
       const b = g.boss; bossGroup.visible = Boolean(b)
       if (b) {
-        const hurt = g.time - b.hurtAt < 320, look = `${g.tema}|${b.scars.length}|${hurt}`; if (look !== bossKey) { bossKey = look; bossMat.map?.dispose(); bossMat.map = bossFace(g.tema > 3, b.scars, hurt); bossMat.needsUpdate = true }
+        const hurt = g.time - b.hurtAt < 320, look = `${b.id}|${b.scars.length}|${hurt}`; if (look !== bossKey) { bossKey = look; bossMat.map?.dispose(); bossMat.map = bossFace(b.id, b.scars, hurt); bossMat.needsUpdate = true }
         const age = (g.time - b.born) / 1000, inn = Math.min(1, age / 1.2), size = b.r * (1 - (1 - inn) ** 3) * (1 + beat * .03) * (hurt ? .93 : 1)
         at(b.x, b.y, 1.02, bossGroup.position); bossGroup.scale.setScalar(size); bossTilt.rotation.set(Math.sin(now * 1.3) * .14, Math.sin(now * .9) * .2, hurt ? Math.sin(now * 60) * .08 : Math.sin(now * 2) * .06); bossStar.rotation.z = reduced ? 0 : now * .4; bossStar.scale.setScalar(3.1 + beat * .2)
         guide.visible = timer.visible = timerInk.visible = b.open; if (b.open) { const left = Math.max(0, (b.until - g.time) / 1000), share = left / Math.max(.1, (b.until - b.at) / 1000); guide.rotation.z = b.angle; guide.scale.setScalar(1 + beat * .06); timer.geometry.setDrawRange(0, Math.ceil(64 * share) * 6); const urgent = share < .35; guideFill.color.set(urgent ? RED : YELLOW); (timer.material as THREE.MeshBasicMaterial).color.set(urgent ? RED : YELLOW) }

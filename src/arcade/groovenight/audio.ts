@@ -10,10 +10,12 @@ const KEYS = [45, 43, 48, 41, 46, 45]
 const BASS = [[0, 0, 12, 0, 0, 12, 0, 10, 0, 0, 12, 0, 7, 0, 10, 12], [0, 0, 0, 12, 0, 0, 10, 0, 0, 0, 0, 12, 0, 7, 0, 3]]
 const ARP = [12, 15, 19, 24, 22, 19, 15, 19, 12, 15, 20, 24, 20, 17, 15, 17]
 const CHORDS = [[0, 3, 7, 10], [0, 3, 7, 10], [-4, 0, 3, 8], [-2, 2, 5, 9]]
-/** One tune per boss: a stubborn, scratched riff for the first and a slower golden anthem for the last. */
+/** One tune per boss, in the order of BOSSES: a stubborn scratched riff, a restless arpeggio, a golden anthem and a riff that always strikes twice. */
 export const BOSS_TUNES = [
   { root: 40, bass: [0, 0, 12, 0, 1, 0, 12, 0, 0, 0, 12, 6, 0, 5, 1, 0], lead: [12, -1, 12, 13, -1, 12, -1, 18, 17, -1, 17, 13, -1, 12, -1, 7], chords: [[0, 3, 6], [0, 3, 6], [1, 5, 8], [-1, 3, 6]] },
+  { root: 45, bass: [0, 0, 0, 12, 0, 0, 12, 0, 3, 3, 3, 15, 5, 5, 7, 10], lead: [0, 3, 7, 12, 15, 12, 7, 3, 2, 5, 10, 14, 17, 14, 10, 5], chords: [[0, 3, 7, 10], [-2, 2, 5, 9], [-4, 0, 3, 7], [-2, 2, 5, 10]] },
   { root: 41, bass: [0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 7, 10], lead: [12, -1, -1, 15, -1, -1, 19, -1, 24, -1, 22, -1, 19, -1, 15, -1], chords: [[0, 3, 7, 12], [-4, 0, 3, 8], [-2, 2, 5, 10], [-5, 2, 7, 11]] },
+  { root: 38, bass: [0, 0, 0, 0, 0, 0, 12, 12, 0, 0, 0, 0, 1, 1, 13, 13], lead: [12, 12, -1, -1, -1, -1, 13, 13, -1, -1, 12, 12, -1, -1, 6, 6], chords: [[0, 7, 12], [0, 7, 12], [1, 8, 13], [-2, 5, 10]] },
 ] as const
 /** How hard the house plays at each multiplier; the last one is the DROP. */
 export const FORCE = [.46, .53, .61, .7, .8, .95] as const
@@ -21,7 +23,7 @@ export const FORCE = [.46, .53, .61, .7, .8, .95] as const
 export const loudness = (percent: number) => Math.max(0, Math.min(1, percent / 100)) ** 1.6
 /** From 60 % of the DROP on, the roll starts to climb: 0 is silence, 1 is ready. */
 export const tension = (flow: number, drop: boolean) => drop ? 0 : Math.max(0, Math.min(1, (flow - 60) / 40))
-export type AudioState = { layers: number; tema: number; drop: boolean; muffled: boolean; flow?: number; /** 0 none, 1 and 2 the bosses. */ boss?: number }
+export type AudioState = { layers: number; tema: number; drop: boolean; muffled: boolean; flow?: number; /** 0 none; from 1, its place in BOSSES. */ boss?: number }
 export type NightAudio = ReturnType<typeof createNightAudio>
 
 export function createNightAudio() {
