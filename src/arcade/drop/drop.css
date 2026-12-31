@@ -73,7 +73,7 @@
 
 .drop-fast{font-family:'Drop Anton',Impact,'Arial Narrow',Arial,sans-serif!important;font-size:20px!important;font-weight:400!important}.drop-fast[aria-pressed=true]{background:#2fd3e0!important;color:#0d0b12!important;border-color:#2fd3e0!important}
 /* Common ARCADANZ lobby: chip and settings bits. */
-.drop-lobby-chip{margin:0;display:inline-block;padding:6px 10px;border-radius:999px;background:#160f1ae6;border:1px solid #ff6fa8;color:#f2efe4;font-size:11px;font-weight:850;letter-spacing:.06em}
+.drop-lobby-chip{margin:0;display:inline-block;padding:6px 10px;border-radius:999px;background:#160f1ae6;border:1px solid #ff6fa8;color:#f2efe4;font-size:12px;font-weight:850;letter-spacing:.06em}
 .drop-lobby-settings{display:grid;gap:10px}
 .drop-lobby-note{margin:0;font-size:13px;line-height:1.4}
 .drop-menu{background:transparent!important;font-size:14px!important}

@@ -1,4 +1,5 @@
 import { menuTab, startMode } from './consoleMenus'
+import { DAY_RULES, nightOfDay } from '../../src/arcade/drop/engine.ts'
 import { expect, test } from '@playwright/test'
 
 test.use({ hasTouch: true })
@@ -333,4 +334,40 @@ for (const size of [{ width: 360, height: 640 }, { width: 844, height: 390 }]) t
   const over = await page.evaluate(() => { const boxes = ['.drop-boss3d', '.drop-top .drop-hud'].map(s => document.querySelector(s)!.getBoundingClientRect()); return [...document.querySelectorAll('.drop-pad')].filter(p => { const b = p.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2; return boxes.some(r => x > r.left && x < r.right && y > r.top && y < r.bottom) }).length })
   expect(over).toBe(0)
   expect(await page.locator('.drop-hud b').evaluateAll(all => Math.min(...all.map(b => parseFloat(getComputedStyle(b).fontSize))))).toBeGreaterThanOrEqual(26)
+})
+
+test('the night of the day has its own rule, and its result, medals and streak are kept', async ({ page }) => {
+  await page.addInitScript(quiet)
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  const night = nightOfDay()
+  await startMode(page, 'NOCHE DEL DÍA')
+  const game = page.locator('.drop-game')
+  await expect(game).toHaveAttribute('data-phase', 'build')
+  await expect(page.getByText(`${DAY_RULES[night.rule].name}: `)).toBeVisible()
+  await page.locator('.drop-picker button:enabled').first().click()
+  await page.locator('.drop-pad').first().dblclick(); await expect(page.locator('.drop-pad.is-built')).toHaveCount(1)
+  // Fast-forward to an empty last wave: the next step saves the night.
+  await page.keyboard.press('Escape')
+  const saved = await page.evaluate(() => JSON.stringify({ ...JSON.parse(localStorage.getItem('danz-drop-night-v1')!), phase: 'paused', resumePhase: 'wave', wave: 10, queue: [], enemies: [] }))
+  await page.addInitScript(n => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('danz-drop-night-v1', n) } }, saved)
+  await page.reload()
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  await expect(page.getByText('NOCHE SALVADA.')).toBeVisible()
+  await expect(page.locator('.drop-streak')).toContainText('1 noche del día salvada')
+  await expect(page.locator('.drop-won li').first()).toContainText('BRONCE')
+  await expect(page.getByRole('button', { name: /AFTER HOURS/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'CAMBIAR DE NOCHE' }).click()
+  await expect(page.locator('.drop-lobby-chip')).toContainText('racha de 1 día')
+})
+
+test('the new rooms open with stars, on their own board', async ({ page }) => {
+  await page.addInitScript(quiet)
+  await page.goto('/test?seccion=arcade&juego=drop-defense')
+  await page.locator('.lobby-change').click()
+  await expect(page.locator('[data-mode=azotea]')).toContainText('Se abre con 3 ★')
+  await page.evaluate(() => localStorage.setItem('danz-drop-records-v1', JSON.stringify({ tranquila: { won: true, lives: 20, wave: 10, stars: 3 } })))
+  await page.reload()
+  await startMode(page, 'NOCHE DE AZOTEA')
+  await expect(page.locator('.drop-game')).toHaveAttribute('data-money', '130')
+  await expect(page.locator('.drop-game')).toHaveAttribute('data-lives', '15')
 })

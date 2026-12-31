@@ -19,8 +19,12 @@ const SONGS: Record<DropDifficulty, Song> = {
   tranquila: { chords: [[57, 64, 67, 72], [53, 60, 64, 69], [50, 60, 65, 69], [52, 59, 62, 67]], bass: [0, 0, 1, 0, 0, 1, 0, 8, 0, 0, 1, 0, 1, 0, 0, 5], stabs: [3, 6, 11, 14], lead: [76, 0, 0, 79, 0, 0, 76, 0, 74, 0, 72, 0, 0, 0, 74, 0], answer: [72, 0, 0, 74, 0, 0, 69, 0, 0, 0, 67, 0, 69, 0, 0, 0], scale: [0, 3, 5, 7, 10], shaker: true, acid: false },
   // El Club: Saturday. E minor, the bass on the off-beat and a hook that comes back.
   normal: { chords: [[52, 64, 67, 71], [52, 64, 67, 71], [48, 64, 67, 72], [50, 62, 66, 69]], bass: [0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 8, 1, 0], stabs: [2, 5, 10], lead: [0, 0, 83, 0, 0, 79, 0, 0, 76, 0, 0, 79, 0, 0, 78, 0], answer: [0, 0, 83, 0, 0, 86, 0, 0, 83, 0, 79, 0, 0, 78, 0, 0], scale: [0, 3, 5, 7, 10], shaker: false, acid: false },
+  // La Azotea: disco for the last sun. F major, a bass that jumps octaves and strings that answer.
+  azotea: { chords: [[53, 60, 65, 69], [50, 62, 65, 69], [55, 62, 65, 70], [48, 60, 64, 70]], bass: [1, 0, 8, 0, 1, 0, 8, 0, 1, 0, 8, 1, 0, 1, 8, 0], stabs: [2, 6, 10, 14], lead: [77, 0, 0, 0, 81, 0, 79, 0, 77, 0, 0, 74, 0, 0, 72, 0], answer: [70, 0, 72, 0, 74, 0, 77, 0, 0, 0, 76, 0, 72, 0, 0, 0], scale: [0, 2, 4, 7, 9], shaker: true, acid: false },
   // La Nave: warehouse techno. D with a flat second, one chord like a siren far away and an acid line.
   lleno: { chords: [[50, 62, 65, 69], [50, 62, 65, 69], [51, 63, 67, 70], [50, 62, 65, 69]], bass: [0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 8], stabs: [6], lead: [74, 0, 74, 86, 0, 75, 74, 0, 74, 77, 0, 74, 86, 0, 75, 72], answer: [74, 0, 81, 74, 0, 75, 74, 0, 86, 74, 0, 77, 75, 0, 74, 72], scale: [0, 1, 5, 7, 8], shaker: false, acid: true },
+  // El Parking: garage with the bass dragging behind. C minor, chopped chords and few notes.
+  parking: { chords: [[48, 63, 67, 70], [48, 63, 67, 70], [44, 60, 63, 67], [46, 62, 65, 68]], bass: [1, 0, 0, 1, 0, 0, 0, 5, 0, 0, 1, 0, 0, 8, 0, 0], stabs: [3, 8, 13], lead: [75, 0, 0, 74, 0, 0, 72, 0, 0, 0, 70, 0, 0, 67, 0, 0], answer: [75, 0, 0, 79, 0, 0, 77, 0, 0, 75, 0, 0, 74, 0, 70, 0], scale: [0, 3, 5, 7, 10], shaker: false, acid: false },
 }
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12)
 /** How dressed the tune is, from 1 to 5. Between waves the kick leaves and the room breathes. */
@@ -151,11 +155,12 @@ export function createDropAudio(make: () => BaseAudioContext | null = () => { co
       if (e.kind === 'kill') {
         // Knock-downs in a row climb the scale; a stampede is a run, not a buzz.
         const at = inTime(t); if (at < (wait.kill ?? 0)) return; wait.kill = at + S16 * .9; combo = at - lastKill < .5 ? Math.min(12, combo + 1) : 0; lastKill = at
-        if (e.type === 'segurata') { aside(t, .8); noise('lowpass', 1800, t, .8, .8, fx, 200); tone('sawtooth', 220, 40, t, .8, .4); for (let i = 0; i < 8; i++) tone('square', inKey(i), inKey(i), t + .1 + i * .06, .2, .13); return }
+        if (e.type === 'segurata' || e.type === 'vecino' || e.type === 'promotor') { aside(t, .8); noise('lowpass', 1800, t, .8, .8, fx, 200); tone('sawtooth', 220, 40, t, .8, .4); for (let i = 0; i < 8; i++) tone('square', inKey(i), inKey(i), t + .1 + i * .06, .2, .13); return }
         tone('triangle', inKey(combo), inKey(combo), at, .11, .2); noise('highpass', 5000, at, .02, .12)
       }
       else if (e.kind === 'leak') { combo = 0; if (t < (wait.leak ?? 0)) return; wait.leak = t + .2; aside(t, .25); for (const [i, f] of [622, 466].entries()) { tone('square', f, f * .97, t + i * .12, .13, .24); tone('sawtooth', f / 2, f / 2.1, t + i * .12, .14, .18) } }
       else if (e.kind === 'boss') { aside(t, 1.1); for (const d of [0, .1, .28]) noise('bandpass', 1900, t + d, .07, .9); for (const [i, f] of [73, 73, 78, 73].entries()) { tone('sawtooth', f * 2, f * 2, t + .4 + i * .18, .2, .3); tone('square', f * 4, f * 4, t + .4 + i * .18, .16, .12) } }
+      else if (e.kind === 'act') { aside(t, .5); if (e.type === 'vecino') for (const d of [0, .07, .14, .3, .37, .44]) tone('square', 1480, 1480, t + d, .05, .16); else for (const [i, k] of [4, 5, 7].entries()) tone('sawtooth', inKey(k) / 2, inKey(k) / 2, t + i * .1, .1, .2) }
       else if (e.kind === 'wave') { noise('highpass', 3000, t, .7, .35, fx, 900); tone('sine', 150, 45, t, .4, .5); for (const d of [0, .12, .24]) tone('sawtooth', inKey(4) / 2, inKey(4) / 2, t + d, .1, .15) }
       else if (e.kind === 'clear') for (const [i, k] of [0, 2, 4, 5].entries()) tone('triangle', inKey(k), inKey(k), t + i * .08, .22, .26)
       else if (e.kind === 'mike') {
