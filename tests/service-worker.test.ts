@@ -65,6 +65,17 @@ test('the offline copy carries the cover and the lettering of ¿Y LAS LLAVES?',(
   for(const file of ['/arcade/butano/portada-y-las-llaves-v1.webp','/fonts/press-start-2p/press-start-2p-latin-400.woff2']){assert.ok(list.includes(`'${file}'`),file);assert.ok(existsSync(new URL(`../public${file}`,import.meta.url)),file)}
 })
 
+test('MERENDOLA BLINDADA opens without a connection from its short address, with a room or a mark and nothing else',()=>{
+  const context=createContext({BUILD:{version:'test',paths:[]},URL,self:{location:{origin:'https://danz.example'},addEventListener(){}}})
+  runInContext(source,context)
+  const ask=(call:string,path:string)=>{context.candidate=new URL(`https://danz.example${path}`);return runInContext(`${call}(candidate)`,context) as unknown}
+  assert.equal(ask('shortMerendola','/merendola?sala=K7QXP'),'/?seccion=arcade&juego=merendola&sala=K7QXP')
+  assert.equal(ask('shortMerendola','/merendola?reto=2026-12-30_1640_Nora'),'/?seccion=arcade&juego=merendola&reto=2026-12-30_1640_Nora')
+  assert.equal(ask('shortMerendola','/merendola?sala=<b>&reto=token'),'/?seccion=arcade&juego=merendola'); assert.equal(ask('shortMerendola','/photo?sala=K7QXP'),null)
+  for(const path of ['&sala=K7QXP','&reto=2026-12-30_1640_Nora','&reto=hoy',''])assert.equal(ask('publicGameNavigation',`/?seccion=arcade&juego=merendola${path}`),true,path)
+  for(const path of ['/?seccion=arcade&juego=merendola&token=x','/?seccion=arcade&juego=merendola&sala=private-token'])assert.equal(ask('publicGameNavigation',path),false,path)
+})
+
 test('a challenge of LA FUGA opens offline only in its own shape',()=>{
   const context=createContext({BUILD:{version:'test',paths:[]},URL,self:{location:{origin:'https://danz.example'},addEventListener(){}}})
   runInContext(source,context)

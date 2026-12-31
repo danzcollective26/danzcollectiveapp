@@ -2478,6 +2478,25 @@ Encargo del propietario (30/12, tarjeta «¿Qué mejoramos primero?»: «Fallos 
 - **Sin probar:** móviles físicos y una partida online con dos móviles reales.
 - **Revertir:** revertir el PR. Las partidas guardadas y los premios se conservan (mismas claves `letra4.*`).
 
+## ME01 · Merendola Blindada: lo elegido en las 25 tarjetas (30/12/2026)
+
+El propietario contestó las 25 tarjetas de la revisión del equipo completo («Ya está», 30/12, 22:36). Vio la muestra y eligió «Sí, publícala» el 31/12 a las 7:50 (PR 234).
+
+| Id | Qué | Estado | Siguiente |
+| --- | --- | --- | --- |
+| ME02 | Golpe, mapas, música, volver y compartir, sin conexión, historia y jefes | Aprobado para publicar | Prueba en móviles reales |
+
+- **Golpe y mandos:** retroceso, esquiva de los rivales, ayuda al apuntar «Normal» desde el primer día y disparo automático solo contra la máquina.
+- **Mapas:** casi todos los muebles se rompen y vuelven a los 28 s (no las paredes ni el centro); un regalo cae cada medio minuto; aviso antes de cada trampa.
+- **Música:** segunda melodía, silencio y DROP al compás, sonido por el lado del que viene y murmullo propio por piloto. Los pilotos bailan con los brazos.
+- **Compartir:** `/merendola` con imagen propia para mensajes, foto de victoria con enlace y noveno reto en «Retos de hoy». Se guarda para jugar sin conexión la primera vez que se abre.
+- **Historia:** 12 encargos encadenados, final de cinco frases, frases nuevas para 40 personajes y seis misiones de episodio cambiadas a batalla (nunca la última). Jefes con tres momentos: a dos tercios y a un tercio de vida paran, avisan en el suelo, sueltan su golpe y quedan tres segundos mareados con daño doble.
+- **Disfraces:** Hilaraño y Zarpatijeras con color y material propios. Cinco frases cambiadas.
+- **Simulación, no personas:** jugador simulado que no esquiva; los jefes duran de 30 a 113 s y se ganan siempre, con 6-7 caídas en el último.
+- **Sin probar:** móviles reales, sonido oído por una persona y sala con dos móviles.
+- **Falta del propietario:** correo de contacto para privacidad, nombre nuevo de Ron007, cuatro pasos de baile en vídeo y base para el club.
+- **Revertir:** revertir el PR; las partidas guardadas conservan sus claves.
+
 ### SEIS · fase 1 del examen del 30/12: arreglar lo roto
 
 Encargo del propietario (30/12, 22:30: «Con todo», las cuatro fases del examen https://claude.ai/artifact/Ee5NtP3s8msa5ZJPAMWe5b). Estado: en rama `claude/project-thread-v8it83`, **sin publicar**.

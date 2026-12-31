@@ -30,7 +30,7 @@
     verde: [[-24, 25], [38, 38], [-9, 33]],
     obra(b) { doble((s, g) => { mueble(b, 16 * s, 21 * s, g, 21); mueble(b, -16 * s, 21 * s, g, 21); }); }
   });
-  TRAMPA.cocina = { n: 'Fogones: cuando se ponen rojos, queman.', monta(W) {
+  TRAMPA.cocina = { n: 'Fogones: cuando se ponen rojos, queman.', mapa(c, k, T) { const f = T % 11, on = f > 7.5; c.fillStyle = '#ff7a1f'; c.globalAlpha = on ? .9 : f > 5.5 ? .7 : .35; for (const s of [-1, 1]) { c.beginPath(); c.arc(110 + s * 31 * k, 110, 8 * k, 0, 7); c.fill(); } c.globalAlpha = 1; }, monta(W) {
     const P = 11, R = 8, L = [[31, 0], [-31, 0]].map(([x, z]) => { const y = ground(x, z), m = solid(geo('fogon', b => { b.add(cyl(8.6, .2, 8.7, 40), '#2f2c36', 0, .1, 0); for (let i = 0; i < 4; i++) b.add(tor(2 + i * 1.9, .2, PI * 2, 40), '#6b6474', 0, .24, 0, PI / 2); })), d = new T3.Mesh(new T3.CircleGeometry(R, 40), luz('#ff4326', .6)); m.position.set(x, y, z); d.rotation.x = -PI / 2; d.position.set(x, y + .4, z); d.visible = false; W.add(m, d); return { x, z, y, d }; }); let av = -1;
     return (T, g) => { const n = Math.floor(T / P), f = T - n * P, w = f > P - 5.5 && f < P - 3.5, on = f >= P - 3.5; if (w && av !== n) { av = n; g.tone(300, 520, .4, .2 * g.oye(L), 'triangle'); }
       for (const s of L) { s.d.visible = w || on; s.d.material.opacity = on ? .72 : .15 + .2 * Math.abs(Math.sin(f * 7)); if (!on) continue; if (Math.random() < .5) { const a = Math.random() * 6.3, r = Math.random() * R; g.bit(s.x + Math.sin(a) * r, s.y + .5, s.z + Math.cos(a) * r, 0, 5, 0, .4, .6, Math.random() < .5 ? '#ff7a1f' : '#ffd23f', -2); } for (const t of g.tanks) if (!t.dead && !t.fijo && H(t.x - s.x, t.z - s.z) < R && una(t, 'q' + Math.floor(T / .9))) g.hiere(t, 9, '¡Quema!'); } };
@@ -48,7 +48,7 @@
       placed(b, 0, 0, 0, () => {}); for (let i = 0; i < 60; i++) { const a = i * PI / 30, x = Math.sin(a) * VIA, z = Math.cos(a) * VIA; placed(b, x, z, a, l => { l.add(rbox(.8, .22, 4.4, .08), '#a5753f', 0, .16, 0); for (const q of [-1, 1]) l.add(rbox(3.5, .24, .34, .08), '#7d8796', 0, .36, q * 1.3); }); }
     }
   });
-  TRAMPA.juguetes = { n: 'Tren: da vueltas al castillo y no frena por nadie.', monta(W) {
+  TRAMPA.juguetes = { n: 'Tren: da vueltas al castillo y no frena por nadie.', mapa(c, k, T, e) { c.strokeStyle = '#a5753f'; c.lineWidth = 3; c.beginPath(); c.arc(110, 110, VIA * k, 0, 7); c.stroke(); const a = T * .3 + 1.57; c.fillStyle = '#ffc233'; c.beginPath(); c.arc(110 - Math.sin(a) * VIA * k, 110 - Math.cos(a) * VIA * k, 7, 0, 7); c.fill(); }, monta(W) {
     const loco = geo('trenloco', b => { b.add(rbox(3, 1.2, 6.4, .25), OSC, 0, 1.1, 0).add(cyl(1.45, 4), '#1f8fe0', 0, 2.7, 1, PI / 2).add(rbox(3, 3.6, 2.4, .25), '#e5493a', 0, 3.2, -2).add(rbox(3.4, .4, 3, .15), '#ffc233', 0, 5.2, -2).add(cyl(.5, 1.6, .75), '#ffc233', 0, 4.7, 2.2).add(sph(.45), '#ffe27a', 0, 2.8, 3.2); for (const s of [-1, 1]) for (const u of [-2, 0, 2]) b.add(cyl(.95, .4), '#ffc233', s * 1.6, .95, u, 0, 0, PI / 2); }), vagon = geo('trenvagon', b => { b.add(rbox(3, 2, 5, .25), '#3cc45b', 0, 2, 0).add(sph(1.2), '#ff8fb8', 0, 3.3, 1.1).add(sph(1.2), '#ffc233', 0, 3.3, -1.1); for (const s of [-1, 1]) for (const u of [-1.6, 1.6]) b.add(cyl(.95, .4), OSC, s * 1.6, .95, u, 0, 0, PI / 2); });
     const L = [loco, vagon, vagon].map(q => { const m = solid(q); W.add(m); return m; }); let pita = -1;
     return (T, g) => { const w = .3; const n = Math.floor(T / 7); if (n !== pita) { pita = n; g.tone(740, 700, .35, .16 * g.oye(L.map(m => m.position)), 'square'); }

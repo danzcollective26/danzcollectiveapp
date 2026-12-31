@@ -16,7 +16,8 @@ const TEXT: Record<InviteGame, string> = {
   hotel: 'Te espero en HOTEL DANZ. Toca el enlace y entra.',
 }
 
-export const inviteLink = (game: InviteGame, room: string, origin = window.location.origin) => game === 'hotel' ? `${origin}/hotel?sala=${encodeURIComponent(room)}` : `${origin}/?seccion=arcade&juego=${game}&sala=${encodeURIComponent(room)}`
+/** MERENDOLA BLINDADA and HOTEL DANZ have their own short page, so that the chat shows their cover and not the one of the app. */
+export const inviteLink = (game: InviteGame, room: string, origin = window.location.origin) => game === 'merendola' || game === 'hotel' ? `${origin}/${game}?sala=${encodeURIComponent(room)}` : `${origin}/?seccion=arcade&juego=${game}&sala=${encodeURIComponent(room)}`
 
 /** Call it straight from the tap: browsers only open the share sheet right after one. */
 export async function shareInvite(game: InviteGame, room: string, says = TEXT[game]): Promise<InviteResult> {

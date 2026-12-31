@@ -61,8 +61,8 @@ const BASE = {
   pura: { n: 'Olla exprés', hp: 142, sp: 10.5, tn: 2.6, dim: [1.25, 3.9], top: 2.12, ad: 1.12, col: '#dfe6ee', ab: 'pura' }, kiko: { n: 'Tostadora', hp: 132, sp: 14, tn: 3.6, dim: [1.1, 3.4], top: 1.92, ad: 1.49, col: '#ff8fb0', ab: 'kiko' },
   blanca: { n: 'Tetrabrik', hp: 142, sp: 8.3, tn: 2, dim: [1.5, 4.5], top: 2.27, ad: 2.25, col: '#ffffff', ab: 'blanca' }, gambin: { n: 'Lata', hp: 123, sp: 10.6, tn: 2.6, dim: [1.35, 4], top: 1.7, ad: 2.27, col: '#ffd34d', ab: 'gambin' },
   pato: { n: 'Pato de goma', hp: 130, sp: 10.4, tn: 3, dim: [1.4, 3.8], top: 2.3, ad: 1.94, col: '#ffd83d', ab: 'pompa' }, micro: { n: 'Microondas', hp: 150, sp: 8.6, tn: 2.2, dim: [1.45, 4], top: 2.18, ad: 2.17, col: '#dfe6ee', ab: 'ding' },
-  coche: { n: 'Coche de cuerda', hp: 124, sp: 13.6, tn: 3.2, dim: [1.2, 4], top: 1.92, ad: 1.38, col: '#f0433a', ab: 'kiko' }, bloques: { n: 'Bloques', hp: 145, sp: 9.6, tn: 2.5, dim: [1.4, 4], top: 1.86, ad: 1.82, col: '#1f8fe0', ab: 'piezas' },
-  super: { n: 'Carrito del súper', hp: 126, sp: 12.8, tn: 3.4, dim: [1.35, 3.9], top: 2, ad: 1.67, col: '#ff8a1f', ab: 'kiko' }, furgo: { n: 'Furgoneta de churros', hp: 140, sp: 10.2, tn: 2.4, dim: [1.4, 4.3], top: 2.24, ad: 2.25, col: '#8dd8c8', ab: 'pura' },
+  coche: { n: 'Coche de cuerda', hp: 122, sp: 14.8, tn: 2.9, dim: [1.2, 4], top: 1.92, ad: 1.38, col: '#f0433a', ab: 'kiko' }, bloques: { n: 'Bloques', hp: 145, sp: 9.6, tn: 2.5, dim: [1.4, 4], top: 1.86, ad: 1.82, col: '#1f8fe0', ab: 'piezas' },
+  super: { n: 'Carrito del súper', hp: 128, sp: 12.6, tn: 4.4, dim: [1.35, 3.9], top: 2, ad: 1.67, col: '#ff8a1f', ab: 'kiko' }, furgo: { n: 'Furgoneta de churros', hp: 154, sp: 9.2, tn: 2.4, dim: [1.4, 4.3], top: 2.24, ad: 2.25, col: '#8dd8c8', ab: 'pura' },
   banera: { n: 'Bañera', hp: 136, sp: 9.8, tn: 2.7, dim: [1.4, 4], top: 1.9, ad: 1.91, col: '#ff9fc0', ab: 'pompa' }, basura: { n: 'Contenedor', hp: 152, sp: 8.4, tn: 2.1, dim: [1.5, 4], top: 2.26, ad: 2.16, col: '#2f8f4e', ab: 'blanca' }
 };
 const TORRE = {   // asiento del piloto, altura y avance del cañón
@@ -147,7 +147,7 @@ const TRUCO = {
   blanca: { abl: 'Buena leche', ablText: 'escudo unos segundos y recupera vida', cd: 16, use: '¡Calcio a tope!' }, gambin: { abl: 'Salsa brava', ablText: 'deja un charco que quema y frena', cd: 11, use: '¡Pica, pica!' },
   pompa: { abl: 'Pompas', ablText: 'escudo corto para ti y tus aliados cercanos', cd: 15, use: '¡Pompas para todos!' }, ding: { abl: '¡Ding!', ablText: 'onda que golpea y frena a quien esté cerca', cd: 13, use: '¡Ding!' }, piezas: { abl: 'Reconstruir', ablText: 'repara 35 de vida a todo el equipo', cd: 16, use: '¡Encajad las piezas!' }
 };
-function statsOf(L) { const H = BASE[L.h], T = TORRE[L.t], G = GUN[L.g], W = RUEDA[L.w]; return { hp: H.hp + T.hp + W.hp, speed: H.sp * W.sp * (1 - G.w), turn: H.tn * W.tn, reload: G.re, dmg: G.dmg, shell: G.sh, rng: G.rng, tt: T.tt, ab: H.ab, ...TRUCO[H.ab] }; }
+function statsOf(L) { const H = BASE[L.h], T = TORRE[L.t], G = GUN[L.g], W = RUEDA[L.w]; return { ...(H.sp > 12 ? { acc: 32, fre: 40 } : H.sp < 9 ? { acc: 17, fre: 24 } : { acc: 23, fre: 32 }), hp: H.hp + T.hp + W.hp, speed: H.sp * W.sp * (1 - G.w), turn: H.tn * W.tn, reload: G.re, dmg: G.dmg, shell: G.sh, rng: G.rng, tt: T.tt, ab: H.ab, ...TRUCO[H.ab] }; }
 
 // Placa a los dos lados y detrás. Un material por texto, compartido
 const rotulos = {}, PLG = new T3.PlaneGeometry(1.3, .56);

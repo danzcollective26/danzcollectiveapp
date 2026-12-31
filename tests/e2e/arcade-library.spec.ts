@@ -149,11 +149,11 @@ test('«Retos de hoy» shows what is done and opens each game on its daily chall
   await page.goto('/?seccion=arcade')
   const block = page.locator('.arcade-daily')
   await expect(block.getByRole('heading', { name: 'Retos de hoy' })).toBeVisible()
-  await expect(block.locator('.arcade-daily-game')).toHaveCount(9)
-  await expect(block).toContainText('0 de 9 hechos')
+  await expect(block.locator('.arcade-daily-game')).toHaveCount(10)
+  await expect(block).toContainText('0 de 10 hechos')
   await page.evaluate(() => { const d = new Date(); localStorage.setItem('danz-jack-daily-v1', JSON.stringify({ day: d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(), best: 120 })) })
   await page.reload()
-  await expect(block).toContainText('1 de 9 hechos')
+  await expect(block).toContainText('1 de 10 hechos')
   await expect(block.locator('.arcade-daily-game').first()).toContainText('120 puntos')
   const lobby = page.locator('.lobby-now b')
   for (const [name, mode] of [['Jack', 'EL DE HOY'], ['SEIS', 'EL DE HOY'], ['Y las llaves', 'EL DE HOY'], ['TEKNO K\\.O\\.', 'EL DE HOY'], ['DANZPORTER', 'CONTRARRELOJ'], ['Operación Bafle', 'ORDEN DEL DÍA']] as const) {
@@ -163,6 +163,9 @@ test('«Retos de hoy» shows what is done and opens each game on its daily chall
   }
   await block.getByRole('button', { name: /^Collecta/ }).click()
   await expect(page.getByRole('button', { name: /RETO DE HOY/ })).toBeVisible()
+  await page.goto('/?seccion=arcade')
+  await block.getByRole('button', { name: /^Merendola/ }).click()
+  await expect(page.frameLocator('.merendola-game iframe').getByText('EL DE HOY').first()).toBeVisible({ timeout: 30_000 })
   // Leaving forgets the challenge: next time the game opens as usual.
   await page.goto('/?seccion=arcade&juego=seis&reto=hoy')
   await expect(lobby).toContainText('EL DE HOY')

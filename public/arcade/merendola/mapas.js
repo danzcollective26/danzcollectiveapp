@@ -11,7 +11,7 @@ function ground(x, z) {
 }
 
 // ---------- Escenario ----------
-const COL = [], LETTUCE = [], TREATS = [], BERRIES = [];
+const COL = [], LETTUCE = [], TREATS = [], BERRIES = [], MUEBLES = [];
 // ¿Cabe algo de radio r en ese punto?
 const cabe = (x, z, r) => !COL.some(c => { const dx = x - c.x, dz = z - c.z; if (c.hw === undefined) return Math.hypot(dx, dz) < c.r + r; return Math.hypot(Math.max(0, Math.abs(dx * c.c - dz * c.s) - c.hw), Math.max(0, Math.abs(dx * c.s + dz * c.c) - c.hd)) < r; });
 const cC = (x, z, r, h) => COL.push({ x, z, r, h: ground(x, z) + h });
@@ -118,10 +118,12 @@ let MUNDO = null;
 function buildWorld(scene, k, plan) {
   // Cambiar de sitio: se vacía el anterior y se liberan sus mallas
   if (MUNDO) { scene.remove(MUNDO); const keep = new Set(Object.values(cache)); MUNDO.traverse(o => { if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose(); if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); }
-  for (const a of [COL, LETTUCE, TREATS, BERRIES]) a.length = 0;
+  for (const a of [COL, LETTUCE, TREATS, BERRIES, MUEBLES]) a.length = 0;
   const E = ESCENA[k], W = MUNDO = new T3.Group(), b = new Build(true); scene.add(W); BUMPS = plan ? [] : E.bumps.flatMap(b => [b, [-b[0], -b[1], b[2], b[3]]]); LLANO = !!plan; ALTO = plan ? null : E.alto || null; const y0 = ALTO ? ALTO(0, 0) : 0;
+  // Todo va en cuatro mallas. Los muebles se rompen: cada uno entero en una, y se guarda qué vértices son suyos y cuál es su obstáculo
+  const Q4 = [0, 1, 2, 3].map(() => new Build(true)), mueble = (t, x, z, a, v) => { const i = (x > 0 ? 1 : 0) + (z > 0 ? 2 : 0), q = Q4[i], ini = q.p.length, n = COL.length; PROP[t](q, x, z, a, v); const c = COL[n]; c.m = MUEBLES.length; MUEBLES.push({ i, x, z, ini, fin: q.p.length, col: c, n: COL.length - n, hp: 110, t: 0, e: 0 }); };
   if (plan) PLANES[plan](b, E, k); else {
-  for (const [t, x, z, a, v] of E.map) { PROP[t](b, x, z, a, v); PROP[t](b, -x, -z, a + PI, v === undefined ? v : 1 - v); }
+  for (const [t, x, z, a, v] of E.map) { mueble(t, x, z, a, v); mueble(t, -x, -z, a + PI, v === undefined ? v : 1 - v); }
   CENTRO[k](b); cC(0, 0, 3.5, 4);
   if (E.obra) E.obra(b);
   // Cestas de mimbre: base de cada equipo en el picnic
@@ -132,7 +134,8 @@ function buildWorld(scene, k, plan) {
     LETTUCE.push([x * s, z * s, 3.4]);
     placed(b, x * s, z * s, x, l => { for (let i = 0; i < 9; i++) { const q = i * 2.4, r = .8 + (i % 3) * 1; l.add(sph(1.15, 9, 6), ['#8fdc4a', '#6cc93c', '#b4ec6a'][i % 3], Math.sin(q) * r, .75 + (i % 2) * .35, Math.cos(q) * r, .3 * Math.cos(q), q, .4, 1.1, 1, .5); } });
   }
-  for (const g of b.cuartos()) W.add(solid(g, { recv: true, esc: true }));
+  for (let i = 0; i < b.p.length; i += 9) { const d = Q4[(b.p[i] > 0 ? 1 : 0) + (b.p[i + 2] > 0 ? 2 : 0)]; for (const k of 'pnco') for (let h = 0; h < 9; h++) d[k].push(b[k][i + h]); }
+  { const G4 = Q4.map(q => q.p.length ? q.geo() : null); for (const g of G4) if (g) W.add(solid(g, { recv: true, esc: true })); for (const o of MUEBLES) o.g = G4[o.i]; }
   // Suelo
   const tx = cv2(E.tex); tx.repeat.set(E.rep, E.rep); const gg = new T3.PlaneGeometry(100, 100, 90, 90); gg.rotateX(-PI / 2); const p = gg.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, Math.hypot(x, z) < 13 && !plan ? y0 : ground(x, z)); } gg.computeVertexNormals();
@@ -155,5 +158,5 @@ function buildWorld(scene, k, plan) {
   // Servilletas con la flor de DANZ
   const ft = new T3.TextureLoader().load('danz-flower.png'); ft.anisotropy = 4;
   if (!plan && E.flor) for (const s of [-1, 1]) { const [fx, fz] = E.flor; const flat2 = (w, y, mat) => { const g = new T3.PlaneGeometry(w, w, 10, 10); g.rotateX(-Math.PI / 2); g.rotateY((s > 0 ? Math.PI : 0) + .2); g.translate(s * fx, 0, s * fz); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)) + y); const m = new T3.Mesh(g, mat); W.add(m); return m; }; flat2(9, .05, new T3.MeshBasicMaterial({ color: '#19181c' })); flat2(6.4, .09, new T3.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false })); }
-  return { W, ring, rain, k, plan, salida: !plan && E.salida || null, trampa: !plan && typeof TRAMPA !== 'undefined' && TRAMPA[k] ? TRAMPA[k].monta(W) : null, dish() { const m = solid(dg); W.add(m); return m; } };
+  return { W, ring, rain, k, plan, salida: !plan && E.salida || null, mapa: !plan && typeof TRAMPA !== 'undefined' && TRAMPA[k] && TRAMPA[k].mapa || null, trampa: !plan && typeof TRAMPA !== 'undefined' && TRAMPA[k] ? TRAMPA[k].monta(W) : null, dish() { const m = solid(dg); W.add(m); return m; } };
 }
