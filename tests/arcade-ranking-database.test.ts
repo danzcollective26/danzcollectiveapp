@@ -13,6 +13,7 @@ before(async () => {
   await db.exec(await read('supabase/migrations/20261228120000_arcade_clasificaciones.sql'))
   await db.exec(await read('supabase/migrations/20261230223000_groove_night_boards.sql'))
   await db.exec(await read('supabase/migrations/20261230220000_jack_hoy.sql'))
+  await db.exec(await read('supabase/migrations/20261231140000_drop_room_boards.sql'))
   for (const id of [A, B, C]) await db.query('insert into auth.users(id) values($1)', [id])
 })
 beforeEach(async () => { await db.exec('begin') })
@@ -47,6 +48,15 @@ test('without an account, or with an anonymous one, there is nothing to see or s
   await as(A, async () => {
     for (const t of ['arcade_players', 'arcade_scores', 'arcade_boards']) await denied(`select * from danz_private.${t}`, [], '42501')
   })
+})
+
+test('the two new rooms of Drop Defense keep their own marks, within the limit', async () => {
+  await join(A, 'Dani'); await join(B, 'Lu')
+  assert.equal(await save(A, 'drop-azotea', 14), true); assert.equal(await save(B, 'drop-azotea', 17), true); assert.equal(await save(A, 'drop-parking', 12), true)
+  assert.deepEqual((await board(A, 'drop-azotea')).rows.map(r => [r.alias, r.score]), [['Lu', 17], ['Dani', 14]])
+  assert.equal((await board(A, 'drop-parking', 'all')).total, 1); assert.equal((await board(A, 'drop-lleno')).total, 0)
+  const today = await day()
+  await as(A, () => denied('select public.arcade_save($1,$2,$3)', ['drop-parking', 1000, today], '22023'))
 })
 
 test('nothing is kept until the person joins with an alias', async () => {

@@ -60,7 +60,7 @@ const bossName = (s: DropState) => ENEMIES[s.enemies.find(e => ENEMIES[e.type].b
 const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
 const allStars = (records: Partial<Record<DropDifficulty, DropRecord>>) => MODE_ORDER.reduce((sum, id) => sum + starsFor(records[id], id), 0)
 const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
-const TABLES = ['drop-tranquila', 'drop-normal', 'drop-lleno'] as const
+const TABLES = ['drop-tranquila', 'drop-normal', 'drop-lleno', 'drop-azotea', 'drop-parking'] as const
 const boardOf = (mode: DropDifficulty) => TABLES.find(t => t === `drop-${mode}`)
 const recordLabel = (r: DropRecord | undefined, mode: DropDifficulty) => !r ? 'Sin jugar' : r.won ? `${starText(starsFor(r, mode))} · ${r.lives} de aforo${r.after ? ` · AFTER ${r.after}` : ''}` : `Hasta oleada ${r.wave}`
 const ENEMY_SIZE: Record<EnemyType, number> = { waterparty: 15, guysong: 14, tentacion: 19, hippies: 12, multipasao: 16, patinetero: 15, becario: 17, globero: 15, influencer: 15, segurata: 25, vecino: 24, promotor: 24 }

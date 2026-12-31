@@ -21,6 +21,8 @@ const list = [
   { id: 'drop-tranquila', game: 'Drop Defense', name: 'After, tranquila', unit: 'wave' },
   { id: 'drop-normal', game: 'Drop Defense', name: 'After, normal', unit: 'wave' },
   { id: 'drop-lleno', game: 'Drop Defense', name: 'After, lleno', unit: 'wave' },
+  { id: 'drop-azotea', game: 'Drop Defense', name: 'After, La Azotea', unit: 'wave' },
+  { id: 'drop-parking', game: 'Drop Defense', name: 'After, El Parking', unit: 'wave' },
   { id: 'danzporter-hoy', game: 'DANZPORTER', name: 'Reto del día', daily: true, unit: 'time' },
 ] as const satisfies readonly Board[]
 export type BoardId = typeof list[number]['id']
