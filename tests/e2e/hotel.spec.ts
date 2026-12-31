@@ -926,6 +926,14 @@ test('the wardrobe grows, everyone arrives different and Colores is steered with
   await page.mouse.move(x, y - 60); await page.mouse.down(); await page.mouse.move(x, y + 90, { steps: 6 })
   await expect.poll(donde).toBeGreaterThan(antes + 1)
   await page.mouse.up()
+  // un gesto de un tirón, con todos los avisos a la vez, acaba donde acaba el dedo
+  const lejos = await donde()
+  await page.evaluate(([x, y]) => {
+    const c = document.querySelector('.hd-canvas') as HTMLCanvasElement, f = (type: string, clientY: number) => c.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY, bubbles: true }))
+    c.setPointerCapture = () => {}
+    f('pointerdown', y!); f('pointermove', y! + 90); f('pointermove', y!); f('pointermove', y! - 120); f('pointerup', y! - 120)
+  }, [x, y])
+  await expect.poll(donde).toBeLessThan(lejos - 1)
   expect(errors).toEqual([]); await context.close()
 })
 

@@ -474,6 +474,7 @@ export class HotelWorld {
     if (p.ride || p.fall || p.trip || this.gone) return
     p.dance = false
     this.wish = null
+    this.rumbo = null
     this.route(p, { x, y })
     this.cam.follow = true
     const end = p.path.at(-1)
@@ -555,11 +556,20 @@ export class HotelWorld {
     if (!["bomba", "pintura", "futbol", "colores", "tiburon"].includes(kind) || (phase !== "music" && !(phase === "stop" && (kind === "colores" || kind === "tiburon"))) || !this.playing(this.me)) return false
     const o = ORIGIN, lx = (sx - this.cam.x) / scale, ly = (sy - this.cam.y) / scale, a = ARENA[kind], now = performance.now()
     const x = Math.max(a.x, Math.min(a.x + a.w - 1, Math.floor(((lx - o.x) / 16 + (ly - o.y) / 8) / 2))), y = Math.max(a.y, Math.min(a.y + a.d - 1, Math.floor(((ly - o.y) / 8 - (lx - o.x) / 16) / 2)))
-    const end = this.self.path.at(-1) ?? tileOf(this.self)
-    if (now - this.steerAt > 130 && (end.x !== x || end.y !== y)) { this.steerAt = now; this.walk(x, y) }
+    this.rumbo = { x, y, hasta: now + 400 }
+    this.sigue(now)
     return true
   }
   private steerAt = 0
+  /** Adónde apunta el dedo. En un gesto rápido, lo último que se señaló también cuenta. */
+  private rumbo: (XY & { hasta: number }) | null = null
+  private sigue(now: number) {
+    const r = this.rumbo
+    if (!r || now - this.steerAt <= 130) return
+    this.rumbo = null
+    const end = this.self.path.at(-1) ?? tileOf(this.self)
+    if (now < r.hasta && this.playing(this.me) && ["music", "stop"].includes(this.game.phase) && (end.x !== r.x || end.y !== r.y)) { this.steerAt = now; this.walk(r.x, r.y) }
+  }
   /** Chut a puerta, con el balón cerca. Cuanto más lejos de la portería, menos puntería. */
   /** Un paso con las flechas, según se ve la sala: arriba es arriba en la pantalla. */
   paso(dx: number, dy: number) {
@@ -1024,6 +1034,7 @@ export class HotelWorld {
     }
     this.avisa()
     const g = this.game
+    this.sigue(now)
     this.wander()
     for (const p of this.people.values()) {
       if (p.fall) { if (now - p.fall.born > 1000) { p.x = p.fall.to.x; p.y = p.fall.to.y; p.dir = "sw"; p.fall = null } continue }
