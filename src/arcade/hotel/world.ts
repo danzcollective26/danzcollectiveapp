@@ -50,7 +50,7 @@ export type Hud = {
   /** Apuntados a la siguiente, y si eres uno de ellos. */
   next: string[]; otra: boolean
 }
-export type WorldEvents = { onHud: (hud: Hud) => void; onPerson: (id: string) => void; onNote: (text: string) => void; /** Lo que dice cada persona, para quien usa lector de pantalla. */ onSay: (name: string, text: string) => void; onMachine: (game: string) => void; onEvent: (e: Event) => void; onLift: (portal: number) => void; onGone: (portal: number) => void; onPanel: (what: "jobs" | "shop" | "desk") => void; /** Objeto que se usa con las manos: un teclado, una prueba o la foto. */ onOpen: (i: number, kind: string, what: NonNullable<Gracia["abre"]>) => void; onFind: (kind: string) => void; onRuido: (r: Ruido) => void; onNota: (kind: string, semis: number, n: number) => void; onZone: (n: number) => void; onTile: (x: number, y: number) => void; onJob: (what: "serve" | "miss" | "clean") => void; onSound: (kind: "say" | "fin" | "stop" | "alert" | "music" | "win" | "out" | "sit" | "drink" | "splash" | "slide" | "kick" | "goal" | "tick" | "boom" | "fire" | "crash") => void }
+export type WorldEvents = { /** Han tocado un cartel y hay noches anunciadas. */ onNoche: () => void; onHud: (hud: Hud) => void; onPerson: (id: string) => void; onNote: (text: string) => void; /** Lo que dice cada persona, para quien usa lector de pantalla. */ onSay: (name: string, text: string) => void; onMachine: (game: string) => void; onEvent: (e: Event) => void; onLift: (portal: number) => void; onGone: (portal: number) => void; onPanel: (what: "jobs" | "shop" | "desk") => void; /** Objeto que se usa con las manos: un teclado, una prueba o la foto. */ onOpen: (i: number, kind: string, what: NonNullable<Gracia["abre"]>) => void; onFind: (kind: string) => void; onRuido: (r: Ruido) => void; onNota: (kind: string, semis: number, n: number) => void; onZone: (n: number) => void; onTile: (x: number, y: number) => void; onJob: (what: "serve" | "miss" | "clean") => void; onSound: (kind: "say" | "fin" | "stop" | "alert" | "music" | "win" | "out" | "sit" | "drink" | "splash" | "slide" | "kick" | "goal" | "tick" | "boom" | "fire" | "crash") => void }
 /** Cómo se entra: por qué conexión, con qué en la mano y, si es la habitación de alguien, de quién. */
 export type Arrival = { room: RoomId; via: number | null; drink?: number; greet?: boolean; owner?: string; casa?: Casa | null }
 type Drawn = { depth: number; draw: () => void }
@@ -628,6 +628,7 @@ export class HotelWorld {
     // las notas van más deprisa que la red: viajan las que caben
     if (gr.abre !== "notas" || now - this.noteAt > 230) { this.noteAt = now; this.send({ t: "obj", i, n: v }) }
     this.on.onFind(t.kind)
+    if (t.kind === "cartelera" && this.noches.length) this.on.onNoche()
     if (gr.abre === "pulso" && v >= 10) this.on.onEvent({ e: "pleno", id: t.kind })
     if (i === this.bauAt) this.on.onEvent({ e: "bau", id: this.room })
   }

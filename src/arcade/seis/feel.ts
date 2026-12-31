@@ -1,8 +1,8 @@
-import { delightMuted } from '../../feel/sounds.ts'
-import { cardOf, type SeisState } from './engine.ts'
+import { delightMuted, setDelightMuted } from '../../feel/sounds.ts'
+import { cardOf, humanWon, type SeisState } from './engine.ts'
 
 /** SE-JUICE: how a table change should feel. Pure, so the tests can check it without a browser. */
-export type SeisCue = 'card' | 'special' | 'draw' | 'color' | 'seis' | 'rooster' | 'win' | 'tick'
+export type SeisCue = 'card' | 'special' | 'draw' | 'color' | 'seis' | 'rooster' | 'win' | 'lose' | 'tick' | 'turn' | 'hit'
 export type SeisFx = { cues: SeisCue[]; seis: number | null; rooster: number | null; from: number | null }
 
 export function diffTable(prev: SeisState | null, next: SeisState): SeisFx {
@@ -22,7 +22,9 @@ export function diffTable(prev: SeisState | null, next: SeisState): SeisFx {
   })
   if (fx.seis !== null) fx.cues.push('seis')
   if (fx.rooster !== null) fx.cues.push('rooster')
-  if (next.phase === 'over' && prev.phase !== 'over') fx.cues.push('win')
+  // A hit you take (two or more cards at once) has its own sound; the end sounds different when you lose.
+  if (!next.names && next.phase !== 'over' && next.players[0].hand.length - prev.players[0].hand.length >= 2 && fx.rooster !== 0) fx.cues.push('hit')
+  if (next.phase === 'over' && prev.phase !== 'over') fx.cues.push(next.names || humanWon(next) ? 'win' : 'lose')
   return fx
 }
 
@@ -30,15 +32,35 @@ export const SEIS_MUTE_KEY = 'danz-seis-muted'
 export function seisMuted() {
   try { return localStorage.getItem(SEIS_MUTE_KEY) === 'true' || delightMuted() } catch { return false }
 }
+/** One switch: turning SEIS sound on also lifts the app-wide silence, or the button would say «sound» and play nothing. */
 export function setSeisMuted(value: boolean) {
   try { localStorage.setItem(SEIS_MUTE_KEY, String(value)) } catch { /* The button still shows the tap. */ }
+  if (!value && delightMuted()) setDelightMuted(false)
+  if (value) stopMusic()
+}
+export const SEIS_BUZZ_KEY = 'danz-seis-buzz'
+/** Vibration has its own switch (on unless turned off); silence turns it off too. */
+export function seisBuzz() {
+  try { return localStorage.getItem(SEIS_BUZZ_KEY) !== 'false' } catch { return true }
+}
+export function setSeisBuzz(value: boolean) {
+  try { localStorage.setItem(SEIS_BUZZ_KEY, String(value)) } catch { /* This visit only. */ }
 }
 
+/** Only what matters to you vibrates: your own card, a hit you take, the SEIS, the rooster and the end. */
 const PULSES: Partial<Record<SeisCue, number | number[]>> = {
-  card: 8, tick: 6, special: [14, 30, 26], color: 10, seis: [30, 40, 30, 40, 90], rooster: [90, 60, 90], win: [20, 40, 20, 40, 120],
+  card: 15, special: [18, 30, 26], seis: [30, 40, 30, 40, 90], rooster: [90, 60, 90], win: [20, 40, 20, 40, 140], lose: [60, 80, 160], turn: [40, 50, 40], hit: [50, 40, 70],
+}
+export function buzz(cue: SeisCue) {
+  if (seisMuted() || !seisBuzz()) return
+  try {
+    const pattern = PULSES[cue]
+    if (pattern && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(pattern)
+  } catch { /* Vibration is optional. */ }
 }
 
 let audio: AudioContext | null = null
+let bus: AudioNode | null = null
 function context() {
   if (typeof window === 'undefined') return null
   const Ctx = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -46,6 +68,26 @@ function context() {
   audio ??= new Ctx()
   if (audio.state === 'suspended') void audio.resume().catch(() => {})
   return audio
+}
+/**
+ * Everything goes through one bus made for a phone speaker (as in OPERACIÓN BAFLE): the bottom is held back,
+ * a soft saturation adds the harmonics a small speaker can play, and a limiter keeps stacked sounds from clipping.
+ */
+function out(ctx: AudioContext) {
+  if (bus) return bus
+  const shelf = ctx.createBiquadFilter(), limit = ctx.createDynamicsCompressor(), last = ctx.createGain()
+  shelf.type = 'lowshelf'; shelf.frequency.value = 170; shelf.gain.value = -8
+  limit.threshold.value = -10; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.15
+  last.gain.value = 0.9
+  shelf.connect(limit).connect(last).connect(ctx.destination)
+  bus = shelf
+  return bus
+}
+/** A sine that also sounds on a phone: the same pitch two and three octaves up, quietly. */
+function body(ctx: AudioContext, from: number, to: number, start: number, length: number, level: number) {
+  tone(ctx, 'sine', from, to, start, length, level)
+  tone(ctx, 'triangle', from * 4, to * 4, start, length * 0.6, level * 0.35)
+  tone(ctx, 'sine', from * 6, to * 6, start, length * 0.4, level * 0.18)
 }
 function tone(ctx: AudioContext, type: OscillatorType, from: number, to: number, start: number, length: number, level: number) {
   const osc = ctx.createOscillator(), gain = ctx.createGain()
@@ -55,7 +97,7 @@ function tone(ctx: AudioContext, type: OscillatorType, from: number, to: number,
   gain.gain.setValueAtTime(0.0001, start)
   gain.gain.exponentialRampToValueAtTime(level, start + 0.012)
   gain.gain.exponentialRampToValueAtTime(0.0001, start + length)
-  osc.connect(gain).connect(ctx.destination)
+  osc.connect(gain).connect(out(ctx))
   osc.start(start); osc.stop(start + length + 0.02)
 }
 function noise(ctx: AudioContext, start: number, length: number, level: number, hz: number) {
@@ -65,34 +107,43 @@ function noise(ctx: AudioContext, start: number, length: number, level: number, 
   const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain()
   src.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = hz; filter.Q.value = 0.8
   gain.gain.value = level
-  src.connect(filter).connect(gain).connect(ctx.destination)
+  src.connect(filter).connect(gain).connect(out(ctx))
   src.start(start)
 }
+/** Small random detune (about two semitones) so sixty cards in a game never sound like one sample. */
+const vary = (mine: boolean) => (mine ? 1.12 : 1) * 2 ** ((Math.random() * 4 - 2) / 12)
 
-/** Quiet sounds made in the browser plus a short vibration. Nothing plays while muted. */
-export function playCue(cue: SeisCue) {
+/**
+ * The mix follows how often a sound happens: a card (the most common) is the quietest, the SEIS,
+ * the end and the warnings are the loudest. `mine` marks your own move: a little brighter, and it may vibrate.
+ */
+export function playCue(cue: SeisCue, mine = false) {
   if (seisMuted()) return
-  try {
-    const pattern = PULSES[cue]
-    if (pattern && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(pattern)
-  } catch { /* Vibration is optional. */ }
+  if (mine || !['card', 'special', 'draw', 'color'].includes(cue)) buzz(cue)
   try {
     const ctx = context()
     if (!ctx) return
-    const t = ctx.currentTime + 0.01
-    if (cue === 'card') { noise(ctx, t, 0.06, 0.5, 2600); tone(ctx, 'sine', 180, 90, t, 0.08, 0.05) }
-    if (cue === 'draw') { noise(ctx, t, 0.09, 0.28, 4200); noise(ctx, t + 0.07, 0.07, 0.2, 5200) }
-    if (cue === 'special') { noise(ctx, t, 0.06, 0.5, 2600); tone(ctx, 'sine', 140, 42, t + 0.02, 0.32, 0.12); tone(ctx, 'triangle', 880, 1320, t + 0.04, 0.12, 0.025) }
-    if (cue === 'color') tone(ctx, 'sine', 330, 990, t, 0.22, 0.035)
+    const t = ctx.currentTime + 0.01, v = vary(mine)
+    if (cue === 'card') { noise(ctx, t, 0.05, 0.16, 2600 * v); tone(ctx, 'triangle', 520 * v, 300 * v, t, 0.06, 0.02) }
+    if (cue === 'draw') { noise(ctx, t, 0.08, 0.13, 4200 * v); noise(ctx, t + 0.07, 0.06, 0.09, 5200 * v) }
+    if (cue === 'special') { noise(ctx, t, 0.06, 0.24, 2600); body(ctx, 140, 60, t + 0.02, 0.3, 0.1); tone(ctx, 'triangle', 880 * v, 1320 * v, t + 0.04, 0.12, 0.04) }
+    if (cue === 'color') tone(ctx, 'sine', 330 * v, 990 * v, t, 0.2, 0.03)
+    if (cue === 'hit') { body(ctx, 220, 110, t, 0.22, 0.12); tone(ctx, 'square', 330, 220, t, 0.12, 0.025) }
+    if (cue === 'turn') [880, 1175].forEach((hz, i) => tone(ctx, 'triangle', hz, hz, t + i * 0.1, 0.16, 0.08))
     if (cue === 'seis') {
-      tone(ctx, 'sine', 110, 55, t, 0.45, 0.14)
-      ;[523, 659, 784, 1047].forEach((hz, i) => tone(ctx, 'triangle', hz, hz, t + i * 0.07, 0.3, 0.04))
+      body(ctx, 220, 110, t, 0.45, 0.16)
+      ;[523, 659, 784, 1047, 1319].forEach((hz, i) => tone(ctx, 'triangle', hz, hz, t + i * 0.07, 0.34, 0.11))
     }
     if (cue === 'rooster') {
-      ;[[700, 900, 0, 0.09], [900, 1250, 0.11, 0.09], [1250, 1150, 0.22, 0.12], [1150, 620, 0.36, 0.34]].forEach(([a, b, at, len]) => tone(ctx, 'sawtooth', a, b, t + at, len, 0.022))
+      ;[[700, 900, 0, 0.09], [900, 1250, 0.11, 0.09], [1250, 1150, 0.22, 0.12], [1150, 620, 0.36, 0.34]].forEach(([a, b, at, len]) => tone(ctx, 'sawtooth', a, b, t + at, len, 0.07))
     }
-    if (cue === 'tick') tone(ctx, 'square', 1400, 1400, t, 0.04, 0.02)
-    if (cue === 'win') [392, 523, 659, 784, 1047].forEach((hz, i) => tone(ctx, 'triangle', hz, hz, t + i * 0.09, 0.34, 0.04))
+    if (cue === 'tick') tone(ctx, 'square', 1400, 1400, t, 0.05, 0.06)
+    if (cue === 'win') {
+      ;[392, 523, 659, 784, 1047].forEach((hz, i) => tone(ctx, 'triangle', hz, hz, t + i * 0.09, 0.4, 0.12))
+      ;[1047, 1319, 1568].forEach(hz => tone(ctx, 'sine', hz, hz, t + 0.5, 0.9, 0.06))
+      noise(ctx, t + 0.45, 0.5, 0.12, 7000)
+    }
+    if (cue === 'lose') [392, 349, 311, 262].forEach((hz, i) => tone(ctx, 'triangle', hz, hz * 0.98, t + i * 0.16, 0.34, 0.07))
   } catch { /* Audio is optional. */ }
 }
 
@@ -205,13 +256,13 @@ const BPM = 118
 const CHORDS = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 164.8, 196], [196, 246.9, 293.7]]
 let loop: { timer: number; master: GainNode; next: number; step: number } | null = null
 export function startMusic() {
-  if (loop || typeof window === 'undefined') return
+  if (loop || typeof window === 'undefined' || seisMuted()) return
   const ctx = context()
   if (!ctx) return
   const master = ctx.createGain()
   master.gain.value = 0.0001
   master.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime + 1.2)
-  master.connect(ctx.destination)
+  master.connect(out(ctx))
   const sixteenth = 60 / BPM / 4
   const state = { timer: 0, master, next: ctx.currentTime + 0.1, step: 0 }
   const schedule = () => {

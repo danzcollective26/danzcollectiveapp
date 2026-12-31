@@ -2,7 +2,7 @@ import "@fontsource/bungee/latin-400.css"
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
 import { useAuth } from "../../auth/AuthProvider"
-import { loadNights, nightDay, nightPlace } from "../../events/nights"
+import { loadNights, type Night } from "../../events/nights"
 import { loadLook as loadIdleLook } from "../idle/doll-look.ts"
 import { useBackStep } from "../backStep.ts"
 import { happen, loadBolsillo, newDay, openCaja, saveBolsillo, SIN_CUENTA, type Bolsillo, type Event } from "./bolsillo.ts"
@@ -77,13 +77,19 @@ function useLlave(saved: { current: Saved }, intento: number, onFicha: (f: Ficha
   return [llave, setLlave] as const
 }
 
-/** La sala de una invitación, si existe. Los cuartos no van por enlace: se entra visitando a su dueño. */
-const citada = (): RoomId | null => { const asked = invitedRoom(); return ROOMS.find((r) => r.id === asked && r.id !== "casa")?.id ?? null }
+/** Dónde te esperan: una sala, o la habitación de alguien. */
+type Cita = { room: RoomId; owner?: string; /** Tal como venía en el enlace. */ sala: string }
+const citada = (): Cita | null => {
+  const sala = invitedRoom(), casa = /^casa-([0-9a-f]{12})$/.exec(sala)
+  if (casa) return { room: "casa", owner: casa[1], sala }
+  const room = ROOMS.find((r) => r.id === sala && r.id !== "casa")?.id
+  return room ? { room, sala } : null
+}
 
 export default function HotelDanz({ onBack, onAccount: toAccount }: { onBack: () => void; onAccount: () => void }) {
   const [asked] = useState(citada)
   useEffect(forgetInvite, [])
-  const onAccount = () => { if (asked) keepInvite("hotel", asked); toAccount() }
+  const onAccount = () => { if (asked) keepInvite("hotel", asked.sala); toAccount() }
   const [saved, setSaved] = useState(load)
   const [inside, setInside] = useState(false)
   const [ficha, setFicha] = useState<Ficha | null>(null)
@@ -111,13 +117,13 @@ export default function HotelDanz({ onBack, onAccount: toAccount }: { onBack: ()
   // lo ganado sigue aquí al salir a la entrada y volver a entrar
   const lleva = useCallback((key: number, b: Bolsillo, otra: Ficha | null) => setLlave((k) => (k?.key === key ? { ...k, pocket: b, otra } : k)), [setLlave])
   return createPortal(<div className="hd-root" style={height ? { height } : undefined}>
-    {!inside ? <Entrance saved={saved} ficha={ficha} store={store} portal={llave?.portal ?? null} onBack={onBack} onAccount={onAccount} onEnter={() => setInside(true)} />
+    {!inside ? <Entrance cita={asked} saved={saved} ficha={ficha} store={store} portal={llave?.portal ?? null} onBack={onBack} onAccount={onAccount} onEnter={() => setInside(true)} />
       : llave ? <Hotel key={llave.key} asked={asked} llave={llave} lleva={lleva} saved={saved} store={store} onExit={() => { setFicha(null); setInside(false); if (llave.portal.why === "red") setIntento((n) => n + 1) }} onAccount={onAccount} />
       : <p className="hd-opening" role="status">Abriendo la puerta…</p>}
   </div>, document.body)
 }
 
-function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: { saved: Saved; ficha: Ficha | null; store: (s: Saved) => void; portal: Portal | null; onBack: () => void; onAccount: () => void; onEnter: () => void }) {
+function Entrance({ cita, saved, ficha, store, portal, onBack, onAccount, onEnter }: { cita: Cita | null; saved: Saved; ficha: Ficha | null; store: (s: Saved) => void; portal: Portal | null; onBack: () => void; onAccount: () => void; onEnter: () => void }) {
   const [name, setName] = useState(saved.name)
   const [look, setLook] = useState(saved.look)
   const [settings, setSettings] = useState(false)
@@ -143,6 +149,7 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
   return <form className="hd-entrance" onSubmit={enter}>
     <nav><button type="button" className="hd-ghost" onClick={onBack}>← Juegos</button><button type="button" className="hd-ghost" onClick={() => setSettings(true)}>Ajustes</button></nav>
     <header><h1>HOTEL DANZ</h1></header>
+    {cita && <p className="hd-cita" role="status">Te esperan en <b>{cita.owner ? "su habitación" : roomDef(cita.room).name}</b></p>}
     <div className={corta ? "hd-card is-corta" : "hd-card"}>
       <Doll look={look} />
       <label className="hd-name"><span>¿Cómo te llamas aquí?</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} placeholder="Tu mote" autoComplete="off" enterKeyHint="go" /></label>
@@ -152,7 +159,9 @@ function Entrance({ saved, ficha, store, portal, onBack, onAccount, onEnter }: {
         <LookEditor look={look} onChange={setLook} />
       </>}
     </div>
-    <footer><button type="submit" className="hd-main" disabled={!ok || malo !== null}>{malo ?? (ok ? "ENTRAR AL HOTEL" : "Pon un mote para entrar")}</button>{portal?.why === "cuenta"
+    <footer>{cita && portal?.why === "cuenta"
+      ? <><button type="button" className="hd-main" onClick={onAccount}>ENTRAR CON MI CUENTA</button><button type="submit" className="hd-ghost" disabled={!ok || malo !== null}>{malo ?? (ok ? "Mirar a solas" : "Pon un mote para mirar a solas")}</button></>
+      : <button type="submit" className="hd-main" disabled={!ok || malo !== null}>{malo ?? (ok ? "ENTRAR AL HOTEL" : "Pon un mote para entrar")}</button>}{cita && portal?.why === "cuenta" ? <small>Para veros y hablar hace falta cuenta. Al entrar te llevamos con quien te ha invitado.</small> : portal?.why === "cuenta"
       ? <small>Sin cuenta puedes jugar, trabajar y decorar, pero no verás a nadie. <button type="button" className="hd-link" onClick={onAccount}>Entrar en mi cuenta</button></small>
       : portal?.why === "cerrado" ? <small>El hotel en directo todavía no está abierto. De momento entras a solas.</small>
       : <small>Quien esté en tu sala verá tu mote, tu personaje y lo que escribas. Los mensajes se borran a los tres días, salvo los que acompañen a una denuncia.</small>}</footer>
@@ -163,10 +172,12 @@ const LEIDAS = "danz-hotel-normas-v1"
 const leidas = () => { try { return localStorage.getItem(LEIDAS) === "1" } catch { return true } }
 type Toast = { key: number; text: string; go?: RoomId }
 /** El hotel entero: en qué sala estás, tu bolsillo, tu turno y quién hay en las demás. */
-function Hotel({ asked, llave, lleva, saved, store, onExit: leave, onAccount }: { asked: RoomId | null; llave: Llave; lleva: (key: number, b: Bolsillo, otra: Ficha | null) => void; saved: Saved; store: (s: Saved) => void; onExit: () => void; onAccount: () => void }) {
+function Hotel({ asked: invita, llave, lleva, saved, store, onExit: leave, onAccount }: { asked: Cita | null; llave: Llave; lleva: (key: number, b: Bolsillo, otra: Ficha | null) => void; saved: Saved; store: (s: Saved) => void; onExit: () => void; onAccount: () => void }) {
   const auth = useAuth()
   const { id, portal, caja } = llave
-  const [stop, setStop] = useState<{ key: number; at: Arrival }>(() => ({ key: 0, at: { room: asked ?? (saved.home ? "casa" : "vestibulo"), via: null, greet: true } }))
+  // sin directo no se puede visitar a nadie: se empieza donde siempre
+  const asked = invita?.owner && !portal.me ? null : invita
+  const [stop, setStop] = useState<{ key: number; at: Arrival }>(() => ({ key: 0, at: asked ? { room: asked.room, owner: asked.owner, via: null, greet: true } : { room: saved.home ? "casa" : "vestibulo", via: null, greet: true } }))
   const [dark, setDark] = useState(false)
   const [pocket, setPocketState] = useState<Bolsillo>(() => caja?.ficha.b ?? llave.pocket)
   const pocketRef = useRef(pocket)
@@ -308,10 +319,10 @@ function Hotel({ asked, llave, lleva, saved, store, onExit: leave, onAccount }: 
   const mine = useMemo(() => ({ name: saved.name, room: here, open: here === "casa" && !stop.at.owner && saved.open, kind: seeking }), [saved.name, saved.open, here, stop.at.owner, seeking])
   const mineRef = useRef(mine); mineRef.current = mine
   const client = auth.client, live = portal.me !== null
-  const [noches, setNoches] = useState<string[]>([])
+  const [noches, setNoches] = useState<Night[]>([])
   useEffect(() => {
     const abort = new AbortController()
-    void loadNights(client, abort.signal).then((r) => { if (r.status === "ready" && !abort.signal.aborted) setNoches(r.upcoming.filter((n) => !n.cancelled).slice(0, 4).map((n) => `${n.title}: ${nightDay(n)}${nightPlace(n) ? `, en ${nightPlace(n)}` : ""}`)) })
+    void loadNights(client, abort.signal).then((r) => { if (r.status === "ready" && !abort.signal.aborted) setNoches(r.upcoming.filter((n) => !n.cancelled).slice(0, 4)) })
     return () => abort.abort()
   }, [client])
   const [deskNow, setDesk] = useState<HotelDesk | null>(null)
