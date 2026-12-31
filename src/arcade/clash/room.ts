@@ -12,8 +12,10 @@ import type { ClashStageName } from './scenery.ts'
 type FighterId = FighterDef['id']
 /** Add one when engine.ts changes how a fight plays out. */
 const RULES = 6
+/** Names, phrases, colours and drawings do not change a fight: only numbers, and what kind of blow it is. */
+export const fightOnly = (key: string, value: unknown) => key === 'quotes' || typeof value === 'string' && key !== 'level' && key !== 'id' ? undefined : value
 /** Both phones must compute the same fight: a change in any blow is noticed by itself. */
-export const VERSION = hash(`${RULES}${JSON.stringify(FIGHTERS)}`), BEAT = 800
+export const VERSION = hash(`${RULES}${JSON.stringify(FIGHTERS, fightOnly)}`), BEAT = 800
 /** Silence that shows the waiting sign, and silence that ends the fight. */
 export const QUIET = 1500, GONE = 12000
 /** In the middle of a fight there is more patience: a lift, a call or a page that reloads can come back. */

@@ -63,6 +63,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
   const steps = keep(toonSteps())
   const figures = hooks.read().fighters.map((f, i) => new Figure(scene, f.def, i as PlayerId, { left: mood.left, right: mood.right, steps }, hex(defOf(f).color), shadows, software, hooks.wear?.[i]))
   const objects = new Objects(scene, steps, shadows, reduced)
+  const ink2 = new THREE.Color()
   let disposed = false, running = 0, frame = 0, sway = 0, rise = 0
 
   const words = new Map<LabelName, HTMLCanvasElement>()
@@ -79,6 +80,7 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     if (aura.visible) { aura.position.set(x, f.y + 150, 0); const m = aura.material; m.color.set(defOf(f).color); m.opacity = 0.75 }
     if (show.land[i] > 0) { motion.stretch *= 1 - 0.1 * show.land[i] / 9; show.land[i] -= k }
     // The body holds still during a freeze frame, whatever the screen's refresh rate.
+    figure.beaten = (state.phase === 'ko' || state.phase === 'over') && state.roundWinner !== i
     figure.foe = other; figure.bare = state.projectiles.some(p => p.owner === i)
     figure.pose(f, motion, x, f.y, state.hitstop > 0 && f.state === 'attack' && !(f.move === 'throw' || f.move === 'super' && (f.frame < 2 || dropTime(f) === 'finish')) ? 0 : k, front ? 14 : 10, show.fast(f), reduced, state.frame, Math.abs(f.y - other.y) < 190 ? Math.abs(f.x - other.x) : Infinity)
     // A DROP bathes the rival in the attacker's colour; a clean hit warms the body for the freeze frame.
@@ -106,10 +108,10 @@ export function createStage3d(parent: HTMLElement, hooks: ClashStageHooks): Clas
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
 
     // Always a thin veil between the place and the fighters, so they stand out; thicker during a DROP.
-    dim.position.set(lensX, 300, -30); dim.material.opacity = Math.max(VEIL[hooks.stage ?? 'pista'], Math.min(0.62, show.superDim / 34)); if (show.superDim > 0) show.superDim -= k
+    dim.position.set(lensX, 300, -30); dim.material.opacity = Math.max(VEIL[hooks.stage ?? 'pista'], Math.min(0.62, Math.max(show.superDim, drop >= 0 && !reduced ? 22 : 0) / 34)); if (show.superDim > 0) show.superDim -= k
     // The first instant of a K.O. is two inks: the winner's colour and the bodies.
-    const blow = !reduced && show.ko && show.ko.winner !== null && show.ko.age < 9 ? show.ko : null
-    dim.material.color.set(blow ? (show.ko!.age < 4 ? 0xfff4e0 : blow.color) : 0x07040c); if (blow) dim.material.opacity = 1
+    const blow = !reduced && show.ko && !show.ko.time && show.ko.winner !== null && show.ko.age < 18 ? show.ko : null
+    dim.material.color.set(0x07040c); if (blow) { dim.material.color.lerp(ink2.set(blow.color), Math.min(0.92, 0.25 + blow.age / 6)); dim.material.opacity = Math.max(dim.material.opacity, blow.age < 10 ? 1 : 1 - (blow.age - 10) / 8) }
     const order: PlayerId[] = a.state === 'attack' || (b.state !== 'attack' && a.state === 'win') ? [1, 0] : [0, 1]
     order.forEach((i, n) => drawFighter(state, i, n === 1, k, view))
     const time = state.frame / 60 * 1000

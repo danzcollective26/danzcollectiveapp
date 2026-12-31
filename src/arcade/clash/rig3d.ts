@@ -188,7 +188,7 @@ export function hurtOf(f: Fighter, foe: Fighter | null): Hurt {
   return move.level === 'high' ? 'spin' : foe.move === 'special' ? 'spin' : 'gut'
 }
 /** What a body remembers: the blow it is suffering, and frames since it reached the floor. */
-export interface Memory { hurt: Hurt; down: number; /** Has just thrown somebody who is still in the air. */ threw?: boolean; /** Another way of celebrating, earned on the club card. */ win?: RigName }
+export interface Memory { hurt: Hurt; down: number; /** Has just thrown somebody who is still in the air. */ threw?: boolean; /** The clock ran out and it lost. */ beaten?: boolean; /** Another way of celebrating, earned on the club card. */ win?: RigName }
 const recall = (f: Fighter, foe: Fighter | null): Memory => ({ hurt: hurtOf(f, foe), down: f.frame })
 /** What each blow adds to its pose: trunk, neck and step back. */
 const JOLT: Record<Hurt, [lean: number, head: number, dx: number]> = { light: [-9, -20, -5], head: [-17, -16, -13], gut: [12, 10, -15], leg: [10, 6, -4], spin: [5, 4, -10], shock: [-5, -8, -6], launch: [-10, -16, -4], thrown: [0, -12, 0], blast: [8, 8, -8] }
@@ -199,7 +199,7 @@ export const GRAB: Record<Grab, { hold: number; at: [number, number]; take: RigN
   hip: { hold: 5, at: [112, 40], take: 'lift', cast: 'hurl' },
   push: { hold: 6, at: [104, 14], take: 'pull', cast: 'shove' },
   trip: { hold: 5, at: [104, 8], take: 'hook', cast: 'reap' },
-  press: { hold: 11, at: [8, 172], take: 'press', cast: 'slam' },
+  press: { hold: 11, at: [8, 158], take: 'press', cast: 'slam' },
 }
 export const GRABS: Record<Fighter['def'], Grab> = {
   juanfranela: 'hip', jokannon: 'hip', alpixel: 'hip', chicharro: 'push', mesm: 'push', monolito: 'push',
@@ -251,8 +251,9 @@ export const WIN: Record<Fighter['def'], RigName> = {
 
 const HURT: Record<Hurt, [floor: RigName, air: RigName]> = { light: ['hurtBack', 'fly'], head: ['hurtHead', 'fly'], gut: ['hurtGut', 'flyFold'], leg: ['hurtLow', 'fly'], spin: ['hurtSpin', 'fly'], shock: ['hurtShock', 'fly'], launch: ['hurtHead', 'flyUp'], thrown: ['held', 'tuck'], blast: ['hurtGut', 'flyFold'] }
 
-export function rigName(f: Fighter, m: Motion, { hurt, down, win }: Memory = { hurt: 'light', down: f.frame }): RigName {
+export function rigName(f: Fighter, m: Motion, { hurt, down, win, beaten }: Memory = { hurt: 'light', down: f.frame }): RigName {
   const move = moveOf(f)
+  if (beaten && f.y <= 0 && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch')) return 'limp'
   switch (f.state) {
     case 'blockstun': return f.crouchBlock ? 'blockLow' : 'block'
     case 'hitstun': return HURT[hurt][f.y > 0 ? 1 : 0]

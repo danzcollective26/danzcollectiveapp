@@ -8,12 +8,16 @@ const e = (type: ClashEvent['type'], player: 0 | 1, extra: Partial<ClashEvent> =
 
 test('the phone feels what matters most, and a hit you take more than one you land', () => {
   assert.equal(feelOf([e('beat', 0), e('swing', 0)], 0), null)
-  assert.deepEqual(feelOf([e('hit', 0, { value: 40 })], 0)?.pattern, [12])
-  assert.deepEqual(feelOf([e('hit', 0, { value: 90 })], 0)?.pattern, [25])
-  assert.deepEqual(feelOf([e('hit', 1, { value: 40 })], 0)?.pattern, [35])
-  assert.deepEqual(feelOf([e('hit', 0, { value: 200, final: true }), e('ko', 0)], 0)?.pattern, [60, 40, 140])
+  assert.deepEqual(feelOf([e('hit', 0, { value: 40 })], 0)?.pattern, [18])
+  assert.deepEqual(feelOf([e('hit', 0, { value: 90 })], 0)?.pattern, [30])
+  assert.deepEqual([40, 90, 140].map(value => feelOf([e('hit', 1, { value })], 0)?.pattern), [[20], [40], [60]])
+  assert.deepEqual(feelOf([e('hit', 0, { value: 200, final: true }), e('ko', 0)], 0)?.pattern, [60, 50, 60])
+  assert.deepEqual(feelOf([e('ko', 1)], 0)?.pattern, [220], 'losing is one long pulse')
+  assert.deepEqual(feelOf([e('timeup', 0), e('ko', 1)], 0)?.pattern, [40], 'nobody was knocked out')
+  assert.deepEqual(feelOf([e('super', 1)], 0)?.pattern, [30, 30, 30, 30, 30], 'the DROP of the rival gives warning')
   assert.equal(feelOf([e('block', 0)], 0), null, 'the rival blocks: nothing in your hands')
-  assert.deepEqual(feelOf([e('block', 1)], 0)?.pattern, [8])
+  assert.deepEqual(feelOf([e('block', 1)], 0)?.pattern, [12])
+  assert.deepEqual(feelOf([e('block', 1, { slot: 'heavy' })], 0)?.pattern, [25])
 })
 
 test('pulses do not pile up, but something stronger gets through', () => {

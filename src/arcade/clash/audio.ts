@@ -229,14 +229,22 @@ export function createClashAudio(): ClashAudio {
           case 'dash': burst(0.09, 0.35, 1200); break
           case 'land': tone(150, 70, 0.07, 0.24, 'sine', 0, 'sfx', true); burst(0.05, 0.3, 800); break
           case 'fall': tone(120, 42, 0.2, e.value ? 0.62 : 0.45, 'sine', 0, 'sfx', true); burst(0.12, e.value ? 0.9 : 0.6, 500, 0, 'sfx', 'lowpass', 140); burst(0.05, 0.35, 1900, 0.01); break
-          case 'block': duck(0.7, 0.05); burst(0.05, 0.9, 2600 * vary()); tone(720, 520, 0.05, 0.18, 'square'); break
+          case 'block': {
+            // A tap ticks on the guard; a heavy blow booms behind it.
+            const heavy = e.slot === 'heavy' || e.slot === 'super' ? 1 : e.slot === 'special' || e.slot === 'special2' || e.slot === 'antiair' ? 1.3 : 0, v = vary()
+            duck(heavy ? 0.55 : 0.7, heavy ? 0.1 : 0.05); burst(0.05 + heavy * 0.05, 0.9 + heavy * 0.4, (2600 - heavy * 900) * v); tone(720 - heavy * 260, 520 - heavy * 260, 0.05 + heavy * 0.05, 0.18, 'square')
+            if (heavy) tone(190 * v, 70, 0.16, 0.5, 'sine', 0, 'sfx', true)
+            break
+          }
           case 'armor': tone(180, 110, 0.2, 0.4, 'sawtooth', 0, 'sfx', true); burst(0.06, 0.7, 900); break
           case 'throw': duck(0.4, 0.2); burst(0.1, 0.6, 1100); burst(0.16, 1.3, 700, 0.12); tone(220, 70, 0.2, 0.55, 'sine', 0.12, 'sfx', true); break
           // The music goes under water for the freeze and comes back with the first hit.
           case 'super': waiting = 6; dropping = -1; open(260, 0.03); open(9000, 0.05, 0.45); cheer(0.45, 0.5, 0.45); tone(220, 1400, 0.42, 0.26, 'sawtooth'); burst(0.42, 0.5, 500, 0, 'sfx', 'bandpass', 5200); break
           case 'projectile': tone(500, 900, 0.12, 0.25, 'triangle'); burst(0.08, 0.3, 2000); break
           case 'clash': burst(0.15, 0.9, 3000); tone(1200, 500, 0.14, 0.2, 'square'); break
-          case 'ko': waiting = 0; dropping = -1; duck(0.15, 0.7); open(200, 0.08); cheer(1, 1.5, 0.3, 0.45); whistle(0.8); whistle(1.25); burst(0.5, 1.4, 1200, 0, 'sfx', 'lowpass', 180); tone(300, 60, 0.8, 0.5, 'sawtooth', 0, 'sfx', true); break
+          // The clock and not a blow: whistle and crowd, no thunder.
+          case 'ko': if (list.some(x => x.type === 'timeup')) { waiting = 0; dropping = -1; duck(0.35, 0.6); whistle(0); whistle(0.35); cheer(0.7, 1, 0.3, 0.3); break }
+            waiting = 0; dropping = -1; duck(0.15, 0.7); open(200, 0.08); cheer(1, 1.5, 0.3, 0.45); whistle(0.8); whistle(1.25); burst(0.5, 1.4, 1200, 0, 'sfx', 'lowpass', 180); tone(300, 60, 0.8, 0.5, 'sawtooth', 0, 'sfx', true); break
           case 'round':
             // Between rounds the room holds its breath: a riser and a roll up to FIGHT.
             if ((e.value ?? 1) >= 2) { burst(1.4, 0.4, 400, 0, 'sfx', 'bandpass', 6000); for (let i = 0; i < 6; i++) burst(0.05, 0.2 + i * 0.05, 2400, i * 0.24) }

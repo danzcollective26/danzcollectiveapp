@@ -14,6 +14,9 @@ const SKULL = 0.86
 const RAD = Math.PI / 180, INDEX = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<Bone, number>
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), local = new THREE.Matrix4(), scaled = new THREE.Matrix4(), IDENTITY = new THREE.Matrix4()
 
+/** Never culled, so nobody has to measure the body in the middle of a fight. */
+const EVERYWHERE = new THREE.Sphere(new THREE.Vector3(), 1e4)
+
 /** No graphics card: every pixel is painted by the processor. */
 export const softwareGl = (r: THREE.WebGLRenderer) => {
   const gl = r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
@@ -94,13 +97,13 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     const ink = keep(inkMaterial(2.1))
     const rim = keep(new THREE.MeshBasicMaterial({ color: RIM[player], side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); swell(rim, 5.2, true)
     for (const material of [rim, ink, toon]) {
-      const m = new THREE.SkinnedMesh(material === toon ? geometry : shape, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
+      const m = new THREE.SkinnedMesh(material === toon ? geometry : shape, material); m.bind(this.skeleton, IDENTITY); m.frustumCulled = false; m.boundingSphere = EVERYWHERE; slice(m, 0, 0.1); this.group.add(m); this.meshes.push(m)
     }
     this.meshes[1].castShadow = shadow
     // Reflection on the floor first, then two afterimages; the stencil paints each pixel of those once.
     for (let i = 0; i < 3; i++) {
       const material = keep(new THREE.MeshBasicMaterial(i ? { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, stencilWrite: true, stencilRef: 1 + player * 2 + i, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp } : { vertexColors: true, transparent: true, opacity: 0.2, fog: false, side: THREE.DoubleSide, forceSinglePass: true }))
-      const skeleton = keep(freeSkeleton(this.bones)), mesh = new THREE.SkinnedMesh(shape, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
+      const skeleton = keep(freeSkeleton(this.bones)), mesh = new THREE.SkinnedMesh(shape, material); mesh.bind(skeleton, IDENTITY); mesh.frustumCulled = false; mesh.boundingSphere = EVERYWHERE; slice(mesh, i ? 0.1 : 0.2, i ? 0.2 : 0.3); mesh.visible = !i; this.group.add(mesh); this.still.push({ skeleton, mesh, material })
     }
     scene.add(this.group)
   }
@@ -108,6 +111,8 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
   plain = false
   /** The rival: grabs, falls and hits taken depend on what they are doing. */
   foe: Fighter | null = null
+  /** Lost on time: still standing, but it is over. */
+  beaten = false
   /** What the rear hand holds is flying around the stage. */
   bare = false
   /** Colour poured over the whole body this frame. */
@@ -128,6 +133,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     this.combo = f.combo
     const dead = f.state === 'ko' || f.state === 'knockdown'; memory.down = dead && f.y <= 0 ? memory.down + k : 0
     memory.threw = Boolean(foe && foe.y > 0 && (grabbing(f) || memory.threw && f.state === 'idle'))
+    memory.beaten = this.beaten
     const m = react(f, raw, foe, memory), target = rigFor(f, m, foe, memory)
     // Whoever is grabbed hangs from the hands, at arm's length, and goes back to their own flight when let go.
     const hung = Boolean(foe && hurting && caught(foe))
