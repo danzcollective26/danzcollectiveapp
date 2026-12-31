@@ -5,7 +5,7 @@ import { AVATAR_H, AVATAR_W, avatarSprite, TEE_COLORS, type Dir } from "../idle/
 import { ABAJO, ACCESSORIES, CORTES, PANTS, PLAIN_SHIRTS, PRENDAS, specOf, ZAPATOS, type Look } from "./wire.ts"
 
 const ROWS_LOOK: Array<{ label: string; at: number; colors?: string[]; names?: string[] }> = [
-  { label: "Cuerpo", at: 4, names: ["Él", "Ella"] },
+  { label: "Cuerpo", at: 4, names: ["Cuerpo 1", "Cuerpo 2"] },
   { label: "Piel", at: 0, colors: SKINS },
   { label: "Corte", at: 2, names: CORTES },
   { label: "Pelo", at: 1, colors: HAIRS },

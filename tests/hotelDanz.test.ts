@@ -26,7 +26,7 @@ import { averia, cubetaDe, FAENAS, largoLuces, tratoDe } from "../src/arcade/hot
 import { JOBS, type Job } from "../src/arcade/hotel/trabajos.ts"
 import { BREAK, FILMS, showing, subtitle } from "../src/arcade/hotel/cine.ts"
 
-const HOUSE_LIST = [{ id: "bot:Paco", name: "Bot Paco" }, { id: "bot:Loli", name: "Bot Loli" }, { id: "bot:Puri", name: "Bot Puri" }]
+const HOUSE_LIST = [{ id: "bot:Paco", name: "Bot Paco" }, { id: "bot:Lola", name: "Bot Lola" }, { id: "bot:Puri", name: "Bot Puri" }]
 const half = () => 0.5
 const until = (s: Partida, phase: Partida["phase"]) => { for (let i = 0; i < 2000 && s.phase !== phase; i++) s = tickPartida(s, 50, { rnd: half, house: HOUSE_LIST }); assert.equal(s.phase, phase); return s }
 const lobby = (...ids: string[]) => ids.reduce((s, id) => joinPartida(s, id, id), openPartida(createPartida(), "silla", 0, true))

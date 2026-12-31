@@ -262,16 +262,20 @@ test('an explicit MFA restart retires only pending TOTP setups and changing acco
 test('hotel reports show what was written and closing one sends the chosen outcome',async({page})=>{
   await install(page)
   const report={id:E,pub:'abcdef012345',name:'Malo',name_now:'Bueno',reason:'insultos',place:'club',lines:[{t:'2026-12-27T20:00:00Z',m:'una grosería'}],created_at:'2026-12-27T20:01:00Z',open_reports:3}
-  let desk:unknown={reports:[report],sanctions:[]};const sent:unknown[]=[]
+  let desk:unknown={reports:[report],sanctions:[],chat:false,switch:true,hours:'siempre',waited:true};const sent:unknown[]=[]
+  await page.route(`${supabaseHost}/rest/v1/rpc/danz_hotel_hours`,route=>{sent.push(route.request().postDataJSON());desk={reports:[report],sanctions:[],chat:true,switch:true,hours:'tardes',waited:false};return route.fulfill({status:204,body:''})})
   await page.route(`${supabaseHost}/rest/v1/rpc/danz_hotel_desk`,route=>route.fulfill({json:desk}))
   await page.route(`${supabaseHost}/rest/v1/rpc/danz_hotel_judge`,route=>{sent.push(route.request().postDataJSON());desk={reports:[],sanctions:[{pub:report.pub,name:'Bueno',muted_until:null,banned_until:'2126-12-27T20:00:00Z'}]};return route.fulfill({status:204,body:''})})
   await page.route(`${supabaseHost}/rest/v1/rpc/danz_hotel_pardon`,route=>{sent.push(route.request().postDataJSON());desk={reports:[],sanctions:[]};return route.fulfill({status:204,body:''})})
   await open(page)
   const panel=page.getByRole('region',{name:'Denuncias del hotel'})
   await expect(panel.getByText('una grosería')).toBeVisible();await expect(panel.getByText('3 denuncias pendientes de esta persona')).toBeVisible()
+  await expect(panel.getByText('El chat se había cerrado solo',{exact:false})).toBeVisible()
+  await panel.getByRole('button',{name:'De 17:00 a 22:00'}).click()
+  await expect(panel.getByRole('button',{name:'De 17:00 a 22:00 ✓'})).toBeDisabled()
   await panel.getByRole('button',{name:'Expulsar para siempre'}).click()
   await expect(panel.getByText('fuera para siempre')).toBeVisible()
   await panel.getByRole('button',{name:'Levantar sanción'}).click()
   await expect(panel.getByText('No hay denuncias pendientes.')).toBeVisible()
-  expect(sent).toEqual([{p_report:E,p_outcome:'siempre'},{p_who:report.pub}])
+  expect(sent).toEqual([{p_hours:'tardes'},{p_report:E,p_outcome:'siempre'},{p_who:report.pub}])
 })

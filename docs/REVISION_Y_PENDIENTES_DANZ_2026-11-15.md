@@ -2110,7 +2110,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 ### HD16 — HOTEL DANZ, bloque 4: que se vea de 10, 31/12/2026
 
 - **Petición:** «Todo, empezando por los fallos» (30/12) y tarjeta del 31/12, «Sí, publícalo y sigue». Se enseña antes de publicar.
-- **Implementado y probado en rama, sin publicar**:
+- **Publicado el 31/12 (PR 244)**:
   - Sombra de contacto bajo cada objeto en las 19 salas.
   - Estadio al aire libre con público, Gallinero de tierra y Gimnasio de tarima, lienzo y colchonetas. Puestos del Mercadillo distintos.
   - Chutar, celebrar el gol y tres bailes: House, Disco y Techno.
@@ -2121,6 +2121,24 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Pruebas:** `hotelArte.test.ts` (cuatro) y una prueba de navegador del armario y del dedo en Colores.
 - **Sin probar:** móvil real.
 - **Revertir:** revertir el PR. El aspecto guardado con ropa nueva volvería al de fábrica.
+
+### HD17 — HOTEL DANZ, bloque 5: cuidar a la gente, 31/12/2026
+
+- **Petición:** «Todo, empezando por los fallos» (30/12) y tarjeta del 31/12, «Sí, publícalo y sigue». Se enseña antes de publicar.
+- **Publicado el 31/12 (PR 247), con el sí del propietario (tarjeta, «Sí, el juego y Supabase»)**:
+  - «Normas y ayuda» en Ajustes y dentro del hotel, con teléfonos y un mensaje a DANZ.
+  - Bloqueo completo: la persona queda como una sombra sin nombre, voz ni gestos.
+  - Aviso a quien lee cuando alguien pide datos, fotos o verse a solas.
+  - Motivo de la sanción y cómo reclamar; aviso a quien denunció de que se ha revisado.
+  - Horario del chat y cierre automático si una denuncia grave lleva una hora sin mirar, en Administración.
+  - Cuenta atrás y presentación de La Hora DANZ, aviso de descanso, frases «¡Voy!», «Sígueme», «Gracias» y «Perdona».
+  - Bot Lola, palomita dorada, seta violeta y Cuerpo 1 y 2.
+- **Supabase:** `20261230160000_danz_hotel_care.sql` y `20261231150000_danz_hotel_cuidar.sql`, pegadas por el propietario el 31/12 (15:16) y comprobadas. No repetirlas.
+- **Pendiente de abogado:** edad mínima, política de privacidad y borrar la cuenta.
+- **Elegido por Claude, sin aprobar:** los tres horarios, las frases que avisan y Luitzmi como presentador.
+- **Pruebas:** `hotelCuidar.test.ts` (tres), tres de base de datos y dos de navegador, más la de Administración.
+- **Sin probar:** móvil real.
+- **Revertir:** revertir el PR. La migración solo añade; se puede dejar.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 

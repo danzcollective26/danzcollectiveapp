@@ -22,6 +22,10 @@ export class RealtimeHub {
   /** Migración danz_hotel_safe: interruptor del chat y bloqueos que van con la cuenta. */
   chat = true
   blocks = new Map<string, Map<string, string>>()
+  /** Migración danz_hotel_cuidar: qué motivo tiene cada sanción y cuántas denuncias tuyas se han revisado. */
+  why = new Map<string, string>()
+  muted = new Set<string>()
+  reviewed = new Map<string, number>()
   static pub = (user: string) => user.replaceAll('-', '').slice(-12)
 
   /** Después de `installMockSession`: la última ruta registrada es la que manda. */
@@ -46,7 +50,12 @@ export class RealtimeHub {
       this.saves.set(user, { rev: old.rev + 1, data: a.p_data }); return { state: 'saved', rev: old.rev + 1 }
     }
     if (fn === 'leave') { if (seat?.tab === a.p_tab) this.seats.delete(user); return undefined }
-    if (fn === 'say') { if (!seat) return { state: 'out' }; if (!this.chat && !this.mods.has(user)) return { state: 'closed' }; const m = String(a.p_text).replace(/https?:\S+/g, '···'); this.voice(seat.place, seat.room, 'say', { i: me, m }); return { state: 'said', m } }
+    if (fn === 'mine') {
+      const until = new Date(Date.now() + 36e5).toISOString(), why = this.why.get(user) ?? null, reviewed = this.reviewed.get(user) ?? 0
+      this.reviewed.delete(user)
+      return { reviewed, ...(this.banned.has(user) ? { banned: { until, why } } : {}), ...(this.muted.has(user) ? { muted: { until, why } } : {}) }
+    }
+    if (fn === 'say') { if (!seat) return { state: 'out' }; if (this.muted.has(user)) return { state: 'muted', until: new Date(Date.now() + 36e5).toISOString() }; if (!this.chat && !this.mods.has(user)) return { state: 'closed' }; const m = String(a.p_text).replace(/https?:\S+/g, '···'); this.voice(seat.place, seat.room, 'say', { i: me, m }); return { state: 'said', m } }
     if (fn === 'block') {
       const mine = this.blocks.get(user) ?? new Map<string, string>(); this.blocks.set(user, mine)
       if (a.p_who) { if (a.p_on) mine.set(a.p_who, by(a.p_who)?.name ?? 'Alguien'); else mine.delete(a.p_who) }
