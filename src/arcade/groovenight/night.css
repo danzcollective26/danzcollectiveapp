@@ -106,3 +106,6 @@
 /* Two volumes: one row each, thumb-sized. */
 .gv .gn-volume{display:grid;grid-template-columns:92px 1fr 40px;align-items:center;gap:10px;min-height:48px;font:400 19px/1 var(--display);letter-spacing:.03em;color:var(--cream)}.gv .gn-volume b{font-weight:400;text-align:right}
 .gv .gn-volume input{accent-color:var(--red)}
+/* An upgrade that completes a pair says so. */
+.gv-shop button[data-pair]{outline-color:var(--yellow)}.gv-shop em{display:block;margin-top:6px;padding:5px 8px;background:var(--yellow);color:var(--ink);font:800 12.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:0}
+.gv-kind{font:400 17px/1 var(--display);letter-spacing:.06em;color:var(--yellow)}

@@ -544,7 +544,7 @@ export default function App() {
   /** A game of «Retos de hoy»: it reads `reto=hoy` when it mounts, right after this handler. */
   const openDaily = (game: DailyGame) => {
     if (game === 'snake') { competition.clear(); chooseJack('daily'); openSnake(); return }
-    const open = { seis: openSeis, kart: openKart, collecta: openCollecta, clash: openClash, butano: openButano, maleta: openMaleta, bafle: openBafle, merendola: openMerendola }[game]
+    const open = { seis: openSeis, kart: openKart, collecta: openCollecta, clash: openClash, butano: openButano, maleta: openMaleta, bafle: openBafle, groove: openGroove, merendola: openMerendola }[game]
     open()
     const url = new URL(window.location.href); url.searchParams.set('reto', 'hoy')
     try { window.history.replaceState(window.history.state, '', url) } catch { /* The game opens in its usual mode. */ }
