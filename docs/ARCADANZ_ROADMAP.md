@@ -528,7 +528,9 @@ HD07 (27/12): directo solo con cuenta, moderación y partida en la cuenta. Migra
 
 HD14 (31/12): bloque 2 del examen, «que suene a DANZ»: quince músicas largas, fondo por sala, avisos de oído en los juegos, pasos y murmullos. Publicado (PR 237).
 
-HD15 (31/12): bloque 3 del examen, «un motivo para volver, también a solas»: marcas personales, reto de hoy con sellos, bots con carácter, primer día guiado y álbum. En rama, sin publicar.
+HD15 (31/12): bloque 3 del examen, «un motivo para volver, también a solas»: marcas personales, reto de hoy con sellos, bots con carácter, primer día guiado y álbum. Publicado el 31/12 (PR 242).
+
+HD16 (31/12): bloque 4 del examen, «que se vea de 10»: sombras, letra propia, Estadio, Gallinero y Gimnasio rehechos, gestos, bailes, ropa y mejoras de Club, karts y Colores. En rama, sin publicar.
 
 ## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
 
