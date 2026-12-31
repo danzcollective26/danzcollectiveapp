@@ -1,0 +1,319 @@
+/* TEKNO K.O. — menus, letters and hands (block 5). One look from the cover to the result: the lettering of the
+   cover for titles and buttons, Anton for the names and the score, the phone's own face for reading, 14 px at least. */
+.clash{
+  --poster:'Lilita One',Impact,'Arial Narrow',system-ui,sans-serif;--sign:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;--read:system-ui,'Segoe UI',Roboto,sans-serif;
+  --cream:#f4f0e6;--soft:#c9bfda;--dim:#8b7ca6;--gold:#ffd23f;--p1:#ff2f6d;--p2:#3fd0ff;--mint:#7dffda;--ink:#0b0b0f;--panel:#1b1526;
+  font-family:var(--read)}
+.clash kbd{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;box-sizing:border-box;padding:0 .3em;border-radius:5px;background:var(--cream);color:var(--ink);font:800 .85em/1 var(--read);letter-spacing:0;box-shadow:0 2px 0 #0008}
+.clash button{font:400 17px/1.05 var(--poster);letter-spacing:.01em;cursor:pointer;min-height:46px;border-radius:14px;border:2px solid var(--dim);background:var(--panel);color:var(--cream);transition:transform .08s,box-shadow .08s}
+.clash button:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+.clash button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#10131a}
+.clash button:disabled{opacity:.5;cursor:default}
+.clash .clash-go{min-height:60px;padding:4px 22px;border:3px solid #0a0a0a;border-radius:18px;font-size:24px;color:#10131a;background:linear-gradient(180deg,#ffe58f,var(--gold) 55%,#e0b22a);box-shadow:inset 0 3px 0 #ffffff90,0 6px 0 #8c6a10,0 8px 0 #000}
+.clash :is(.clash-menu,.clash-overlay) button:not(:disabled):active,.clash button.clash-go:active{transform:translateY(3px)}
+.clash .clash-go:active{box-shadow:inset 0 3px 0 #ffffff90,0 3px 0 #8c6a10,0 5px 0 #000}
+.clash .clash-back{display:inline-flex;align-items:center;gap:7px;min-height:46px;padding:0 14px 0 11px;border-color:#fff;background:#0d0818e6;color:#fff;font-size:18px;box-shadow:0 4px 0 #000}
+.clash-back i{font:800 19px/1 system-ui}
+.clash .clash-icon{display:grid;place-items:center;width:46px;height:46px;padding:0;border-color:#fff;background:#0d0818e6;color:#fff;box-shadow:0 4px 0 #000}
+.clash-icon svg,.clash-pause svg{width:26px;height:26px;fill:currentColor}
+.clash-icon .line{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+
+/* Choosing who fights. On a phone standing up all that decides the fight is in sight without moving the page. */
+.clash-menu{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));background:radial-gradient(ellipse at 20% 0,#3a1530,transparent 60%),radial-gradient(ellipse at 90% 10%,#0f3346,transparent 55%),#0d0b14}
+.clash-menu::-webkit-scrollbar{width:0}.clash-menu{scrollbar-width:none}
+.clash-menu>*{flex:none}
+.clash-menu-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding-bottom:4px}
+.clash-menu-head h1{margin:0;font:400 clamp(20px,6vw,30px)/1 var(--poster);letter-spacing:.01em;text-align:center;text-shadow:0 3px 0 #000}
+.clash-select-vs{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:clamp(150px,24vh,240px);border:3px solid #fff;border-radius:20px;overflow:hidden;box-shadow:0 5px 0 #000;background:radial-gradient(circle at 50% 120%,#ff2f6d66,transparent 60%),repeating-linear-gradient(115deg,#241a36 0 14px,#1a1328 14px 28px)}
+.clash-select-side{margin:0;position:relative;height:100%;min-width:0;overflow:hidden;background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--c) 45%,transparent))}
+.clash-select-side img{position:absolute;left:50%;bottom:-30%;height:125%;width:auto;max-width:none;translate:-50% 0;filter:drop-shadow(0 6px 0 #0b0b0f);animation:clash-slide-l .35s ease-out}
+.clash-select-side-1 img{transform:scaleX(-1);animation-name:clash-slide-r}
+.clash-select-side figcaption{position:absolute;left:10px;bottom:8px;display:grid;gap:3px;font:400 clamp(20px,5.6vw,30px)/1 var(--sign);text-shadow:2px 2px 0 var(--ink),0 0 6px var(--ink)}
+.clash-select-side-1 figcaption{left:auto;right:10px;text-align:right}
+.clash-select-side figcaption small{font:800 14px/1 var(--read);letter-spacing:.03em;color:var(--gold)}
+.clash-select-vs-mark{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-8deg);font:400 clamp(38px,10vw,60px)/1 var(--sign);color:var(--gold);text-shadow:4px 4px 0 var(--p1),-2px -2px 0 var(--ink)}
+/* Each half is a button: touch the one you want to change. */
+.clash-select-who{position:absolute;inset:0;z-index:2;display:grid;grid-template-columns:1fr 1fr}
+.clash .clash-select-who button{display:flex;align-items:flex-start;min-height:0;padding:8px;border:0;border-radius:0;background:none;color:#fff}
+.clash .clash-select-who button+button{justify-content:flex-end}
+.clash .clash-select-who button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--gold)}
+.clash .clash-select-who button:first-child{border-radius:16px 0 0 16px}.clash .clash-select-who button:last-child{border-radius:0 16px 16px 0}
+.clash-select-who span{padding:5px 10px;border-radius:9px;background:#0d0818d9;font-size:15px}
+.clash-select-who [aria-pressed=true] span{background:var(--gold);color:var(--ink)}
+.clash-fighters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.clash .clash-fighters button{position:relative;display:grid;align-content:start;justify-items:center;gap:4px;min-width:0;min-height:0;padding:4px 3px 6px;border-radius:12px;color:var(--cream);background:linear-gradient(180deg,var(--c,#2a2340) 0 58%,var(--panel) 58%)}
+.clash-fighters :is(img,i){width:auto;height:clamp(50px,8.2vh,84px);max-width:100%;aspect-ratio:1;border-radius:9px;object-fit:cover;background:#0b0b0f55;box-shadow:0 0 0 2px var(--ink)}
+.clash-fighters i{display:grid;place-items:center;font:400 30px/1 var(--sign);color:var(--dim)}
+.clash-fighters strong{max-width:100%;overflow:hidden;font:400 clamp(14px,3.6vw,17px)/1.1 var(--sign);letter-spacing:0;white-space:nowrap}
+.clash-fighter-locked{opacity:.5;filter:grayscale(1)}
+.clash .clash-fighters button[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold);background:linear-gradient(180deg,var(--c,#2a2340) 0 58%,var(--panel) 58%)}
+.clash-fighter-tags{position:absolute;top:-2px;left:-2px;display:flex;gap:2px}
+.clash-fighter-tags em{padding:2px 6px;border-radius:7px;background:var(--p1);color:var(--ink);font:400 14px/1.15 var(--poster)}
+.clash-fighter-tags em:is([data-tag=CPU],[data-tag=P2],[data-tag="ÉL"]){background:var(--p2)}
+.clash-crown{position:absolute;top:0;right:5px;color:var(--gold);font-size:17px;line-height:1.2;text-shadow:0 0 4px #000,0 1px 0 #000}
+.clash-fighter-stars{position:absolute;bottom:26px;right:3px;padding:1px 5px;border-radius:8px;background:#0b0b0fd9;color:var(--gold);font:800 14px/1.3 var(--read)}
+.clash-options{display:grid;gap:8px}
+.clash-options>small{color:var(--soft);font-size:14px;line-height:1.35;text-align:center}
+.clash-field{min-width:0;margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:7px}
+.clash-field legend{float:left;width:100%;margin-bottom:5px;padding:0;color:var(--gold);font:400 15px/1 var(--poster);letter-spacing:.02em}
+.clash-field legend+*{clear:both}
+.clash-field button{flex:1 1 0;min-width:0;padding:4px 5px}
+.clash-field small{flex-basis:100%;color:var(--soft);font-size:14px;line-height:1.4}
+/* The names say it all: the title is only read aloud. */
+.clash-menu[data-kind=versus] .clash-field:not(.clash-places) button{font-size:15px;padding:4px 2px}
+.clash-options .clash-quiet>legend{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+.clash-menu[data-kind=versus] .clash-options{grid-template-columns:1fr 1fr}.clash-menu[data-kind=versus] .clash-places{grid-column:1/-1}
+.clash-menu-actions{position:sticky;bottom:0;z-index:3;margin-top:auto;padding:12px 0 max(16px,calc(env(safe-area-inset-bottom) + 8px));background:linear-gradient(transparent,#0d0b14 26%)}
+.clash-menu-actions .clash-go{display:grid;place-content:center;width:100%;min-height:68px;font-size:clamp(26px,7vw,32px)}
+.clash-go small{font:800 15px/1.1 var(--read)}
+.clash-news{margin:0;text-align:center;font-weight:800;color:var(--mint)}
+.clash-brief{display:grid;gap:8px;padding:11px 14px;border-left:6px solid var(--c,var(--gold));border-radius:4px 14px 14px 4px;background:#ffffff14;text-align:left}
+.clash-brief h3{margin:0;font:400 24px/1 var(--sign);letter-spacing:.02em}
+.clash-brief p{margin:0;font-size:15px;line-height:1.35}
+.clash :is(.clash-brief p,.clash-perk,.clash-tip,.clash-club-data p) b{color:var(--gold);letter-spacing:.02em}
+.clash-brief button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:0 14px}
+.clash-stars{display:inline-flex;gap:2px;font:400 20px/1 system-ui;letter-spacing:0}
+.clash-stars i{font-style:normal;color:var(--dim)}
+.clash-stars i[data-on]{color:var(--gold)}
+.clash-daily{display:grid;justify-items:center;gap:6px;box-sizing:border-box;width:min(460px,100%);justify-self:center;padding:14px;border-radius:16px;background:#0b0b0fa6;text-align:center}
+.clash-daily strong{font:400 28px/1 var(--poster);color:var(--gold)}
+.clash-daily span{font-size:16px;line-height:1.35}
+.clash-daily small{color:var(--soft);font-size:14px;line-height:1.35}
+.clash-daily b{font-size:32px;line-height:1.1;letter-spacing:.12em}
+.clash-daily i{font-style:normal;color:var(--dim)}
+.clash-daily i[data-on]{color:var(--gold);text-shadow:0 0 12px #ffb020}
+.clash-result .clash-daily>span,.clash-result .clash-daily-why{display:none}
+.clash-online{padding:14px;border:2px solid var(--dim);border-radius:18px;background:#15101ecc}
+.clash-online>.clash-go{flex-basis:100%}
+.clash-online>button:not(.clash-go){flex:1 1 140px}
+@media (max-height:700px) and (orientation:portrait){.clash-menu{gap:8px}.clash-select-vs{height:132px}.clash-fighters :is(img,i){height:44px}.clash-menu-actions .clash-go{min-height:58px}}
+@media (max-width:380px){.clash-fighters strong{letter-spacing:-.035em}.clash-fighters{gap:5px}.clash .clash-fighters button{padding-inline:0}}
+/* Lying down, or on a computer: faces on the left, the fight and the button on the right. */
+@media (orientation:landscape){
+  .clash-menu:not([data-bare]){display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:10px 16px}
+  .clash-menu>:is(.clash-menu-head,.clash-online){grid-column:1/-1}
+  .clash-menu:not([data-bare])>:is(.clash-fighters,.clash-brief){grid-column:1}
+  .clash-menu:not([data-bare])>:is(.clash-select-vs,.clash-options,.clash-menu-actions){grid-column:2}
+  .clash-menu:not([data-bare])>.clash-fighters{grid-row:2/span 3;align-self:start}
+  .clash-menu:not([data-bare])>.clash-select-vs{grid-row:2}.clash-menu:not([data-bare])>.clash-options{grid-row:3}.clash-menu:not([data-bare])>.clash-menu-actions{grid-row:4;align-self:end}
+  .clash-menu:not([data-bare])>.clash-brief{grid-row:5;margin-bottom:16px}
+  .clash-menu[data-kind=online]:not([data-bare])>.clash-online{grid-row:2}
+  .clash-menu[data-kind=online]:not([data-bare])>.clash-select-vs{grid-row:3}.clash-menu[data-kind=online]:not([data-bare])>.clash-options{grid-row:4}.clash-menu[data-kind=online]:not([data-bare])>.clash-fighters{grid-row:3/span 2}
+  .clash-menu[data-kind=daily]>.clash-select-vs{grid-column:1;grid-row:2/span 2;height:100%;min-height:190px}.clash-menu[data-kind=daily]>.clash-options{grid-row:2}.clash-menu[data-kind=daily]>.clash-menu-actions{grid-row:3}
+  .clash-menu>.clash-menu-actions{padding-top:4px}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .clash-menu{gap:8px 14px;padding-top:max(8px,env(safe-area-inset-top))}
+  .clash-menu-head{padding-bottom:2px}.clash-menu-head h1{font-size:24px}
+  .clash-select-vs{height:calc(100dvh - 284px);min-height:96px;max-height:150px}.clash-select-vs-mark{font-size:40px}
+  .clash-fighters{gap:6px}.clash-fighters :is(img,i){height:calc((100dvh - 200px)/3);min-height:36px}
+  .clash-menu-actions .clash-go{min-height:56px;font-size:26px}
+  .clash-menu .clash-field button:not(.clash-go){min-height:44px;font-size:16px}
+  .clash-menu[data-kind=daily]>.clash-select-vs{max-height:none}.clash-ladder{grid-template-columns:repeat(6,minmax(0,1fr))}.clash-ladder li{height:46px}.clash-ladder img{height:100%;object-position:50% 25%}
+  .clash-daily{padding:8px 12px;gap:4px}.clash-daily-why{display:none}
+}
+@media (min-width:1100px) and (min-height:600px){
+  .clash-menu{padding-inline:max(24px,calc(50vw - 640px))}
+  .clash-menu:not([data-bare]){gap:16px 26px}.clash-select-vs{height:38vh;max-height:420px}.clash-fighters{gap:10px}.clash-fighters :is(img,i){height:15vh;max-height:150px}.clash-fighters strong{font-size:22px}
+  .clash-menu .clash-field button:not(.clash-go){min-height:56px;font-size:20px}.clash-menu-actions .clash-go{min-height:84px;font-size:38px}.clash-brief p,.clash-daily span{font-size:18px}
+  .clash-menu[data-kind=daily]>.clash-select-vs{max-height:none;min-height:46vh}
+}
+
+/* Panels over the fight: pause, settings, moves, result. */
+.clash-overlay{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:11px;overflow-y:auto;overscroll-behavior:contain;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:#0b0b0fe0;text-align:center;touch-action:pan-y;animation:clash-in .18s ease-out}
+.clash-menu>.clash-overlay{position:fixed;z-index:6;background:#0d0b14f7}
+.clash-overlay>*{flex:none}
+@keyframes clash-in{from{opacity:0;translate:0 14px}}
+.clash-overlay h2{margin:0;font:400 clamp(34px,9vw,54px)/1 var(--poster);letter-spacing:.01em;text-shadow:0 4px 0 #000}
+.clash-overlay .clash-name-big{font-family:var(--sign)}
+.clash-overlay p{margin:0;max-width:40ch;color:var(--cream);font-size:16px;line-height:1.4}
+.clash-overlay small{color:var(--soft);font-size:14px;line-height:1.35}
+.clash-overlay>button{width:min(340px,84vw);padding:0 16px;font-size:20px}
+.clash-overlay>.clash-go{font-size:26px;margin-bottom:5px}
+.clash .clash-overlay>.clash-leave{border-color:transparent;background:none;color:var(--soft)}
+.clash-overlay>.clash-done{position:sticky;bottom:0;z-index:2}
+.clash-perk{padding:9px 13px;border-left:6px solid var(--gold);border-radius:4px 12px 12px 4px;background:#ffffff14;text-align:left}
+.clash-overlay .clash-tip{max-width:44ch;padding:9px 15px;border-radius:14px;background:#4a3c12e0}
+.clash-overlay .clash-softer{border-color:var(--mint);color:var(--mint)}
+.clash-settings-rows{display:grid;gap:9px;width:min(560px,100%)}
+.clash-setting{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:8px}
+.clash-setting>span{color:#ffd23f;font:400 16px/1.05 'Lilita One',Impact,system-ui,sans-serif;text-align:left}
+.clash-setting>div{display:flex;padding:3px;gap:3px;border-radius:14px;background:#0b0b0f;box-shadow:inset 0 0 0 2px #8b7ca6}
+.clash-setting>div>button,.arcade-console-menu .clash-setting>div>button{flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:11px;background:none;box-shadow:none;color:#f4f0e6;font:400 15px/1 'Lilita One',Impact,system-ui,sans-serif;letter-spacing:0;text-align:center;text-transform:none}
+.clash .clash-setting button[aria-pressed=true],.arcade-console-menu .clash-setting>div>button[aria-pressed=true]{background:#ffd23f;color:#10131a}
+.clash-lag{color:#c9bfda;font:500 14px/1.35 system-ui,sans-serif;text-align:left}
+.lobby-settings .clash-settings-rows{width:100%}
+@media (orientation:landscape) and (min-width:760px){.clash-overlay .clash-settings-rows{grid-template-columns:1fr 1fr;gap:10px 24px;width:min(980px,100%)}.clash-overlay .clash-lag{grid-column:1/-1;text-align:center}}
+/* Moves drawn as what you press. */
+.clash-overlay.clash-moves{justify-content:flex-start;background:#0b0b0ff2}
+.clash-moves ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;width:min(960px,100%);text-align:left}
+.clash-moves li{display:grid;align-content:start;gap:4px;padding:9px 12px;border-radius:14px;background:#ffffff12}
+.clash-moves li>span:not(.clash-combo-keys){font:400 19px/1.1 var(--sign);letter-spacing:.02em}
+.clash-combo-keys{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px}
+.clash-combo-keys :is(b,i){display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:13px;font:400 15px/1 var(--poster);font-style:normal;color:var(--ink)}
+.clash-combo-keys i{padding:0 5px;border-radius:8px;background:var(--cream)}
+.clash-combo-keys i:has(kbd){padding:0;background:none}
+.clash-combo-keys svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.clash-combo-keys b[data-b=a]{background:var(--gold)}.clash-combo-keys b[data-b=b]{background:var(--p2)}.clash-combo-keys b[data-b=c]{background:var(--p1)}
+.clash-combo-keys b kbd{height:19px;margin-right:-4px;box-shadow:none}
+.clash-combo-keys small{font:800 14px/1 var(--read);color:var(--cream)}
+.clash-overlay.clash-result{background:radial-gradient(circle at 50% 24%,color-mix(in srgb,var(--c) 70%,transparent),transparent 46%),linear-gradient(#0b0b0fb0,#0b0b0ff2 48%)}
+.clash-result:has(.clash-champ){justify-content:safe flex-end;padding-top:40vh}
+.clash-overlay .clash-said{font-size:19px;font-weight:700;color:#fff;text-shadow:0 2px 6px #000}
+@media (orientation:landscape) and (max-height:500px){
+  .clash-overlay:not(.clash-moves){flex-flow:row wrap;justify-content:center;align-content:safe center;gap:9px 10px;padding-block:10px}
+  .clash-overlay:not(.clash-moves)>:not(button){flex:0 0 100%;max-width:none}.clash-overlay:not(.clash-moves)>.clash-settings-rows{flex-basis:auto}
+  .clash-overlay h2{font-size:34px}.clash-overlay>button{width:auto;min-width:170px}.clash-overlay>.clash-go{min-width:230px;min-height:52px;font-size:22px}
+  .clash-overlay .clash-daily{padding:0;background:none}.clash-overlay .clash-said{font-size:17px}
+  .clash-setting>div>button{min-height:40px}
+}
+@media (orientation:landscape){.clash-overlay.clash-result:has(.clash-champ){justify-content:center;align-content:safe center;padding:14px 20px 14px 40%;background:radial-gradient(circle at 20% 42%,color-mix(in srgb,var(--c) 75%,transparent),transparent 44%),linear-gradient(90deg,#0b0b0f90,#0b0b0ff0 44%)}}
+
+/* The score. Everything has a black edge, so it reads over any place. */
+.clash-fight{overflow:clip}
+.clash-name{overflow:hidden;max-width:100%;font:400 clamp(17px,2.4vw,22px)/1.45 var(--sign);letter-spacing:.03em;white-space:nowrap;text-overflow:ellipsis;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+.clash .clash-guard{height:9px;width:62%}
+.clash-guard i{inset:2px}
+.clash-guard[data-low]{animation:clash-glow .3s linear infinite alternate}
+.clash-hp[data-low] i{background:repeating-linear-gradient(115deg,#ff4a3d 0 8px,#c41f3a 8px 14px)}
+/* HYPE: four stretches and its word outside; full, the word is DROP. */
+.clash .clash-side .clash-hype{--v:0;--track:62%;overflow:visible;clip-path:none;width:100%;height:16px;background:none;box-shadow:none}
+.clash-hype::before{content:'';position:absolute;inset:0 calc(100% - var(--track)) 0 0;background:#0b0710d9;box-shadow:0 0 0 1px #f4f0e640}
+.clash-hype::after{content:'';position:absolute;inset:0 calc(100% - var(--track)) 0 0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#0b0710 calc(25% - 2px) 25%)}
+.clash-hype i{inset:2px calc(102% - var(--track)) 2px 2px;transform-origin:left;background:linear-gradient(90deg,#8d3bff,#ff4f8f)}
+.clash-hype :is(span,b){position:absolute;left:calc(var(--track) + 7px);top:50%;translate:0 -50%;font:400 16px/1 var(--sign);letter-spacing:.04em;color:var(--cream);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+.clash-hype b{display:none;color:var(--gold);font-size:21px}
+.clash-side-1 .clash-hype::before{inset:0 0 0 calc(100% - var(--track))}.clash-side-1 .clash-hype::after{inset:0 0 0 calc(100% - var(--track))}
+.clash-side-1 .clash-hype i{inset:2px 2px 2px calc(102% - var(--track));transform-origin:right}
+.clash-side-1 .clash-hype :is(span,b){left:auto;right:calc(var(--track) + 7px)}
+.clash-hype[data-full] i{background:linear-gradient(90deg,#ffd23f,#ff8f3f,#ffd23f);animation:clash-glow .5s linear infinite alternate}
+.clash-hype[data-full] span{display:none}.clash-hype[data-full] b{display:block;animation:clash-glow .5s linear infinite alternate}
+/* Rounds won: the DANZ flower lights up. */
+.clash-pips{display:flex;gap:5px}
+.clash-pips b{display:grid;width:20px;height:20px;background:#0b0710;-webkit-mask:var(--flower) center/contain no-repeat;mask:var(--flower) center/contain no-repeat}
+.clash-pips b::after{content:'';margin:2px;background:#6b5d84;-webkit-mask:inherit;mask:inherit}
+.clash-pips{--flower:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg%3E%3Ccircle cy='-28' r='20'/%3E%3Ccircle cx='26.600' cy='-8.700' r='20'/%3E%3Ccircle cx='16.500' cy='22.700' r='20'/%3E%3Ccircle cx='-16.500' cy='22.700' r='20'/%3E%3Ccircle cx='-26.600' cy='-8.700' r='20'/%3E%3Ccircle r='18'/%3E%3C/g%3E%3C/svg%3E")}
+.clash-pips[data-won="1"] b:first-child::after,.clash-pips[data-won="2"] b::after{background:var(--gold)}
+.clash-pips[data-won="1"] b:first-child,.clash-pips[data-won="2"] b{animation:clash-won .5s cubic-bezier(.3,1.7,.5,1)}
+@keyframes clash-won{from{scale:2.4;rotate:-90deg}}
+.clash-combo{min-height:26px;font:italic 400 clamp(21px,3.2vw,28px)/1.1 var(--sign);color:var(--gold);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
+.clash-seat{display:inline-block;margin-inline:7px;padding:2px 7px;border-radius:7px;background:var(--p1);color:var(--ink);font:400 15px/1.1 var(--poster);-webkit-text-stroke:0;vertical-align:1px}.clash-seat[data-p="2"]{background:var(--p2)}
+.clash-you{margin-inline:7px;padding:2px 7px;border-radius:7px;background:var(--mint);color:var(--ink);font:400 15px/1.1 var(--poster);-webkit-text-stroke:0}
+/* MARCADOR: MÁS GRANDE */
+.clash-fight[data-big] .clash-name{font-size:clamp(20px,3.1vw,28px)}
+.clash-fight[data-big] .clash-hp{height:24px}.clash-fight[data-big] .clash-guard{height:14px}.clash-fight[data-big] .clash-side .clash-hype{height:21px}
+.clash-fight[data-big] .clash-hype :is(span,b){font-size:21px}.clash-fight[data-big] .clash-pips b{width:27px;height:27px}
+.clash-fight[data-big] .clash-center{width:76px;height:76px}.clash-fight[data-big] .clash-timer{font-size:43px}
+.clash .clash-pause{position:absolute;left:50%;bottom:max(8px,env(safe-area-inset-bottom));z-index:2;display:grid;place-items:center;width:50px;height:50px;padding:0;transform:translateX(-50%);border-color:#f4f0e680;background:#0b0710b3;touch-action:none}
+.clash-pause::before{content:'';position:absolute;inset:-9px}
+.clash-pause svg{width:24px;height:24px}
+.clash-trial{position:absolute;left:50%;top:118px;translate:-50% 0;z-index:2;box-sizing:border-box;width:min(440px,calc(100% - 24px));display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:9px 9px 9px 14px;border-radius:14px;background:#0b0710e6;box-shadow:inset 6px 0 0 var(--gold);pointer-events:none}
+.clash-trial strong{font:400 20px/1.1 var(--poster);color:var(--gold)}
+.clash-trial>span{grid-column:1;display:flex;flex-wrap:wrap;gap:6px 14px}
+.clash-trial em{font-style:normal}.clash-trial em[data-lit]{border-radius:14px;outline:3px solid var(--mint);outline-offset:2px}
+.clash-trial>small{grid-column:1;font-size:15px;line-height:1.3;color:var(--cream)}
+.clash-trial button{grid-column:2;grid-row:1/4;align-self:center;padding:0 12px;font-size:16px;pointer-events:auto}
+.clash-rotate{display:none}
+@media (orientation:portrait){
+  .clash .clash-pause{bottom:calc(42% + 6px)}
+  .clash-rotate{display:block;position:absolute;left:12px;right:12px;top:calc(58% + 8px);text-align:center;font-size:15px;font-weight:600;color:var(--cream);pointer-events:none;animation:clash-hint 6s both}
+  .clash-trial>small{font-size:16px}
+}
+@keyframes clash-hint{0%,80%{opacity:1}100%{opacity:0}}
+@media (orientation:landscape) and (max-height:500px){
+  .clash-trial{top:64px;width:min(268px,31.7vw);padding:6px 6px 6px 13px;gap:4px 6px}
+  .clash .clash-side .clash-hype{--track:53%}
+  .clash-moves{gap:8px;padding-block:8px}.clash-moves h2{font-size:28px}.clash-overlay>.clash-perk{max-width:100%;padding-block:5px;font-size:15px}.clash-moves ul{grid-template-columns:repeat(5,1fr);gap:6px;width:100%}.clash-moves li{padding:7px 8px}.clash-moves li>span:not(.clash-combo-keys){font-size:17px}.clash-moves li small{font-size:14px;line-height:1.15}.clash-moves>p:not(.clash-perk){display:none}.clash .clash-moves>.clash-go{min-height:46px}
+  .clash-trial strong{font-size:17px}.clash-trial>small{grid-column:1/-1;font-size:14px;line-height:1.2}
+  .clash-trial button{grid-row:1/3;min-height:44px;padding:0 8px;font-size:15px}.clash-trial:has(em+em)>span{grid-column:1/-1}.clash-trial:has(em+em) button{grid-row:1}
+}
+.clash-overlay~.clash-trial,.clash-fight:has(.clash-overlay) .clash-trial{visibility:hidden}
+
+/* Hands: the letter of the keyboard or of the pad on each button. */
+.clash-way{position:relative}
+.clash .clash-btn{font:400 18px/1 var(--sign);letter-spacing:.01em;border-width:4px}
+.clash .clash-btn-c{border-color:#ffffff66;color:#ffffffa6}
+.clash .clash-btn:has(kbd){display:grid;place-content:center;justify-items:center;gap:3px}
+.clash .clash-btn kbd{font-size:14px}
+.clash .clash-btn-b{font-size:17px}
+.clash-way-keys{position:absolute;inset:0;pointer-events:none;font-size:16px}
+.clash-way-keys kbd{position:absolute;left:50%;top:50%;translate:-50% -50%}
+.clash-way-keys kbd:nth-child(1){top:7%}.clash-way-keys kbd:nth-child(2){left:7%}.clash-way-keys kbd:nth-child(3){top:93%}.clash-way-keys kbd:nth-child(4){left:93%}
+.clash-fight[data-hands=pad]:not(.clash-versus) .clash-way{visibility:hidden}
+.clash-fight[data-teach=jab][data-far=true] :is(.clash-lever,.clash-arrows) .right,.clash-fight[data-teach=throw][data-far=true] :is(.clash-lever,.clash-arrows) .right,.clash-fight[data-teach=super][data-far=true] :is(.clash-lever,.clash-arrows) .right{display:block;color:var(--gold);animation:clash-nudge .5s ease-in-out infinite alternate}
+@keyframes clash-nudge{to{transform:translateX(12px)}}
+@media (max-height:420px) and (orientation:landscape){.clash .clash-btn{font-size:16px}.clash .clash-btn-b{font-size:15px}}
+
+/* What they say is read over a white edge too. */
+.clash-intro-side figcaption,.clash-intro>:is(span,em,i){-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+/* Standing up, the card of the fight is one over the other: whole faces, and what they say on a dark band. */
+@media (orientation:portrait){
+  .clash-intro{grid-template-columns:none;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  .clash-intro-side{align-items:flex-start}
+  .clash-intro .clash-intro-side img{height:155%;margin:0;translate:18vw 5%}.clash-intro .clash-intro-side-1 img{translate:-18vw 7%}
+  .clash-intro-side-0{clip-path:polygon(0 0,100% 0,100% 92%,0 100%)}.clash-intro-side-1{margin-top:-8%;clip-path:polygon(0 8%,100% 0,100% 100%,0 100%)}
+  .clash-intro .clash-intro-side figcaption{left:0;right:0;bottom:9%;padding:12px 16px 14px;font-size:clamp(34px,11vw,52px);background:linear-gradient(transparent,#0b0b0fd9 30%)}
+  .clash-intro .clash-intro-side-1 figcaption{bottom:7%}
+  .clash-intro .clash-intro-side figcaption small{max-width:none;font-size:22px}
+  .clash-intro>b{top:49%}
+}
+
+/* The big screen: read from the other side of the room, so everything goes by the height of the screen. */
+@media (min-height:501px){
+  .clash-night .clash-hud{padding:2.4vh 3vw 0;gap:2vw}
+  .clash-night .clash-side{gap:.8vh}
+  .clash-night .clash-name{font-size:4.4vh;line-height:1.25;-webkit-text-stroke-width:.7vh}
+  .clash-night .clash-hp{height:3.8vh}.clash-night .clash-guard{height:1.7vh}.clash-night .clash-side .clash-hype{height:2.8vh}
+  .clash-night .clash-hype :is(span,b){font-size:3vh;-webkit-text-stroke-width:.5vh;margin-inline:.5vh}.clash-night .clash-hype b{font-size:4vh}
+  .clash-night .clash-pips{gap:1vh}.clash-night .clash-pips b{width:4vh;height:4vh}.clash-night .clash-pips b::after{margin:.35vh}
+  .clash-night .clash-center{width:13vh;height:13vh}.clash-night .clash-timer{font-size:7.4vh}
+  .clash-night .clash-combo{font-size:5vh;min-height:5vh;-webkit-text-stroke-width:.7vh}
+  .clash-night :is(.clash-you,.clash-level){font-size:2.8vh}
+}
+@media (prefers-reduced-motion:reduce){.clash .clash-rotate{animation:clash-hint 6s both!important}}
+@media (min-width:1100px) and (min-height:600px){.clash-moves ul{grid-template-columns:repeat(3,1fr)}}
+/* Lying down there are six rows: the way out goes up to the corner and covers none. */
+@media (orientation:landscape) and (max-height:520px){.clash .clash-settings>.clash-done{position:fixed;inset:max(6px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) auto auto;width:auto;min-width:0;min-height:42px;margin:0;padding:4px 24px;font-size:19px}}
+/* Between two phones: three bars beside the pause. */
+.clash-signal{position:absolute;left:calc(50% + 40px);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 14px);z-index:2;display:flex;align-items:flex-end;gap:3px;height:20px;pointer-events:none}
+.clash-signal i{width:6px;height:8px;border-radius:2px;background:#f4f0e640}.clash-signal i:nth-child(2){height:14px}.clash-signal i:nth-child(3){height:20px}
+.clash-signal[data-bars="3"] i{background:var(--mint)}.clash-signal[data-bars="2"] i:not(:nth-child(3)){background:var(--gold)}.clash-signal[data-bars="1"] i:first-child{background:#ff5a5a}
+.clash-wait b{margin-left:8px;color:var(--gold);font:400 24px/1 var(--poster)}
+/* The mark of a K.O., and what was missing. */
+.clash-dare{display:grid;gap:4px;justify-items:center;margin:0;padding:10px 16px;border-radius:14px;background:#0b0b0fb3;font-size:16px;line-height:1.3;text-align:center}
+.clash-dare b{font:400 30px/1 var(--poster);color:var(--gold)}
+.clash-near{margin:0;padding:8px 14px;border-radius:12px;background:#123a34e0;font-size:16px;line-height:1.3;text-align:center}
+.clash-overlay .clash-go>small{display:block;font-size:15px;line-height:1.1}
+.clash-tomorrow{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 8px;margin:4px 0 0;font-size:15px;line-height:1.25}
+.clash-daily .clash-tomorrow b{font:400 17px/1 var(--poster);letter-spacing:.02em;color:var(--mint)}
+.clash-daily .clash-tomorrow span{font-size:15px}.clash-tomorrow img{width:30px;height:30px;border-radius:8px;object-fit:cover}
+/* LA LISTA DEL CLUB */
+.clash-roll-top{display:grid;gap:10px;justify-items:center;text-align:center}
+.clash-roll-top h2{margin:0;font:400 44px/1 var(--poster);color:var(--gold)}.clash-roll-top p{margin:0;font-size:18px}.clash-roll-top p b{font:400 26px/1 var(--poster)}
+.clash-roll-bar{position:relative;width:min(560px,100%);height:14px;margin-bottom:26px;border-radius:8px;background:#ffffff24}
+.clash-roll-bar i{display:block;width:calc(var(--v)*100%);height:100%;border-radius:8px;background:linear-gradient(90deg,#ff2f6d,var(--gold))}
+.clash-roll-bar b{position:absolute;top:18px;left:calc(var(--at)*100%);translate:-50% 0;font-size:15px;color:var(--soft)}.clash-roll-bar b[data-on]{color:var(--gold)}.clash-roll-bar b:last-child{translate:-100% 0}
+.clash-roll-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.clash .clash-roll-list button{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:8px;width:100%;min-height:64px;padding:6px;border:2px solid color-mix(in srgb,var(--c) 60%,#0000);border-radius:14px;background:#15101ecc;text-align:left}
+.clash .clash-roll-list button[data-full]{background:#4a3c12e0;border-color:var(--gold)}
+.clash-roll-list img{width:52px;height:52px;border-radius:10px;object-fit:cover}.clash-roll-list span{min-width:0;overflow-wrap:anywhere;font:400 16px/1.1 var(--poster)}
+.clash-roll-list i{display:block;margin-top:3px;font:400 16px/1 system-ui;color:var(--gold);letter-spacing:.04em}.clash-roll-list em{font-style:normal;color:#ffffff33}
+.clash-crown-mark{display:block;width:22px;height:22px;fill:var(--gold)}.clash-crown .clash-crown-mark{width:18px;height:18px}
+.clash-roll-seals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0;padding:0;list-style:none}
+.clash-roll-seals li{display:grid;place-content:center;justify-items:center;gap:4px;min-height:74px;padding:6px;border-radius:12px;border:3px dashed #ffffff40;opacity:.75;text-align:center}
+.clash-roll-seals li[data-on]{border:0;padding:9px;opacity:1;background:var(--f);color:#0b0b0f}
+.clash-roll-seals b{font:400 16px/1.05 var(--poster)}.clash-roll-seals small{font-size:15px;color:inherit}
+@media(max-width:480px){.clash-roll-seals{grid-template-columns:repeat(2,1fr)}}
+.clash-course small{font-size:15px;opacity:.8}
+@media(orientation:landscape) and (max-height:500px){.clash-overlay .clash-daily .clash-tomorrow img{display:none}.clash-overlay .clash-tomorrow{margin:0}.clash-dare{padding:6px 12px}.clash-dare b{font-size:24px}}
+.clash-roll>small,.clash-roll-top small{font-size:15px;line-height:1.35}
+.clash .clash-go>small{color:#0b0b0f}
+.clash-roll-list i{white-space:nowrap}
+@media(max-width:480px){.clash .clash-roll-list button{grid-template-columns:46px 1fr auto;gap:6px}.clash-roll-list img{width:46px;height:46px}.clash-roll-list span{font-size:14px}.clash-roll-list i{letter-spacing:0;font-size:15px}.clash-roll-list .clash-crown-mark{width:18px;height:18px}}
+@media(orientation:landscape) and (max-height:500px){.clash-visit{grid-template-columns:repeat(2,auto);justify-content:center;column-gap:12px}.clash-visit>:is(h1,div,p){grid-column:1/-1}.clash-visit>p{max-width:60ch}.clash-visit>button{width:min(300px,42vw)}.clash-visit>button:last-child{grid-column:1/-1}.clash-visit>h1{font-size:34px}}
+@media(orientation:landscape) and (max-height:500px){.clash-daily>small{order:1}.clash-daily .clash-tomorrow{margin:0}.clash-daily .clash-tomorrow img{display:none}}
+.clash .clash-course button[aria-pressed=true] small{color:#0b0b0f;opacity:1}
+@media(orientation:portrait){.clash-signal{bottom:calc(42% + 21px)}}
+@media(orientation:landscape) and (max-height:500px){.clash-visit{gap:7px 12px;padding:8px}.clash-visit-pair figcaption{font-size:18px}}
+/* The name gives way, never the mark of who you are. */
+@media(max-width:480px){.clash-name:has(.clash-you){display:flex;align-items:center;font-size:16px}.clash-side-1 .clash-name:has(.clash-you){justify-content:flex-end}.clash-name:has(.clash-you)>span:first-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis}.clash-name>.clash-you{flex:none;margin-inline:5px 0;padding:2px 5px}.clash-name:has(.clash-you) img{flex:none}}

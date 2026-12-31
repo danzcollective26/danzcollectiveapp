@@ -146,3 +146,11 @@ test('a heavy game is saved only after it is played and then opens with no conne
   assert.match(await (await w.request(game, 'navigate')!).text(), /danz-game/); assert.equal(await (await w.request(script)!).text(), 'static asset')
   assert.match(await (await w.request('/?seccion=arcade&juego=letra-pequena', 'navigate')!).text(), /danz-shell/)
 })
+
+test('an update keeps the bundles it already had and forgives one file that fails for a moment', async () => {
+  const w = worker(), name = '/assets/app-1234abcd.js'; paths.push(name)
+  w.buckets.set(prefix + 'previous', new Map([[name, new Response('same bundle')]]))
+  await w.lifetime('install'); paths.pop()
+  assert.equal(await w.buckets.get(prefix + 'current')!.get(name)!.clone().text(), 'same bundle'); assert.ok(!w.state.fetched.some(u => u.endsWith(name)))
+  assert.ok(w.state.fetched.some(u => u.endsWith('/assets/app-123.js')), 'the rest is asked for')
+})

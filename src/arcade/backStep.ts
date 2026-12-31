@@ -54,3 +54,6 @@ export function useBackStep(active: boolean, onStep: () => void) {
     return () => { steps.splice(steps.indexOf(entry), 1) }
   }, [active])
 }
+
+/** The same step the phone's Back would take, for Escape or the button of a pad. False when there is none. */
+export function stepBack() { const top = steps.at(-1); top?.run(); return top !== undefined }

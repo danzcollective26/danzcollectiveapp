@@ -5,6 +5,12 @@ export const KEYS: Record<string, [PlayerId, keyof ClashInput, number]> = {
   KeyA: [0, 'x', -1], KeyD: [0, 'x', 1], KeyW: [0, 'y', -1], KeyS: [0, 'y', 1], KeyF: [0, 'a', 1], KeyG: [0, 'b', 1], KeyH: [0, 'c', 1],
   ArrowLeft: [1, 'x', -1], ArrowRight: [1, 'x', 1], ArrowUp: [1, 'y', -1], ArrowDown: [1, 'y', 1], KeyK: [1, 'a', 1], KeyL: [1, 'b', 1], Semicolon: [1, 'c', 1],
 }
+/** What is in the hands of whoever plays, by the last thing they touched. */
+export type Hands = 'touch' | 'keys' | 'pad'
+/** What each button is called on a keyboard, per player, and on a pad. */
+export const KEY_NAMES = [{ a: 'F', b: 'G', c: 'H' }, { a: 'K', b: 'L', c: 'Ñ' }] as const, PAD_NAMES = { a: 'A', b: 'B', c: 'LB' } as const
+export const nameOf = (hands: Hands, player: PlayerId, button: 'a' | 'b' | 'c') => hands === 'keys' ? KEY_NAMES[player][button] : hands === 'pad' ? PAD_NAMES[button] : null
+
 const toAxis = (v: number): Axis => v > 0 ? 1 : v < 0 ? -1 : 0
 export const merge = (a: ClashInput, b: ClashInput): ClashInput => ({ x: toAxis(a.x + b.x), y: toAxis(a.y + b.y), a: a.a || b.a, b: a.b || b.b, c: a.c || b.c })
 
@@ -17,4 +23,15 @@ export function readPad(pad: Pad): ClashInput {
 }
 /** The pads plugged in, in order. */
 export function pads(): Gamepad[] { try { return [...navigator.getGamepads()].filter((p): p is Gamepad => Boolean(p?.connected)) } catch { return [] } }
-export const padInput = (n: number): ClashInput => { const p = pads()[n]; return p ? readPad(p) : NO_INPUT }
+
+/** Which pad belongs to each player. A pad that goes to sleep keeps its place: the other one does not become player 1. */
+export type Seats = [number | null, number | null]
+export function seatPads(seats: Seats, plugged: readonly number[]): Seats {
+  const next: Seats = [...seats], fresh = plugged.filter(i => !next.includes(i))
+  for (const empty of [true, false]) for (const n of [0, 1] as const) if (fresh.length && (empty ? next[n] === null : !plugged.includes(next[n]!))) next[n] = fresh.shift()!
+  return next
+}
+let seats: Seats = [null, null]
+export const padInput = (n: PlayerId): ClashInput => { const on = pads(); seats = seatPads(seats, on.map(p => p.index)); const p = on.find(p => p.index === seats[n]); return p ? readPad(p) : NO_INPUT }
+/** Somebody alone plays with whichever pad they pick up. */
+export const anyPad = (): ClashInput => pads().reduce((sum, p) => merge(sum, readPad(p)), NO_INPUT)

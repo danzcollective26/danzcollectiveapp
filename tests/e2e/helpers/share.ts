@@ -6,5 +6,8 @@ export const fakeShare = () => {
   Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: ShareData) => { sent.push(data) } })
 }
 export const stubShare = (page: Page) => page.addInitScript(fakeShare)
-/** The link that went out last, as a path of this site. */
-export const sentLink = (page: Page) => page.evaluate(() => { const url = (window as unknown as { sent: ShareData[] }).sent.at(-1)?.url; return url ? url.replace(location.origin, '') : '' })
+/** The link that went out last, as a path of this site. It goes out a moment after the tap, once the room is open. */
+export const sentLink = async (page: Page) => {
+  const sent = await page.waitForFunction(() => (window as unknown as { sent: ShareData[] }).sent.at(-1)?.url, null, { timeout: 15_000 })
+  return (await sent.jsonValue())!.replace(new URL(page.url()).origin, '')
+}

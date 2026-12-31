@@ -652,9 +652,9 @@ Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos�
 - **Carga gráfica medida bien:** `data-draw-calls` ahora suma todas las pasadas de la imagen (antes leía 1 con el brillo activo). Medido en Chromium sin tarjeta gráfica, calidad ALTA: unos 360 dibujos por imagen de media y 500 de pico, casi la mitad en los cuatro karts (unos 50 piezas cada uno). Probado compartir materiales iguales, quitar el contorno de los karts lejanos y las sombras de los neones: la diferencia quedó dentro del ruido y se ha quitado. Bajarlo de verdad pide rehacer el modelo del kart con menos piezas.
 - **Sin probar:** cómo suena la música nueva (solo leída y con tests), móvil real y FPS.
 
-## TEKNO K.O. · Club vivo y los doce más suyos (31/12/2026, sin publicar)
+## TEKNO K.O. · Club vivo y los doce más suyos (31/12/2026)
 
-Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Club vivo y los doce», con enlace antes de publicar). Solo cambia lo que se ve: el motor y `RULES` (7) son los mismos y una prueba lo comprueba.
+Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Club vivo y los doce», con enlace antes de publicar). **Publicado** por orden suya el 31/12 (PR 252). Solo cambia lo que se ve: el motor y `RULES` (7) son los mismos y una prueba lo comprueba.
 
 - **Un ánimo para toda la sala** (`buzz.ts`): escucha la pelea y dice cuánta tensión hay, si acaba de haber un golpazo, un DROP o un K.O., y de quién es el momento. No toca el combate. Al acabar, la música y la sala siguen.
 - **Público:** se lleva la mano a la boca con los golpazos, salta más cuando queda poca vida y celebra el K.O. en una ola que sale de quien gana. El DJ también.
@@ -667,3 +667,48 @@ Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»
 - **Medido sin tarjeta gráfica:** peleando cuesta lo mismo que antes (entre un 8 % menos y un 4 % más); solo la celebración de LA NOCHE cuesta más (26 %).
 - **Con «reducir movimiento»:** luces fijas, sin confeti ni ola.
 - **Sin probar** en un teléfono real. **Revertir:** revertir el PR.
+
+## TEKNO K.O. · Menús, letras y mandos (31/12/2026, sin publicar)
+
+Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Menús, letras y mandos», con enlace antes de publicar). El motor y `RULES` (7) son los mismos.
+
+- **Un solo estilo** (`clashMenu.css`): Lilita One en títulos y botones, como la portada; Anton en nombres, marcador y K.O.; una paleta corta (crema, dos lilas, amarillo, rosa, celeste y menta). Lo elegido va siempre en amarillo. Nada por debajo de 14 px, y una prueba lo vigila.
+- **Elegir pelea en una pantalla:** los dos luchadores arriba y a tamaño grande, las doce caras, la dificultad encima de JUGAR y JUGAR siempre a la vista, de 360×640 a ordenador.
+- **Fuera lo repetido:** aspecto, control y sonido viven solo en Ajustes; el récord sale al ganar; el jefe final se llama JEFE y no «CPU»; el resultado se dice una vez.
+- **Carteles de los modos** nuevos, con los trajes de ahora.
+- **PAUSA responde siempre**, también con el otro pulgar en el joystick. Escape y el botón de atrás van paso a paso.
+- **Mando en todas las pantallas** (`menuPad.ts`, `spots.ts`): cruceta para moverse, A aceptar, B volver, START pausa. Si se desconecta, la pelea se pausa. Un mando que se duerme conserva su jugador.
+- **Teclas a la vista en ordenador** y botones del mando si se juega con mando.
+- **Los golpes se dibujan** (flecha, botón y tecla) en vez de explicarse con frases.
+- **Una ayuda para el pulgar:** adelante o abajo cuentan 4 pasos más después de soltarlos (unas 7 centésimas), solo en táctil y antes del motor, así que no cambia repeticiones ni duelos.
+- **Ajustes nuevos:** marcador grande (para la tele) y destellos suaves (sin fogonazos, sacudidas ni parpadeos).
+- **Elegido por Claude:** las dos letras, el amarillo como color de lo elegido, los carteles y los nombres de los ajustes.
+- **Sin probar** en un teléfono, un mando ni una tele reales. **Revertir:** revertir el PR.
+
+## TEKNO K.O. · Sonido que se recuerde (31/12/2026, sin publicar)
+
+Encargo del propietario («Sigue», tras ofrecerle el sonido). Eligió publicarlo junto con los menús («Esperar y juntarlo con el sonido»). El motor y `RULES` (7) son los mismos.
+
+- **Una melodía por local** (`music.ts`): ocho notas, con pregunta y respuesta, que vuelven cada ocho compases y siguen el acorde. Antes tardaba cuatro minutos en repetirse. Suena también en el menú, al ganar (alegre), al perder (lenta) y en el DROP.
+- **Doce arranques de DROP** (`signatures.ts`): tijeras, scratch, impresora, cuenta atrás, caja registradora, coctelera, claqueta, disco de oro, taladro, hacha, cámara y portazo.
+- **Los golpes suenan a lo que son:** metal, tela y chispa tienen cola propia. Saltar suena, los golpes al aire varían y cada uno se oye del lado donde pasa.
+- **DROP fallado:** el disco se frena, el público hace «uuuh» y la música vuelve en el tiempo siguiente. Antes eran tres segundos casi sin música.
+- **AL BEAT** usa las notas del acorde, y cada jugador tiene su propia escalera.
+- **Público y sala:** palmas en el CORTE, «uuuh» al romper la guardia, bocina en TIEMPO y un fondo suave distinto en cada local.
+- **Menús:** suenan mover, aceptar, volver, elegir luchador (con su material), empezar y ganar un premio. La cuenta 3, 2, 1 tiene tonos propios.
+- **Volumen** [medido, IA contra IA, 60 s]: de −20,8 a −17,5 LUFS; en la banda de un móvil, de −23,2 a −19,4. Ninguna muestra llega al tope (antes, tres).
+- **Ajustes:** MÚSICA y EFECTOS por separado (NO, BAJO, NORMAL).
+- **Sitio para las voces** (`voices.ts`): una a la vez, la más importante primero, y la música baja mientras hablan. Sin grabaciones no descarga nada.
+- **iPhone:** al volver de una llamada se reanuda también desde el estado «interrupted». Sin comprobar en un iPhone.
+- **Elegido por Claude:** las tres melodías y los doce arranques. **Medido, no escuchado:** hace falta el oído del propietario. **Revertir:** revertir el PR.
+
+## TEKNO K.O. · Salas, enlaces y motivos para volver (31/12/2026, sin publicar)
+
+Encargo del propietario: «Lo que no [dependa de los chicos] hazlo y dejamos cerrado el juego». El motor y `RULES` (7) son los mismos. Sin cambios de servidor ni de base de datos.
+
+- **Salas:** el sitio se guarda 10 minutos al recargar y 45 segundos en plena pelea; revancha y ESPERARLE AQUÍ; se dice si se ha ido, si se ha cortado o si el corte es tuyo; tres barras de señal; irse con una ronda acabada cuenta como derrota.
+- **Carga:** la pelea empieza sin esperar al público; una actualización no vuelve a bajar lo que ya estaba y aguanta un fallo suelto; los enlaces del juego abren sin conexión.
+- **Compartir:** dirección corta `/tekno` con vista previa propia, imagen con dirección y QR, y SUPERA ESTE K.O.: el enlace lleva la última ronda y su marca (hasta 1600 puntos), calculada al reproducirla, no escrita en el enlace.
+- **Motivos:** LISTA DEL CLUB (60 estrellas y 12 ARCADE, en el móvil de cada uno), cuatro marcos por racha, el reto de mañana a la vista, «te faltó 1» en el resultado y tres lecciones propias por luchador. `tests/clash-classes.test.ts` pasa las 36.
+- Los nombres de rangos, marcos y lecciones son propuesta.
+- Sin probar: dos teléfonos reales con datos móviles, y el cierre de salas olvidadas en el servidor (solo cierra el cliente, a los 10 minutos). Fuera: una lista compartida entre todos, que necesita base de datos.

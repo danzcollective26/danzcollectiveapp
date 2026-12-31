@@ -2,48 +2,6 @@
 @font-face{font-family:'Clash Anton';src:url('/fonts/anton/anton-latin-400.woff2') format('woff2');font-weight:400;font-display:swap}
 /* TEKNO K.O. (antes DANZ CLASH) — F0 prototype. Full-screen arcade surface, landscape first. */
 .clash{position:fixed;inset:0;z-index:1100;height:100dvh;box-sizing:border-box;overflow:hidden;color:#f4f0e6;background:#0d0b14;font-family:inherit;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.clash button{font-family:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid #4a3a5e;background:#1b1526;color:#f4f0e6;font-weight:850;letter-spacing:.05em}
-.clash button:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
-.clash button[aria-pressed="true"]{background:#ff2f6d;border-color:#ff2f6d;color:#0b0b0f}
-
-/* Menu */
-.clash-menu{overflow-y:auto;touch-action:pan-y;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(ellipse at 20% 0,#3a1530,transparent 60%),radial-gradient(ellipse at 90% 10%,#0f3346,transparent 55%),#0d0b14;display:flex;flex-direction:column;gap:12px}
-.clash-menu-head{display:grid;gap:4px}
-.clash-back{justify-self:start;padding:0 14px}
-.clash-menu h1{margin:0;font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(44px,11vw,88px);line-height:.9;letter-spacing:.02em;text-shadow:4px 4px 0 #ff2f6d}
-.clash-menu h1 span{color:#3fd0ff;text-shadow:4px 4px 0 #0b0b0f}
-.clash-menu-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
-.clash-field{margin:0;border:1px solid #3a2e4c;border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;background:#15101ecc}
-.clash-field legend{padding:0 6px;font-size:12px;letter-spacing:.2em;color:#ffd23f;font-weight:900}
-.clash-field button{flex:1 1 120px;padding:8px 10px}
-.clash-field small{flex-basis:100%;color:#a99fba;font-size:12px}
-.clash-select{grid-column:1/-1;display:grid;gap:10px}
-.clash-select>small{text-align:center}
-.clash-select-vs{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:clamp(190px,46vw,300px);border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 120%,#ff2f6d55,transparent 60%),repeating-linear-gradient(115deg,#1b1526 0 14px,#15101e 14px 28px)}
-.clash-select-side{margin:0;position:relative;height:100%;min-width:0;overflow:hidden;background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--c) 45%,transparent))}
-.clash-select-side img{position:absolute;left:50%;bottom:-30%;height:125%;width:auto;max-width:none;translate:-50% 0;filter:drop-shadow(0 6px 0 #0b0b0f);animation:clash-slide-l .35s ease-out}
-.clash-select-side-1 img{transform:scaleX(-1);animation-name:clash-slide-r}
-.clash-select-side figcaption{position:absolute;left:8px;bottom:6px;font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(18px,5vw,30px);line-height:1;text-shadow:3px 3px 0 #0b0b0f;display:grid}
-.clash-select-side-1 figcaption{left:auto;right:8px;text-align:right}
-.clash-select-side figcaption small{font-size:12px;letter-spacing:.2em;color:#ffd23f}
-.clash-select-vs-mark{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-8deg);font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(40px,11vw,72px);color:#ffd23f;text-shadow:4px 4px 0 #ff2f6d,-2px -2px 0 #0b0b0f}
-.clash-select-who{display:flex;gap:8px}
-.clash-select-who button{flex:1}
-.clash-fighters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-.clash-fighters button{position:relative;display:grid;justify-items:center;gap:2px;padding:4px 2px 6px;min-height:0;background:linear-gradient(180deg,var(--c,#2a2340) 0 62%,#1b1526 62%)}
-.clash-fighters button img,.clash-fighters button i{width:100%;max-width:72px;aspect-ratio:1;height:auto;border-radius:8px;object-fit:cover;background:#0b0b0f55;box-shadow:0 0 0 2px #0b0b0f}
-.clash-fighters button i{display:grid;place-items:center;font-style:normal;font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:30px;color:#6d6280}
-.clash-fighters button strong{font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-weight:400;font-size:clamp(12px,2.8vw,14px);letter-spacing:.02em;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.clash-fighter-locked{opacity:.5;cursor:not-allowed!important;filter:grayscale(1)}
-.clash-fighters button[aria-pressed="true"]{border-color:#ffd23f;box-shadow:0 0 0 3px #ffd23f;color:#f4f0e6;background:linear-gradient(180deg,var(--c,#2a2340) 0 62%,#1b1526 62%)}
-.clash-fighter-tags{position:absolute;top:2px;left:2px;display:flex;gap:2px}
-.clash-fighter-tags em{font-style:normal;font-size:12px;line-height:1.1;font-weight:900;padding:1px 3px;border-radius:3px;background:#ff2f6d;color:#fff}
-.clash-fighter-tags em[data-tag="CPU"],.clash-fighter-tags em[data-tag="P2"]{background:#3fd0ff;color:#0b0b0f}
-@media (orientation:landscape) and (max-height:500px){.clash-select-vs{height:92px}.clash-select-vs-mark{font-size:44px;top:50%}.clash-fighters button{grid-template-columns:30px minmax(0,1fr);align-items:center;justify-items:start;gap:5px;padding:3px 2px 3px 3px;min-height:44px;background:linear-gradient(90deg,var(--c,#2a2340) 0 34px,#1b1526 34px)}.clash-fighters button[aria-pressed="true"]{background:linear-gradient(90deg,var(--c,#2a2340) 0 34px,#1b1526 34px)}.clash-fighters button strong{white-space:normal;text-align:left;font-size:12px;letter-spacing:0}}
-.clash-result .clash-daily>span,.clash-result .clash-daily-why{display:none}
-.clash-menu-actions{display:flex;gap:10px;flex-wrap:wrap}
-.clash-go{flex:2 1 220px;min-height:58px!important;font-size:20px;background:#ffd23f!important;color:#0b0b0f!important;border-color:#ffd23f!important;box-shadow:5px 5px 0 #ff2f6d}
-.clash-mute{flex:1 1 140px}
 
 /* Fight */
 .clash-fight{touch-action:none}
@@ -53,10 +11,9 @@
 .clash-side{display:grid;gap:4px;min-width:0}
 .clash-side-0{grid-column:1;grid-row:1}.clash-side-1{grid-column:3;grid-row:1}.clash-center{grid-column:2;grid-row:1}
 .clash-side-1{text-align:right;justify-items:end}
-.clash-name{font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(14px,2.2vw,20px);letter-spacing:.04em;text-shadow:0 2px 6px #000c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .clash-name img{width:1.7em;height:1.7em;border-radius:50%;vertical-align:middle;margin-right:.35em;background:#1b1322;box-shadow:0 0 0 2px #ff5c8d}
 .clash-side-1 .clash-name{text-align:right}
-.clash-side-1 .clash-name img{box-shadow:0 0 0 2px #55d6ff}
+.clash-side-1 .clash-name img{box-shadow:0 0 0 2px #3fd0ff}
 .clash-bar{--v:1;position:relative;width:100%;height:16px;background:#0b0710c9;overflow:hidden;box-shadow:0 2px 10px #0009}
 .clash-side-0 .clash-bar{clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 .clash-side-1 .clash-bar{clip-path:polygon(0 0,100% 0,100% 100%,10px 100%)}
@@ -65,27 +22,14 @@
 .clash-hp i{background:linear-gradient(#fff1b0,#ffc93f 35%,#f08a1e)}
 .clash-hp u{background:#f2eadf;transition:transform .45s .4s ease-in}
 .clash-hp[data-low] i{background:linear-gradient(#ffb199,#ff4a3d 40%,#c41f3a)}
-.clash .clash-guard{height:6px;width:58%}
 .clash-guard i{inset:1px;background:#6fc9ff}
 .clash-guard[data-low] i{background:#ff8b5a}
-.clash .clash-hype{height:16px;width:74%;--v:0}
-.clash-hype i{transform-origin:left;background:linear-gradient(90deg,#8d3bff,#ff4f8f)}
-.clash-side-1 .clash-hype i{transform-origin:right}
-.clash-hype span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;line-height:16px;font-weight:900;letter-spacing:.1em;color:#fff;opacity:.55}
-.clash-hype[data-full] i{background:linear-gradient(90deg,#ffd23f,#ff8f3f,#ffd23f);animation:clash-glow .5s linear infinite alternate}
-.clash-hype[data-full] span{opacity:1;color:#1b0a10}
-.clash-hype[data-full] span::after{content:' · DROP'}
-.clash-pips{display:flex;gap:6px}
-.clash-pips b{width:9px;height:9px;transform:rotate(45deg);margin:2px;background:#0b0710c9;box-shadow:0 0 0 1.5px #f4f0e680}
-.clash-pips[data-won="1"] b:first-child,.clash-pips[data-won="2"] b{background:#ffd23f;box-shadow:0 0 8px #ffb020}
-.clash-combo{min-height:24px;font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(18px,3vw,26px);font-style:italic;color:#ffd23f;text-shadow:0 2px 0 #1b0a10,0 3px 10px #000}
 .clash-center{position:relative;display:grid;place-items:center;width:60px;height:60px}
 .clash-timer{position:relative;z-index:1;font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:32px;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px #000}
 .clash-beat{position:absolute;inset:3px;border-radius:50%;background:#0b0710c9;box-shadow:inset 0 0 0 3px #f4f0e640}
 .clash-beat.on{animation:clash-beat .5s ease-out}
 .clash-banner{position:absolute;left:0;right:0;top:34%;text-align:center;font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(36px,9vw,84px);letter-spacing:.04em;color:#fff;text-shadow:4px 4px 0 #ff2f6d,-2px -2px 0 #0b0b0f;opacity:0}
 .clash-banner.on{animation:clash-banner 1.3s ease-out}
-.clash-pause{position:absolute;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);width:44px;padding:0;z-index:2;background:#0b0710a6!important;border-color:#f4f0e640!important;font-weight:900}
 
 /* Touch controls */
 .clash-controls{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));pointer-events:none}
@@ -122,21 +66,14 @@
 .clash-versus .clash-player-1 .clash-btn-b{grid-column:2}
 .clash-versus .clash-player-1 .clash-btn-c{grid-column:1}
 
-.clash-rotate{display:none}
-.clash-overlay{position:absolute;inset:0;z-index:5;display:grid;align-content:center;justify-items:center;gap:10px;padding:20px;background:#0b0b0fd9;text-align:center}
-.clash-overlay h2{margin:0;font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(36px,8vw,64px);text-shadow:3px 3px 0 #ff2f6d}
-.clash-overlay p{margin:0;max-width:40ch;color:#e6def0}
-.clash-overlay small{color:#a99fba}
-.clash-overlay button{width:min(320px,80vw);padding:0 16px}
 
 @media (orientation:portrait){
   .clash-fight .clash-stage{bottom:auto;height:58%}
-  .clash-rotate{display:block;position:absolute;left:12px;right:12px;top:calc(58% + 6px);text-align:center;font-size:12px;color:#a99fba;pointer-events:none}
   .clash-controls{top:58%;align-items:center}
   .clash-level{display:none}
-  .clash-fight:not(.clash-versus) .clash-arrows,.clash-fight:not(.clash-versus) .clash-stick .clash-lever{width:158px;height:158px}
+  .clash-fight:not(.clash-versus) .clash-arrows,.clash-fight:not(.clash-versus) .clash-stick .clash-lever{width:min(158px,41vw);height:min(158px,41vw)}
   .clash-fight:not(.clash-versus) .clash-arrows span{scale:1.15}
-  .clash-fight:not(.clash-versus) .clash-buttons{grid-template:repeat(2,82px)/repeat(2,82px)}
+  .clash-fight:not(.clash-versus) .clash-buttons{grid-template:repeat(2,min(82px,21.5vw))/repeat(2,min(82px,21.5vw))}
   .clash-fight:not(.clash-versus) .clash-btn{font-size:18px}
   .clash-pause{bottom:calc(42% + 6px)}
   /* Two players in portrait: one full-width row of controls each. */
@@ -174,7 +111,7 @@
 .clash-intro-side figcaption small[data-late]{animation-delay:1.05s}
 .clash-intro-side-1 figcaption small{justify-self:end}
 .clash-intro>i{position:absolute;left:0;right:0;top:calc(45% + clamp(44px,9vw,92px));text-align:center;font:400 clamp(18px,3.4vw,30px)/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;letter-spacing:.1em;color:#7dffda;text-shadow:3px 3px 0 #0b0b0f}
-.clash-intro>span{position:absolute;left:0;right:0;bottom:max(8px,2%);text-align:center;font-size:12px;font-weight:800;letter-spacing:.12em;color:#fffc}
+.clash-intro>span{position:absolute;left:0;right:0;bottom:max(8px,2%);text-align:center;font-size:15px;font-weight:800;letter-spacing:.12em;color:#fffc}
 @keyframes clash-say{from{opacity:0;translate:0 12px}}
 .clash-intro>b{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) rotate(-8deg);font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(60px,14vw,140px);color:#ffd23f;text-shadow:6px 6px 0 #ff2f6d,-3px -3px 0 #0b0b0f;animation:clash-vs-pop .5s .2s both cubic-bezier(.3,1.6,.5,1)}
 .clash-cutin{position:absolute;left:0;right:0;width:min(62%,620px);right:auto;top:17%;height:clamp(52px,14vh,96px);display:flex;align-items:center;gap:12px;padding:0 3%;background:linear-gradient(90deg,color-mix(in srgb,var(--c,#ff2f6d) 85%,#000) 70%,transparent);opacity:0;pointer-events:none;z-index:4}
@@ -182,7 +119,7 @@
 .clash-cutin img{height:120%;width:auto;aspect-ratio:1;border-radius:12px;box-shadow:0 0 0 4px #0b0b0f,0 0 0 7px #ffd23f}
 .clash-cutin span{font-family:'Clash Anton',Impact,'Arial Black',Arial,sans-serif;font-size:clamp(20px,4.4vw,44px);color:#fff;text-shadow:3px 3px 0 #0b0b0f;white-space:nowrap}
 .clash-cutin div{display:grid}
-.clash-cutin small{font-size:clamp(13px,2vw,18px);line-height:1.2;font-weight:800;letter-spacing:.08em;color:#ffd23f;text-shadow:2px 2px 0 #0b0b0f}
+.clash-cutin small{font-size:clamp(15px,2vw,18px);line-height:1.2;font-weight:800;letter-spacing:.08em;color:#ffd23f;text-shadow:2px 2px 0 #0b0b0f}
 .clash-cutin[data-side="1"] div{text-align:right}
 .clash-cutin.on{animation:clash-cutin .55s ease-out}
 .clash-cutin[data-side="1"].on{animation-name:clash-cutin-r}
@@ -230,36 +167,11 @@
 .clash-ladder li{position:relative;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px #3a2e4c;line-height:0;background:#0b0b0f}
 .clash-ladder img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}
 .clash-ladder li[data-state="won"] img{filter:grayscale(1) brightness(.45)}
-.clash-ladder li[data-state="won"]::after{content:'K.O.';position:absolute;inset:0;display:grid;place-items:center;font:400 clamp(12px,2.6vw,16px)/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;color:#ff2f6d;rotate:-12deg}
+.clash-ladder li[data-state="won"]::after{content:'K.O.';position:absolute;inset:0;display:grid;place-items:center;font:400 14px/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;color:#ff2f6d;rotate:-12deg}
 .clash-ladder li[data-state="next"]{box-shadow:0 0 0 3px #ffd23f,0 0 16px #ffb020}
 .clash-ladder li[data-state="later"] img{filter:brightness(.7)}
 .clash-ladder li[data-boss]{box-shadow:0 0 0 3px #ff2f6d}
-.clash-crown{position:absolute;top:0;right:4px;color:#ffd23f;font-size:16px;line-height:1.2;text-shadow:0 0 4px #000,0 1px 0 #000}
-.clash-menu-actions{position:sticky;bottom:calc(-1 * max(14px,env(safe-area-inset-bottom)));z-index:3;padding:10px 0 max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#0d0b14 30%)}
-.clash-overlay .clash-go{min-height:52px!important;font-size:18px}
 .clash-intro>em{position:absolute;left:0;right:0;top:max(12px,6%);text-align:center;font:400 clamp(18px,4vw,34px)/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;letter-spacing:.08em;color:#fff;text-shadow:3px 3px 0 #ff2f6d}
-.clash-trial{position:absolute;left:50%;top:112px;translate:-50% 0;z-index:2;width:min(440px,calc(100% - 24px));box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:8px 8px 8px 12px;border-radius:12px;background:#0b0710d9;box-shadow:inset 4px 0 0 #ffd23f;pointer-events:none}
-.clash-trial strong{font:400 16px/1.2 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;letter-spacing:.04em;color:#ffd23f}
-.clash-trial span{grid-column:1;display:flex;flex-wrap:wrap;gap:4px}
-.clash-trial i{font-style:normal;font-size:12px;font-weight:900;padding:2px 7px;border-radius:99px;background:#ffffff1f}
-.clash-trial i[data-lit]{background:#7dffda;color:#0b0710}
-.clash-trial small{grid-column:1;font-size:12px;line-height:1.3;color:#e6def0}
-.clash-trial button{grid-column:2;grid-row:1/4;align-self:center;padding:0 12px;font-size:12px;pointer-events:auto}
-.clash-menu-grid>.clash-field:first-child{grid-column:1/-1}
-.clash-menu-actions{flex-wrap:nowrap}
-.clash-mute{flex:0 0 96px;padding:0 6px;font-size:13px}
-@media (orientation:landscape) and (max-height:500px){
-  .clash-menu{gap:8px}
-  .clash-menu-head{grid-template-columns:auto auto 1fr;align-items:center;gap:0 14px}
-  .clash-menu h1{font-size:38px}
-  .clash-menu-actions{padding-top:6px}
-  .clash-go{min-height:48px!important}
-  .clash-trial{top:66px;width:min(268px,31.7vw);padding:5px 5px 5px 10px;gap:2px 6px}
-  .clash-trial strong{font-size:14px}
-  .clash-trial small{font-size:12px;line-height:1.2}
-  .clash-trial button{padding:0 6px;font-size:12px}
-}
-@media (max-width:480px){.clash-go{font-size:17px;letter-spacing:.02em!important;white-space:nowrap}}
 
 /* 3D fighters outside the fight, endings and the daily challenge. */
 .clash-podium{position:absolute;inset:0;pointer-events:none}
@@ -267,11 +179,6 @@
 .clash-podium~.clash-select-side,.clash-podium~.clash-select-vs-mark{z-index:0}
 .clash-podium:has(canvas)~.clash-select-side{background:none}
 .clash-podium:has(canvas)~.clash-select-side::after{content:none}
-.clash-daily{display:grid;justify-items:center;gap:4px;padding:12px;border-radius:12px;background:#0b0b0f99;text-align:center;width:min(420px,100%);justify-self:center}
-.clash-daily strong{font:400 24px/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;color:#ffd23f;letter-spacing:.03em}
-.clash-daily b{font-size:28px;line-height:1.1;letter-spacing:.12em}
-.clash-daily i{font-style:normal;color:#4a3d5c}
-.clash-daily i[data-on]{color:#ffd23f;text-shadow:0 0 12px #ffb020}
 .clash-ending{position:fixed;inset:0;z-index:1000;overflow:hidden;background:#0b0b0f}
 .clash-ending>img{position:absolute;left:50%;top:2%;height:62%;width:auto;translate:-50% 0;filter:drop-shadow(0 0 40px var(--c))}
 .clash-ending[data-look=retro]>img{image-rendering:pixelated}
@@ -283,8 +190,6 @@
 @keyframes clash-line{from{opacity:0;translate:0 10px}}
 @media (orientation:landscape){.clash-ending-text{inset:0 0 0 auto;width:52%;align-content:center;justify-items:start;text-align:left;padding:20px 28px 20px 70px;background:linear-gradient(90deg,transparent,#0b0b0fd9 30%)}.clash-ending>img{left:24%;top:auto;bottom:0;height:96%}}
 @media (prefers-reduced-motion:reduce){.clash-ending-text p{animation:none}}
-/* On a phone lying down the buttons go in a row, so the whole result fits. */
-@media (orientation:landscape) and (max-height:500px){.clash-overlay{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;overflow-y:auto}.clash-overlay>:not(button){flex:0 0 100%;max-width:none}.clash-overlay h2{font-size:38px}.clash-overlay button{width:auto;min-width:190px}.clash-overlay .clash-daily{padding:0;background:none}}
 
 /* Your hands: size, how much the buttons show and which side they are on (settings of the pause). */
 .clash-fight:not(.clash-versus) .clash-player>*{scale:var(--pad,1);transform-origin:0 100%}
@@ -296,61 +201,38 @@
 .clash-fight[data-hand=left] .clash-btn-b{grid-column:2}
 .clash-count{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;font:400 clamp(90px,26vh,190px)/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;color:#ffd23f;text-shadow:6px 6px 0 #0b0b0f;animation:clash-count .5s ease-out both}
 @keyframes clash-count{from{opacity:0;transform:scale(1.7)}35%{opacity:1;transform:scale(1)}}
-.clash-news{margin:0;text-align:center;font-weight:800;color:#c8ff3f}
-.clash-overlay.clash-settings{overflow-y:auto}
-.clash-setting{display:flex;align-items:center;gap:8px;width:min(480px,100%)}
-.clash-setting span{flex:0 0 108px;text-align:left;font-size:13px;font-weight:900;letter-spacing:.06em;color:#ffd23f}
-.clash-overlay .clash-setting button{flex:1 1 0;width:auto;min-width:0;padding:0 6px;font-size:13px}
-.clash-settings .clash-go{flex:none}
-@media (orientation:portrait){.clash-fight:not(.clash-versus) .clash-player>*{transform-origin:0 50%}.clash-fight:not(.clash-versus) .clash-player>.clash-buttons{transform-origin:calc(100% - 16px) 50%}.clash-fight:not(.clash-versus) .clash-arrows,.clash-fight:not(.clash-versus) .clash-stick{scale:min(var(--pad,1),1.06)}.clash-fight:not(.clash-versus) .clash-buttons{scale:min(var(--pad,1),1.06)}}
-@media (orientation:landscape) and (max-height:500px){.clash-settings{display:grid!important;grid-template-columns:1fr 1fr;gap:8px 22px;align-content:center}.clash-settings h2,.clash-settings .clash-go{grid-column:1/-1}.clash-setting span{flex-basis:92px;font-size:12px}}
+@media (orientation:portrait){.clash-fight:not(.clash-versus) .clash-player>*{transform-origin:0 50%}.clash-fight:not(.clash-versus) .clash-player>.clash-buttons{transform-origin:calc(100% - 16px) 50%}.clash-fight:not(.clash-versus) .clash-way{scale:min(var(--pad,1),1.06)}.clash-fight:not(.clash-versus) .clash-buttons{scale:min(var(--pad,1),1.06)}}
 /* ONLINE: the room comes right after the mode, because nothing starts without it. */
 .clash-online{grid-column:1/-1;align-items:center}
 .clash-online p{flex-basis:100%;margin:0;font-size:15px;line-height:1.4}
 .clash-online form{display:flex;flex:2 1 220px;gap:8px}
 .clash-online input{flex:1 1 0;min-width:0;min-height:48px;padding:0 12px;border:1px solid #6d5a86;border-radius:10px;background:#0b0b0f;color:#f4f0e6;font:800 20px/1 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
-.clash-online input:focus-visible{outline:3px solid #d9ff6b;outline-offset:2px}
+.clash-online input:focus-visible{outline:3px solid #7dffda;outline-offset:2px}
 .clash-online form button{flex:0 0 auto;padding:0 18px}
 .clash-code{display:flex;align-items:baseline;gap:12px}
 .clash-code b{font:400 44px/1 'Clash Anton',Impact,sans-serif;letter-spacing:.1em;color:#ffd23f;user-select:all;-webkit-user-select:all}
 .clash button:disabled{opacity:.5;cursor:default}
 .clash-wait{position:absolute;left:50%;top:34%;z-index:4;translate:-50% 0;margin:0;padding:10px 16px;border-radius:10px;background:#0b0b0fe6;font-weight:850;text-align:center}
 .clash-select-side[data-unknown] img{filter:brightness(0) drop-shadow(0 0 1px #ffffff66)}
-.clash-you{padding:2px 6px;border-radius:5px;background:#d9ff6b;color:#0b0b0f;font:850 12px/1.2 system-ui,sans-serif}
 
 .clash-online details{flex-basis:100%}
 .clash-online summary{display:flex;align-items:center;min-height:44px;font-weight:800;letter-spacing:.06em;cursor:pointer}
 .clash-online summary::before{content:'+';margin-right:10px;color:#ffd23f;font-size:18px}
 .clash-online details[open]>summary::before{content:'–'}
-@media (max-width:480px){.clash-menu-actions .clash-mute{flex:0 0 auto;font-size:12px!important;padding-inline:8px!important}}
-@media (max-width:360px){.clash-menu-actions{flex-wrap:wrap}.clash-menu-actions .clash-go{flex:1 0 100%;min-height:50px}}
 
 /* Learning: what to press now glows, and advice after losing. */
 .clash-fight[data-teach=jab] .clash-btn-a,.clash-fight[data-teach=heavy] .clash-btn-a,.clash-fight[data-teach=special] .clash-btn-b,.clash-fight[data-teach=super] .clash-btn-c,.clash-fight[data-teach=heavy] .clash-arrows .right,.clash-fight[data-teach=block] .clash-arrows .left{animation:clash-teach .6s ease-in-out infinite alternate}
 .clash-fight[data-teach] .clash-arrows span{border-radius:50%}
 @keyframes clash-teach{to{box-shadow:0 0 0 5px #fff,0 0 26px 8px currentColor}}
 @media (prefers-reduced-motion:reduce){.clash-fight[data-teach] .clash-btn,.clash-fight[data-teach] .clash-arrows span{animation-duration:0s!important;animation-iteration-count:1!important;animation-fill-mode:forwards!important}}
-.clash-overlay .clash-tip{max-width:44ch;padding:8px 14px;border-radius:12px;background:#ffd23f1f;font-size:15px;line-height:1.35}
-.clash-tip b{color:#ffd23f;letter-spacing:.06em}
-.clash-overlay .clash-softer{border-color:#7dffda;color:#7dffda}
-.clash-overlay.clash-moves{overflow-y:auto;align-content:start}
-.clash-moves h2{font-size:clamp(28px,6vw,44px)}
-.clash-moves ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 20px;width:min(860px,100%);text-align:left}
-.clash-moves li{display:grid;gap:1px;padding:5px 0;border-bottom:1px solid #ffffff22}
-.clash-moves li b{font-size:12px;letter-spacing:.05em;color:#ffd23f}
-.clash-moves li span{font-size:16px;font-weight:800}
-.clash-overlay.clash-moves small{font-size:13px}
-.clash-overlay.clash-moves .clash-go{flex:none}
 
-.clash-perk{margin:4px 0;padding:8px 12px;border-left:4px solid var(--c,#ffd23f);background:#ffffff0f;font-size:15px;line-height:1.35;text-align:left}
-.clash-perk b{color:#ffd23f;letter-spacing:.04em}
 
 /* Replays and sharing. */
-.clash-film{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:3;margin:0;padding:5px 12px;border-radius:6px;background:#0b0b0fcc;color:#ffd23f;font-weight:900;font-size:13px;letter-spacing:.14em}
+.clash-film{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:3;margin:0;padding:5px 12px;border-radius:6px;background:#0b0b0fcc;color:#ffd23f;font-weight:900;font-size:15px;letter-spacing:.06em}
 .clash-film::before{content:'';display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:#ff2f6d}
 .clash-visit{display:grid;align-content:center;justify-items:center;gap:16px;min-height:100dvh;padding:20px;text-align:center}
 .clash-visit h1{margin:0;font:400 clamp(44px,12vw,84px)/1 'Clash Anton',Impact,sans-serif;text-shadow:4px 4px 0 #ff2f6d}
-.clash-visit h1 span{color:#4ad4ff}
+.clash-visit h1 span{color:#3fd0ff}
 .clash-visit p{margin:0;max-width:34ch;font-size:18px;line-height:1.4}
 .clash-visit button{flex:none;width:min(360px,86vw)}
 .clash-visit-pair{position:relative;display:flex;gap:44px}
@@ -368,11 +250,11 @@
 .clash-night[data-phase=show] .clash-hud,.clash-night[data-phase=pick] .clash-hud{display:none}
 .clash-night-show{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:auto 1fr auto auto;gap:1vh;justify-items:center;padding:4vh 4vw 5vh;text-align:center;pointer-events:none;background:linear-gradient(#0b0b0fb3,transparent 42%,transparent 58%,#0b0b0fd9)}
 .clash-night-show h1{margin:0;font-size:min(17vh,13vw);line-height:1;text-shadow:.05em .05em 0 #ff2f6d}
-.clash-night-show h1 span{color:#4ad4ff}
+.clash-night-show h1 span{color:#3fd0ff}
 .clash-night-show p{margin:0;font-size:min(4vh,3.4vw);font-weight:800;text-shadow:0 2px 6px #000}
-.clash-night-show .clash-night-call{align-self:end;font-size:min(10vh,8vw);color:#ffd23f;animation:clash-night-call 1s steps(2,jump-none) infinite}
+.clash-night-show .clash-night-call{align-self:end;font-size:min(10vh,8vw);color:#ffd23f;animation:clash-night-call .5s ease-in-out infinite alternate}
 .clash-night-show .clash-night-best{color:#7dffda}
-@keyframes clash-night-call{to{opacity:.25}}
+@keyframes clash-night-call{to{opacity:.8;scale:1.06}}
 .clash-night-qr{position:absolute;right:3vw;bottom:5vh;z-index:4;margin:0;text-align:center}
 .clash-night-qr img{width:min(24vh,17vw);height:auto;border-radius:1vh;display:block}
 .clash-night-qr figcaption{margin-top:.6vh;font-size:min(3vh,2.2vw)}
@@ -386,51 +268,36 @@
 .clash-night-seat h2{margin:0;font-size:min(11vh,7vw);line-height:1;text-shadow:.05em .05em 0 #0b0b0f}
 .clash-night-seat p{margin:.6vh 0;font-size:min(3.2vh,2.4vw);font-weight:900;color:#ffd23f;text-shadow:0 2px 4px #000}
 .clash-night-seat strong{justify-self:inherit;padding:.8vh 1.4vw;background:#0b0b0f;font-size:min(4vh,3vw);width:max-content}
-.clash-night-seat[data-ready] strong{background:#c8ff3f;color:#0b0b0f}
-.clash-night-seat .clash-night-join{place-self:center;margin:auto;background:none;font-size:min(8vh,5vw);text-align:center;animation:clash-night-call 1s steps(2,jump-none) infinite}
+.clash-night-seat[data-ready] strong{background:#7dffda;color:#0b0b0f}
+.clash-night-seat .clash-night-join{place-self:center;margin:auto;background:none;font-size:min(8vh,5vw);text-align:center;animation:clash-night-call .5s ease-in-out infinite alternate}
 .clash-night-pick ul{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,min(13vh,14vw));justify-content:center;gap:1vh;margin:0;padding:0 0 3vh;list-style:none}
 .clash-night-pick li{position:relative;border:.6vh solid #ffffff22;border-radius:1vh;background:#241b33}
 .clash-night-pick li img{display:block;width:100%;height:auto;border-radius:.5vh}
 .clash-night-pick li[data-p1]{border-color:#ff2f6d}
-.clash-night-pick li[data-p2]{border-color:#4ad4ff}
-.clash-night-pick li[data-p1][data-p2]{border-color:#ff2f6d #4ad4ff #4ad4ff #ff2f6d}
+.clash-night-pick li[data-p2]{border-color:#3fd0ff}
+.clash-night-pick li[data-p1][data-p2]{border-color:#ff2f6d #3fd0ff #3fd0ff #ff2f6d}
 .clash-night-pick li[data-p1]::before,.clash-night-pick li[data-p2]::after{position:absolute;top:-1vh;padding:.2vh .7vh;border-radius:.5vh;color:#0b0b0f;font-weight:900;font-size:2.2vh}
 .clash-night-pick li[data-p1]::before{content:'P1';left:-.6vh;background:#ff2f6d}
-.clash-night-pick li[data-p2]::after{content:'P2';right:-.6vh;background:#4ad4ff}
+.clash-night-pick li[data-p2]::after{content:'P2';right:-.6vh;background:#3fd0ff}
 .clash-night-clock{position:absolute;left:50%;top:3vh;z-index:2;translate:-50% 0;font-size:min(12vh,8vw);line-height:1;color:#ffd23f;text-shadow:.05em .05em 0 #0b0b0f}
 .clash-night-result{position:absolute;inset:auto 0 0;z-index:4;padding:6vh 4vw 6vh;text-align:center;background:linear-gradient(transparent,#0b0b0fe6 45%)}
 .clash-night-result h2{margin:0;font-size:min(14vh,9vw);line-height:1.05;text-shadow:.05em .05em 0 #ff2f6d}
 .clash-night-result p{margin:1vh 0;font-size:min(4vh,3vw);font-weight:700}
-.clash-night-result strong{font-size:min(6vh,4vw);color:#c8ff3f}
+.clash-night-result strong{font-size:min(6vh,4vw);color:#7dffda}
 @media (prefers-reduced-motion:reduce){.clash-night-call,.clash-night-join{animation:none!important}}
 .clash-night-out{position:absolute!important;left:3vw;top:4vh;z-index:6;min-height:44px;padding:0 16px;opacity:.75}
 @media (orientation:landscape) and (max-height:500px){.clash-ending .clash-ending-text h2{font-size:38px}}
 
 /* Who has won fills the screen, in their colour; the first button is the one that keeps you playing. */
-.clash-overlay button{font:400 16px/1.1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;letter-spacing:.05em}
-.clash-overlay .clash-setting button{letter-spacing:.02em}
-.clash-overlay.clash-result{overflow:hidden auto;background:radial-gradient(circle at 50% 24%,color-mix(in srgb,var(--c) 70%,transparent),transparent 46%),linear-gradient(#0b0b0fb0,#0b0b0ff2 48%)}
 .clash-champ{position:absolute;z-index:-1;left:50%;top:2%;height:58%;width:auto;translate:-50% 0;filter:drop-shadow(6px 6px 0 #0b0b0f);-webkit-mask:linear-gradient(#000 62%,#0000 96%);mask:linear-gradient(#000 62%,#0000 96%);animation:clash-champ .45s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes clash-champ{from{opacity:0;transform:translateX(-60px) scale(.9)}}
 .clash-result:has(.clash-champ){align-content:end;padding-top:44vh}
-.clash-overlay .clash-said{font-size:18px;font-weight:700;color:#fff;text-shadow:0 2px 6px #000}
 @media (orientation:landscape){
   .clash-overlay.clash-result:has(.clash-champ){align-content:safe center;padding:14px 20px 14px 40%;background:radial-gradient(circle at 20% 42%,color-mix(in srgb,var(--c) 75%,transparent),transparent 44%),linear-gradient(90deg,#0b0b0f90,#0b0b0ff0 44%)}
   .clash-champ{left:20%;top:3%;height:135%;-webkit-mask:none;mask:none}
 }
-@media (orientation:landscape) and (max-height:500px){.clash-overlay.clash-result button{min-width:150px;padding:0 12px}.clash-overlay .clash-go{flex:0 1 auto;min-width:230px}.clash-overlay .clash-said{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.clash-champ{animation:none}}
 /* The club card. */
-.clash-stars{display:inline-flex;gap:2px;font-size:18px;line-height:1;letter-spacing:0}
-.clash-stars i{font-style:normal;color:#5c4f70}
-.clash-stars i[data-on]{color:#ffd23f}
-.clash-brief{display:grid;gap:6px;padding:12px 14px;border-left:5px solid var(--c,#ffd23f);border-radius:0 12px 12px 0;background:#ffffff0f;text-align:left}
-.clash-brief h3{margin:0;font:400 clamp(28px,7vw,40px)/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;letter-spacing:.02em}
-.clash-brief p{margin:0;font-size:15px;line-height:1.35}
-.clash-brief p b{color:#ffd23f;letter-spacing:.04em}
-.clash-field .clash-brief button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:0 14px}
-.clash-brief em{font-style:normal;white-space:nowrap}
-.clash-fighter-stars{position:absolute;bottom:22px;right:3px;padding:1px 5px;border-radius:8px;background:#0b0b0fcc;color:#ffd23f;font-size:12px;line-height:1.4}
 .clash-club{overflow-y:auto;display:grid;align-content:start;grid-auto-rows:max-content;gap:14px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .clash-club>*{width:min(860px,100%);justify-self:center;box-sizing:border-box}
 .clash-club h1{margin:0;font:400 clamp(30px,8vw,44px)/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif;letter-spacing:.03em;text-shadow:3px 3px 0 #ff2f6d}
@@ -443,11 +310,11 @@
 .clash-club-data .clash-stars{font-size:26px}
 .clash-club-data p{margin:0;font-size:15px;line-height:1.35}
 .clash-club dl{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
-.clash-club dt{font-size:12px;color:#cfc4de}
+.clash-club dt{font-size:14px;color:#cfc4de}
 .clash-club dd{margin:0;font:400 24px/1 'Clash Anton',Impact,'Arial Black',Arial,sans-serif}
 .clash-club-trials,.clash-club-versus{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .clash-club-trials li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:#ffffff0f}
-.clash-club-trials i{font-style:normal;font-size:28px;line-height:1;color:#5c4f70}
+.clash-club-trials i{font-style:normal;font-size:28px;line-height:1;color:#8b7ca6}
 .clash-club-trials li[data-done]{background:#ffd23f24}
 .clash-club-trials li[data-done] i{color:#ffd23f}
 .clash-club-trials div{display:grid;gap:2px}
@@ -460,10 +327,7 @@
 .clash-club-versus span{flex:1;min-width:0}
 .clash-club-versus li[data-rival]{box-shadow:inset 0 0 0 2px var(--c)}
 .clash-prize{display:grid;justify-items:center;gap:4px;padding:8px 16px;border-radius:12px;background:#ffd23f2b}
-.clash-overlay .clash-prize p{font-size:16px;color:#fff}
 .clash-prize b{color:#ffd23f}
-/* Whole names on a narrow phone: four to a row. */
-@media (max-width:520px){.clash-menu .clash-fighters{grid-template-columns:repeat(4,minmax(0,1fr))}.clash-menu .clash-fighters strong{font-size:clamp(12px,3.6vw,15px)}}
 /* The card stays up while the place is on its way, and says how much is left. */
 .clash .clash-intro[data-load]{animation-play-state:paused!important}
 .clash-load i{display:block;width:min(300px,60vw);height:8px;margin:6px auto 0;border-radius:4px;background:linear-gradient(90deg,#ffd23f calc(var(--v)*100%),#ffffff33 0)}
@@ -471,5 +335,3 @@
 .clash-fight[data-teach=beat] .clash-btn-a.on-beat{animation:clash-kick .45s ease-out}
 .clash-fight[data-teach=beat] .clash-center{transform:scale(1.25);transform-origin:50% 0}
 @keyframes clash-kick{0%{box-shadow:0 0 0 7px #ffd23f,0 0 30px #ffd23f}100%{box-shadow:0 0 0 0 transparent}}
-.clash-lag{width:min(480px,100%);font-size:13px;line-height:1.35;text-align:left}
-@media (orientation:landscape) and (max-height:500px){.clash-lag{align-self:center}}

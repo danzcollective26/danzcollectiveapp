@@ -4,7 +4,8 @@ Cada persona graba solo a su personaje. Las frases son las que ya salen escritas
 
 **Cómo grabar**
 
-- Con la nota de voz del móvil, en un cuarto sin eco y a un palmo de la boca.
+- Con la grabadora del móvil (mejor que una nota de voz del chat, que comprime), en un cuarto sin eco y a un palmo de la boca. Para los gritos, a dos palmos y con la cara un poco girada.
+- En el grito del DROP, la primera palabra es la más fuerte y sale enseguida.
 - Cada frase dos veces: una normal y otra pasada de rosca.
 - Un segundo de silencio entre frases. No hace falta cortar nada.
 - Manda el audio con tu nombre de luchador. Al enviarlo das permiso para que suene en el juego.
@@ -116,3 +117,17 @@ Cada persona graba solo a su personaje. Las frases son las que ya salen escritas
 4. Antes de pelear con COSA NOSTRA (te dice: «¿Has borrado mi toma?»): «Se llama edición.»
 5. Al ganar a COSA NOSTRA: «Te he dejado en los descartes.»
 6. Sin palabras: tres golpes («¡ha!»), dos quejidos y una caída larga.
+
+## La voz del club
+
+Una sola persona, la que mejor anime una sala. Suena en todas las peleas.
+
+- «Ronda uno», «ronda dos», «ronda tres», «¡a bailar!», «¡K.O.!», «¡tiempo!» y «empate».
+
+## Para quien monte los audios
+
+El juego ya sabe reproducirlos (`src/arcade/clash/voices.ts`). Cada archivo va en `public/arcade/voces/<luchador>/` y la voz del club en `public/arcade/voces/club/`, en `.m4a`, y se apunta en la lista `RECORDED`. Mientras la lista esté vacía no se descarga nada.
+
+- Luchador: `gana`, `drop`, `golpe-1`, `golpe-2`…, `quejido-1`, `quejido-2`… y `caida`.
+- Club: `ronda1`, `ronda2`, `ronda3`, `a-bailar`, `ko`, `tiempo` y `empate`.
+- Las frases de salida y las de antes de cada pique todavía no tienen sitio en el juego.

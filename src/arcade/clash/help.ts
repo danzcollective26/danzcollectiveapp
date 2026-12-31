@@ -55,7 +55,7 @@ export function moveList(id: FighterDef['id']) {
   return BUTTONS.map(([slot, how]) => {
     const m = FIGHTERS[id].moves[slot]
     const what = m.level === 'throw' ? 'No se puede bloquear.' : m.projectile ? 'Llega de lejos.' : m.armor ? 'Aguanta un golpe sin pararse.'
-      : slot === 'antiair' ? 'Tumba a quien salta.' : m.level === 'low' ? 'Hay que bloquearlo agachado.' : m.level === 'high' ? 'Hay que bloquearlo de pie.' : m.launch ? 'Levanta al rival.' : m.knockdown ? 'Tira al suelo.' : ''
+      : slot === 'antiair' ? 'Tumba a quien salta.' : m.level === 'low' ? 'Hay que bloquearlo agachado.' : m.level === 'high' ? 'Hay que bloquearlo de pie.' : m.launch ? 'Levanta al rival.' : m.push < 0 ? 'Tira de él hacia ti.' : m.hits ? `Da ${m.hits} golpes seguidos.` : m.knockdown ? 'Tira al suelo.' : slot === 'heavy' ? 'El fuerte: después entra ESPECIAL.' : slot === 'jab' ? 'Rápido: para empezar un combo.' : m.hitstun > 30 ? 'Le deja aturdido más tiempo.' : m.box[0] + m.box[2] >= 200 ? 'Llega desde lejos.' : ''
     // One of the four moves everybody shares is their own.
     const own = slot in common && m.name !== common[slot as keyof typeof common].name
     return { slot, how, name: m.name, what: [own ? 'Solo suyo.' : '', what].filter(Boolean).join(' ') }

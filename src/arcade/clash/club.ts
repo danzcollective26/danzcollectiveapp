@@ -82,6 +82,16 @@ export function countFeats(t: Feats, s: ClashState, events: ClashEvent[], me: Pl
   }
 }
 
+/** The trial you were closest to in this fight: what was missing, in one line. Null when nothing was close. */
+export function nearMiss(card: Card, id: Id, feats: Feats, won: boolean, clean: boolean): string | null {
+  const [text, times] = OWN[id], left = times - feats.own
+  if (!card.done[1] && times > 1 && left === 1) return `Te faltó 1: ${text}.`
+  if (!card.done[2] && feats.encores === ENCORES - 1) return 'Te faltó 1: haz 2 REMATES A COMPÁS en un combate.'
+  if (!card.done[0] && WINS - card.wins === 1) return `Te falta 1 victoria para el color ${DYES[1].name}.`
+  if (!card.done[4] && won && !clean) return `Te sobró una ronda perdida. Sin perder ninguna, en DURO: color ${DYES[3].name}.`
+  return null
+}
+
 export interface Report { me: Id; foe: Id; won: boolean; /** Rounds the rival took. */ lost: number; /** How hard the rival was; null for a friend. */ level: number | null; feats: Feats }
 /** Writes a finished fight. `news` are the trials passed with it. A new prize is put on at once. */
 export function signCard(save: ClubSave, r: Report): { save: ClubSave; news: number[] } {

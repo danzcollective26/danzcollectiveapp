@@ -18,6 +18,8 @@ export interface ClashStageHooks {
   /** The countdown before the first bell: the fight waits, and the fighters use it to walk in. */
   entrance?(): boolean
   reducedMotion: boolean
+  /** Asked for in the settings, at any moment: no flashes nor shaking. */
+  calm?(): boolean
   /** Draw the hit boxes, to learn distances. */
   boxes: boolean
   /** Backdrop: the club floor, the DANZ studio or the club door. */
@@ -203,7 +205,7 @@ export class Show {
 
   effects(events: ClashEvent[]) {
     const reduced = this.hooks.reducedMotion, state = this.hooks.read()
-    const jolt = (amount: number, side = 1) => { if (reduced || amount <= this.shake) return; this.shake = amount; this.push = side; this.ticks = 0 }
+    const jolt = (amount: number, side = 1) => { if (reduced || this.hooks.calm?.() || amount <= this.shake) return; this.shake = amount; this.push = side; this.ticks = 0 }
     const zoomIn = (amount: number) => { if (!reduced) this.punch = Math.max(this.punch, amount) }
     const timeUp = events.some(e => e.type === 'timeup')
     for (const e of events) {
@@ -248,7 +250,7 @@ export class Show {
         case 'buy': this.burst('ring', e.x, e.y, 130, 0xffd23f, dir); this.say('buy', e.player, e.x, e.y + 90); break
         case 'back': this.burst('ring', e.x, e.y, 50, 0x8fe07a, dir); break
         case 'clash': this.burst('hit', e.x, e.y, 70, 0xc8ff3f, dir); break
-        case 'super': this.superDim = 70; if (!reduced) { this.flash = 3; this.punch = 0.15 } break
+        case 'super': this.superDim = 70; if (!reduced) { if (!this.hooks.calm?.()) this.flash = 3; this.punch = 0.15 } break
         case 'round': this.ko = null; break
         case 'fall': {
           jolt(e.value ? 14 : 7); if (reduced) break

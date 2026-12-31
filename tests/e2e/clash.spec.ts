@@ -103,7 +103,7 @@ test('ARCADE keeps the climb of each fighter and opens the boss fight at the doo
   await menu.locator('.clash-fighters').getByRole('button', { name: /^CHICHA-BASS/ }).click()
   await menu.getByRole('button', { name: /JUGAR AHORA COMBATE 11/ }).click()
   const fight = page.getByRole('region', { name: /TEKNO K\.O\. — ARCADE/ })
-  await expect(fight.locator('.clash-name').nth(1)).toContainText('MONOLITO · CPU DURO')
+  await expect(fight.locator('.clash-name').nth(1)).toContainText('MONOLITO · JEFE')
   await expect(fight.locator('.clash-stage canvas')).toHaveCount(1)
   await expect.poll(() => fight.locator('[data-timer]').textContent(), FIGHT_WAIT).not.toBe('60')
 })
@@ -116,7 +116,7 @@ test('RETO DEL DÍA fixes the fight by date, applies its rule and counts the tri
   await page.goto('/test?seccion=arcade&juego=tekno-ko')
   const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
   await startMode(page, 'EL DE HOY')
-  await expect(menu.getByText('EL COMBATE DE HOY')).toBeVisible()
+  await expect(menu.getByRole('heading', { name: 'EL DE HOY' })).toBeVisible()
   await expect(menu.locator('.clash-fighters')).toHaveCount(0)
   await expect(menu.locator('.clash-daily')).toContainText('Racha: 4 días')
   await expect(menu.getByRole('img', { name: '0 de 3 estrellas' })).toBeVisible()
@@ -151,7 +151,7 @@ test('the pause has its own settings and coming back counts 3, 2, 1', async ({ p
   await page.getByRole('button', { name: 'AJUSTES' }).click()
   const panel = page.getByRole('dialog', { name: 'Ajustes' })
   await panel.getByRole('button', { name: 'IZQUIERDA' }).click()
-  await panel.getByRole('button', { name: 'GRANDE' }).click()
+  await panel.getByRole('button', { name: 'GRANDE', exact: true }).click()
   await panel.getByRole('button', { name: 'JOYSTICK' }).click()
   await panel.getByRole('button', { name: 'CASCOS' }).click()
   await expect(panel.getByRole('button', { name: 'CASCOS' })).toHaveAttribute('aria-pressed', 'true')
@@ -271,4 +271,100 @@ test('the club card shows who they are, what has been won and what can be worn',
   await page.goBack()
   await expect(menu.getByRole('button', { name: 'ELIGE P1' })).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-clash-club-v1')!).chicharro.wear.dye)).toBe(0)
+})
+
+const pad = async (page: Page) => page.addInitScript(() => {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), one = { index: 0, id: 'test', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 }
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [one] })
+  Object.assign(window, { padPress: async (i: number) => { buttons[i].pressed = true; await new Promise(r => setTimeout(r, 90)); buttons[i].pressed = false; await new Promise(r => setTimeout(r, 90)) } })
+})
+const hit = (page: Page, i: number) => page.evaluate(n => (window as unknown as { padPress(n: number): Promise<void> }).padPress(n), i)
+
+test('a game pad runs every menu: choose, start, pause, settings, back and leave', async ({ page }) => {
+  test.setTimeout(60_000)
+  await setup(page); await pad(page)
+  await page.addInitScript(() => localStorage.setItem('danz-clash-setup-v1', JSON.stringify({ mode: 'training', look: 'retro' })))
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await startMode(page, 'APRENDE')
+  const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
+  await expect(menu.getByRole('button', { name: /JUGAR AHORA/ })).toBeFocused()
+  // Up from the button there are the places and the faces; back down, and it starts.
+  await hit(page, 12); await expect(menu.getByRole('button', { name: /JUGAR AHORA/ })).not.toBeFocused()
+  await menu.getByRole('button', { name: /JUGAR AHORA/ }).focus(); await page.waitForTimeout(300); await hit(page, 0)
+  const fight = page.getByRole('region', { name: /TEKNO K\.O\. — APRENDE/ })
+  await expect(fight.locator('.clash-stage canvas').first()).toBeVisible()
+  await expect(fight.getByRole('button', { name: 'P1 GOLPE' })).toContainText('A')
+  await page.locator('.clash-intro').click({ timeout: 4000 }).catch(() => {})
+  await hit(page, 9)
+  const pause = page.getByRole('dialog', { name: 'Pausa' })
+  await expect(pause.getByRole('button', { name: 'CONTINUAR' })).toBeFocused()
+  await pause.getByRole('button', { name: 'AJUSTES' }).focus(); await page.waitForTimeout(300); await hit(page, 0)
+  await expect(page.getByRole('dialog', { name: 'Ajustes' })).toBeVisible()
+  await page.waitForTimeout(300); await hit(page, 1); await expect(pause).toBeVisible()
+  await hit(page, 9); await expect(pause).toHaveCount(0)
+})
+
+test('PAUSA answers with the other thumb on the stick, and Escape in the settings goes back to the pause', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Two fingers need a touch screen')
+  test.setTimeout(60_000)
+  await setup(page)
+  await page.setViewportSize({ width: 800, height: 390 })
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await startMode(page, 'APRENDE')
+  await page.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await expect(page.locator('.clash-stage canvas').first()).toBeVisible()
+  await page.locator('.clash-intro').click({ timeout: 4000 }).catch(() => {}); await expect(page.locator('.clash-intro')).toBeHidden(); await expect(page.locator('.clash-count')).toHaveCount(0)
+  const middle = async (name: string) => { const b = (await page.getByRole('button', { name, exact: true }).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+  const thumb = { ...await middle('P1 Joystick'), id: 1 }, other = { ...await middle('Pausa'), id: 2 }, touch = await page.context().newCDPSession(page)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb, other] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [other] })
+  const pause = page.getByRole('dialog', { name: 'Pausa' })
+  await expect(pause).toBeVisible()
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(pause).toBeVisible()
+  await pause.getByRole('button', { name: 'AJUSTES' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Ajustes' })).toHaveCount(0); await expect(pause).toBeVisible()
+})
+
+for (const [width, height] of [[390, 844], [360, 640], [844, 390]]) test(`everything that decides the fight is in sight without moving the page: ${width}×${height}`, async ({ page }) => {
+  await setup(page); await page.setViewportSize({ width, height })
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await startMode(page, 'CONTRA LA IA')
+  const menu = page.getByRole('region', { name: 'TEKNO K.O.' }), go = (await menu.getByRole('button', { name: /JUGAR AHORA/ }).boundingBox())!
+  for (const name of [/^ALPIXEL/, /^FÁCIL$/, /^DIFÍCIL$/, /^LA PUERTA$/]) {
+    const b = (await menu.getByRole('button', { name }).boundingBox())!
+    expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width); expect(b.y + b.height).toBeLessThanOrEqual(b.x + b.width > go.x && b.x < go.x + go.width ? go.y : height)
+  }
+  // Nothing smaller than 14 px to read.
+  expect(await menu.evaluate(root => [...root.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 14).map(e => e.textContent))).toEqual([])
+})
+
+test('the menus are heard, music and effects are set apart, and no recording is asked for', async ({ page }) => {
+  await setup(page)
+  const asked: string[] = []; page.on('request', r => { if (r.url().includes('/voces/')) asked.push(r.url()) })
+  await page.addInitScript(() => {
+    const Real = window.AudioContext, w = window as unknown as { sounds: number; made: number }; w.sounds = 0; w.made = 0
+    window.AudioContext = class extends Real { constructor() { super(); w.made++ } createOscillator() { w.sounds++; return super.createOscillator() } }
+  })
+  const heard = () => page.evaluate(() => (window as unknown as { sounds: number }).sounds)
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await startMode(page, 'APRENDE')
+  const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
+  await menu.getByRole('button', { name: 'Ajustes' }).click()
+  const panel = page.getByRole('dialog', { name: 'Ajustes' })
+  // Without music, what is counted from here on is only the buttons.
+  await panel.getByRole('group', { name: 'MÚSICA' }).getByRole('button', { name: 'NO', exact: true }).click()
+  await panel.getByRole('group', { name: 'EFECTOS' }).getByRole('button', { name: 'BAJO' }).click()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-clash-setup-v1')!).pad)).toMatchObject({ music: 0, sfx: 50 })
+  await panel.getByRole('button', { name: 'LISTO' }).click()
+  expect(await heard()).toBeGreaterThan(0); expect(await page.evaluate(() => (window as unknown as { made: number }).made)).toBe(1)
+  await menu.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await expect(page.locator('.clash-stage canvas').first()).toBeVisible()
+  // With the sound off there is nothing else to set.
+  await page.getByRole('button', { name: 'Pausa' }).click({ timeout: 20_000 }); await page.getByRole('button', { name: 'AJUSTES' }).click()
+  await page.getByRole('dialog', { name: 'Ajustes' }).getByRole('group', { name: 'SONIDO' }).getByRole('button', { name: 'NO' }).click()
+  await expect(page.getByRole('group', { name: 'EFECTOS' })).toHaveCount(0)
+  expect(asked).toEqual([])
 })
