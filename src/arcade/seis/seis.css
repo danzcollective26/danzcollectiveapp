@@ -558,3 +558,33 @@
 .seis-table:has(> .seis-over) :is(.seis-quip,.seis-talk,.seis-coach,.seis-party,.seis-rooster){visibility:hidden}
 .seis-resume .seis-call{min-height:52px;padding:0 22px;border:0;border-radius:14px;background:#d9ff6b;color:#101011;font:400 20px/1 'Lilita One',Impact,sans-serif;box-shadow:0 4px 0 #000}
 .seis-resume-drop{min-height:40px;padding:0 10px}
+.seis-catch{position:absolute;z-index:3;bottom:-16px;right:-4px;min-height:34px;padding:0 10px;border:2px solid #101011;border-radius:999px;background:#ff4d8d;color:#fff;font:400 15px/1 'Lilita One',Impact,sans-serif;letter-spacing:.02em;box-shadow:0 3px 0 #000;animation:seis-catch-in .25s ease-out}
+.seis-catch::after{content:'';position:absolute;inset:-8px}
+.seis-catch:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+@keyframes seis-catch-in{from{transform:scale(.6);opacity:0}}
+.seis-shout-bar{display:block;height:8px;margin:0 0 10px;border-radius:99px;background:linear-gradient(90deg,#ff4d8d,#d9ff6b);transform-origin:left;transform:scaleX(var(--left,1));box-shadow:0 0 12px #ff4d8d88}
+@media (prefers-reduced-motion:reduce){.seis-catch{animation:none}}
+.seis-why{max-width:330px;margin:0 auto;padding:10px 12px;border-radius:12px;background:#ffffff12;color:#f3f0e8;font:600 14px/1.35 system-ui,sans-serif}
+.seis-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.seis-confetti i{position:absolute;top:-16px;left:var(--x);width:9px;height:14px;border-radius:2px;background:var(--c);transform:rotate(var(--r));animation:seis-fall 2.4s var(--d) cubic-bezier(.3,.6,.5,1) both}
+@keyframes seis-fall{to{transform:translateY(105vh) rotate(calc(var(--r) + 540deg));opacity:.2}}
+.seis-over > :not(.seis-confetti){position:relative;z-index:1}
+@media (prefers-reduced-motion:reduce){.seis-confetti{display:none}}
+.seis-table .seis-cheat{z-index:50;background:#101011;overflow-y:auto;padding-top:max(18px,env(safe-area-inset-top))}
+.seis-cheat ul{display:grid;gap:8px;width:min(100%,460px);margin:0 0 12px;padding:0;list-style:none;text-align:left}
+.seis-cheat li{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:12px;background:#ffffff0d}
+.seis-cheat-card .seis-card{width:46px;height:68px;flex:0 0 auto}
+.seis-cheat b{font:400 16px/1.1 'Lilita One',Impact,sans-serif;letter-spacing:.02em}
+.seis-cheat p{margin:2px 0 0;font:500 13px/1.3 system-ui,sans-serif;color:#f3f0e8cc}
+.seis-tabs{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-bottom:6px;border-radius:14px;background:#101011f2}
+.seis-tabs button{min-height:44px;border:0;border-radius:10px;background:transparent;color:#f3f0e8aa;font:400 15px/1 'Lilita One',Impact,sans-serif;letter-spacing:.03em}
+.seis-tabs button[aria-selected=true]{background:#d9ff6b;color:#101011}
+.seis-hand[data-rows]{flex-wrap:wrap;row-gap:0;padding-top:10px}
+.seis-hand[data-rows] .seis-card{width:60px;height:88px}
+.seis-hand .seis-break{flex-basis:100%;height:0}
+.seis-hand[data-rows] .seis-play[data-first]{margin-left:0}
+.seis-hand[data-rows] .seis-play[data-row2]{margin-top:-44px}
+/* Daltonismo: esquina con forma más grande y contorno blanco; la carta jugable lleva aro blanco, no solo lima. */
+.seis-corner .seis-pip{width:11px;height:11px;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+.seis-card.big .seis-corner .seis-pip{width:14px;height:14px}
+.seis-hand .seis-play.is-ok .seis-card{box-shadow:0 0 0 2px #fff,0 0 0 4px #101011,0 0 16px #d9ff6b99,0 6px 14px #000a}

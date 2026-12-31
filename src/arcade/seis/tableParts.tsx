@@ -13,6 +13,13 @@ export const PHASE_HELP: Record<string, string> = {
   give: '¿Te la quedas o se la das a alguien?', yeppo: 'Yeppo te ayuda: ¿escudo o robar y jugar?', boon: 'Flor negra: ¿escudo o consejo?',
 }
 
+/** Help line for a phase; friendly tables use the reworked Wishlist and Resaca. */
+export function phaseHelp(match: SeisState) {
+  if (match.friendly && match.phase === 'wishlist') return 'Wishlist: quédate una. El siguiente se come otra.'
+  if (match.friendly && match.phase === 'resaca') return 'Estás de resaca: roba una y pasa, o roba dos y tira la que quieras.'
+  return PHASE_HELP[match.phase] ?? 'Elige'
+}
+
 export function choices(match: SeisState, act: (action: string) => void, shout = '¡SEIS!') {
   if (match.phase === 'swap') return <>{match.players.map((seat, index) => index === match.current || !seat.hand.length ? null : <button key={index} type="button" onClick={() => act(`k${index}`)}>{nameOf(match, index)} · {seat.hand.length} CARTAS</button>)}<button type="button" onClick={() => act('k-')}>ME QUEDO LAS MÍAS</button></>
   if (match.phase === 'color') return COLORS.map((color, index) => <button key={color} type="button" className={`seis-c-${color}`} onClick={() => act(`c${index}`)}><ColorPip color={color} />{colorName(color)}</button>)
@@ -21,7 +28,7 @@ export function choices(match: SeisState, act: (action: string) => void, shout =
   if (match.phase === 'panas-how') return <><button type="button" onClick={() => act('m0')}>PROTECCIÓN</button><button type="button" onClick={() => act('m1')}>INTERCAMBIAR</button></>
   if (match.phase === 'wishlist') return match.wish.map((id, index) => <button key={id} type="button" className="seis-choice" aria-label={`Quedarme ${cardLabel(id)}`} onClick={() => act(`w${index}`)}><Card id={id} /></button>)
   if (match.phase === 'order') return <><button type="button" onClick={() => act('o0')}>ARRIBA {cardLabel(match.wish[0])}</button><button type="button" onClick={() => act('o1')}>ARRIBA {cardLabel(match.wish[1])}</button></>
-  if (match.phase === 'resaca') return <><button type="button" onClick={() => act('r0')}>DESCARTAR UNA</button><button type="button" onClick={() => act('r1')}>ROBAR DOS Y ELEGIR</button></>
+  if (match.phase === 'resaca') return <><button type="button" onClick={() => act('r0')}>{match.friendly ? 'ROBAR UNA Y PASAR' : 'DESCARTAR UNA'}</button><button type="button" onClick={() => act('r1')}>ROBAR DOS Y ELEGIR</button></>
   if (match.phase === 'discard') return match.players[match.current].hand.map(id => <button key={id} type="button" className="seis-choice" aria-label={`Descartar ${cardLabel(id)}`} onClick={() => act(`q${id}`)}><Card id={id} /></button>)
   if (match.phase === 'strobe') return match.strobe.map((item, index) => <button key={`${item.player}-${item.card}`} type="button" className="seis-choice" aria-label={`Elegir ${cardLabel(item.card)} de ${nameOf(match, item.player)}`} onClick={() => act(`l${index}`)}><Card id={item.card} /></button>)
   if (match.phase === 'give') return <><button type="button" onClick={() => act('g-')}>QUEDÁRMELA</button>{match.players.map((_, index) => index === match.current ? null : <button key={index} type="button" onClick={() => act(`g${index}`)}>DAR A {nameOf(match, index)}</button>)}</>

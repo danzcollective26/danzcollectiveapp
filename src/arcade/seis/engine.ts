@@ -10,7 +10,8 @@ export const PERSONAS = [
   { style: 'conservadora', tag: 'GUARDA LAS BALAS', lines: ['Con calma, que la noche es larga.', 'Esta me la guardaba para ti.', 'Poquito a poco.', 'Sin prisa pero sin pausa.'] },
   { style: 'caotica', tag: 'NI ELLA SABE', lines: ['¿Esto se podía? Da igual.', 'He cerrado los ojos y ha salido esto.', 'Caos controlado. Bueno, caos.', 'Que no cunda el pánico. Bueno, sí.'] },
 ] as const
-export function personaOf(seat: number) { return seat > 0 ? PERSONAS[(seat - 1) % PERSONAS.length] : null }
+/** cast shuffles who gets which personality, so between two you do not always face the aggressive one. */
+export function personaOf(seat: number, cast = 0) { return seat > 0 ? PERSONAS[(seat - 1 + cast) % PERSONAS.length] : null }
 export const DECK_SIZE = 90
 export const HAND_SIZE = 7
 export const MAX_STEP = 500
@@ -77,6 +78,10 @@ export type SeisState = {
    * Ranked games and the daily challenge never set it: the server replays those with the original rules.
    */
   friendly?: boolean
+  /** Friendly solo tables: a rival that kept quiet about its last card. Tap ¡TE PILLÉ! before its turn comes back. */
+  catchable?: number
+  /** Friendly solo tables: which personality sits in the first rival seat (0 to 2). */
+  cast?: number
 }
 /** casa is handled by the screen (series of rounds); the engine ignores it. */
 export type HouseRules = { chain?: boolean; barra?: boolean; basic?: boolean; swap?: boolean; casa?: boolean }
@@ -106,6 +111,7 @@ export const CLOSING_LAPS = 60
 export const HARD_HEAD_START = 1
 export function asFriendly(state: SeisState) {
   state.friendly = true
+  if (!state.names) state.cast = state.rng % PERSONAS.length
   if (state.level === 'dificil' && !state.names) for (const seat of state.players) if (seat.ai) state.deck.unshift(...seat.hand.splice(HAND_SIZE - HARD_HEAD_START))
   return state
 }
@@ -264,10 +270,10 @@ function score(state: SeisState, id: number, level: Level) {
   if (level === 'dificil' && card.special && ATTACK.includes(card.special) && pressure <= 2) value += 50
   if (level === 'dificil' && card.special && SAVE.includes(card.special) && mine > 3 && pressure > 2) value -= 40
   // Personalities only in friendly games: the prize game must replay the same on the server.
-  const persona = state.friendly ? personaOf(state.current) : null
+  const persona = state.friendly ? personaOf(state.current, state.cast) : null
   if (persona?.style === 'agresiva' && card.special && ATTACK.includes(card.special)) value += 25
-  if (persona?.style === 'conservadora' && card.special && mine > 2) value -= 20
-  if (persona?.style === 'conservadora' && !card.special) value += 6
+  if (persona?.style === 'conservadora' && card.special && mine > 2) value -= 10
+  if (persona?.style === 'conservadora' && !card.special) value += 3
   return value
 }
 /** Friendly hard rival: imagined endings per candidate card, and how many table turns each one looks ahead. */
@@ -381,7 +387,7 @@ export function aiAction(state: SeisState) {
     if (easy && !blind && state.friendly && roll(state, 20) < 3) return 'd'
     if (easy) return `p${legal[roll(state, legal.length)]}`
     // The chaotic rival plays a random legal card three times in ten.
-    if (state.friendly && personaOf(state.current)?.style === 'caotica' && roll(state, 10) < 3) return `p${legal[roll(state, legal.length)]}`
+    if (state.friendly && personaOf(state.current, state.cast)?.style === 'caotica' && roll(state, 10) < 3) return `p${legal[roll(state, legal.length)]}`
     return `p${legal.reduce((best, id) => score(state, id, level) > score(state, best, level) || (score(state, id, level) === score(state, best, level) && id < best) ? id : best)}`
   }
   if (state.phase === 'swap') {
@@ -402,10 +408,18 @@ export function aiAction(state: SeisState) {
     if (easy || state.level !== 'dificil') return 'o0'
     return `o${baseValue(state.wish[0]) <= baseValue(state.wish[1]) ? 0 : 1}`
   }
-  if (state.phase === 'resaca') return !easy && state.players[state.current].hand.length > 2 ? 'r1' : 'r0'
+  if (state.phase === 'resaca') return state.friendly ? (easy ? `r${roll(state, 2)}` : 'r1') : !easy && state.players[state.current].hand.length > 2 ? 'r1' : 'r0'
   if (state.phase === 'discard') return `q${easy ? state.players[state.current].hand[roll(state, state.players[state.current].hand.length)] : worstId(state.players[state.current].hand)}`
-  if (state.phase === 'strobe') return `l${easy ? roll(state, state.strobe.length) : bestIndex(state.strobe.map(item => item.card))}`
-  if (state.phase === 'give') return 'g-'
+  if (state.phase === 'strobe') {
+    if (state.friendly && !easy) { const own = state.strobe.findIndex(item => item.player === state.current); if (own >= 0) return `l${own}` }
+    return `l${easy ? roll(state, state.strobe.length) : bestIndex(state.strobe.map(item => item.card))}`
+  }
+  if (state.phase === 'give') {
+    if (!state.friendly || easy || state.give === null) return 'g-'
+    const others = state.players.map((_, i) => i).filter(i => i !== state.current)
+    const leader = others.reduce((best, i) => state.players[i].hand.length < state.players[best].hand.length ? i : best, others[0])
+    return state.strobe[state.give]?.player === state.current ? `g${leader}` : 'g-'
+  }
   if (state.phase === 'yeppo') return `${easy ? (roll(state, 2) === 0 ? 'e0' : 'e1') : opponentPressure(state) <= 2 ? 'e0' : 'e1'}`
   if (state.phase === 'boon') return `${easy ? (roll(state, 2) === 0 ? 'b0' : 'b1') : opponentPressure(state) <= 2 ? 'b0' : 'b1'}`
   return 'n'
@@ -508,14 +522,22 @@ function advance(state: SeisState) {
   }
   cap(state)
 }
+/** Friendly solo tables: one in N times a rival with one card keeps quiet, and you can catch it. */
+export const FORGET_ODDS: Record<Level, number> = { facil: 3, normal: 5, dificil: 9 }
 function finish(state: SeisState) {
   if (claim(state)) return
   for (const seat of state.players) if (seat.hand.length !== 1) seat.saidSeis = false
+  if (state.catchable !== undefined && state.players[state.catchable]?.hand.length !== 1) delete state.catchable
+  // Mesa básica (and the guided game) keeps the simple rule: Yeppo punishes a quiet rival on its own.
+  const catching = Boolean(state.friendly && !state.names && !state.rules?.basic)
   for (let i = 0; i < state.players.length; i += 1) {
     const seat = state.players[i]
-    if (!seat.ai || seat.hand.length !== 1 || seat.saidSeis) continue
-    const sayIt = state.level !== 'facil' || roll(state, 3) !== 0
-    if (sayIt) {
+    if (!seat.ai || seat.hand.length !== 1 || seat.saidSeis || state.catchable === i) continue
+    const sayIt = catching ? roll(state, FORGET_ODDS[state.level]) !== 0 : state.level !== 'facil' || roll(state, 3) !== 0
+    if (!sayIt && catching) {
+      state.catchable = i
+      say(state, `${nameOf(state, i)} se queda con una carta… y no dice nada.`)
+    } else if (sayIt) {
       seat.saidSeis = true
       say(state, `${nameOf(state, i)} suelta el SEIS.`)
     } else {
@@ -542,7 +564,7 @@ function playCard(state: SeisState, id: number) {
   seat.missed = 0
   const card = cardOf(id)
   if (card.color) state.color = card.color
-  const persona = state.players[state.current].ai ? personaOf(state.current) : null
+  const persona = state.players[state.current].ai ? personaOf(state.current, state.cast) : null
   if (persona && card.special) say(state, `${nameOf(state, state.current)}: «${persona.lines[(state.step + state.current) % persona.lines.length]}»`)
   // Cambio de pareja: a plain 6 lets you swap hands with anyone (or nobody). Not when it was your last card.
   if (state.rules?.swap && !card.special && card.symbol === '6' && seat.hand.length > 0) { state.phase = 'swap'; return null }
@@ -586,7 +608,7 @@ function resolve(state: SeisState, special: Special | null) {
   }
   if (special === 'cambio' || special === 'flor-negra' || special === 'flor-blanca') { state.phase = 'color'; return }
   if (special === 'vinilo-rallado') {
-    harm(state, nextSeat(state), () => { state.players[nextSeat(state)].blind = true })
+    harm(state, nextSeat(state), () => { const seat = state.players[nextSeat(state)]; seat.blind = true; if (state.friendly) seat.pendingDraw += 1 })
     finish(state)
     return
   }
@@ -603,7 +625,7 @@ function resolve(state: SeisState, special: Special | null) {
   }
   const carried = state.stack?.count ?? 0
   delete state.stack
-  if (carried) say(state, `La ronda sube: ${carried + (special === 'doble-jack' ? 2 : 4)} cartas para ${nameOf(state, nextSeat(state))}.`)
+  if (carried) say(state, `La ronda sube: ${carried + (special === 'doble-jack' ? 2 : state.friendly && state.players.length === 2 ? 3 : 4)} cartas para ${nameOf(state, nextSeat(state))}.`)
   if (special === 'doble-jack') {
     harm(state, nextSeat(state), () => { state.players[nextSeat(state)].pendingDraw += 2 + carried })
     finish(state)
@@ -611,7 +633,7 @@ function resolve(state: SeisState, special: Special | null) {
   }
   harm(state, nextSeat(state), () => {
     const seat = state.players[nextSeat(state)]
-    seat.pendingDraw += 4 + carried
+    seat.pendingDraw += (state.friendly && state.players.length === 2 ? 3 : 4) + carried
     seat.skip = true
   })
   finish(state)
@@ -631,6 +653,11 @@ function moveCard(state: SeisState, from: number, to: number, id: number) {
 function dispatch(state: SeisState, action: string) {
   const seat = state.players[state.current]
   if (state.phase === 'over') return 'over'
+  if (/^h\d$/.test(action)) return catchRival(state, Number(action[1]))
+  if (state.catchable !== undefined && state.current === state.catchable && state.phase === 'play') {
+    say(state, `${nameOf(state, state.catchable)} se libra: nadie le pilló.`)
+    delete state.catchable
+  }
   if (/^x\d$/.test(action)) return peekFine(state, Number(action.slice(1)))
   if (state.phase === 'play') {
     if (action === 'd' && state.stack) {
@@ -731,6 +758,16 @@ function dispatch(state: SeisState, action: string) {
     if (index < 0 || index >= state.wish.length) return 'phase'
     seat.hand.push(state.wish[index])
     state.wish = state.wish.filter((_, item) => item !== index)
+    if (state.wish.length === 2 && state.friendly) {
+      // Rehecha: te quedas una y el siguiente se come otra; la tercera vuelve al fondo del mazo.
+      const target = nextSeat(state), eaten = state.wish.shift()!
+      if (harm(state, target, () => { state.players[target].hand.push(eaten) })) say(state, `${nameOf(state, target)} se come una carta de la Wishlist.`)
+      else state.wish.unshift(eaten)
+      state.deck.unshift(...state.wish)
+      state.wish = []
+      finish(state)
+      return null
+    }
     if (state.wish.length === 2) { state.phase = 'order'; return null }
     state.deck.push(...state.wish)
     state.wish = []
@@ -746,6 +783,12 @@ function dispatch(state: SeisState, action: string) {
     return null
   }
   if (state.phase === 'resaca') {
+    if (action === 'r0' && state.friendly) {
+      draw(state, state.current, 1)
+      say(state, `${nameOf(state, state.current)} se toma un caldo: roba una y pasa.`)
+      finish(state)
+      return null
+    }
     if (action === 'r0') {
       const id = seat.hand.splice(roll(state, seat.hand.length), 1)[0]
       bury(state, id)
@@ -815,6 +858,25 @@ function dispatch(state: SeisState, action: string) {
     return null
   }
   return 'phase'
+}
+/** ¡TE PILLÉ!: two cards for a rival that kept quiet; a false alarm costs you one. Never changes whose turn it is. */
+function catchRival(state: SeisState, who: number) {
+  if (!canCatch(state, who)) return 'phase'
+  if (state.catchable === who) {
+    delete state.catchable
+    draw(state, who, 2)
+    state.players[who].saidSeis = false
+    say(state, `¡Pillado! ${nameOf(state, who)} se lleva dos por callarse.`)
+    return null
+  }
+  draw(state, 0, 1)
+  say(state, 'Falsa alarma: ya lo había cantado. Te llevas una.')
+  return null
+}
+/** ¡TE PILLÉ! shows on every rival holding one card, whether it called SEIS or not. */
+export function canCatch(state: SeisState, seat: number) {
+  const target = state.players[seat]
+  return Boolean(state.friendly && !state.names && !state.rules?.basic && state.phase !== 'over' && target?.ai && target.hand.length === 1)
 }
 function swap(state: SeisState, left: number, right: number) {
   if (!state.players[left].hand.length || !state.players[right].hand.length) return
