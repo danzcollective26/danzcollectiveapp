@@ -25,6 +25,9 @@ const PROFILES: Profile[] = [
   { delay: 15, drift: 4, block: 0.55, read: 0.5, punish: 0.5, combo: 0.4, antiAir: 0.8, aggression: 0.5, idle: 0.12, encore: 0.17, loop: 0.3 },
   { delay: 12, drift: 4, block: 0.85, read: 0.88, punish: 0.9, combo: 0.8, antiAir: 0.85, aggression: 0.68, idle: 0.03, encore: 0.45, loop: 1 },
 ]
+/** The easiest rivals take a breath after every attack, in frames; it is gone before NORMAL. */
+export const REST = 150
+const restAt = (level: number) => Math.round(REST * Math.max(0, 1 - Math.max(0, level) / 0.5))
 /** Longest reaction of all: how many pictures of the past are kept. */
 const MEMORY = 30
 export function profileAt(level: number): Profile {
@@ -68,11 +71,12 @@ export interface Cpu {
   /** Shots seen in a row without the rival trying anything else, and the way chosen to leave the floor. */
   /** How much the rival leans on grabs, 0 to 4. */ grabs: number
   shots: number; wake: 'roll' | 'wait' | 'up' | null
+  /** Breath after each attack, and what is left of it. */ rest: number; calm: number
 }
 
 export function createCpu(player: PlayerId, difficulty: Difficulty | number, seed = 0x5eed): Cpu {
-  const profile = profileAt(typeof difficulty === 'number' ? difficulty : LEVEL[difficulty])
-  return { player, profile, lag: Math.round(profile.delay + profile.drift / 2), seed: seed >>> 0 || 1, views: [], plan: null, queue: [], seen: -1, habit: null, streak: 0, hops: 0, rolled: '', grabs: 0, past: [], waits: 0, shots: 0, wake: null }
+  const level = typeof difficulty === 'number' ? difficulty : LEVEL[difficulty], profile = profileAt(level)
+  return { player, profile, lag: Math.round(profile.delay + profile.drift / 2), seed: seed >>> 0 || 1, views: [], plan: null, queue: [], seen: -1, habit: null, streak: 0, hops: 0, rolled: '', grabs: 0, past: [], waits: 0, shots: 0, wake: null, rest: restAt(level), calm: 0 }
 }
 
 /** mulberry32: small, fast and deterministic for a given seed. */
@@ -259,6 +263,7 @@ function getUp(cpu: Cpu, frame: number, toward: Axis): ClashInput {
 export function cpuInput(cpu: Cpu, state: ClashState): ClashInput {
   if (state.phase !== 'fight') { cpu.plan = null; cpu.queue = []; cpu.views = []; cpu.seen = -1; cpu.shots = 0; return { ...NO_INPUT } }
   cpu.views.push(observe(state, cpu.player))
+  if (cpu.calm > 0) cpu.calm -= 1
   const p = cpu.profile
   if (cpu.views.length > MEMORY) cpu.views.shift()
   const view = cpu.views[Math.max(0, cpu.views.length - 1 - cpu.lag)]
@@ -307,7 +312,9 @@ export function cpuInput(cpu: Cpu, state: ClashState): ClashInput {
   if (!cpu.plan) { if (actionable && self.state !== 'attack') decide(cpu, state, view); else return { ...NO_INPUT } }
   const current = cpu.plan!
   current.frames -= 1
-  const press = current.first; current.first = false
+  // Out of breath: it walks and covers, but the blow does not come out.
+  const press = current.first && !(current.button && cpu.calm > 0); current.first = false
+  if (press && current.button && cpu.rest) cpu.calm = Math.round(cpu.rest * (0.7 + random(cpu) * 0.6))
   return { x: current.x, y: current.y, a: press && current.button === 'a', b: press && current.button === 'b', c: press && current.button === 'c' }
 }
 

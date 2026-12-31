@@ -615,7 +615,7 @@ Encargo del propietario (tarjeta «¿Por qué bloque de TEKNO K.O. empiezo?»: �
 
 ## TEKNO K.O. · Pelea sin trucos y al ritmo (31/12/2026)
 
-Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Pelea sin trucos y al ritmo»). **Sin publicar** hasta que lo pruebe. Cambian las reglas del combate: `RULES` pasa a 7, así que caducan las repeticiones anteriores y un duelo online pide que los dos tengan la versión nueva.
+Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Pelea sin trucos y al ritmo»). Lo probó («Me gusta muchísimo») y pidió publicarlo el mismo día. Cambian las reglas del combate: `RULES` pasa a 7, así que caducan las repeticiones anteriores y un duelo online pide que los dos tengan la versión nueva.
 
 - **El fallo:** contra DIFÍCIL ganaba repetir a ciegas dos o tres golpes (hasta el 64 % de 132 combates). La máquina solo reconocía un golpe repetido seguido, y la prueba solo probaba un botón.
 - **La máquina se aprende tu serie** (`loopOf` y `nextOf` en `ai.ts`): recuerda los ocho últimos ataques, se cubre a la altura del que viene y responde en el hueco real. No contesta si lo bloqueado puede acabar en especial y, si no llega nada, abre ella. FÁCIL no lo hace, NORMAL casi nada.
@@ -625,6 +625,7 @@ Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»
 - **DURO** (1,3) entre NORMAL y DIFÍCIL. El último combate del ARCADE ya se llama DURO; su nivel no cambia (0,9). La quinta prueba del carné vale en DURO y en DIFÍCIL.
 - **Un golpe propio por luchador** (`common` y cada ficha en `fighters.ts`), con nombres y números de Claude. Usan las posturas que ya había. «Ensalada de yemas» de MONOLITO entra entera y su fuerte baja de 119 a 108.
 - **Medido** con robots: las series probadas ganan como mucho un 20 % a DIFÍCIL. Quien empieza gana casi lo mismo que antes en FÁCIL y NORMAL. Los doce quedan entre el 40 y el 60 % en NORMAL, nivel 1 y DIFÍCIL.
+- **FÁCIL con respiro** («en fácil la IA mete demasiado»): la máquina descansa tras cada golpe (`REST` en `ai.ts`), menos según sube el nivel y nada desde 0,5. De 6,8 a 2,8 ataques cada diez segundos; un robot que pulsa despacio pasa de no ganar nunca a ganar el 81 %. Alivia también los primeros combates del ARCADE. Prueba: `clash-easy.test.ts`.
 - **Pruebas nuevas:** `clash-loops.test.ts` (19 series, 132 combates cada una, tope 25 %) y `clash-balance.test.ts` (añade NORMAL).
 - **Sin probar** con personas ni con cascos reales. **Revertir:** revertir el PR y dejar `RULES` en 8, no en 6.
 
