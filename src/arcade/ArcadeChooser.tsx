@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { GAME_TITLE } from './butano/title'
-import { dailyBoard, type DailyGame } from './dailyBoard'
+import { dailyBoard, dailyThumb, type DailyGame } from './dailyBoard'
 import { RankingButton } from './ranking/Ranking'
 import { ALL_BOARDS } from './ranking/boards'
 import './arcadeChooser.css'
@@ -51,7 +51,7 @@ export default function ArcadeChooser({ onSelect, onDaily }: { onSelect: (choice
     <section className="arcade-daily" aria-labelledby="arcade-daily-title">
       <header><h2 id="arcade-daily-title">Retos de hoy</h2><span>{done === today.length ? 'Los has hecho todos' : `${done} de ${today.length} hechos`}</span></header>
       <ul>{today.map(entry => <li key={entry.id}><button type="button" className="arcade-daily-game" data-done={entry.done || undefined} onClick={() => onDaily(entry.id)}>
-        <img src={`/arcade/thumbs/${entry.id === 'snake' ? 'jack' : entry.id === 'clash' ? 'clash-b' : entry.id}-180.webp`} alt="" width="42" height="56" decoding="async"/>
+        <img src={dailyThumb(entry.id)} alt="" width="42" height="56" decoding="async"/>
         <span><strong>{entry.name}</strong><small>{entry.status}</small></span>
       </button></li>)}</ul>
       <p>El mismo reto para todo el mundo. Cambia cada noche y no da DANZPOINTS.</p>

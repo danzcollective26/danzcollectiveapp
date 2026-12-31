@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { beforeEach, test } from 'node:test'
-import { dailyBoard } from '../src/arcade/dailyBoard.ts'
+import { dailyBoard, dailyThumb } from '../src/arcade/dailyBoard.ts'
 import { jackDailySeed, saveJackDaily } from '../src/snake.ts'
 import { dailyChallenge, saveDailyBest } from '../src/arcade/kart/daily.ts'
 import { dailyDay, recordDaily } from '../src/arcade/seis/progress.ts'
@@ -20,6 +21,10 @@ const of = (id: string) => dailyBoard().find(e => e.id === id)!
 test('a fresh browser has ten pending challenges', () => {
   assert.equal(dailyBoard().length, 10)
   assert.ok(dailyBoard().every(e => !e.done && e.status === 'Pendiente'))
+})
+
+test('every challenge shows a thumbnail that exists', () => {
+  for (const { id } of dailyBoard()) assert.ok(existsSync(new URL(`../public${dailyThumb(id)}`, import.meta.url)), id)
 })
 
 test('it understands what every game saves today', () => {

@@ -45,3 +45,7 @@ export function dailyBoard(now = new Date()): DailyEntry[] {
 
 /** The library opens a game straight on its daily challenge with `&reto=hoy`. */
 export const wantsDaily = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('reto') === 'hoy'
+
+/** Files in public/arcade/thumbs that are not simply named after the game. */
+const THUMBS: Partial<Record<DailyGame, string>> = { snake: 'jack', clash: 'clash-b', maleta: 'maleta-alpi' }
+export const dailyThumb = (id: DailyGame) => `/arcade/thumbs/${THUMBS[id] ?? id}-180.webp`
