@@ -34,6 +34,7 @@ export const EXTRAS: Item[] = [
   i("gallinerito", 8, 16, { w: 2, tint: "#d9743a" }), i("espantapajaros", 10, 23, { tint: "#c22040" }), i("paja", 10, 19, { d: 2, flip: true }), i("nido", 10, 27), i("gallina", 10, 25, { tint: "#fffdf5", open: true }), i("gallina", 11, 29, { tint: "#b0683f", open: true, flip: true }), i("gallina", 1, 26, { tint: "#ffb35c", open: true, flip: true }), i("gallina", 1, 31, { tint: "#fffdf5", open: true }),
   i("girasol", 0, 18), i("girasol", 0, 31), i("valla", 0, 24, { d: 3, tint: "#fffdf5" }), i("nido", 0, 29), i("carretilla", 10, 34), i("paja", 0, 32, { d: 2, flip: true }), i("valla", 11, 34, { d: 2, tint: "#fffdf5" }),
   // estadio
+  i("loro", 29, 1, { tint: "#36b37e" }), i("cono", 29, 15), i("cono", 45, 4), i("pelotona", 44, 5, { tint: "#ff8a3c" }), i("gallina", 35, 4, { tint: "#fffdf5", open: true }),
   i("banquillo", 32, 5, { w: 3, seat: "sw", tint: "#3fb8ff" }), i("banquillo", 39, 5, { w: 3, seat: "sw", tint: "#ff5fa8" }), i("aguafria", 36, 5), i("neverita", 37, 5, { tint: "#3b8fd1" }), i("copa", 43, 3), i("bombo", 45, 5, { tint: "#e3123d" }), i("balones", 45, 7, { tint: "#3b8fd1" }), i("bandera", 29, 6, { tint: "#3fb8ff" }), i("bandera", 29, 3, { tint: "#ff5fa8" }), i("papelera", 45, 15, { tint: "#36b37e" }),
   // azotea
   i("jardinera", 19, 16, { w: 2, tint: "#8f5a9c" }), i("jardinera", 24, 16, { w: 2, tint: "#8f5a9c" }), i("telescopio", 15, 17), i("farol", 12, 20), i("parabolica", 12, 22), i("aire", 12, 24), i("aire", 12, 26), i("gaviota", 13, 32, { tint: "#8e939c", open: true }), i("farol", 12, 34), i("jardinera", 16, 35, { w: 2, tint: "#8f5a9c" }), i("gaviota", 35, 16, { tint: "#6b6480", open: true }),
@@ -86,12 +87,11 @@ export const PAREDES: Partial<Record<RoomId, Colgado[]>> = {
   gimnasio: [r("tuberia", 0.3, "#8e939c"), r("ventana", 9.2), r("reloj", 13.6, "#ff8a3c"), r("ventana", 22.6), l("mirror", 1.4), l("extintor", 3.5), l("toallero", 9.4, "#ff8a3c"), l("pizarron", 12.2)],
   gallinero: [l("ventana", 1.6), l("ventana", 14), l("ventana", 16.6), l("banderines", 3.3), r("estante", 3.6, "#c98a4e"), r("aplique", 6, "#ffd27a"), r("bombillas", 8)],
   club: [l("aplique", 5.2, "#ff9acb"), l("golddisc", 6.6), l("poster", 8.4, "#e94f6b"), l("poster", 10, "#3b8fd1"), l("flower", 11.6), l("interruptor", 13), r("bombillas", 7.2)],
-  estadio: [l("reloj", 1, "#3fb8ff"), l("pizarron", 2.6), l("toallero", 5.6, "#3fb8ff"), l("banderines", 7.4), l("banderines", 10.7), r("extintor", 0.8), r("ventana", 15.2)],
   calle: [l("grafiti", 6 + 4.3, "#ff5fa8"), r("grafiti", 33.1, "#ffd23f")],
   discos: [l("portadas", 0.6, "#ff5fa8"), l("golddisc", 3.4), l("portadas", 5, "#6ad7ff"), l("poster", 9.8, "#ffd23f"), r("golddisc", 0.4), r("reloj", 11.6, "#e94f6b")],
   bolera: [l("poster", 13, "#ff7ab8"), l("reloj", 16.5, "#ffd23f"), r("pez", 17.1, "#3fb8ff")],
   nave: [l("tuberia", 0.4, "#8e939c"), l("extintor", 10.2), l("grafiti", 13.6, "#ff7ab8"), r("grafiti", 4.6, "#ffd23f"), r("reloj", 13.4, "#e3123d")],
 }
-export const PAPEL: Partial<Record<RoomId, Papel>> = { vestibulo: "paneles", cafeteria: "azulejo", tienda: "rayas", cine: "deco", recreativos: "listones", gimnasio: "ladrillo", gallinero: "tablones", club: "ladrillo", estadio: "ladrillo", discos: "tablones", bolera: "listones", nave: "ladrillo" }
+export const PAPEL: Partial<Record<RoomId, Papel>> = { vestibulo: "paneles", cafeteria: "azulejo", tienda: "rayas", cine: "deco", recreativos: "listones", gimnasio: "ladrillo", gallinero: "tablones", club: "ladrillo", discos: "tablones", bolera: "listones", nave: "ladrillo" }
 /** El papel que acompaña a cada color de la habitación propia. */
 export const PAPEL_CASA: Papel[] = ["rayas", "ladrillo", "paneles", "listones", "rayas", "paneles", "listones", "ladrillo"]

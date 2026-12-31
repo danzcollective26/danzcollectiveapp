@@ -1,16 +1,19 @@
 /** El muñeco: verlo, girarlo y vestirlo. */
 import { useEffect, useRef, useState } from "react"
-import { CUTS, HAIRS, SKINS } from "../idle/doll-look.ts"
+import { HAIRS, SKINS } from "../idle/doll-look.ts"
 import { AVATAR_H, AVATAR_W, avatarSprite, TEE_COLORS, type Dir } from "../idle/studio/avatar.ts"
-import { ACCESSORIES, PANTS, PLAIN_SHIRTS, specOf, type Look } from "./wire.ts"
+import { ABAJO, ACCESSORIES, CORTES, PANTS, PLAIN_SHIRTS, PRENDAS, specOf, ZAPATOS, type Look } from "./wire.ts"
 
 const ROWS_LOOK: Array<{ label: string; at: number; colors?: string[]; names?: string[] }> = [
   { label: "Cuerpo", at: 4, names: ["Él", "Ella"] },
   { label: "Piel", at: 0, colors: SKINS },
-  { label: "Corte", at: 2, names: CUTS },
+  { label: "Corte", at: 2, names: CORTES },
   { label: "Pelo", at: 1, colors: HAIRS },
-  { label: "Camiseta", at: 3, colors: [...TEE_COLORS.map((t) => t.shirt), ...PLAIN_SHIRTS] },
-  { label: "Pantalón", at: 5, colors: PANTS },
+  { label: "Arriba", at: 7, names: PRENDAS.map((p) => p.name) },
+  { label: "Color", at: 3, colors: [...TEE_COLORS.map((t) => t.shirt), ...PLAIN_SHIRTS] },
+  { label: "Abajo", at: 8, names: ABAJO.map((p) => p.name) },
+  { label: "Color de abajo", at: 5, colors: PANTS },
+  { label: "Zapatillas", at: 9, colors: ZAPATOS },
   { label: "Extra", at: 6, names: ACCESSORIES.map((a) => a.name) },
 ]
 

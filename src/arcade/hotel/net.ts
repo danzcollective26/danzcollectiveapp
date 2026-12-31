@@ -9,7 +9,7 @@ import { SERVER } from "../directo.ts"
 import { corta, type Client } from "./cuenta.ts"
 import { claveNueva, esClave, Linea, type Enchufe } from "./linea.ts"
 import type { Kind } from "./partida.ts"
-import { cleanChat, hostOf, NADIE, parseAbroad, parseCenso, parseMember, parseWire, Throttle, type Censo, type Look, type Member, type Wire } from "./wire.ts"
+import { cleanChat, hostOf, NADIE, parseAbroad, parseCenso, parseMember, parseWire, packLook, Throttle, type Censo, type Look, type Member, type Wire } from "./wire.ts"
 
 /** Gente por copia de la sala. El reparto lo hace el servidor (migración danz_hotel_live). */
 export const ROOM_MAX = 10
@@ -200,7 +200,7 @@ export class HotelNet {
     }).catch(() => { if (mine()) { this.leaveChannel(); this.on.onStatus("offline", room) } })
   }
 
-  private track() { return this.channel?.track({ n: this.me.name, l: this.me.look, at: this.at, v: this.away, ...(this.listo ? {} : { r: 0 }), ...(this.clave ? { k: this.clave } : {}), ...(this.linea.dentro ? { c: this.linea.dentro } : {}) }) }
+  private track() { return this.channel?.track({ n: this.me.name, ...packLook(this.me.look), at: this.at, v: this.away, ...(this.listo ? {} : { r: 0 }), ...(this.clave ? { k: this.clave } : {}), ...(this.linea.dentro ? { c: this.linea.dentro } : {}) }) }
 
   /** Quien lleva la sala propone la clave y los demás la siguen. A solas no se abre línea. */
   private cambiaLinea() {
