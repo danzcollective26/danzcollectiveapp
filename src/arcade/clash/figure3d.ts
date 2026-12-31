@@ -2,10 +2,11 @@
 import * as THREE from 'three'
 import { BONES, SIZE, castOf, type Bone, type Cast, type FighterId } from './cast3d'
 import type { Fighter } from './engine'
+import { sceneKey, type Scene } from './acts3d'
 import type { Motion } from './motion'
 import { DYES, type Wear } from './club'
 import { FACE, STYLE, WIN2, type Memory, type Rig, Steps, GRAB, GRABS, blend, caught, copyRig, faceOf, grabbing, hurtOf, reach, react, rigFor, rigName, settle, speed } from './rig3d'
-import { SculptPose, faceCell, sculptMaterial, sculptOf, shareOf, type Sculpt } from './sculpt3d'
+import { SculptPose, faceCell, SUIT, sculptMaterial, sculptOf, shareOf, type Sculpt } from './sculpt3d'
 import { RIM, hex } from './show'
 
 type V = [number, number, number]
@@ -69,6 +70,9 @@ export class Figure {
   /** Held by the rival: how far the hands have taken the body from its place. */
   private held = { x: 0, y: 0 }
   private root = new THREE.Matrix4()
+  private left = { value: new THREE.Color() }
+  private right = { value: new THREE.Color() }
+  private floor = { value: new THREE.Color(0) }
   private add = { value: new THREE.Color(0) }
   constructor(scene: THREE.Object3D, id: FighterId, player: 0 | 1, light: FigureLight, color: number, shadow: boolean, /** Without a graphics card: the body made of pieces, ten times lighter. */ lite = false, /** Colour and pose earned on the club card. */ wear: Wear | null = null) {
     const sculpt = this.sculpt = lite ? null : sculptOf(id), cast = this.cast = sculpt ? null : castOf(id), geometry = sculpt ? shareOf(sculpt) : cast!.geometry; this.base = copyRig(STYLE[id].guard)
@@ -78,7 +82,8 @@ export class Figure {
     if (wear?.pose) this.memory.win = WIN2[id]
     const tint = wear && DYES[wear.dye].color, rgb = tint ? hex(tint) : 0, dye = { value: new THREE.Vector4((rgb >> 16) / 255, (rgb >> 8 & 255) / 255, (rgb & 255) / 255, tint ? 0.86 : 0) }
     keep(geometry); keep(this.skeleton); const shape = this.shape = sculpt ? keep(shareOf(sculpt)) : geometry; if (sculpt) keep(sculpt.face)
-    const left = { value: new THREE.Color(light.left) }, right = { value: new THREE.Color(light.right) }
+    const { left, right } = this; left.value.set(light.left); right.value.set(light.right)
+    const suit = SUIT[id], raw = (n: number) => { const c = new THREE.Color(); return c.setRGB((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255) }
     const plain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: light.steps, transparent: true, fog: false })
     plain.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHead;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHead = step(1.5, skinIndex.x) * step(skinIndex.x, 6.5);')
@@ -93,7 +98,7 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
 #include <opaque_fragment>`)
     }
     plain.customProgramCacheKey = () => 'tekno-figure'
-    const toon = keep(sculpt ? sculptMaterial(sculpt.face, { uLeft: left, uRight: right, uAdd: this.add, uCell: this.cell, uDye: dye }) : plain)
+    const toon = keep(sculpt ? sculptMaterial(sculpt.face, { uLeft: left, uRight: right, uAdd: this.add, uCell: this.cell, uDye: dye, uFloor: this.floor, uSuit: { value: suit ? 1 : 0 }, uTop: { value: raw(suit?.[0] ?? 0) }, uLegs: { value: raw(suit?.[1] ?? 0) } }) : plain)
     const ink = keep(inkMaterial(2.1))
     const rim = keep(new THREE.MeshBasicMaterial({ color: RIM[player], side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); swell(rim, 5.2, true)
     for (const material of [rim, ink, toon]) {
@@ -115,6 +120,11 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
   beaten = false
   /** What the rear hand holds is flying around the stage. */
   bare = false
+  /** The light of the place on the body: from each side, and from the floor. */
+  lit(left: THREE.Color, right: THREE.Color, floor: THREE.Color) { this.left.value.copy(left); this.right.value.copy(right); this.floor.value.copy(floor) }
+  /** The moment before the bell, and how far it is: set by whoever runs the show. */
+  scene: { name: Scene; time: number } | null = null
+  private won = 0
   /** Colour poured over the whole body this frame. */
   get glow() { return this.add.value }
 
@@ -134,7 +144,12 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
     const dead = f.state === 'ko' || f.state === 'knockdown'; memory.down = dead && f.y <= 0 ? memory.down + k : 0
     memory.threw = Boolean(foe && foe.y > 0 && (grabbing(f) || memory.threw && f.state === 'idle'))
     memory.beaten = this.beaten
-    const m = react(f, raw, foe, memory), target = rigFor(f, m, foe, memory)
+    const m = react(f, raw, foe, memory)
+    // Walking in, winning and losing on time are acted; the card's own pose, when it was earned, goes first.
+    this.won = f.state === 'win' ? this.won + k : 0
+    const standing = f.y <= 0 && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch')
+    const act = f.state === 'win' && f.y <= 0 ? memory.win && this.won >= 8 ? null : sceneKey(f.def, 'win', this.won, reduced) : standing && this.beaten ? sceneKey(f.def, 'lose', 0) : standing && this.scene ? sceneKey(f.def, this.scene.name, this.scene.time, reduced) : null
+    const target = act?.rig ?? rigFor(f, m, foe, memory)
     // Whoever is grabbed hangs from the hands, at arm's length, and goes back to their own flight when let go.
     const hung = Boolean(foe && hurting && caught(foe))
     if (foe && hung) { const t = 1 - 0.74 ** k, [ahead, high] = GRAB[GRABS[foe.def]].at; held.x += ((foe.x + foe.facing * ahead - f.x) - held.x) * t; held.y += (Math.max(0, high - f.y) - held.y) * t }
@@ -162,8 +177,8 @@ outgoingLight += (uLeft * smoothstep(.35, .6, -normal.x) + uRight * smoothstep(.
 
     const slung = f.state === 'attack' && f.move === 'throw' || Boolean(memory.threw)
     if (this.body) {
-      const cell = faceCell(f, !reduced && time % 190 < 6); this.cell.value.set(cell % 4, 1 - Math.floor(cell / 4))
-      this.body.bare = this.bare; this.body.slung = slung
+      const cell = faceCell(f, !reduced && time % 190 < 6, { down: memory.down, held: hung, act: act?.face }); this.cell.value.set(cell % 4, 2 - Math.floor(cell / 4))
+      this.body.act = act; this.body.bare = this.bare; this.body.slung = slung
       this.body.write(r, f, rigName(f, m, memory), k, { ahead: k ? (x - this.lastX) / k * f.facing : 0, up: f.vy, time, still: reduced, lying: dead && m.rot < -60 }); if (k) this.lastX = x
       const { sculpt } = this, hands = this.body.open ? 'open' : 'shut'; this.meshes[2].geometry.setDrawRange(...sculpt![hands]); this.shape.setDrawRange(...sculpt!.far[hands])
       this.finish(k, order, fast); return

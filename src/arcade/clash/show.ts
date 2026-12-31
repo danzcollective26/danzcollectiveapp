@@ -15,6 +15,8 @@ export interface ClashStageHooks {
   tick(): ClashEvent[]
   read(): ClashState
   paused(): boolean
+  /** The countdown before the first bell: the fight waits, and the fighters use it to walk in. */
+  entrance?(): boolean
   reducedMotion: boolean
   /** Draw the hit boxes, to learn distances. */
   boxes: boolean

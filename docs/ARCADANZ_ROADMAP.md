@@ -651,3 +651,19 @@ Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos�
 - **Derrape que compensa en SPEEDWAY y TERRAZA:** los turbos de salida de curva estaban por fuera y llevaban al kart que derrapa contra el muro. Ahora van al centro. Simulado con el motor real: derrapar pasa de perder 2,6 % y 7,9 % por carrera a ganar 4,0 % y 6,7 %. Nuevo test que exige que derrapar gane al menos un 2 % en los siete circuitos. Los récords antiguos de esos dos circuitos pueden caer más fácil.
 - **Carga gráfica medida bien:** `data-draw-calls` ahora suma todas las pasadas de la imagen (antes leía 1 con el brillo activo). Medido en Chromium sin tarjeta gráfica, calidad ALTA: unos 360 dibujos por imagen de media y 500 de pico, casi la mitad en los cuatro karts (unos 50 piezas cada uno). Probado compartir materiales iguales, quitar el contorno de los karts lejanos y las sombras de los neones: la diferencia quedó dentro del ruido y se ha quitado. Bajarlo de verdad pide rehacer el modelo del kart con menos piezas.
 - **Sin probar:** cómo suena la música nueva (solo leída y con tests), móvil real y FPS.
+
+## TEKNO K.O. · Club vivo y los doce más suyos (31/12/2026, sin publicar)
+
+Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»: «Club vivo y los doce», con enlace antes de publicar). Solo cambia lo que se ve: el motor y `RULES` (7) son los mismos y una prueba lo comprueba.
+
+- **Un ánimo para toda la sala** (`buzz.ts`): escucha la pelea y dice cuánta tensión hay, si acaba de haber un golpazo, un DROP o un K.O., y de quién es el momento. No toca el combate. Al acabar, la música y la sala siguen.
+- **Público:** se lleva la mano a la boca con los golpazos, salta más cuando queda poca vida y celebra el K.O. en una ola que sale de quien gana. El DJ también.
+- **Luces y pantallas:** focos tranquilos que se aceleran con la tensión; en el DROP, un instante a oscuras y todos al atacante; tras el K.O., el suelo y los focos en el color de quien gana. La pantalla, los monitores del estudio y el cartel de la puerta escriben su nombre.
+- **En los tres locales** (`club3d.ts`): dos cañones de luz, confeti y primera fila a contraluz, solo cuando nadie pelea.
+- **Neones:** el velo que separa a los luchadores del fondo es fino por arriba. Techo, bola de espejos, tejado y cielo para el móvil en vertical.
+- **Luz del local en los cuerpos** y negros con color (`SUIT` en `sculpt3d.ts`): JUANFRANELA azul, RON007 ciruela, MONOLITO petróleo. Los colores son de Claude; los tintes del carné siguen por encima.
+- **Doce caras por luchador** (antes ocho): las de pelea, más grandes, y nuevas de cansancio, seguridad, susto y fuera de combate. Archivo nuevo (`-caras-12.webp`) para que una versión vieja guardada no se mezcle.
+- **Entrada, victoria y derrota propias** (`acts3d.ts`): entran durante la cuenta atrás; ganan con gesto, remate y baile al compás, de pie; quien pierde por tiempo tiene su postura. Los gestos los eligió Claude. La pose ganada en el carné se respeta.
+- **Medido sin tarjeta gráfica:** peleando cuesta lo mismo que antes (entre un 8 % menos y un 4 % más); solo la celebración de LA NOCHE cuesta más (26 %).
+- **Con «reducir movimiento»:** luces fijas, sin confeti ni ola.
+- **Sin probar** en un teléfono real. **Revertir:** revertir el PR.
