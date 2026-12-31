@@ -251,7 +251,7 @@ test('GROOVE NINJA conserva la portada aprobada y su entrada propia en la biblio
  await openArcade(page, false)
  const card=page.locator('.arcade-choice').filter({hasText:'GROOVE NINJA'})
  await expect(card).toBeEnabled()
- await expect(card).toContainText('Vinyl Cut y Scratch Session')
+ await expect(card).toContainText('Vinyl Cut y Scratch')
  await expect(card.locator('img')).toHaveAttribute('src','/arcade/groove-ninja-approved-mobile.webp')
  await expect.poll(()=>card.locator('img').evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)

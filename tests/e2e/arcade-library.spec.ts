@@ -45,16 +45,17 @@ test('Jack opens immersive, allows maze selection, plays and returns to the libr
   expect(await page.locator('body').evaluate(el => el.style.overflow)).not.toBe('hidden')
 })
 
-test('Groove opens immersive, starts Scratch Session and Escape returns to the library', async ({ page }) => {
+test('Groove opens immersive, starts Scratch and comes back to the library', async ({ page }) => {
   await page.goto('/?seccion=arcade')
   await page.locator('.arcade-choice').filter({ hasText: 'GROOVE NINJA' }).click()
   await expect(page.locator('.gn-panel')).toHaveClass(/gn-immersive/)
   const launch = page.locator('.arcade-console-menu')
   await selectReel(page,'Modo de Groove Ninja','SCRATCH')
   await launch.getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
-  await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'scratch')
-  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing')
+  await expect(page.getByRole('application', { name: /^Scratch/ })).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Pausa', exact: true }).getByRole('button', { name: 'SALIR AL MENÚ', exact: true }).click()
+  await launch.getByRole('button', { name: 'Volver a la biblioteca ARCADANZ', exact: true }).click()
   await expect(page.getByLabel('Biblioteca ARCADANZ')).toBeVisible()
   expect(await page.locator('body').evaluate(el => el.style.overflow)).not.toBe('hidden')
 })

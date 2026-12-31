@@ -311,3 +311,13 @@ test('the night has music, the defenses are heard, pausing silences it and each 
   await page.getByRole('button', { name: 'Silenciar', exact: true }).click()
   const muted = await made(); await page.waitForTimeout(1500); expect(await made()).toBe(muted)
 })
+
+test('calling a wave on top of another says what it costs, and wave 8 turns the lights out', async ({ page }) => {
+  await openNight(page, { wave: 7 })
+  await page.getByRole('button', { name: 'SEGUIR LA NOCHE', exact: true }).click()
+  const game = page.locator('.drop-game'), call = page.getByRole('button', { name: /^Llamar ya la siguiente oleada: más \d+ de caja, pero vienen un \d+ % más duros/ })
+  await expect(page.locator('.drop-preview')).toHaveAttribute('aria-label', /APAGÓN/); await expect(call).toContainText('CON PRISA ×1')
+  await expect(game).not.toHaveClass(/is-dark/)
+  await call.click()
+  await expect(game).toHaveAttribute('data-wave', '8'); await expect(game).toHaveClass(/is-dark/); await expect(page.locator('.drop-message')).toContainText('vienen con prisa')
+})

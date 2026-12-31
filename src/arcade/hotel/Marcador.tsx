@@ -1,4 +1,5 @@
 /** Qué es cada juego y el cartel de arriba durante la partida. */
+import { useRef } from "react"
 import { COLORS, dangerTime, HECHO, type Kind } from "./partida.ts"
 import { TEAM_NAMES, type Hud } from "./world.ts"
 
@@ -48,11 +49,15 @@ export function Banner({ hud }: { hud: Hud }) {
     stop: ["¡PATO!", act ? "Ni un paso" : "Está mirando"],
   }
   const [title, line] =
-    hud.phase === "ready" ? [hud.kind === "silla" ? `Ronda ${hud.round}` : GAMES[hud.kind].name, `${left} personas. ${still}`]
+    hud.corte ? ["Se ha cortado", "Volviendo a la partida…"]
+    : hud.phase === "ready" ? [hud.kind === "silla" ? `Ronda ${hud.round}` : GAMES[hud.kind].name, `${left} personas. ${still}`]
     : hud.phase === "win" && hud.kind === "futbol" ? [hud.score[0] === hud.score[1] ? "¡EMPATE!" : `GANA EL ${TEAM_NAMES[hud.score[0] > hud.score[1] ? 0 : 1]!.toUpperCase()}`, `${hud.score[0]} - ${hud.score[1]}${hud.iWon ? " · ¡Es tu equipo!" : ""}`]
     : hud.phase === "win" ? [hud.iWon ? "¡LA CORONA ES TUYA!" : `Gana ${hud.champ ?? "alguien"}`, hud.iWon ? "La llevas hasta que te la quiten" : "Se lleva la corona"]
     : titles[hud.phase] ?? ["", ""]
+  // en voz alta solo cuando pasa algo, no a cada segundo del marcador
+  const paso = `${hud.kind}|${hud.phase}|${hud.round}|${hud.corte}|${hud.held}|${hud.seated}|${out}|${hud.phase === "win" || hud.kind === "futbol" ? hud.score.join() : ""}`, dicho = useRef({ paso: "", text: "" })
+  if (dicho.current.paso !== paso) dicho.current = { paso, text: title ? `${title}. ${line}` : "" }
   const paint = hud.phase === "stop" && color ? { background: color.hex, color: "#17131c" } : undefined
   const timed = hud.phase === "stop" && (hud.kind === "colores" || hud.kind === "tiburon")
-  return title ? <div className={`hd-banner is-${hud.phase === "music" && hud.held ? "stop" : hud.phase}`} style={paint} role="status">{hud.bots && <em>Prueba con bots</em>}<strong>{title}</strong><span>{line}</span>{timed && <i key={hud.round} style={{ animationDuration: `${dangerTime(hud.round)}ms` }} />}</div> : null
+  return <><p className="hd-oculto" role="status">{dicho.current.text}</p>{title ? <div className={`hd-banner is-${hud.phase === "music" && hud.held ? "stop" : hud.phase}`} style={paint} aria-hidden="true">{hud.bots && <em>Prueba con bots</em>}<strong>{title}</strong><span>{line}</span>{timed && <i key={hud.round} style={{ animationDuration: `${dangerTime(hud.round)}ms` }} />}</div> : null}</>
 }

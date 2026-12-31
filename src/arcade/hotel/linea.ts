@@ -6,7 +6,7 @@
  *
  * Si alguien de la sala no llega a Cloudflare, no pasa nada: HotelNet manda por Supabase mientras falte uno.
  */
-const FULL = 4001, TRY_MS = 4000, PING_MS = 15_000, DEAD_MS = 8000, REST_MS = 600_000
+const FULL = 4001, TRY_MS = 4000, PING_MS = 15_000, DEAD_MS = 8000, /** Con una partida en marcha se nota antes que la línea ha muerto. El latido lo contesta Cloudflare sin gastar cupo. */ PRISA_MS = 4000, REST_MS = 600_000
 export type Enchufe = Pick<WebSocket, "send" | "close" | "readyState" | "onopen" | "onmessage" | "onclose">
 
 export const claveNueva = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => (b % 36).toString(36)).join("")
@@ -15,6 +15,7 @@ export const esClave = (v: unknown): v is string => typeof v === "string" && /^[
 export class Linea {
   /** La clave con la que se está dentro; null, no se está. */
   dentro: string | null = null
+  prisa = false
   private quiere: string | null = null
   private ws: Enchufe | null = null
   private fails = 0
@@ -54,7 +55,7 @@ export class Linea {
     if (!clave) return
     const falta = this.restUntil - Date.now()
     if (falta > 0) { this.retry = setTimeout(() => this.llama(), falta); return }
-    let w: Enchufe, contesta = true, desde = 0
+    let w: Enchufe, contesta = true, desde = Date.now()
     try { w = this.socket(`${this.server}/sala/hotel-${clave}`) } catch { this.otra(); return }
     this.ws = w
     this.limit = setTimeout(() => this.otra(), TRY_MS)
@@ -72,7 +73,9 @@ export class Linea {
     w.onclose = (e) => { if (this.ws !== w) return; if (e.code === FULL) { this.restUntil = Date.now() + REST_MS; this.otra(REST_MS) } else this.otra() }
     this.beat = setInterval(() => {
       if (!this.dentro || this.ws !== w) return
-      if (contesta) { contesta = false; desde = Date.now(); w.send("p") } else if (Date.now() - desde >= DEAD_MS) this.otra()
-    }, PING_MS)
+      const lleva = Date.now() - desde
+      if (!contesta) { if (lleva >= (this.prisa ? PRISA_MS : DEAD_MS)) this.otra() }
+      else if (lleva >= (this.prisa ? PRISA_MS : PING_MS)) { contesta = false; desde = Date.now(); w.send("p") }
+    }, 1000)
   }
 }
