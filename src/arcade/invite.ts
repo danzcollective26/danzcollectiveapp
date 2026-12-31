@@ -13,14 +13,14 @@ const TEXT: Record<InviteGame, string> = {
   'letra-pequena': '¿Una de Letra pequeña? Toca el enlace y entras directo a mi sala.',
   'rey-del-cano': 'Te espero en el vestuario de Rey del Caño para jugar nuestro directo.',
   'futbolin-backstage': '¿Un futbolín? Toca el enlace y entras directo a mi mesa.',
-  hotel: 'Estoy en HOTEL DANZ. Toca el enlace y apareces en mi sala.',
+  hotel: 'Te espero en HOTEL DANZ. Toca el enlace y entra.',
 }
 
-export const inviteLink = (game: InviteGame, room: string, origin = window.location.origin) => `${origin}/?seccion=arcade&juego=${game}&sala=${encodeURIComponent(room)}`
+export const inviteLink = (game: InviteGame, room: string, origin = window.location.origin) => game === 'hotel' ? `${origin}/hotel?sala=${encodeURIComponent(room)}` : `${origin}/?seccion=arcade&juego=${game}&sala=${encodeURIComponent(room)}`
 
 /** Call it straight from the tap: browsers only open the share sheet right after one. */
-export async function shareInvite(game: InviteGame, room: string): Promise<InviteResult> {
-  const url = inviteLink(game, room), text = TEXT[game]
+export async function shareInvite(game: InviteGame, room: string, says = TEXT[game]): Promise<InviteResult> {
+  const url = inviteLink(game, room), text = says
   if (navigator.share) try { await navigator.share({ text, url }); return 'shared' } catch (e) { if ((e as Error)?.name === 'AbortError') return 'cancelled' }
   try { await navigator.clipboard.writeText(`${text} ${url}`); return 'copied' } catch { return 'failed' }
 }

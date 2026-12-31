@@ -14,6 +14,8 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   { id: 'snake', name: 'La que has liao, Jack', detail: 'Esquiva, crece y sobrevive.', art: FEATURED_COVER },
   { id: 'maleta', name: 'LA MALETA', detail: 'Junta piezas y que cierre, 15 bolos y 60 niveles', art: cover('/arcade/maleta/portada-alpi-v1.webp', 800, 1200, 'maleta-alpi-180', true) },
   { id: 'groove', name: 'Groove Ninja', detail: 'Vinyl Cut y Scratch', art: cover('/arcade/groove-ninja-approved-mobile.webp', 720, 960, 'groove-180', true) },
+  // Made with the game's own figures and furniture.
+  { id: 'hotel', name: 'HOTEL DANZ', detail: 'Con amigos, en directo', art: cover('/arcade/hotel-danz/portada-v1.webp', 1080, 1440, 'hotel-180') },
   { id: 'kart', name: 'DANZPORTER', detail: 'Carreras, 7 circuitos', art: cover('/arcade/danzporter-cover-v1.webp', 720, 960, 'kart-180', true) },
   { id: 'collecta', name: 'DANZ Collecta', detail: 'Arena y Persecución', art: cover('/arcade/collecta-mobile-v1.webp', 600, 800, 'collecta-180') },
   { id: 'seis', name: 'SEIS', detail: 'Cartas', art: cover('/arcade/seis-cover-v1.webp', 800, 1200, 'seis-180') },
@@ -36,8 +38,6 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   { id: 'letra', name: 'Letra pequeña', detail: 'Tiendas, trolas y trampas, de 1 a 4', art: cover('/arcade/letra-pequena/portada-v2.webp', 600, 800, 'letra-180') },
   // Takes the place of the pixel Idle Studio, which still opens from its own link with its own save.
   { id: 'local', name: 'EL LOCAL', detail: 'Tu propio club: 12 salas y 6 ciudades', art: cover('/arcade/idle-local/el-local-cover-v1.webp', 1080, 1440, 'local-180') },
-  // Made with the game's own figures and furniture.
-  { id: 'hotel', name: 'HOTEL DANZ', detail: 'Salas en directo, juegos y tu cuarto', art: cover('/arcade/hotel-danz/portada-v1.webp', 1080, 1440, 'hotel-180') },
 ]
 export const ARCADE_GAME_COUNT = GAMES.length
 export default function ArcadeChooser({ onSelect, onDaily }: { onSelect: (choice: ArcadeChoice) => void; onDaily: (game: DailyGame) => void }) {

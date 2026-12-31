@@ -197,3 +197,9 @@ abre OPERACIÓN BAFLE en píxel (`cabinet`), con el menú propio del juego.
 ## Ideas sin hacer
 
 Cambiar o regalar objetos, mensajes privados, más trabajos.
+
+## Que lleguen los amigos (HD13, 31/12/2026, en rama)
+
+- `src/entrada.ts` convierte `/hotel` en la dirección de siempre antes de cargar la app. `vite.config.ts` crea `dist/hotel/index.html` con la tarjeta del enlace y `vercel.json` la sirve.
+- `sala=casa-<código>` lleva a la habitación de alguien. El código es el mismo que ya ven los demás en la sala; no lleva mote ni cuenta. Solo se entra si está dentro y con la puerta abierta.
+- `InviteWaiting` vuelve solo al hotel tras identificarse; en los demás juegos sigue el botón.

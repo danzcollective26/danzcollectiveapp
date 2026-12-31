@@ -2049,7 +2049,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 ### HD12 — Fallos del examen completo de HOTEL DANZ, 30/12/2026
 
 - **Pedido**: examen con el equipo completo y «Todo, empezando por los fallos», enseñando cada bloque antes de publicar.
-- **Implementado y probado en rama, sin publicar**:
+- **Publicado el 30/12** por orden del propietario («Si publica», PR 222):
   - Premios: ganar deprisa a El Pato paga, la última nota de la 207 suena en el piano, el rastro de Luismi sale a la primera, la corona va con la persona, «12 objetos distintos», y La Hora DANZ se salta las noches de fiesta.
   - Partidas: cortes de hasta doce segundos, relojes atrasados, finales que no llegan, expulsiones, y dos aparatos con la misma cuenta sin perder ninguna partida.
   - Pantalla: reglas enteras antes de apuntarse, muñeco y «Ponérmelo» a la vista al vestirse, accesos escondidos con un cartel o panel delante, rótulos sin tapar y foto de cara.
@@ -2058,6 +2058,19 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Autorizado el 30/12**: `worker.js` subido a `danz-salas`; la migración `20261230160000_danz_hotel_care.sql` la pega el propietario en Supabase.
 - **Sin comprobar**: dos móviles reales, sonido de oído y un lector de pantalla de verdad.
 - **Después**: los cinco bloques del informe (amigos, sonido, volver, arte, cuidar a la gente).
+
+### HD13 — HOTEL DANZ, bloque 1: que lleguen los amigos, 31/12/2026
+
+- **Pedido**: primer bloque de «Todo, empezando por los fallos» (30/12), enseñándolo antes de publicar.
+- **Implementado y probado en rama, sin publicar**:
+  - Enlace propio `/hotel?sala=…`, con título e imagen del hotel al pegarlo en un chat (recorte de la portada aprobada, que no se toca). Los enlaces antiguos siguen valiendo.
+  - La entrada dice dónde te esperan. Sin cuenta ofrece entrar con ella o mirar a solas, y tras identificarse vuelve sola al hotel.
+  - «Abrir e invitar» en la habitación propia. Sin cuenta, «Invitar» explica por qué hace falta.
+  - Fotos con HOTEL DANZ, la sala y la dirección; al compartirlas va también el enlace.
+  - Los carteles abren las noches de la agenda con cartel, fecha, entradas y su página. Hay uno nuevo en el vestíbulo.
+  - En la biblioteca pasa del puesto 18 al 4: «Con amigos, en directo».
+- **Sin hacer**: saber si la gente vuelve. Pide guardar días por cuenta en Supabase: permiso y consulta legal aparte.
+- **Sin comprobar**: la tarjeta en un WhatsApp real y dos móviles reales.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 

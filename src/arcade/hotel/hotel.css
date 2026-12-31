@@ -230,6 +230,12 @@
 .hd-ask .hd-main small{font-weight:600;opacity:.8}
 
 /* Invitar a alguien a la sala en la que estás, debajo de «Mi habitación». */
+.hd-room[data-room=casa] .hd-invite{top:calc(max(8px,env(safe-area-inset-top)) + 52px)}
+.hd-entrance footer .hd-ghost{justify-self:stretch}
+.hd-cita{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--lime);color:#17131c;font-weight:700}.hd-cita b{font:400 1.15em/1.2 Bungee,system-ui,sans-serif}
+.hd-noche{width:min(82vw,360px);display:grid;gap:8px;padding:12px;background:#fffdf5;color:#17131c;border-radius:6px;box-shadow:0 14px 30px #000a}
+.hd-noche img{width:100%;max-height:46dvh;object-fit:contain;background:#150d26}.hd-noche h2{margin:0;font:400 22px/1.15 Bungee,system-ui,sans-serif;color:#17131c}.hd-noche p{margin:0;font-size:15px;line-height:1.4;color:#3d3547}
+.hd-noche-pie{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px;width:min(82vw,360px)}.hd-noche-pie>*{flex:1 1 40%;display:grid;place-items:center;text-align:center;text-decoration:none}
 .hd-invite{top:calc(max(8px,env(safe-area-inset-top)) + 104px);padding:0 13px;background:#fff}
 @media (max-height:460px){.hd-invite{top:calc(max(8px,env(safe-area-inset-top)) + 52px);right:calc(max(10px,env(safe-area-inset-right)) + 126px)}}
 

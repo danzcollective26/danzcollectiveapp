@@ -1,3 +1,5 @@
+// First of all: the other modules read the address as they load.
+import './entrada'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
