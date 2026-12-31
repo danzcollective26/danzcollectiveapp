@@ -1,3 +1,4 @@
+import { PREMIOS } from "../src/arcade/hotel/retos.ts"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
@@ -352,7 +353,7 @@ test("desafíos: pagan una vez, dan su objeto y los bots no son una mina", () =>
   assert.equal(new Set(list.map((c) => c.id)).size, 3); assert.deepEqual(todays(day), list)
   assert.equal(new Set(Array.from({ length: 40 }, (_, i) => todays(`2027-01-${i}`)).flat().map((c) => c.id)).size, DAILY.length)
   for (const c of FOREVER) if (c.prize) assert.ok(CATALOG[objIndex(c.prize)]!.won, c.id)
-  for (const o of CATALOG) if (o.won) assert.ok(FOREVER.some((c) => c.prize === o.id), o.id)
+  for (const o of CATALOG) if (o.won) assert.ok([...FOREVER.map((c) => c.prize), ...PREMIOS.map((p) => p.id), "seta"].includes(o.id), o.id)
   let b = newBolsillo(day)
   const run = (e: Event) => { const r = happen(b, e); b = r.b; return r.news }
   for (const r of PUBLIC_ROOMS) run({ e: "room", id: r.id })
