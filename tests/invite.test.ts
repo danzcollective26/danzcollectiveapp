@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { atajo } from '../src/entrada.ts'
+import { hotelCard } from '../vite.config.ts'
 import { dropInvite, forgetInvite, inviteLink, invitedRoom, keepInvite, keptInvite, shareInvite } from '../src/arcade/invite.ts'
 
 const set = (name: string, value: unknown) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
@@ -31,4 +34,14 @@ test('an invitation waits for the account for an hour, and only for a known game
   assert.deepEqual(keptInvite(2000), { game: 'seis', room: 'K7QXP' }); assert.equal(keptInvite(1000 + 3_600_001), null)
   localStorage.setItem('danz-invite-v1', JSON.stringify({ game: 'toString', room: 'X', at: 1000 })); assert.equal(keptInvite(2000), null)
   keepInvite('hotel', 'bolera', 1000); dropInvite(); assert.equal(keptInvite(2000), null)
+})
+
+test('the hotel has its own address, which opens the same app in the room and shows its own picture in a chat', () => {
+  page(); assert.equal(inviteLink('hotel', 'club'), 'https://danz.example/hotel?sala=club')
+  assert.equal(atajo('/hotel', '?sala=club'), '/?seccion=arcade&juego=hotel&sala=club'); assert.equal(atajo('/hotel/', ''), '/?seccion=arcade&juego=hotel')
+  assert.equal(atajo('/hotel', '?sala=a%26seccion%3Dadmin'), '/?seccion=arcade&juego=hotel&sala=a%26seccion%3Dadmin')
+  for (const other of ['/', '/test', '/hoteles', '/maleta']) assert.equal(atajo(other, '?sala=club'), null)
+  const card = hotelCard(readFileSync(new URL('../index.html', import.meta.url), 'utf8'))
+  assert.match(card, /og:title" content="Te esperan en HOTEL DANZ"/); assert.match(card, /og:image" content="https:\/\/danzcollectiveapp\.vercel\.app\/arcade\/hotel-danz\/compartir-v1\.jpg"/)
+  assert.match(card, /name="danz-shell"/)
 })
