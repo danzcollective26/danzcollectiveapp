@@ -180,7 +180,7 @@ con un botón para ir. «Probar con bots» completa hasta cuatro con bots, siemp
 
 - El filtro de `modales.ts` entiende insultos letra a letra, amenazas, teléfonos con barras o en palabras y correos deletreados. Los motes ya no rechazan «Mari Conde».
 - Con quién has coincidido se recuerda media hora, aunque cambies de sala.
-- **Migración autorizada el 30/12, pendiente de que el propietario la pegue en Supabase**: `20261230160000_danz_hotel_care.sql`. Repite el filtro en el servidor, acepta denuncias hasta media hora después de coincidir y guarda para quien modera lo que se escribió antes de filtrarlo (tres días, o lo que dure la denuncia). Sin ella, denunciar desde otra sala responde «Ya se ha ido».
+- Migración `20261230160000_danz_hotel_care.sql`, aplicada por el propietario el 31/12 y comprobada (no repetir). Repite el filtro en el servidor, acepta denuncias hasta media hora después de coincidir y guarda para quien modera lo que se escribió antes de filtrarlo (tres días, o lo que dure la denuncia).
 
 ## Lo que se mueve solo
 
@@ -224,12 +224,12 @@ Cambiar o regalar objetos, mensajes privados, más trabajos.
 - En el Club y la Nave la gente se dibuja más clara, con filo de color, porque la noche se pinta encima.
 - Karts: la cámara mira tres baldosas por delante, hay flechas antes de las curvas y el semáforo da la salida. Colores llena la pantalla y, como Tiburones, se dirige arrastrando el dedo.
 
-## Cuidar a la gente (HD17, 31/12/2026, en rama)
+## Cuidar a la gente (HD17, 31/12/2026, publicado)
 
 - `ayuda.tsx`, «Normas y ayuda»: en Ajustes y en la lista de gente. Normas, qué hacer si alguien molesta, 112, ANAR (900 20 20 10) y 017, un mensaje a DANZ (va a la bandeja de Yeppo como «ayuda») y lo que guarda el hotel. Teléfonos comprobados el 31/12 en anar.org, lamoncloa.gob.es y prensa.
 - Bloquear deja a la persona como una sombra gris: sin cara, nombre, voz, gestos ni baile. Ella no lo sabe y sigue pudiendo leer lo que se escribe en la sala.
 - `cuidado.ts`: si alguien pide teléfono, redes, fotos, edad, dirección o verse a solas, a quien lo lee se le ofrece denunciar o bloquear, una vez por persona. No tapa nada ni avisa a nadie más: es una lista de frases, y se escaparán otras.
-- Migración `20261231150000_danz_hotel_cuidar.sql`, **sin aplicar**: motivo de cada sanción (`danz_hotel_mine`), aviso a quien denunció de que se ha revisado (sin decir qué se decidió), horario del chat (siempre, de 17:00 a 22:00 o solo La Hora DANZ) y cierre automático si una denuncia de acoso o de datos, con algo escrito, lleva una hora sin que nadie abra la lista de Administración. Abrirla cuenta como mirarla. El horario empieza en «siempre», como ahora. Sin ella la app funciona igual y dice «por decisión de quien modera».
+- Migración `20261231150000_danz_hotel_cuidar.sql`, aplicada por el propietario el 31/12 y comprobada (no repetir): motivo de cada sanción (`danz_hotel_mine`), aviso a quien denunció de que se ha revisado (sin decir qué se decidió), horario del chat (siempre, de 17:00 a 22:00 o solo La Hora DANZ) y cierre automático si una denuncia de acoso o de datos, con algo escrito, lleva una hora sin que nadie abra la lista de Administración. Abrirla cuenta como mirarla. El horario empieza en «siempre», como ahora. Sin ella la app funciona igual y dice «por decisión de quien modera».
 - La Hora DANZ: cuenta atrás de tres minutos y Luitzmi entra a presentarla en la sala que toque. A la hora seguida, una vez, se propone estirar.
 - «Bot Loli» es Bot Lola, la estatuilla del cine es una palomita dorada, la seta gigante es violeta y el cuerpo se llama 1 y 2. Cuatro frases rápidas más, al final de la lista para que quien no haya actualizado no las confunda.
 - Al arrastrar para dirigir (Colores, Tiburones, Pintura, La Bomba y Fútbol), un gesto rápido se quedaba a medias: se perdía el último punto. Corregido en `steer`.
