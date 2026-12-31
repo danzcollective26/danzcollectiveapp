@@ -117,6 +117,17 @@ export function paintCircuit(ctx: Ctx, o: Pt) {
     band(i, -KART.half, KART.half, "#4a4458")
   }
   for (let i = 0; i < n; i += 2) { band(i, -0.05, 0.05, i % 8 < 4 ? "#ffd23f" : "#4a4458", 2); const p = P(i, Math.sin(i * 2.3) * 1.4); dot(ctx, p.x, p.y, "#5a5468"); const q = P(i, Math.cos(i * 1.7) * 1.4); dot(ctx, q.x, q.y, "#3b3648") }
+  // antes de cada curva, dos flechas pintadas que ya giran hacia donde va
+  for (let i = 0; i < n; i++) {
+    const a = CIRCUIT[i]!, b = CIRCUIT[(i + 6) % n]!
+    if (!a.curve || CIRCUIT[(i + n - 1) % n]!.curve) continue
+    const s = Math.sign(a.tx * b.ty - a.ty * b.tx) || 1
+    for (const k of [11, 24]) if (![k, k - 4, k - 9].some((m) => CIRCUIT[(i + n - m) % n]!.curve)) for (const [c, e] of [["#2b2636", 0.05], ["#fffdf5", 0]] as const) {
+      band(i - k, -0.14 - e, 0.14 + e, c, 6)
+      fillPoly(ctx, [P(i - k + 4, s * -0.14), P(i - k + 7, s * -0.14), P(i - k + 7, s * 0.55), P(i - k + 4, s * 0.55)], c)
+      fillPoly(ctx, [P(i - k + 2, s * (0.5 - e)), P(i - k + 9, s * (0.5 - e)), P(i - k + 5.5 | 0, s * (1.15 + e))], c)
+    }
+  }
   const line = Math.round((KART.start + 0.75) / KART_STEP)
   for (let k = 0; k < 2; k++) for (let j = 0; j < 10; j++) band(line + k, -KART.half + j * 0.35, -KART.half + (j + 1) * 0.35, (j + k) % 2 ? "#ffffff" : "#17131c")
   for (let j = 0; j < 8; j++) band(line - 7, (j - 3.5) * 0.4 - 0.16, (j - 3.5) * 0.4 + 0.16, "#ffffff")

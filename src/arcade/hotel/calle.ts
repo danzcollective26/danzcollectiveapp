@@ -1,12 +1,13 @@
 /** Lo pintado del barrio que no son objetos: las fachadas de la calle, el viaducto del metro, las pistas de bolos y los suelos. */
 import { diamond, fillPoly, hair, hashString, px, shade, wallPanel, type Ctx, type Pt } from "../idle/studio/pixel.ts"
+import { CELDA, type Celda } from "./letras.ts"
 import { at, C } from "./pincel.ts"
 import { box } from "../idle/studio/pixel.ts"
 import { roomDef } from "./salas.ts"
 
 const INK = "#17131c", CREAM = "#fffdf5", GOLD = "#f2c14e", STEEL = "#c9ced8", LIME = "#d9ff6b"
 type P = (a: number, l: number, z: number, h: number, c: string) => void
-export type Letras = (text: string, cell: (u: number, v: number) => void) => void
+export type Letras = (text: string, cell: Celda) => void
 const luz = (n: number) => hashString(`v${n}`) % 5 < 3
 /** Ventana de fachada: con luz o a oscuras, y a veces con alguien detrás. */
 function ventana(p: P, a: number, z: number, n: number, marco: string, l = 0.8, h = 17) {
@@ -25,7 +26,7 @@ function toldo(p: P, a: number, l: number, z: number, c: string) { for (let i = 
 
 export function paintFachadas(ctx: Ctx, corner: Pt, letras: Letras) {
   const p: P = (a, l, z, h, c) => { if (l > 0 && h > 0) wallPanel(ctx, corner, "right", a, l, z, h, c) }
-  const rotulo = (text: string, a: number, z: number, size: number, c: string) => letras(text, (u, v) => p(a + u * size, size * 0.98, z + (4 - v) * size * 18, size * 18, c))
+  const rotulo = (text: string, a: number, z: number, size: number, c: string) => letras(text, (u, v) => p(a + u * size, size * CELDA.du * 1.35, z + (5 - v - CELDA.dv) * size * 18, size * CELDA.dv * 18, c))
   const canto = (x: number, h: number, c: string) => { const q = (y: number, z: number) => at(corner, x, y, z); fillPoly(ctx, [q(0, 0), q(-0.4, 0), q(-0.4, h), q(0, h)], shade(c, -0.4)) }
   const tejado = (a: number, l: number, h: number, c: string) => { fillPoly(ctx, [at(corner, a, -0.4, h), at(corner, a + l, -0.4, h), at(corner, a + l, 0, h), at(corner, a, 0, h)], shade(c, 0.3)); p(a, l, h - 4, 4, shade(c, 0.22)); p(a, l, h - 6, 2, shade(c, -0.2)) }
   // casa de vecinos
@@ -36,7 +37,7 @@ export function paintFachadas(ctx: Ctx, corner: Pt, letras: Letras) {
   // el hotel
   p(6, 9, 0, 126, "#8c3f5c"); for (let i = 6; i < 15; i += 0.75) p(i, 0.05, 44, 78, "#7d3650"); p(6, 9, 0, 40, "#5e2a40"); p(6, 9, 40, 4, GOLD)
   for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) ventana(p, 6.6 + i * 1.44, 74 + j * 23, 31 + i * 5 + j * 11, GOLD, 0.74, 15)
-  p(6.7, 7.6, 49, 17, "#241226"); p(6.7, 7.6, 49, 1.2, GOLD); p(6.7, 7.6, 65, 1.2, GOLD); rotulo("HOTEL DANZ", 7.1, 52, 0.17, LIME)
+  p(6.7, 7.6, 54, 18, "#241226"); p(6.7, 7.6, 54, 1.2, GOLD); p(6.7, 7.6, 71, 1.2, GOLD); rotulo("HOTEL DANZ", 7.1, 55.5, 0.17, LIME)
   for (const a of [7.1, 12.6]) { p(a, 1.7, 9, 25, GOLD); p(a + 0.08, 1.54, 10.5, 22, "#ffd9a0"); p(a + 0.08, 1.54, 10.5, 5, "#a3552f"); p(a + 0.55, 0.4, 15.5, 11, "#36a35a"); p(a + 0.8, 0.05, 10.5, 22, GOLD) }
   p(9.3, 2.5, 38.5, 6, "#e3123d"); p(9.3, 2.5, 37, 1.6, GOLD); for (let i = 0; i < 9; i++) p(9.4 + i * 0.27, 0.12, 40.4, 2, "#fff2c2")
   tejado(6, 9, 126, "#8c3f5c"); canto(15, 126, "#8c3f5c")

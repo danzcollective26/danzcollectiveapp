@@ -1,11 +1,12 @@
 /** Las salas del hotel por dentro: muebles, gente de la casa y pintura. Mismo píxel que el Idle Studio. */
-import { GLYPHS } from "../idle/studio/font.ts"
 import { furniSprite } from "../idle/studio/furni.ts"
 import type { FloorStyle, FurniKind } from "../idle/studio/layout.ts"
 import type { Dir } from "../idle/studio/avatar.ts"
 import { box, diamond, dot, fillPoly, hair, hashString, makeHD, px, RES, shade, wallPanel, type Ctx, type Pt } from "../idle/studio/pixel.ts"
 import { tile } from "../idle/studio/room.ts"
 import { PITCH } from "./balon.ts"
+import { blocks, CELDA, largoDe } from "./letras.ts"
+import { MARCADOR, paintAtletismo, paintGradas, VUELO } from "./estadio.ts"
 import { esSuelo, granoDe, paintCalzada, paintFachadas, paintPistas, SUELOS, sueloDe, type Suelo } from "./calle.ts"
 import { paintCircuit } from "./atracciones.ts"
 import { COASTER, MAZE_WALLS, PRIZE } from "./parque.ts"
@@ -32,7 +33,7 @@ export const CASTLE: Rect = { x: 30, y: 47, w: 6, d: 6 }
 export const FIRE = { x: 55, y: 41 }
 export const ROCKETS = { x: 58, y: 42 }
 export const STAGE: Rect = { x: 31, y: 0, w: 10, d: 3 }
-export const SCREEN = { along: 31.6, len: 8.8, z: 20, h: 46 }
+export const SCREEN = MARCADOR
 export const TRAMPOLINES: Rect[] = [{ x: 39, y: 18, w: 2, d: 2 }, { x: 42, y: 18, w: 2, d: 2 }, CASTLE]
 export const DUCK = { x: 5, y: 17 }
 export const DOOR = { x: 0, y: 14 }
@@ -58,7 +59,7 @@ export const PLACES: Array<{ name: string; hint: string } & XY> = [
   { name: "Pista de baile", hint: "Luitzmi pincha", x: 5, y: 7 },
   { name: "Barra", hint: "Invita Amanda", x: 13, y: 4 },
   { name: "Máquinas", hint: "Funcionan de verdad", x: 23, y: 3 },
-  { name: "Escenario", hint: "Lo que digas sale en grande", x: 36, y: 2 },
+  { name: "Grada de animación", hint: "Lo que digas sale en el marcador", x: 36, y: 2 },
   { name: "Campo", hint: "Corre hacia el balón", x: 36, y: 13 },
   { name: "Piscina", hint: "Con zona de tiburones", x: 27, y: 20 },
   { name: "Toboganes", hint: "El Rápido y La Culebra", x: 31, y: 16 },
@@ -344,7 +345,7 @@ const own: Record<OwnKind, (ctx: Ctx, o: Pt, w: number, d: number, tint: string)
   pato(ctx, o, _w, _d, tint) {
     // tint = "mira" cuando está de cara
     const Y = "#ffd23f", O = "#ff8a3c", look = tint === "mira"
-    box(ctx, o, 0.1, 0.1, 0, 1.8, 1.8, 6, C("#ff5fa8"))
+    box(ctx, o, 0, 0, 0, 2, 2, 3, C("#7a4a28")); box(ctx, o, 0.12, 0.12, 3, 1.76, 1.76, 3, C("#c98a4e"))
     box(ctx, o, 0.25, 0.2, 6, 1.5, 1.6, 24, C(Y))
     box(ctx, o, 0.12, 0.5, 12, 0.13, 0.9, 12, C(shade(Y, -0.1))); box(ctx, o, 1.75, 0.5, 12, 0.13, 0.9, 12, C(shade(Y, -0.1)))
     if (!look) box(ctx, o, 0.75, 1.8, 16, 0.5, 0.2, 10, C(shade(Y, 0.15)))
@@ -517,7 +518,7 @@ export function pisadaEn(x: number, y: number): "madera" | "duro" | "hierba" | "
   return g === "sand" || g === "tierra" ? "arena" : g === "grass" || g === "carpet" || g === "velvet" || g === "moqueta" ? "hierba" : g === "wood" || g === "deck" || g === "arce" || g === "studio" || g === "cine" ? "madera" : "duro"
 }
 
-type Ground = FloorStyle | Suelo | "mar" | "adoquin" | "blanco" | "deck" | "grass" | "sand" | "azulejo" | "pista" | "agua" | "marmol" | "cine"
+type Ground = FloorStyle | Suelo | "mar" | "adoquin" | "blanco" | "deck" | "grass" | "sand" | "azulejo" | "atletismo" | "agua" | "marmol" | "cine"
 function floorAt(x: number, y: number): Ground {
   if (y >= 74) return sueloDe(x, y)
   if (y >= 58) return x < 16 ? "cine" : x < 38 ? "marmol" : x < 56 ? (y < 61 ? "checker" : "wood") : "tiles"
@@ -527,16 +528,15 @@ function floorAt(x: number, y: number): Ground {
   if (inside(PITCH, x, y)) return "grass"
   if (inside(SEA, x, y)) return "mar"
   if (y >= 36) return x >= 47 ? "sand" : x < 27 && y > 37 ? "grass" : "adoquin"
-  if (x >= 46) return inside(ARENA.pintura, x, y) ? "blanco" : inside(ARENA.bomba, x, y) ? "checker" : inside(ARENA.karts, x, y) ? "grass" : y < 15 ? "studio" : "deck"
+  if (x >= 46) return inside(ARENA.pintura, x, y) ? "blanco" : inside(ARENA.bomba, x, y) ? "checker" : inside(ARENA.karts, x, y) ? "grass" : y < 15 ? "arce" : "deck"
   if (x < 18 && y < 16) return x >= 11 && y <= 4 ? "checker" : "wood"
-  if (y < 6) return x < 29 ? "carpet" : "studio"
-  if (y < 16) return x < 29 ? "carpet" : "studio"
-  if (x < 11) return inside({ x: 1, y: 16, w: 10, d: 20 }, x, y) ? "pista" : "grass"
+  if (y < 16) return x < 29 ? "carpet" : "atletismo"
+  if (x < 11) return inside({ x: 1, y: 16, w: 10, d: 20 }, x, y) ? "tierra" : "grass"
   if (x >= 38) return y < 22 ? "grass" : "sand"
   return x >= POOL.x - 1 && x <= POOL.x + POOL.w && y >= POOL.y - 1 && y <= POOL.y + POOL.d ? "azulejo" : "deck"
 }
 const GROUNDS: Record<Exclude<Ground, FloorStyle>, [string, string]> = {
-  deck: ["#c79a68", "#bd8f5d"], grass: ["#4fae55", "#48a34f"], sand: ["#f0d39a", "#ebcb8e"], azulejo: ["#f4f1fb", "#e3dcf3"], pista: ["#ff9ac4", "#f58ab7"], agua: ["#2fb2e6", "#29a8de"], mar: ["#1fa3c9", "#1c9cc2"], adoquin: ["#e9c9dd", "#dfb9d1"], blanco: ["#fbf8ff", "#f1ecfa"], marmol: ["#f3e4cf", "#dcc3a0"], cine: ["#45172c", "#3d1427"], ...SUELOS,
+  deck: ["#c79a68", "#bd8f5d"], grass: ["#4fae55", "#48a34f"], sand: ["#f0d39a", "#ebcb8e"], azulejo: ["#f4f1fb", "#e3dcf3"], atletismo: ["#c4583f", "#be523a"], agua: ["#2fb2e6", "#29a8de"], mar: ["#1fa3c9", "#1c9cc2"], adoquin: ["#e9c9dd", "#dfb9d1"], blanco: ["#fbf8ff", "#f1ecfa"], marmol: ["#f3e4cf", "#dcc3a0"], cine: ["#45172c", "#3d1427"], ...SUELOS,
 }
 function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   if (!(style in GROUNDS)) return tile(ctx, o, x, y, style as FloorStyle)
@@ -550,7 +550,7 @@ function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   if (esSuelo(kind)) granoDe(ctx, o, x, y, kind, base, h, Q, rnd)
   if (kind === "deck") for (let i = 0; i < 4; i++) { diamond(ctx, o, x + i / 4, y, 0.25, 1, shade(base, (rnd(i) - 0.5) * 0.12)); hair(ctx, Q(i / 4, 0), Q(i / 4, 1), shade(base, -0.25)) }
   if (kind === "azulejo") { hair(ctx, Q(0, 0), Q(1, 0), "#c3b6e0"); hair(ctx, Q(0, 0), Q(0, 1), "#c3b6e0"); hair(ctx, Q(0.5, 0), Q(0.5, 1), "#d4cae9"); hair(ctx, Q(0, 0.5), Q(1, 0.5), "#d4cae9") }
-  if (kind === "grass" || kind === "sand") for (let i = 0; i < 12; i++) { const p = Q(rnd(i), rnd(i + 30)); dot(ctx, p.x, p.y, shade(base, i % 2 ? 0.18 : -0.16)) }
+  if (kind === "grass" || kind === "sand" || kind === "atletismo") for (let i = 0; i < 12; i++) { const p = Q(rnd(i), rnd(i + 30)); dot(ctx, p.x, p.y, shade(base, i % 2 ? 0.18 : -0.16)) }
   if (kind === "adoquin") { for (const k of [0, 0.5]) { hair(ctx, Q(0, k), Q(1, k), shade(base, -0.16)); hair(ctx, Q(k, k ? 0 : 0.5), Q(k, k ? 0.5 : 1), shade(base, -0.16)) } if (h % 5 === 0) diamond(ctx, o, x + 0.52, y + 0.04, 0.44, 0.42, shade(base, 0.25)) }
   if (kind === "marmol") { hair(ctx, Q(rnd(1), 0), Q(rnd(2), 1), shade(base, -0.1)); hair(ctx, Q(0, 0), Q(1, 0), shade(base, -0.2)); hair(ctx, Q(0, 0), Q(0, 1), shade(base, -0.2)) }
   if (kind === "cine") for (let i = 0; i < 5; i++) { const p = Q(rnd(i), rnd(i + 30)); dot(ctx, p.x, p.y, i % 2 ? "#6b2a45" : "#2b0d1b") }
@@ -563,27 +563,16 @@ function ground(ctx: Ctx, o: Pt, x: number, y: number, style: Ground) {
   }
 }
 
-/** En tres columnas la N parece una A sin raya: en los rótulos grandes lleva cuatro. */
-const ANCHAS: Record<string, string> = { N: "10011101101110011001" }
-const anchoLetra = (ch: string) => (ANCHAS[ch] ? 5 : 4)
-function blocks(text: string, cell: (u: number, v: number) => void) {
-  let x = 0
-  for (const ch of text) {
-    const g = ANCHAS[ch] ?? GLYPHS[ch], w = anchoLetra(ch) - 1
-    if (g) for (let k = 0; k < g.length; k++) if (g[k] === "1") cell(x + (k % w), Math.floor(k / w))
-    x += w + 1
-  }
-}
-
 /** Los rótulos encendidos de la pared. De noche se pintan otra vez encima, como luz. */
 export function paintNeon(ctx: CanvasRenderingContext2D, corner: { x: number; y: number }, def: RoomDef, luz = 1) {
   for (const n of def.neon) {
-    const len = ([...n.text].reduce((w, ch) => w + anchoLetra(ch), 0) - 1) * n.size
+    const len = largoDe(n.text) * n.size
     ctx.globalAlpha = 0.2 * luz
     wallPanel(ctx, corner, n.side, n.along - 0.15, len + 0.3, n.z - 3, 5 * n.size * 18 + 6, n.tint)
     ctx.globalAlpha = luz
     // en la pared izquierda se lee de fondo hacia la esquina
-    blocks(n.text, (u, v) => wallPanel(ctx, corner, n.side, n.side === "left" ? n.along + len - (u + 1) * n.size : n.along + u * n.size, n.size * 0.98, n.z + (4 - v) * n.size * 18, n.size * 18, n.tint))
+    const { du, dv } = CELDA
+    blocks(n.text, (u, v) => wallPanel(ctx, corner, n.side, n.side === "left" ? n.along + len - (u + du * 1.35) * n.size : n.along + u * n.size, n.size * du * 1.35, n.z + (5 - v - dv) * n.size * 18, n.size * dv * 18, n.tint))
   }
   ctx.globalAlpha = 1
 }
@@ -593,8 +582,9 @@ export type Painted = { canvas: HTMLCanvasElement; x: number; y: number; w: numb
 /** Suelo, paredes y rótulos de una sala, de una vez. x,y es dónde cae su esquina en el plano. */
 export function paintRoom(scene: Scene): Painted {
   const { def, casa } = scene, r = def.rect, X = r.x + r.w, Y = r.y + r.d
-  const x0 = worldPt(r.x, Y).x - 10, y0 = worldPt(r.x, r.y).y - Math.max(def.wallH, 26) - 10
-  const w0 = (r.w + r.d) * 16 + 20, h0 = worldPt(X, Y).y + SLAB + 4 - y0
+  const aire = def.id === "estadio" ? VUELO * 16 : 0
+  const x0 = worldPt(r.x, Y).x - 10 - aire, y0 = worldPt(r.x, r.y).y - Math.max(def.wallH, 26) - 10
+  const w0 = (r.w + r.d) * 16 + 20 + aire * 2, h0 = worldPt(X, Y).y + SLAB + 4 - y0
   const { canvas, ctx } = makeHD(w0, h0)
   const zero = worldPt(0, 0), o = { x: zero.x - x0, y: zero.y - y0 }, corner = at(o, r.x, r.y)
   const q = (x: number, y: number, z = 0) => at(o, x, y, z)
@@ -619,6 +609,7 @@ export function paintRoom(scene: Scene): Painted {
     fillPoly(ctx, [q(X, r.y), q(X, r.y - 0.25), q(X, r.y - 0.25, H), q(X, r.y, H)], shade(def.walls[1], -0.35))
     fillPoly(ctx, [q(r.x, Y), q(r.x - 0.25, Y), q(r.x - 0.25, Y, H), q(r.x, Y, H)], shade(def.walls[1], 0.12))
   } else if (def.id === "calle") paintFachadas(ctx, corner, blocks)
+  else if (def.id === "estadio") paintGradas(ctx, o, r)
   else {
     // al aire libre: un murete bajo por detrás, con bombillas en la feria
     const c = { azotea: "#8f5a9c", feria: "#e0559a", playa: "#d9b070", circuito: "#e3123d", mercadillo: "#a5673a" }[def.id as string] ?? "#8f5a9c"
@@ -638,12 +629,16 @@ export function paintRoom(scene: Scene): Painted {
   if (def.id === "cine") paintScreen(ctx, corner)
   if (def.id === "calle") paintCalzada(ctx, o)
   if (def.id === "bolera") paintPistas(ctx, o, corner)
+  if (def.id === "estadio") paintAtletismo(ctx, o, r, PITCH)
+  if (def.id === "gallinero") paintCorral(ctx, o)
+  if (def.id === "gimnasio") paintGimnasio(ctx, o, r)
+  sombras(ctx, o, scene.items)
   for (const p of scene.portals) if (p.wall) paintDoor(ctx, corner, p)
   // rótulos de neón: cada píxel de la letra es un trozo de pared, así no se tuercen
   paintNeon(ctx, corner, def)
   // cada juego tiene su marco y su rótulo en el suelo
   const frame = ({ x, y, w, d }: Rect, c: string) => { for (const [a, b, e, f] of [[x, y, w, 0.1], [x, y + d - 0.1, w, 0.1], [x, y, 0.1, d], [x + w - 0.1, y, 0.1, d]] as const) diamond(ctx, o, a, b, e, f, c) }
-  const write = (text: string, x: number, y: number, size: number, c: string) => blocks(text, (u, v) => diamond(ctx, o, x + u * size, y + v * size, size, size, c))
+  const write = (text: string, x: number, y: number, size: number, c: string) => blocks(text, (u, v) => diamond(ctx, o, x + u * size, y + v * size, size * CELDA.du, size * CELDA.dv, c))
   switch (def.id) {
     case "club":
       frame(ARENA.silla, LIME); write("LA SILLA", ARENA.silla.x + 0.4, ARENA.silla.y + ARENA.silla.d - 1.05, 0.13, "#ffb3d9")
@@ -660,9 +655,9 @@ export function paintRoom(scene: Scene): Painted {
     case "gallinero": {
       // la calle del pato: ocho carriles, salida y meta
       const p = ARENA.pato
-      for (let i = 0; i <= p.w; i++) diamond(ctx, o, p.x + i - 0.03, PATO.finish, 0.06, PATO.start - PATO.finish + 1, "#ffffff")
+      for (let i = 0; i <= p.w; i++) diamond(ctx, o, p.x + i - 0.03, PATO.finish, 0.06, PATO.start - PATO.finish + 1, "#fff3d9")
       for (let i = 0; i < p.w * 2; i++) for (let j = 0; j < 2; j++) diamond(ctx, o, p.x + i / 2, PATO.finish - 0.5 + j / 2, 0.5, 0.5, (i + j) % 2 ? "#ffffff" : "#17131c")
-      diamond(ctx, o, p.x, PATO.start - 0.1, p.w, 0.12, "#17131c"); write("SALIDA", p.x + 2, PATO.start + 1.15, 0.17, "#ffffff")
+      diamond(ctx, o, p.x, PATO.start - 0.1, p.w, 0.12, "#17131c"); write("SALIDA", p.x + 2, PATO.start + 1.15, 0.17, "#8a5a2c")
       break
     }
     case "azotea": write("TIBURONES", ARENA.tiburon.x + 1.6, POOL.y + POOL.d + 0.2, 0.15, "#e3123d"); write("TOBOGANES", 28.6, POOL.y + POOL.d + 0.2, 0.15, "#2478c4"); break
@@ -743,11 +738,46 @@ function paintSea(ctx: Ctx, o: Pt) {
   for (let i = 0; i < d * 4; i++) fillPoly(ctx, [q(x + w, y + i / 4, -5), q(x + w, y + (i + 1) / 4, -5), q(x + w, y + (i + 1) / 4, -20), q(x + w, y + i / 4, -20)], ["#1c8fb3", "#49b8d6", "#177f9f"][(i * 5) % 3]!)
 }
 
+/** La grada de animación: un graderío bajo de cemento, con su bordillo pintado y el sitio de cada cual. */
 function paintStage(ctx: Ctx, o: Pt) {
   const s = STAGE
-  box(ctx, o, s.x, s.y, 0, s.w, s.d, STAGE_Z, C("#3a2458"))
-  for (let y = 0; y < s.d; y++) for (let x = 0; x < s.w; x++) for (let i = 0; i < 3; i++) diamond(ctx, o, s.x + x, s.y + y + i / 3, 1, 0.31, shade("#7a4f9e", ((x * 7 + y * 3 + i) % 5) * 0.03), STAGE_Z)
-  for (let i = 0; i < s.w * 2; i++) fillPoly(ctx, [at(o, s.x + i / 2 + 0.15, s.y + s.d, 3), at(o, s.x + i / 2 + 0.35, s.y + s.d, 3), at(o, s.x + i / 2 + 0.35, s.y + s.d, 6), at(o, s.x + i / 2 + 0.15, s.y + s.d, 6)], i % 2 ? "#ffd23f" : "#ff5fa8")
-  wallPanel(ctx, o, "right", SCREEN.along - 0.2, SCREEN.len + 0.4, SCREEN.z - 3, SCREEN.h + 6, "#17131c")
-  wallPanel(ctx, o, "right", SCREEN.along, SCREEN.len, SCREEN.z, SCREEN.h, "#24103f")
+  box(ctx, o, s.x, s.y, 0, s.w, s.d, STAGE_Z, C("#8f8aa3"))
+  for (let y = 0; y < s.d; y++) for (let x = 0; x < s.w; x++) { diamond(ctx, o, s.x + x + 0.03, s.y + y + 0.03, 0.94, 0.94, shade((x + y) % 2 ? "#a7a2b8" : "#9d98b0", 0), STAGE_Z); if (x % 5 !== 2) diamond(ctx, o, s.x + x + 0.2, s.y + y + 0.3, 0.6, 0.4, x < 5 ? "#3fb8ff" : "#ff5fa8", STAGE_Z) }
+  diamond(ctx, o, s.x, s.y + s.d - 0.14, s.w, 0.14, "#ffd23f", STAGE_Z)
+}
+/** El corral: carriles rastrillados, paja suelta y un tablón de salida. */
+function paintCorral(ctx: Ctx, o: Pt) {
+  const p = ARENA.pato, largo = PATO.start - PATO.finish, r = (n: number) => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v) }
+  for (let i = 0; i < p.w; i++) for (let k = 1; k < 6; k++) { const x = p.x + i + k / 6; let a = at(o, x, PATO.finish + 0.6); for (let y = 0.9; y <= largo; y += 0.35) { const b = at(o, x + Math.sin(y * 1.9 + i) * 0.05, PATO.finish + y); hair(ctx, a, b, k % 2 ? "#c09b69" : "#e8cda0"); a = b } }
+  for (let i = 0; i < 150; i++) { const x = 1 + r(i) * 9.8, y = 16.2 + r(i + 200) * 19.4, l = r(i + 400) * 0.36 - 0.18; hair(ctx, at(o, x, y), at(o, x + 0.2, y + l), i % 3 ? "#f2d06b" : "#c99a3a") }
+  for (let k = 0; k < 3; k++) { diamond(ctx, o, p.x - 0.1, PATO.start + 0.02 + k * 0.32, p.w + 0.2, 0.3, ["#b87a45", "#a96d3b", "#b87a45"][k]!); for (let i = 0; i < 5; i++) { const q = at(o, p.x + 0.3 + i * 1.85, PATO.start + 0.17 + k * 0.32); dot(ctx, q.x, q.y, "#5e3a1e") } }
+}
+/** El gimnasio: líneas de cancha, un lienzo de verdad para Pintura y colchonetas para La Bomba. */
+function paintGimnasio(ctx: Ctx, o: Pt, r: Rect) {
+  const linea = (x: number, y: number, w: number, d: number, c: string) => diamond(ctx, o, x, y, w, d, c), Q = (x: number, y: number, z = 0) => at(o, x, y, z)
+  for (const [x, y, w, d] of [[r.x + 0.6, 1.2, r.w - 1.2, 0.09], [r.x + 0.6, 13.9, r.w - 1.2, 0.09], [r.x + 0.6, 1.2, 0.09, 12.7], [r.x + r.w - 0.69, 1.2, 0.09, 12.7]] as const) linea(x, y, w, d, "#fffdf5")
+  linea(58.45, 1.2, 0.09, 12.7, "#e3123d"); for (let i = 0; i < 44; i++) { const a = (i / 44) * 6.283; linea(58.45 + Math.cos(a) * 1.3, 7.5 + Math.sin(a) * 1.3, 0.12, 0.12, "#e3123d") }
+  // el lienzo: tela con caída, pliegues y manchas secas
+  const a = ARENA.pintura
+  fillPoly(ctx, [Q(a.x - 0.35, a.y - 0.3), Q(a.x + a.w + 0.3, a.y - 0.35), Q(a.x + a.w + 0.35, a.y + a.d + 0.3), Q(a.x - 0.3, a.y + a.d + 0.35)], "#b8ad9a")
+  fillPoly(ctx, [Q(a.x - 0.25, a.y - 0.25, 1), Q(a.x + a.w + 0.25, a.y - 0.25, 1), Q(a.x + a.w + 0.25, a.y + a.d + 0.25, 1), Q(a.x - 0.25, a.y + a.d + 0.25, 1)], "#f6efe0")
+  for (let i = 1; i < 5; i++) { linea(a.x + i * 2, a.y - 0.2, 0.04, a.d + 0.4, "#e0d6c2"); linea(a.x - 0.2, a.y + i * 2, a.w + 0.4, 0.04, "#e0d6c2") }
+  const mancha = (x: number, y: number, k: number, c: string) => { const p = Q(x, y, 1); ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(p.x, p.y, 7 * k, 3.6 * k, 0, 0, 7); ctx.fill(); for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.ellipse(p.x + Math.cos(i * 1.1 + x) * 11 * k, p.y + Math.sin(i * 1.1 + x) * 5.4 * k, 1.5 * k, k, 0, 0, 7); ctx.fill() } }
+  ctx.globalAlpha = 0.5; [[1.6, 2, 1.1, 0], [7.8, 1.5, 0.8, 1], [4.6, 4.8, 1.3, 2], [8.4, 6.4, 1, 3], [2.2, 7.6, 0.9, 4], [6, 8.6, 1.1, 5], [3.4, 1.2, 0.6, 3]].forEach(([x, y, k, c]) => mancha(a.x + x!, a.y + y!, k!, ["#ff5fa8", "#3fb8ff", "#ffd23f", "#36b37e", "#ff8a3c", "#7b4bc4"][c!]!)); ctx.globalAlpha = 1
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const cx = a.x + (x ? a.w + 0.25 : -0.25), cy = a.y + (y ? a.d + 0.25 : -0.25), dx = x ? -0.9 : 0.9, dy = y ? -0.9 : 0.9; fillPoly(ctx, [Q(cx + dx, cy, 1), Q(cx, cy + dy, 1), Q(cx + dx * 0.72, cy + dy * 0.72, 2)], "#d3c6ad") }
+  // colchonetas de tres en tres
+  const b = ARENA.bomba
+  for (let i = 0; i < 9; i++) { const x = b.x + (i % 3) * 3, y = b.y + Math.floor(i / 3) * 3, c = i % 2 ? "#3f7fb8" : "#e2703a"; box(ctx, o, x + 0.03, y + 0.03, 0, 2.94, 2.94, 1.4, C(shade(c, -0.1))); diamond(ctx, o, x + 0.16, y + 0.16, 2.68, 2.68, c, 1.4); for (const [u, v] of [[0.75, 0.75], [2.25, 0.75], [0.75, 2.25], [2.25, 2.25], [1.5, 1.5]] as const) { const p = Q(x + u, y + v, 1.4); dot(ctx, p.x, p.y, shade(c, -0.35)) } }
+}
+/** Lo que no pisa suelo, o ya trae su sombra. */
+const SIN_SOMBRA = new Set(["cama", "muro", "suelo", "flotador", "poste", "premio", "gaviota", "arco", "cohetes"])
+/** Una misma sombra de contacto bajo cada objeto: lo clava al suelo en todas las salas. */
+function sombras(ctx: Ctx, o: Pt, items: readonly Item[]) {
+  for (const it of items) {
+    if (it.flat || SIN_SOMBRA.has(it.kind) || !(it.kind in cosas || it.kind in muebles || it.kind in own) || isWater(it.x, it.y)) continue
+    const w = it.w ?? 1, d = it.d ?? 1, z = groundZ(it.x, it.y)
+    ctx.globalAlpha = 0.12
+    for (const g of [0.16, 0.04]) diamond(ctx, o, it.x + 0.04 - g / 2, it.y + 0.06 - g / 2, w + g + 0.1, d + g + 0.04, "#0b0614", z)
+  }
+  ctx.globalAlpha = 1
 }

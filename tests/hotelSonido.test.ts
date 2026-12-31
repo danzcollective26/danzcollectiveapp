@@ -8,7 +8,7 @@ import { ROOMS } from "../src/arcade/hotel/salas.ts"
 import { silabas } from "../src/arcade/hotel/voces.ts"
 
 const MUSICAS = Object.keys(ESTILOS) as Musica[]
-const BOTS = ["Paco", "Loli", "Manolo", "Puri"].map((n) => ({ id: `bot:${n}`, name: `Bot ${n}` }))
+const BOTS = ["Paco", "Lola", "Manolo", "Puri"].map((n) => ({ id: `bot:${n}`, name: `Bot ${n}` }))
 
 test("cada pieza tarda más de minuto y medio en repetirse y ningún bloque seguido suena igual", () => {
   for (const z of MUSICAS) {
@@ -85,5 +85,5 @@ test("cada cual murmura con su tono, corto y siempre igual", () => {
   assert.deepEqual(de("casa:Mono"), de("casa:Mono"))
   assert.ok(de("casa:Mono")[0]!.hz < 130 && de("casa:Bau")[0]!.hz > 170)
   assert.ok(de("bot:Paco").every((s) => s.tipo === "square"))
-  for (const id of ["casa:Mono", "casa:Bau", "bot:Loli", "una-persona"]) for (const t of ["Ja.", "x".repeat(200)]) { const l = silabas(id, t); assert.ok(l.length >= 2 && l.length <= 5); assert.ok(l.at(-1)!.cuando + l.at(-1)!.len < 1.3) }
+  for (const id of ["casa:Mono", "casa:Bau", "bot:Lola", "una-persona"]) for (const t of ["Ja.", "x".repeat(200)]) { const l = silabas(id, t); assert.ok(l.length >= 2 && l.length <= 5); assert.ok(l.at(-1)!.cuando + l.at(-1)!.len < 1.3) }
 })

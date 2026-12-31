@@ -1,6 +1,6 @@
 /** TEKNO K.O. — bars, clock, signs and the DROP cut-in. React draws it once; every frame writes only what changed. */
 import type { ReactNode, RefObject } from 'react'
-import { GUARD_MAX, HYPE_MAX, type ClashEvent, type ClashState, type PlayerId } from './engine'
+import { GUARD_MAX, HYPE_MAX, STALE_FRAMES, type ClashEvent, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, fighterFace, type FighterDef } from './fighters'
 
 export function ClashHud({ box, fighters, time, tag }: { box: RefObject<HTMLDivElement | null>; fighters: [FighterDef['id'], FighterDef['id']]; time: ReactNode; tag(i: PlayerId): ReactNode }) {
@@ -20,6 +20,12 @@ export function ClashHud({ box, fighters, time, tag }: { box: RefObject<HTMLDivE
     <div className="clash-banner" data-banner aria-live="assertive" />
     <div className="clash-cutin" data-cutin aria-hidden="true"><img alt="" width={96} height={96} /><div><span /><small /></div></div>
   </div>
+}
+
+/** In the lesson about rhythm, GOLPE itself lights up with every kick. */
+function teach(root: HTMLElement) {
+  const button = root.closest('[data-teach=beat]')?.querySelector<HTMLElement>('.clash-btn-a')
+  if (button) { button.classList.remove('on-beat'); void button.offsetWidth; button.classList.add('on-beat') }
 }
 
 /** `who` says which fighters have a DROP button on this screen, and whether there is only one set of them. */
@@ -44,7 +50,8 @@ export function createHud(root: HTMLElement, who: () => { sides: PlayerId[]; pad
       write(`full${i}`, String(full), () => { cache.hype[i]?.toggleAttribute('data-full', full); cache.drop[i].forEach(el => el.toggleAttribute('data-ready', full)) })
       write(`pips${i}`, String(f.rounds), () => { if (cache.pips[i]) cache.pips[i].dataset.won = String(f.rounds) })
       const other = s.fighters[i === 0 ? 1 : 0]
-      const combo = other.combo >= 2 ? `${other.combo} GOLPES` : ''
+      const beats = f.beats > 1 && f.sinceMove < STALE_FRAMES ? `RITMO ×${f.beats}` : ''
+      const combo = [other.combo >= 2 ? `${other.combo} GOLPES` : '', beats].filter(Boolean).join(' · ')
       write(`combo${i}`, combo, () => { if (cache.combo[i]) cache.combo[i].textContent = combo })
     })
     const timer = s.training ? '∞' : String(Math.max(0, Math.ceil(s.timer / 60)))
@@ -67,7 +74,7 @@ export function createHud(root: HTMLElement, who: () => { sides: PlayerId[]; pad
           cut.classList.remove('on'); void cut.offsetWidth; cut.classList.add('on')
         } else text = e.move ?? 'DROP'
       }
-      else if (e.type === 'beat' && cache.beat) { cache.beat.classList.remove('on'); void cache.beat.offsetWidth; cache.beat.classList.add('on') }
+      else if (e.type === 'beat' && cache.beat) { cache.beat.classList.remove('on'); void cache.beat.offsetWidth; cache.beat.classList.add('on'); teach(root) }
       if (text && cache.banner) { cache.banner.classList.toggle('ko', text === 'K.O.'); cache.banner.textContent = text; cache.banner.classList.remove('on'); void cache.banner.offsetWidth; cache.banner.classList.add('on') }
     }
   }
