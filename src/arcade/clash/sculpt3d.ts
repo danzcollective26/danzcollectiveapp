@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { unzlibSync } from 'three/addons/libs/fflate.module.js'
 import type { FighterId } from './cast3d'
 import type { Fighter } from './engine'
-import { reach, type Rig, type RigName } from './rig3d.ts'
+import { dropTime, reach, type Rig, type RigName } from './rig3d.ts'
 
 /** Who has a sculpted body; the rest keep the one of cast3d. */
 export const SCULPTED: readonly FighterId[] = ['chicharro', 'juanfranela', 'jokannon', 'luismisil', 'mesm', 'roncero', 'cosanostra', 'leonidas', 'bauldozer', 'tomyhawk', 'monolito', 'alpixel']
@@ -119,6 +119,10 @@ export class SculptPose {
   open = false
   /** What the rear hand holds is flying around the stage. */
   bare = false
+  /** Both hands are needed: it hangs on the back. */
+  slung = false
+  /** Where it points, in degrees from straight ahead: it swings from one place to the next. */
+  private aim = 121
   private tail = [0, 0, 0]
   /** Roll of each hand, eased. */
   private roll = { L: 0, R: 0 }
@@ -172,12 +176,13 @@ export class SculptPose {
       const straight = Math.max(0, Math.min(1, (far - 62) / 26)), goal = (lead ? 1 : -1) * (open ? 0.5 : punch ? 1.25 * straight : 0.25)
       this.roll[side] += (goal - this.roll[side]) * Math.min(1, 0.5 * k)
       ay.set(arm.end[0] - arm.joint[0], arm.end[1] - arm.joint[1], arm.end[2] - arm.joint[2]).normalize()
-      const held = !lead && this.holds
+      const held = !lead && this.holds && !this.slung
       if (held) {
-        // An axe rests over the shoulder and points ahead when it falls; the hand closes round it.
-        const swing = f.state === 'attack' && f.move !== 'jab' && f.move !== 'low' && f.move !== 'super' && f.move !== 'throw' && !this.bare, way = (swing ? az.set(0.78, 0.6, 0.12) : f.state === 'hitstun' || f.state === 'attack' ? az.set(-0.86, 0.46, 0.22) : az.set(-0.5, 0.82, 0.3)).normalize().clone(), grip: V = [arm.end[0] + ay.x * 11, arm.end[1] + ay.y * 11, arm.end[2] + ay.z * 11]
+        // An axe rests over the shoulder, goes back in the wind-up and comes round in an arc; the hand closes round it.
+        this.aim += (this.point(f, name) - this.aim) * (1 - 0.42 ** k)
+        const way = az.set(Math.cos(this.aim * RAD), Math.sin(this.aim * RAD), 0.2).normalize().clone(), grip: V = [arm.end[0] + ay.x * 11, arm.end[1] + ay.y * 11, arm.end[2] + ay.z * 11]
         turned(arm.joint, arm.end, h.crossVectors(moved.copy(ay).negate(), way).normalize(), b).multiply(rest.fore)
-        ax.crossVectors(swing ? moved.set(-0.2, 1, 0) : moved.set(1, 0.5, 0), way).normalize()
+        ax.crossVectors(moved.set(way.y, -way.x, 0), way).normalize()
         this.set('item', a.setFromRotationMatrix(m4.makeBasis(ax, moved.crossVectors(way, ax), way)), j.item, grip, !this.bare)
       } else b.premultiply(turn.setFromAxisAngle(ay, this.roll[side]))
       this.set(`grip${side}`, b, s.wrist, arm.end); this.set(`fist${side}`, b, s.wrist, arm.end, !open); this.set(`open${side}`, b, s.wrist, arm.end, open)
@@ -190,7 +195,19 @@ export class SculptPose {
       this.set(`shin${side}`, b, s.knee, leg.joint); this.set(`knee${side}`, half.slerpQuaternions(a, b, 0.5), s.knee, leg.joint)
       this.set(`foot${side}`, a.setFromAxisAngle(Z, -toes * RAD).multiply(turn.setFromAxisAngle(Y, (lead ? 66 : 44) * RAD)), s.ankle, leg.end)
     }
+    if (this.holds && this.slung) {
+      const way = v().set(-0.62, 0.78, 0).applyQuaternion(chest); ax.set(0, 0, 1).applyQuaternion(chest)
+      this.set('item', a.setFromRotationMatrix(m4.makeBasis(ax, moved.crossVectors(way, ax), way)), j.item, this.carried(chest, j.chest, chestAt, [4, 168, -34]), !this.bare)
+    }
     if (j.tail) this.hang(j.tail, r, neck, chestAt, wind, k)
+  }
+  /** Degrees the axe should point at now. */
+  private point(f: Fighter, name: RigName) {
+    if (f.state !== 'attack') return f.state === 'hitstun' ? 152 : 121
+    if (name === 'cock' || name === 'cockLow') return f.move === 'antiair' ? 215 : 178
+    if (name === 'guard' || name === 'crouch' || f.move === 'jab' || f.move === 'low') return f.move === 'jab' ? 150 : 121
+    if (f.move === 'super') { const time = dropTime(f); return time === 'enter' ? 92 : time === 'finish' ? -48 : f.moveHits % 2 ? -30 : 110 }
+    return f.move === 'antiair' ? 62 : -26
   }
   /** A cape hangs from the shoulders and long hair from the head: by weight, and dragged behind the movement. */
   private hang(tail: [V, V, V], r: Rig, neck: V, chestAt: V, wind: Wind, k: number) {
