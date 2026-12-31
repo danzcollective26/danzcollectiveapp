@@ -86,6 +86,10 @@ export function recordCareerRace(c: Career, order: number[]): { career: Career; 
 
 /** v13 TIENDA: any garage cosmetic that is not a cup trophy can be bought early with fichas. */
 export const SHOP_PRICE = 400
+/** v14: the shop has prices by part, from a cheap neon to a big spoiler, instead of 400 for everything. */
+export const PART_PRICES: Record<string, number> = { glow: 300, rims: 500, livery: 700, spoiler: 900 }
+export const priceOf = (key: string) => PART_PRICES[key.split(':')[0]] ?? SHOP_PRICE
 export function buyCosmetic(c: Career, key: string): Career {
-  return c.bought.includes(key) || c.fichas < SHOP_PRICE ? c : { ...c, fichas: c.fichas-SHOP_PRICE, bought: [...c.bought, key] }
+  const price = priceOf(key)
+  return c.bought.includes(key) || c.fichas < price ? c : { ...c, fichas: c.fichas-price, bought: [...c.bought, key] }
 }

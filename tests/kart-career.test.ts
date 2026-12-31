@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CUPS, NEW_CAREER, SHOP_PRICE, buyCosmetic, buyUpgrade, nextEvent, normalizeCareer, recordCareerRace, startCup, upgradeCost } from '../src/arcade/kart/career.ts'
+import { CUPS, NEW_CAREER, priceOf, buyCosmetic, buyUpgrade, nextEvent, normalizeCareer, recordCareerRace, startCup, upgradeCost } from '../src/arcade/kart/career.ts'
 import { createRace, cpuInput, RIVALS, startRace, stepRace } from '../src/arcade/kart/engine.ts'
 import { kartStats, DEFAULT_BUILD } from '../src/arcade/kart/garage.ts'
 
@@ -57,7 +57,7 @@ test('v13: stars keep the best cup result, the shop sells a cosmetic once and co
   assert.equal(c.stars.bronce,2,'2nd in the cup is two stars');assert.equal(c.unlocked,1,'2nd opens the next cup')
   c=startCup(c,0);for(let i=0;i<CUPS[0].events.length;i++)c=recordCareerRace(c,[2,3,1,0]).career
   assert.equal(c.stars.bronce,2,'a worse run keeps the best');assert.equal(c.unlocked,1)
-  const rich={...c,fichas:SHOP_PRICE+10},once=buyCosmetic(rich,'livery:llamas')
+  const rich={...c,fichas:priceOf('livery:llamas')+10},once=buyCosmetic(rich,'livery:llamas')
   assert.equal(once.fichas,10);assert.deepEqual(once.bought,['livery:llamas']);assert.equal(buyCosmetic(once,'livery:llamas'),once);assert.equal(buyCosmetic({...c,fichas:5},'glow:#2fd3e0').bought.length,0)
   const back=normalizeCareer({...once,stars:{bronce:2,oro:9,nada:3},bought:['livery:llamas',7,'<script>']})
   assert.deepEqual(back.stars,{bronce:2});assert.deepEqual(back.bought,['livery:llamas'])

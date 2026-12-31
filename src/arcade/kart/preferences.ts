@@ -1,8 +1,8 @@
 import { DEFAULT_BUILD, VENUES, normalizeBuild, type KartBuild, type VenueId } from './garage.ts'
 export type KartQuality = 'auto' | 'lite' | 'high' | 'flat'
 /** v13 accessibility (expert review): calm motion, larger HUD text and a CPU difficulty outside the career. */
-export type KartDifficulty = 'relajada' | 'normal' | 'picante'
-export const DIFFICULTY_PACE: Record<KartDifficulty, number> = { relajada: .9, normal: 1, picante: 1.08 }
+export type KartDifficulty = 'relajada' | 'normal' | 'picante' | 'leyenda'
+export const DIFFICULTY_PACE: Record<KartDifficulty, number> = { relajada: .9, normal: 1, picante: 1.08, leyenda: 1.16 }
 export type KartCamera = 'follow' | 'track' | 'cockpit' | 'chase'
 export type KartPreferences = { quality:KartQuality; camera:KartCamera; sound:boolean; music:boolean; livery:number;autoThrottle:boolean;builds:[KartBuild,KartBuild];venue:VenueId;reverse:boolean;items:boolean;vibration:boolean;calm:boolean;bigText:boolean;difficulty:KartDifficulty;assist:boolean;levels:KartLevels }
 /** v14: volume of music, effects and horn, each 1, .6 or .3. */
@@ -26,7 +26,7 @@ export function readKartPreferences():KartPreferences{
     return {
       quality:['auto','lite','high','flat'].includes(v?.quality)?v.quality:'auto',camera:['follow','track','cockpit','chase'].includes(v?.camera)&&!(v.camera==='follow'&&v.cameraDefaults!==CAMERA_DEFAULTS)?v.camera:'chase',
       sound:typeof v?.sound==='boolean'?v.sound:true,music:v?.music!==false,livery,autoThrottle:typeof v?.autoThrottle==='boolean'?v.autoThrottle:v===null&&touchFirst(),
-      venue:VENUES.some(x=>x.id===v?.venue)&&!(v.venue==='harbor'&&v.lookDefaults!==LOOK_DEFAULTS)?v.venue:'night',reverse:v?.reverse===true,items:v?.items!==false,vibration:v?.vibration!==false,calm:v?.calm===true,bigText:v?.bigText===true,difficulty:['relajada','normal','picante'].includes(v?.difficulty)?v.difficulty:'normal',assist:typeof v?.assist==='boolean'?v.assist:touchFirst(),levels:{music:level(v?.levels?.music),sfx:level(v?.levels?.sfx),horn:level(v?.levels?.horn)},
+      venue:VENUES.some(x=>x.id===v?.venue)&&!(v.venue==='harbor'&&v.lookDefaults!==LOOK_DEFAULTS)?v.venue:'night',reverse:v?.reverse===true,items:v?.items!==false,vibration:v?.vibration!==false,calm:v?.calm===true,bigText:v?.bigText===true,difficulty:['relajada','normal','picante','leyenda'].includes(v?.difficulty)?v.difficulty:'normal',assist:typeof v?.assist==='boolean'?v.assist:touchFirst(),levels:{music:level(v?.levels?.music),sfx:level(v?.levels?.sfx),horn:level(v?.levels?.horn)},
       builds:[normalizeBuild(v?.builds?.[0],first),normalizeBuild(v?.builds?.[1],legacy?{...DEFAULT_BUILD,color:KART_LIVERIES[(livery+1)%4].color}:DEFAULT_KART_PREFERENCES.builds[1])],
     }
   }catch{return {...DEFAULT_KART_PREFERENCES,builds:[{...DEFAULT_BUILD},{...DEFAULT_KART_PREFERENCES.builds[1]}]}}

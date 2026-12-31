@@ -17,8 +17,10 @@ export function raceCallout(prev: Race, next: Race): string | null {
   if (me.item && !was.item) return `TIENES ${ITEM[me.item]}`
   if (!withCrew(next.mode) || next.elapsed < 5000 || me.finishedAt !== null) return null
   const before = raceOrder(prev).findIndex(c => c.id === 0), after = raceOrder(next).findIndex(c => c.id === 0)
-  if (after > before) { const rival = raceOrder(next)[after-1]; if (rival.id > 0) { const r = RIVALS[(rival.id-1) % RIVALS.length]; return `${r.name} TE PASA · «${r.line}»` } }
-  if (after < before) { const rival = raceOrder(next)[after+1]; if (rival && rival.id > 0) return `ADELANTAS A ${racerName(next.mode, rival.id)}` }
+  // v14: each rival has several lines and picks one by the moment, so the same phrase is not heard all race.
+  const pick = (lines: readonly string[]) => lines[Math.floor(next.elapsed/1000) % lines.length]
+  if (after > before) { const rival = raceOrder(next)[after-1]; if (rival.id > 0) { const r = RIVALS[(rival.id-1) % RIVALS.length]; return `${r.name} TE PASA · «${pick(r.pass)}»` } }
+  if (after < before) { const rival = raceOrder(next)[after+1]; if (rival && rival.id > 0) { const r = RIVALS[(rival.id-1) % RIVALS.length]; return `ADELANTAS A ${r.name} · «${pick(r.passed)}»` } }
   return null
 }
 

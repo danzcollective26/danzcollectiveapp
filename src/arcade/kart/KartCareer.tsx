@@ -1,5 +1,6 @@
 import SelectionReel from '../SelectionReel'
-import { CUPS, SHOP_PRICE, UPGRADES, nextEvent, upgradeCost, type Career, type CareerOutcome, type UpgradeId } from './career'
+import { weekMissions, readMissions } from './missions'
+import { CUPS, priceOf, UPGRADES, nextEvent, upgradeCost, type Career, type CareerOutcome, type UpgradeId } from './career'
 import { TRACKS, RIVALS } from './engine'
 import { readProgress, shopItems } from './unlocks'
 import { achievements } from './achievements'
@@ -24,7 +25,8 @@ export default function KartCareer({career,onAction}:{career:Career;onAction:(ac
         <span><b>{u.name}</b><i aria-label={`Nivel ${level} de 4`}>{[0,1,2,3].map(n=><em key={n} className={n<level?'on':''}/>)}</i><small>{u.note}</small></span>
         <button type="button" disabled={cost===null||cost>career.fichas} onClick={()=>onAction({type:'buy',id:u.id})} aria-label={cost===null?`${u.name} al máximo`:`Mejorar ${u.name} por ${cost} fichas`}>{cost===null?'MÁX':`${cost}`}</button>
       </div>})}
-      {shop.length>0&&<details className="kart-career-store"><summary>TIENDA · {SHOP_PRICE} FICHAS CADA UNA</summary><p>Llévate ya lo que aún no has ganado corriendo. Los trofeos de copa no se venden.</p>{shop.map(item=><div key={item.key} className="kart-career-upgrade"><span><b>{item.name}</b><small>{item.how}</small></span><button type="button" disabled={career.fichas<SHOP_PRICE} onClick={()=>onAction({type:'cosmetic',key:item.key})} aria-label={`Comprar ${item.name} por ${SHOP_PRICE} fichas`}>{SHOP_PRICE}</button></div>)}</details>}
+      {(()=>{const ms=weekMissions(),st=readMissions();return <details className="kart-career-store" open><summary>MISIONES DE LA SEMANA · {st.paid.length}/3</summary><ul className="kart-achievements">{ms.map(m=><li key={m.id} className={st.paid.includes(m.id)?'is-done':''}><b>{st.paid.includes(m.id)?'✓ ':''}{m.name}</b><small>{Math.min(m.goal,st.progress[m.id]??0)}/{m.goal} · paga {m.pay} fichas · cambian el lunes</small></li>)}</ul></details>})()}
+      {shop.length>0&&<details className="kart-career-store"><summary>TIENDA · DE 300 A 900 FICHAS</summary><p>Llévate ya lo que aún no has ganado corriendo. Los trofeos de copa no se venden.</p>{shop.map(item=><div key={item.key} className="kart-career-upgrade"><span><b>{item.name}</b><small>{item.how}</small></span><button type="button" disabled={career.fichas<priceOf(item.key)} onClick={()=>onAction({type:'cosmetic',key:item.key})} aria-label={`Comprar ${item.name} por ${priceOf(item.key)} fichas`}>{priceOf(item.key)}</button></div>)}</details>}
       <details className="kart-career-store"><summary>LOGROS · {done}/{goals.length}</summary><ul className="kart-achievements">{goals.map(g=><li key={g.id} className={g.done?'is-done':''}><b>{g.done?'✓ ':''}{g.name}</b><small>{g.how}</small></li>)}</ul></details>
       <small>Las fichas solo existen en el Arcade: sin DANZPOINTS ni premios reales. Las mejoras solo cuentan en COPAS.</small>
     </div>

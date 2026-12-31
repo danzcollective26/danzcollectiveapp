@@ -322,3 +322,5 @@
 .kart-game.kart-solo.kart-immersive .kart-controller[data-auto] .kart-control-meta{grid-template-areas:'health health' 'horn brake' 'item drift' 'item drift'}
 .kart-game.kart-solo.kart-immersive .kart-controller[data-auto] .kart-control-meta>.pedal-throttle{display:none}
 .kart-game.kart-solo.kart-immersive .kart-controller[data-auto] .kart-horn{min-height:44px}
+.kart-rival-quote{margin:0;font:700 13px/1.3 system-ui;color:var(--cream,#f4efe0);opacity:.9;text-align:center}
+.kart-share{justify-self:center;min-height:44px;padding:8px 18px;border:2px solid var(--ink,#0b0716);border-radius:12px;background:#d9ff3d;color:#0b0716;font:900 14px system-ui;cursor:pointer}

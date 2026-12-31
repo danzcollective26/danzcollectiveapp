@@ -13,7 +13,7 @@ test('Callouts: items, CHARCOS and overtakes with the rival line',()=>{
   assert.equal(raceCallout(s,withCar(s,3,{spun:8000,spunBy:0})),'¡LA ZURDA PISA TU CHARCO!')
   const ahead=withCar(withCar(s,0,{distance:.5}),1,{distance:.49}),behind=withCar(withCar(s,0,{distance:.5}),1,{distance:.51})
   assert.match(raceCallout(ahead,behind)!,/^MOMO TE PASA · «/)
-  assert.equal(raceCallout(behind,ahead),'ADELANTAS A MOMO')
+  assert.match(raceCallout(behind,ahead)!,/^ADELANTAS A MOMO · «/)
   assert.equal(raceCallout({...ahead,elapsed:2000},{...behind,elapsed:2000}),null,'no overtake chatter in the first seconds')
   const duel=playing('duel');assert.equal(raceCallout(duel,withCar(duel,0,{spun:1,spunBy:1})),'CHARCO DE P2')
 })

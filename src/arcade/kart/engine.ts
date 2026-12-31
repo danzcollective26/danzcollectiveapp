@@ -435,9 +435,9 @@ export function raceOrder(s: Race): Car[] {
  */
 export type RivalStyle = { inside: number; drift: boolean; brakeAt: number; shortcut: boolean; look: number }
 export const RIVALS = [
-  { name: 'MOMO', tag: 'LA DERRAPES', line: 'Cada curva es un turbo.', style: { inside: 8, drift: true, brakeAt: .85, shortcut: false, look: 1 } },
-  { name: 'TITO PIT', tag: 'EL TANQUE', line: 'Por dentro y sin frenar.', style: { inside: 26, drift: false, brakeAt: 1.15, shortcut: false, look: .9 } },
-  { name: 'LA ZURDA', tag: 'LA AFILADA', line: 'Frena tarde y conoce el atajo.', style: { inside: 14, drift: false, brakeAt: 1, shortcut: true, look: 1.2 } },
+  { name: 'MOMO', tag: 'LA DERRAPES', line: 'Cada curva es un turbo.', pass: ['Cada curva es un turbo.', 'Chispa morada, cariño.', '¿Eso era tu línea?'], passed: ['Te dejo pasar, por educación.', 'Disfruta, que dura poco.'], win: 'Derrapar es un idioma. Apúntate a clases.', lose: 'He perdido derrapando, que es como ganar.', style: { inside: 8, drift: true, brakeAt: .85, shortcut: false, look: 1 } },
+  { name: 'TITO PIT', tag: 'EL TANQUE', line: 'Por dentro y sin frenar.', pass: ['Por dentro y sin frenar.', 'Permiso, que llevo prisa.', 'El interior es mío.'], passed: ['Ya te pillo en la recta.', 'Eso ha sido suerte.'], win: 'Ni he tocado el freno. Ni sé dónde está.', lose: 'Me he quedado sin gasolina. Seguro.', style: { inside: 26, drift: false, brakeAt: 1.15, shortcut: false, look: .9 } },
+  { name: 'LA ZURDA', tag: 'LA AFILADA', line: 'Frena tarde y conoce el atajo.', pass: ['Frena tarde y conoce el atajo.', 'Por la izquierda, como siempre.', 'Te lo había avisado.'], passed: ['Disfruta la vista. Vuelvo.', 'El atajo es mío, la recta tuya.'], win: 'El atajo nunca falla.', lose: 'Hoy el atajo estaba cerrado.', style: { inside: 14, drift: false, brakeAt: 1, shortcut: true, look: 1.2 } },
 ] as const
 export const PLAIN: RivalStyle = { inside: 0, drift: false, brakeAt: .85, shortcut: false, look: 1 }
 /** Name on labels and results: your P1/P2, or the crew driver's name. */

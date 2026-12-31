@@ -24,6 +24,7 @@ import { recordResult } from './unlocks'
 import { createGhostRecorder, crewGhost, readGhost, saveGhost } from './ghost'
 import { raceCallout, tutorialHint, TUTORIAL_KEY, TUTORIAL_MS } from './callouts'
 import { friendGhostFor, setFriendGhost, type FriendGhost } from './ghostShare'
+import { recordMissions } from './missions'
 import { CUPS, buyCosmetic, buyUpgrade, nextEvent, readCareer, recordCareerRace, saveCareer, startCup, type Career, type CareerOutcome } from './career'
 import type { CareerAction } from './KartCareer'
 import './kart.css'
@@ -54,7 +55,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
   const [career,setCareerState]=useState(readCareer),careerRef=useRef(career),[outcome,setOutcome]=useState<CareerOutcome|null>(null)
   const setCareer=(next:Career)=>{careerRef.current=next;setCareerState(next);saveCareer(next)}
   const inputs=useRef(freshInputs()),keys=useRef(new Set<string>()),audio=useRef<KartAudio|null>(null)
-  const [settingsOpen,setSettingsOpen]=useState(false),[newBest,setNewBest]=useState(false),[raceStats,setRaceStats]=useState<RaceStats|null>(null),[unlocked,setUnlocked]=useState<string[]>([]),[renderMode,setRenderMode]=useState('3d')
+  const [settingsOpen,setSettingsOpen]=useState(false),[newBest,setNewBest]=useState(false),[raceStats,setRaceStats]=useState<RaceStats|null>(null),[unlocked,setUnlocked]=useState<string[]>([]),[missionsDone,setMissionsDone]=useState<string[]>([]),[renderMode,setRenderMode]=useState('3d')
   const renderer=useRef<ReturnType<typeof createKartRenderer>|null>(null),host=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null)
   const callout=useRef({text:'',until:0}),release=useRef({tier:0,until:0})
   // First race on this device: short coach lines; never again once seen (or once the race is over).
@@ -154,6 +155,8 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       if(next.phase==='countdown'){{const d=dailyChallenge();dailyRun.current=isDaily(d,next,preferencesRef.current.venue)?d:null}recorded=false;counted=false;recorder.reset();stats.current=NO_STATS}
       // Results unlock garage cosmetics (local only, no DANZPOINTS).
       const finish=next.cars[0].finishedAt
+      // v14 MISIONES: every finished race counts for this week's three; a completed one pays its fichas at once.
+      if(next.phase==='finished'&&!counted&&next.mode!=='duel'){const order=raceOrder(next),m=recordMissions({stats:stats.current,place:withCrew(next.mode)?order.findIndex(c=>c.id===0)+1:null,crew:withCrew(next.mode),clean:next.cars[0].impacts===0,finished:finish!==null});if(m.done.length){setCareer({...careerRef.current,fichas:careerRef.current.fichas+m.fichas});setMissionsDone(m.done.map(x=>`${x.name.toUpperCase()} (+${x.pay})`))}else setMissionsDone([])}
       if(next.phase==='finished'&&!counted&&next.mode==='career'){
         counted=true;const order=raceOrder(next).map(c=>c.id),result=recordCareerRace(careerRef.current,order)
         setCareer(result.career);setOutcome(result.outcome);const names=recordResult({course:recordKey(next),won:order[0]===0});if(names.length)setUnlocked(names)
@@ -214,7 +217,7 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       {tutorialText?<div className="kart-callout kart-tutorial" role="status">{tutorialText}</div>:hud.phase==='playing'&&!lastLapBanner&&callout.current.until>hud.elapsed&&<div className="kart-callout" role="status">{callout.current.text}</div>}
     </GameSurface>{controller(0)}</div>
     <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:hud.mode==='career'?`COPAS · ${CUPS[nextEvent(career).cup].name}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
-    {!moving&&<KartMenu daily={dailyRun.current} race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onRestart={restart} onDaily={daily} stats={raceStats} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
+    {!moving&&<KartMenu missionsDone={missionsDone} daily={dailyRun.current} race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onRestart={restart} onDaily={daily} stats={raceStats} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
       if(('reverse' in change||'items' in change||'difficulty' in change)&&hud.phase!=='paused')choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend} medals={{crewMs,best}}/>}
   </section>
 }
