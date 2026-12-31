@@ -25,7 +25,7 @@ export type LobbyMode = { id: string; name: string
  * played last and one big button. And "CAMBIAR": every mode as a poster with a scene of the
  * real game; touching one starts it. Settings, help and full screen live behind the gear.
  */
-export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', backText = 'Juegos', action, initialSheet = null, artTitle = false, ranking, onFriend }: {
+export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69', modesLabel = 'Modo', modes = [], mode = '', modeName, image, onMode, summary, settings, help, notice, event, onBack, backLabel = 'Volver a la biblioteca ARCADANZ', backText = 'Juegos', action, initialSheet = null, artTitle = false, ranking, onFriend, shortcuts }: {
   title: string; art: string; accent?: string
   /** Moving pieces of the cover, drawn over `art`. */
   artLayers?: ReactNode
@@ -43,6 +43,9 @@ export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69',
   ranking?: { boards: readonly BoardId[]; start?: BoardId }
   /** Online games: the way to play with a friend, always in sight instead of being one more mode. */
   onFriend?: () => void
+  /** Optional row above the play button, for what a game needs at hand (its circuit, its garage, restarting).
+   * `sheet` opens the settings panel after `onClick`, so a shortcut can pick the section it shows. */
+  shortcuts?: { id: string; label: string; value?: string; onClick: () => void; sheet?: boolean }[]
 }) {
   const [sheet, setSheet] = useState<null | 'setup' | 'help'>(initialSheet)
   const menu = useRef<HTMLElement>(null), opener = useRef<HTMLElement | null>(null), panel = useRef<HTMLDivElement>(null), drag = useRef<number | null>(null)
@@ -97,6 +100,7 @@ export default function ArcadeLobby({ title, art, artLayers, accent = '#d9fa69',
       <div className="lobby-art" aria-hidden="true">{artLayers ?? <img src={art} alt="" draggable={false}/>}</div>
       <div className="lobby-dock">
         {notice}
+        {shortcuts && shortcuts.length > 0 && <div className="lobby-shortcuts">{shortcuts.map(q => <button key={q.id} type="button" data-shortcut={q.id} onClick={() => { q.onClick(); if (q.sheet) open('setup') }}>{q.label}{q.value && <b>{q.value}</b>}<i aria-hidden="true">›</i></button>)}</div>}
         <div className="lobby-now" aria-live="polite">
           <i className="lobby-now-scene" aria-hidden="true" style={{ backgroundImage: current.image ? `url("${current.image}")` : undefined, backgroundPosition: current.at }}/>
           <span><b>{current.name}</b><em>{summary ?? current.stat ?? current.note}</em></span>

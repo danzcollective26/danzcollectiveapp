@@ -21,3 +21,9 @@ test('Loops stay in key, in range and get busier on the last lap',()=>{
   }
   assert.equal(degreeNote(SONGS.terraza,7),SONGS.terraza.root+12)
 })
+test('v14: every other pass is a B section with a fill, and RING TECHNO has a snare',()=>{
+  for(const id of Object.keys(TRACKS) as TrackId[]){const song=songFor(id),bar=song.chords.length-1
+    const a=[12,13,14,15].flatMap(s=>eventsAt(song,bar,bar*16+s,false,0)).filter(e=>e.voice==='snare').length,b=[12,13,14,15].flatMap(s=>eventsAt(song,bar,bar*16+s,false,1)).filter(e=>e.voice==='snare').length
+    assert.ok(b>a,`${id}: the B pass ends in a fill`)
+    assert.ok(Array.from({length:16},(_,s)=>eventsAt(song,0,s)).flat().some(e=>e.voice==='snare'),`${id} has a snare`)}
+})

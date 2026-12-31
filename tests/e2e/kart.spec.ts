@@ -83,7 +83,10 @@ test('A pit request enters the real service lane and returns to the track',async
   const game=page.locator('.kart-game')
   await expect(game).toHaveAttribute('data-phase','playing',{timeout:8000})
   await page.getByRole('button',{name:'P1 Solicitar boxes',exact:true}).click()
-  await expect(game).toHaveAttribute('data-pit','lane')
+  // v14: you start at the back of the grid, behind the pit entry: drive up to it.
+  await page.keyboard.down('w')
+  await expect(game).toHaveAttribute('data-pit','lane',{timeout:8000})
+  await page.keyboard.up('w')
   await expect(game).toHaveAttribute('data-pit','repair',{timeout:7000})
   await expect(game).toHaveAttribute('data-pit','none',{timeout:10000})
   await expect(game).toHaveAttribute('data-health','1.000')
