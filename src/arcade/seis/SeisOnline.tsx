@@ -7,8 +7,10 @@ import { Card, CardBack, ColorPip } from './cardArt'
 import { SPECIAL_INFO } from './cardInfo'
 import { choices, COLOR_HEX, PHASE_HELP } from './tableParts'
 import { playCue } from './feel.ts'
-import { cleanAlias, cleanCode, entryCue, freshEntries, logLine, present, roomError, secondsLeft, seatNames, toState, validCode, type RoomEntry, type RoomView } from './online.ts'
+import { REACTIONS, cleanAlias, cleanCode, entryCue, freshEntries, logLine, present, roomError, secondsLeft, seatNames, toState, validCode, type RoomEntry, type RoomView } from './online.ts'
+import { prizeLine } from './resume.ts'
 import './seis.css'
+import { useWakeLock } from '../wakeLock'
 
 // SEIS online: cada persona en su móvil. El servidor reparte, guarda la mesa y valida cada jugada.
 const ALIAS_KEY = 'danz-seis-alias-v1'
@@ -23,7 +25,7 @@ const stored = (key: string) => { try { return localStorage.getItem(key) } catch
 
 type Rpc = { data: unknown; error: { code?: string; message?: string } | null }
 
-export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () => void; initialCode?: string }) {
+export default function SeisOnline({ onBack, initialCode = '', prize }: { onBack: () => void; initialCode?: string; prize?: { rivals: number; alias: string } }) {
   const auth = useAuth()
   const [alias, setAlias] = useState(() => { try { return localStorage.getItem(ALIAS_KEY) ?? '' } catch { return '' } })
   const [code, setCode] = useState(cleanCode(initialCode))
@@ -42,6 +44,22 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
     if (sent === 'failed') setError(`Pásales el código ${roomCode}.`)
   }, [])
   const [tick, setTick] = useState(() => Date.now())
+  // Quien llega por un enlace ve quién le invita, aunque aún no tenga cuenta.
+  const [peek, setPeek] = useState<{ host: string; seats: number; taken: number } | null>(null)
+  useEffect(() => {
+    const wanted = cleanCode(initialCode)
+    const sdk = auth.client
+    if (!sdk || !validCode(wanted)) return
+    let alive = true
+    void (sdk as unknown as { rpc: (fn: string, args: object) => Promise<{ data: unknown }> }).rpc('danz_room_peek', { p_code: wanted }).then(response => {
+      const data = response.data as { host?: string; seats?: number; taken?: number } | null
+      if (alive && data?.host) setPeek({ host: data.host, seats: Number(data.seats), taken: Number(data.taken) })
+    }, () => {})
+    return () => { alive = false }
+  }, [auth.client, initialCode])
+  // Reacciones: cuando alguien manda una, sale un momento junto a su nombre.
+  const [reaction, setReaction] = useState<{ alias: string; react: string; key: number } | null>(null)
+  const reacts = useRef(new Map<string, number>())
   const [offline, setOffline] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   // Reproducción de las jugadas ajenas, una a una, con la foto pública de cada momento.
@@ -64,11 +82,17 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
     return { data: response.data, error: response.error }
   }, [client])
 
+  const actedAt = useRef(0)
   const show = useCallback((data: unknown) => {
     const next = data as RoomView | null
     if (!next || typeof next !== 'object' || !('version' in next)) return
     const shown = current.current
     if (shown && shown.id === next.id && shown.version > next.version) return
+    for (const player of next.players) {
+      const key = `${next.id}:${player.alias}`, count = player.react_n ?? 0, before = reacts.current.get(key)
+      reacts.current.set(key, count)
+      if (before !== undefined && count > before && player.react && !player.me) setReaction({ alias: player.alias, react: player.react, key: Date.now() })
+    }
     fetchedAt.current = Date.now()
     setOffline(false)
     store(ROOM_KEY, next.status === 'closed' ? null : next.id)
@@ -78,6 +102,9 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
     if (!seen.current || seen.current.room !== next.id || (next.game_state && last < seen.current.n)) seen.current = { room: next.id, n: last }
     else if (last > seen.current.n) {
       queue.current.push(...freshEntries(log, seen.current.n, next.me))
+      // Your own seat moved without you: the 45 seconds ran out and the table played for you.
+      const forMe = log.filter(entry => entry.n > (seen.current?.n ?? 0) && entry.seat === next.me)
+      if (forMe.length && Date.now() - actedAt.current > 4000) setError(`Se acabó tu tiempo y la mesa jugó por ti: ${forMe.map(entry => logLine(seatNames(next), entry)).join(' ')}`)
       seen.current = { room: next.id, n: last }
     }
     setRoom(next)
@@ -106,11 +133,27 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   // Al volver a abrir SEIS se recupera la última mesa de este móvil.
   const resumed = useRef(false)
   useEffect(() => {
-    if (!auth.user || resumed.current || initialCode) return
+    if (!auth.user || resumed.current || initialCode || prize) return
     resumed.current = true
     const id = stored(ROOM_KEY)
     if (id) void refresh(id)
   }, [auth.user, initialCode, refresh])
+
+  // Mesa con premio: se abre sola contra la casa, y se puede pedir otra al acabar.
+  const prizeStarted = useRef(false)
+  const startPrize = useCallback(async () => {
+    if (!prize) return
+    setBusy(true); setError('')
+    const response = await call('danz_seis_prize_start', { p_opponents: prize.rivals, p_alias: prize.alias }).catch(() => ({ data: null, error: { code: 'net' } }))
+    setBusy(false)
+    if (response.error || !response.data) { setError(response.error?.code === '54000' ? 'Has jugado muchas mesas con premio en una hora. Prueba un poco más tarde.' : response.error?.code === '42501' ? 'Para el premio hacen falta correo confirmado e Instagram verificado.' : 'No se ha podido abrir la mesa con premio. Comprueba la conexión y vuelve a probar.'); return }
+    show(response.data)
+  }, [prize, call, show])
+  useEffect(() => {
+    if (!auth.user || !prize || prizeStarted.current) return
+    prizeStarted.current = true
+    void startPrize()
+  }, [auth.user, prize, startPrize])
 
   // Mesas abiertas para volver a entrar.
   useEffect(() => {
@@ -175,16 +218,16 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   }, [room, left, tick, call, show])
   // «Te toca»: vibración, sonido y título de la pestaña; aviso a los 10 s.
   const myTurn = Boolean(room && room.status === 'playing' && room.game_state && room.game_state.actor === room.me && !beat)
+  useWakeLock(Boolean(room && room.status !== 'closed'))
   useEffect(() => {
     if (!myTurn) return
-    playCue('color')
-    try { navigator.vibrate?.([60, 50, 60]) } catch { /* opcional */ }
+    playCue('turn')
     const title = document.title
     document.title = '¡Te toca! · SEIS'
     return () => { document.title = title }
   }, [myTurn, room?.game_state?.step, room?.game_state?.phase])
   useEffect(() => {
-    if (myTurn && left === 10) { try { navigator.vibrate?.(120) } catch { /* opcional */ } }
+    if (myTurn && left === 10) playCue('tick')
   }, [myTurn, left])
 
   const remember = (value: string) => { try { localStorage.setItem(ALIAS_KEY, value) } catch { /* opcional */ } }
@@ -213,7 +256,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   }
   const act = async (action: string) => {
     if (!room || busy) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); actedAt.current = Date.now()
     const response = await call('danz_room_act', { p_room: room.id, p_version: room.version, p_action: action })
     setBusy(false)
     if (response.error) {
@@ -221,9 +264,21 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
       void refresh(room.id)
       return
     }
-    playCue(action.startsWith('p') ? (Number(action.slice(1)) >= 70 ? 'special' : 'card') : action === 'd' ? 'draw' : action === 's' ? 'seis' : 'color')
+    playCue(action.startsWith('p') ? (Number(action.slice(1)) >= 70 ? 'special' : 'card') : action === 'd' ? 'draw' : action === 's' ? 'seis' : 'color', true)
     show(response.data)
   }
+  const kick = async (alias: string) => {
+    if (!room) return
+    const response = await call('danz_room_kick', { p_room: room.id, p_alias: alias })
+    if (response.error) setError(roomError(response.error.code, response.error.message)); else show(response.data)
+  }
+  const react = async (emoji: string) => {
+    if (!room) return
+    setReaction({ alias: 'TÚ', react: emoji, key: Date.now() })
+    const response = await call('danz_room_react', { p_room: room.id, p_react: emoji })
+    if (!response.error) show(response.data)
+  }
+  useEffect(() => { if (!reaction) return; const id = window.setTimeout(() => setReaction(null), 2600); return () => window.clearTimeout(id) }, [reaction])
   const leave = async () => {
     if (room) await call('danz_room_leave', { p_room: room.id })
     store(ROOM_KEY, null)
@@ -248,13 +303,20 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   }, [auth.user])
 
   if (!client || !auth.user) return <section className="seis-online" aria-label="SEIS online">
+    {peek && <small className="seis-invite-who">{peek.host} TE INVITA · {peek.taken} DE {peek.seats} EN LA MESA</small>}
     <h1>SEIS ONLINE</h1>
     <p>{auth.loading ? 'Comprobando tu sesión…' : `Para jugar online con tus amigos tienes que iniciar sesión en la app.${code ? ` Guardamos tu invitación: al entrar en tu cuenta te sale el botón para ir a la mesa.` : ''} Pasa el móvil y contra la IA siguen abiertos sin cuenta.`}</p>
     {!auth.loading && client && <button type="button" className="seis-call" onClick={signIn}>INICIAR SESIÓN</button>}
-    <button type="button" onClick={onBack}>VOLVER</button>
+    <button type="button" onClick={onBack}>{code ? 'MIENTRAS, UNA CONTRA YEPPO' : 'VOLVER'}</button>
   </section>
 
   const invited = validCode(cleanCode(initialCode))
+  if (!room && prize) return <section className="seis-online" aria-label="SEIS con premio">
+    <small>CON PREMIO · CONTRA LA CASA</small><h1>SEIS</h1>
+    <p role="status">{busy ? 'Preparando la mesa en el servidor…' : error || 'Preparando la mesa…'}</p>
+    {error && <button type="button" className="seis-call" onClick={() => void startPrize()}>REINTENTAR</button>}
+    <button type="button" onClick={onBack}>VOLVER</button>
+  </section>
   if (!room) return <section className="seis-online" aria-label="SEIS online">
     <small>{invited ? 'TE HAN INVITADO' : 'CADA UNO EN SU MÓVIL'}</small><h1>SEIS ONLINE</h1>
     <label className="seis-online-field"><span>TU NOMBRE EN LA MESA</span><input value={alias} maxLength={14} placeholder="EJ. LAURA" onChange={event => setAlias(event.target.value)} /></label>
@@ -286,7 +348,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
       <h1 className="seis-online-bigcode" aria-label={`Código ${room.code.split('').join(' ')}`}>{room.code}</h1>
       {room.status !== 'closed' && <button type="button" onClick={() => void share()}>{copied ? '¡ENLACE COPIADO!' : '📲 INVITAR A MIS AMIGOS'}</button>}
       {room.status !== 'closed' && <p className="seis-note">Quien toque el enlace entra directo. Hace falta tener cuenta.</p>}
-      <ul className="seis-online-players" aria-label="Quién está en la mesa">{Array.from({ length: room.seats }, (_, i) => { const player = people[i]; return <li key={i} style={{ ['--pc' as string]: PLAYER_COLOR[i] }}>{player ? <><b>{player.alias}</b>{player.me ? <small>TÚ</small> : null}{player.host ? <small>ANFITRIÓN</small> : null}</> : <span>{room.bots ? 'YEPPO SI NADIE LLEGA' : 'SITIO LIBRE'}</span>}</li> })}</ul>
+      <ul className="seis-online-players" aria-label="Quién está en la mesa">{Array.from({ length: room.seats }, (_, i) => { const player = people[i]; return <li key={i} style={{ ['--pc' as string]: PLAYER_COLOR[i] }}>{player ? <><b>{player.alias}</b>{player.me ? <small>TÚ</small> : null}{player.host ? <small>ANFITRIÓN</small> : null}{room.host && !player.me && !room.prize ? <button type="button" className="seis-kick" aria-label={`Echar a ${player.alias} de la mesa`} onClick={() => void kick(player.alias)}>ECHAR</button> : null}</> : <span>{room.bots ? 'YEPPO SI NADIE LLEGA' : 'SITIO LIBRE'}</span>}</li> })}</ul>
       {room.status === 'closed' ? <p>Esta mesa ya se ha cerrado. Crea otra desde el menú online.</p> : room.host ? <button type="button" className="seis-call" disabled={!ready || busy} onClick={() => void start()}>{ready ? 'EMPEZAR PARTIDA' : 'ESPERANDO A UN AMIGO…'}</button> : <p role="status">Esperando a que {people.find(player => player.host)?.alias ?? 'el anfitrión'} empiece…</p>}
       {error && <p role="alert">{error}</p>}
       {offline && <p role="status" className="seis-online-offline">Sin conexión. Reintentando…</p>}
@@ -317,7 +379,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   }
   const sel = selected !== null && you.hand.includes(selected) ? cardOf(selected) : null
   const guide = ended ? null
-    : game.phase === 'seis' && mineTurn ? '¡Te queda UNA carta! Pulsa DECIR SEIS o robarás dos.'
+    : game.phase === 'seis' && mineTurn ? '¡Te queda UNA carta! Pulsa ¡SEIS! o robarás dos.'
     : beat ? `Juega ${names[beat.seat] ?? '…'}…`
     : !mineTurn ? `Turno de ${names[game.actor ?? game.current] ?? '…'}${left !== null ? ` · ${left}s` : ''}`
     : game.phase !== 'play' ? PHASE_HELP[game.phase] ?? 'Elige una opción.'
@@ -325,7 +387,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
     : legal.length ? `Tu turno${left !== null ? ` (${left}s)` : ''}: color ${colorName(match.color)}${match.lock ? ` · tiene que ser ${symbolName(match.lock)}` : ' o mismo símbolo'}.`
     : `No tienes jugada. Pulsa ROBAR${left !== null ? ` (${left}s)` : ''}.`
   return <section className="seis-table seis-online-table" style={{ ['--tint' as string]: COLOR_HEX[match.color] }} aria-label="Partida online de SEIS">
-    <header className="seis-top"><div><small>ONLINE · MESA {room.code}</small><h1>SEIS</h1></div><div><button type="button" onClick={() => setConfirmLeave(true)}>SALIR</button></div></header>
+    <header className="seis-top"><div><small>{room.prize ? 'CON PREMIO · CONTRA LA CASA' : `ONLINE · MESA ${room.code}`}</small><h1>SEIS</h1></div><div><button type="button" onClick={() => setConfirmLeave(true)}>SALIR</button></div></header>
     {offline && <p role="status" className="seis-online-offline">Sin conexión. Reintentando…</p>}
     <div className="seis-rivals">{others.map(i => {
       const seat = match.players[i], active = (beat ? beat.seat === i : game.actor === i) && !ended
@@ -355,17 +417,20 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
         const ok = playTurn && (blind || legal.includes(id))
         return <button key={id} type="button" className={`seis-play${ok ? ' is-ok' : ''}${selected === id ? ' is-sel' : ''}`} style={{ ['--k' as string]: k }} disabled={!ok || busy} aria-label={blind ? 'Carta oculta' : cardLabel(id)} aria-pressed={selected === id} onClick={() => tapCard(id)}>{blind ? <span className="seis-card seis-back"><CardBack /></span> : <Card id={id} />}</button>
       })}</div>}
+      {!room.prize && <div className="seis-reacts" role="group" aria-label="Reacciones">{REACTIONS.map(emoji => <button key={emoji} type="button" aria-label={`Reaccionar con ${emoji}`} onClick={() => void react(emoji)}>{emoji}</button>)}</div>}
       {playTurn && <button type="button" className={`seis-draw${!legal.length ? ' is-next' : ''}`} disabled={busy} onClick={() => void act('d')}>ROBAR</button>}
       {ended && <div className="seis-over">
         {game.winner !== null ? <h2 style={{ color: PLAYER_COLOR[game.winner] }}>{game.winner === me ? '¡HAS GANADO!' : `¡${names[game.winner]} GANA!`}</h2> : <h2>MESA TERMINADA</h2>}
-        <p>{game.winner === null ? 'Se ha ido la gente y la partida se queda aquí.' : game.capped ? 'Ya es de día: gana quien menos cartas arrastra.' : 'Se ha quedado sin cartas.'} Online · sin DANZPOINTS.</p>
+        <p>{game.winner === null ? 'Se ha ido la gente y la partida se queda aquí.' : game.capped ? 'Ya es de día: gana quien menos cartas arrastra.' : 'Se ha quedado sin cartas.'} {room.prize ? '' : ' Online · sin DANZPOINTS.'}</p>
+        {room.prize && <p className="seis-prize-result" role="status">{room.award ? prizeLine(room.award.won, room.award.points, room.award.reason) : 'Apuntando el resultado…'}</p>}
         {scoreboard && <p className="seis-online-score" aria-label="Marcador de la sala">MARCADOR · {scoreboard}</p>}
         <ol className="seis-online-log" aria-label="Últimas jugadas">{game.log.slice(-5).map((entry, k) => <li key={k}>{logLine(names, entry)}</li>)}</ol>
-        {room.host ? <button type="button" className="seis-call" disabled={busy || people.length < 2} onClick={() => void start()}>{people.length < 2 ? 'ESPERANDO A ALGUIEN PARA LA REVANCHA' : 'REVANCHA'}</button> : <p role="status">La revancha la lanza {people.find(player => player.host)?.alias ?? 'el anfitrión'}.</p>}
-        {people.length < room.seats && <button type="button" onClick={() => void share()}>{copied ? '¡ENLACE COPIADO!' : '📲 INVITAR A OTRA PERSONA'}</button>}
+        {room.prize ? <button type="button" className="seis-call" disabled={busy} onClick={() => { setRoom(null); void startPrize() }}>OTRA CON PREMIO</button> : room.host ? <button type="button" className="seis-call" disabled={busy || people.length < 2} onClick={() => void start()}>{people.length < 2 ? 'ESPERANDO A ALGUIEN PARA LA REVANCHA' : 'REVANCHA'}</button> : <p role="status">La revancha la lanza {people.find(player => player.host)?.alias ?? 'el anfitrión'}.</p>}
+        {!room.prize && people.length < room.seats && <button type="button" onClick={() => void share()}>{copied ? '¡ENLACE COPIADO!' : '📲 INVITAR A OTRA PERSONA'}</button>}
         <button type="button" onClick={() => void leave()}>SALIR</button>
       </div>}
     </div>
+    {reaction && <p className="seis-react-toast" key={reaction.key} role="status"><b>{reaction.alias}</b> <span>{reaction.react}</span></p>}
     {moment && <div className="seis-party" key={moment.key} aria-hidden="true" style={{ ['--pc' as string]: PLAYER_COLOR[moment.seat] ?? '#c8f04a' }}><i className="seis-beams" /><img src="/brand/danz-flower.svg" alt="" /><b>¡SEIS!</b><small>A {names[moment.seat]} LE QUEDA UNA</small></div>}
     {confirmLeave && <div className="seis-over" role="dialog" aria-modal="true" aria-label="Salir de la mesa">
       <h2>¿TE VAS?</h2>

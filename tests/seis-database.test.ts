@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, test } from 'node:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
-import { apply, createMatch, fingerprint, humanWon, legalPlays, needsHuman, playUntilHuman, type Level, type SeisState } from '../src/arcade/seis/engine.ts'
+import { aiAction, apply, createMatch, fingerprint, humanWon, legalPlays, needsHuman, playUntilHuman, type Level, type SeisState } from '../src/arcade/seis/engine.ts'
 
 const db = new PGlite()
 const A = '10000000-0000-4000-8000-000000000001'
@@ -26,6 +26,9 @@ before(async () => {
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_seis.sql'))}`))
   // Las salas online cambian el SEIS para varios humanos: la partida en solitario debe rejugarse igual.
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_game_rooms.sql'))}`))
+  await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_game_rooms_polish.sql'))}`))
+  // Fase 3: especiales rehechas en el servidor y mesas con premio jugadas allí.
+  await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_seis_premio_servidor.sql'))}`))
   for (const [id, handle] of [[A, 'fixture_a'], [B, 'fixture_b']] as const) {
     await db.query('update auth.users set email=$2, email_confirmed_at=now() where id=$1', [id, `${handle}@example.invalid`])
     await db.query("insert into danz_private.instagram_links(user_id, handle, status, challenge, verified_at) values($1,$2,'verified','local-fixture',now())", [id, handle])
@@ -98,6 +101,31 @@ test('the private replay matches the game module from the opening deal through a
     assert.equal(step.fingerprint, fingerprint(state), played.join(','))
   }
   assert.equal((await server(7, 1, 'normal', game.actions.join(','))).won, humanWon(game.state))
+})
+
+test('every prize table (1 to 3 rivals, every level) replays on the server exactly as on the phone', async () => {
+  // Personalities of the rivals live only in friendly games; a prize game must end the same on both sides.
+  let compared = 0
+  for (const opponents of [1, 2, 3]) for (const level of ['facil', 'normal', 'dificil'] as Level[]) {
+    for (let seed = 300; seed < 306; seed++) {
+      let state = playUntilHuman(createMatch(seed, opponents, level))
+      const played: string[] = []
+      for (let k = 0; k < 400 && state.phase !== 'over'; k++) {
+        const legal = state.phase === 'play' ? legalPlays(state) : []
+        const action = state.phase === 'seis' ? 's' : state.phase === 'play' ? (legal.length ? `p${legal[k % legal.length]}` : 'd') : aiAction(structuredClone(state))
+        const next = action ? apply(state, action) : null
+        if (!action || !next?.ok) break
+        played.push(action)
+        state = playUntilHuman(next.state)
+      }
+      if (state.phase !== 'over') continue
+      const end = await server(seed, opponents, level, played.join(','))
+      assert.equal(end.fingerprint, fingerprint(state), `${opponents} rivales ${level} semilla ${seed}`)
+      assert.equal(end.won, humanWon(state))
+      compared++
+    }
+  }
+  assert.ok(compared >= 50, `solo ${compared} partidas comparadas`)
 })
 
 test('only a verified account can ask for a seeded match, and the server awards the win', async () => {
