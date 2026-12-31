@@ -8,6 +8,7 @@ import { STAGE, defOf, moveOf, type ClashState, type Fighter } from './engine'
 import type { MoveSlot } from './fighters'
 import { inkMaterial, slice } from './figure3d'
 import { PROPS } from './fx'
+import { sculptOf } from './sculpt3d'
 import { Sculpt } from './venue3d'
 
 type Kind = 'needle' | 'match' | 'bill' | 'missile' | 'axe' | 'pixel' | 'tape' | 'truss' | 'shield' | 'comb' | 'case' | 'dossier' | 'coin' | 'umbrella' | 'vinyl' | 'gold' | 'poke' | 'dog' | 'yarn' | 'fist' | 'amp' | 'film' | 'clapper' | 'slab' | 'flake'
@@ -22,7 +23,7 @@ const MODEL: Record<Kind, (s: Sculpt) => Sculpt> = {
     for (let i = 0; i < 4; i++) { const a = i * P / 2 + 0.6; s.box('#ff4fa8', 15, 13, 3, -15, Math.sin(a) * 13, Math.cos(a) * 13, 1, a + P / 2) }
     return s.add(new THREE.ConeGeometry(8, 34, 10), '#ffb020', -43, 0, 0, 0, 0, P / 2).add(new THREE.ConeGeometry(5, 20, 8), '#fff2a8', -36, 0, 5, 0, 0, P / 2)
   },
-  axe: s => s.tube('#a8743a', 4.5, 84, 0, 0, 0).box('#6e4820', 10, 18, 10, 0, -34, 0, 2).box('#8f97a5', 18, 20, 13, 0, 32, 0, 3).box('#c4cbd8', 26, 30, 9, 18, 32, 0, 3).box('#f0f4fa', 8, 42, 5, 33, 32, 0, 2).box('#c4cbd8', 14, 18, 9, -14, 32, 0, 3),
+  axe: s => { s.tube('#a9743a', 4.5, 100, 0, 0, 0).box('#6b4520', 10, 24, 10, 0, -38, 0, 2).box('#4a5464', 18, 24, 14, 0, 36, 0, 3); for (const d of [-1, 1]) s.box('#6f7c90', 18, 28, 10, d * 15, 36, 0, 3).box('#6f7c90', 12, 44, 7, d * 26, 36, 0, 3).box('#e6ebf4', 8, 58, 4, d * 34, 36, 0, 3); return s },
   pixel: s => s.box('#ffffff', 34, 34, 34, 0, 0, 0, 3),
   tape: s => s.box('#ffd23f', 26, 15, 4, 0, 0, 0, 0).box(INK, 2.4, 8, 5, -7, 3.5, 0, 0).box(INK, 2.4, 5, 5, 6, 5, 0, 0),
   truss: s => {
@@ -35,7 +36,7 @@ const MODEL: Record<Kind, (s: Sculpt) => Sculpt> = {
     for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) if (Math.abs(q + r) < 2) s.tube(q + r ? '#ff9d3f' : '#ffc078', 27, 12, q * 43, (r + q / 2) * 50, 0, P / 2, 0, 23, 6)
     return s
   },
-  case: s => s.box('#3c4252', 104, 82, 44, 0, 0, 0, 5).box('#c9ced8', 108, 7, 48, 0, 0, 0, 1).box('#c9ced8', 9, 86, 48, -48, 0, 0, 2).box('#c9ced8', 9, 86, 48, 48, 0, 0, 2).box('#ffd21f', 18, 16, 50, 0, 0, 0, 2).box(INK, 34, 9, 10, 0, 45, 0, 4),
+  case: s => { s.box('#878e9b', 100, 78, 40, 0, 0, 0, 4).box('#c9cfda', 104, 5, 44, 0, 8, 0, 1).tube('#3f434d', 4, 30, 0, 50, 0, 0, P / 2).box('#3f434d', 5, 12, 6, -14, 44, 0, 1).box('#3f434d', 5, 12, 6, 14, 44, 0, 1); for (const x of [-1, 1]) { s.box('#c9cfda', 7, 82, 44, x * 48, 0, 0, 2).box('#3f434d', 9, 13, 44, x * 26, 8, 1, 2); for (const y of [-1, 1]) s.box('#e6ebf4', 15, 15, 47, x * 46, y * 35, 0, 4) } return s },
   dossier: s => s.box('#d9b27a', 78, 56, 8, 0, 0, 0, 2).box('#f7f3ea', 72, 50, 10, 3, 3, 0, 1).box('#c69a5c', 78, 52, 5, 0, -3, 6, 2).box('#e8213a', 40, 12, 3, 4, 2, 9, 1).box('#c69a5c', 26, 10, 8, -22, 30, 0, 2),
   coin: s => s.tube('#e0a01c', 15, 6, 0, 0, 0, P / 2).tube('#ffdc5e', 11, 7.4, 0, 0, 0, P / 2).box('#e0a01c', 3.6, 13, 8.4, 0, 0, 0, 1),
   umbrella: s => {
@@ -147,7 +148,7 @@ export class Objects {
       case 'tape': { const end = (60 + (far - 60) * Math.min(1, t * 2)) * (into > move.active ? out : 1), y = f.y + midY + 24; for (let u = 73; u < end; u += 26) this.put('tape', X(u), y + Math.sin(u / 30 + spin) * 3, 30, 1); this.put('slab', X(end), y, 30, [7, 0.8, 1], 0, 0, 0, '#d8dde8'); break }
       case 'truss': for (let u = ahead + 20; u < far; u += 60) this.put('truss', X(u), f.y + 26, 34, out); break
       case 'shield': if (f.def === 'jokannon') this.put('comb', X(ahead + w * 0.6), f.y + midY, 50, out * 1.05, 0, d * 0.5, 0); else this.put('shield', X(ahead + w * (f.move === 'antiair' ? 0.7 : 0.8)), f.y + midY + (f.move === 'antiair' ? 24 : 20), 40, out, f.move === 'antiair' ? -0.7 : 0, d * 0.7, spin * 0.3); break
-      case 'case': if (f.def === 'roncero') this.put('dossier', X(far - 40), f.y + Math.max(44, 230 - 190 * t), 40, out * 1.1, 0, turn, spin * d * -0.5); else this.put('case', X(far - 46), f.y + midY, 34, out, 0, d * 0.35, Math.sin(spin) * 0.1); break
+      case 'case': if (f.def === 'roncero') this.put('dossier', X(far - 40), f.y + Math.max(44, 230 - 190 * t), 40, out * 1.1, 0, turn, spin * d * -0.5); else if (!sculptOf(f.def)) this.put('case', X(far - 46), f.y + midY, 34, out, 0, d * 0.35, Math.sin(spin) * 0.1); break
       case 'coins': for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + spin * 0.4; this.put('coin', X(ahead + w * 0.45 + Math.cos(a) * w * 0.55), f.y + midY + Math.sin(a) * h * 0.42, 36 + Math.sin(a) * 26, out * 1.1, 0, spin + i, 0) } break
       case 'umbrella': this.put('umbrella', X(62), f.y + 214, 44, out * Math.min(1, 0.5 + t * 2), 0.16, spin * 0.5, -d * 0.35); break
       case 'vinyl': this.put('vinyl', X(ahead + w * 0.62), f.y + midY, 40, out * 1.05, 0, d * 0.45, -spin * d, color); break

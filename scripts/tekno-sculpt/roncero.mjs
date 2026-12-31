@@ -29,6 +29,6 @@ export const parts = [
   headPart(body, C.skin), onHead(body, 'hair', hair, C.hair, [[-30, 2, -44], [30, 68, 34]], { h: 1.8, paint: [strip(p => Math.sin(Math.atan2(p[0], p[1] - 34) * 8.5 + p[2] * 0.015), 0.09, '#4a4657', p => p[2] < 16 && p[1] > 44)] }),
   { name: 'mane', f: mane, box: [[-26, 180, -46], [26, 296, -12]], h: 2, rig: 'mane', mat: 'hair', color: C.hair, paint: [] },
   onHead(body, 'goatee', p => cut(body.face(p.map(v => v * body.big)) / body.big - 1, Math.max(Math.abs(p[0]) - 5.6 + (9 - p[1]) * 0.15, p[1] - 9.4, 6 - p[2]), 1.6), C.hair, [[-9, -2, 6], [9, 14, 30]], { h: 1.2 }),
-  onHead(body, 'match', p => cone(p, [-3.4, 14.8, 23.6], [-11.4, 11.6, 35], 0.75, 0.65), C.wood, [[-13, 9, 20], [0, 18, 38]], { h: 1, mat: 'cloth' }), onHead(body, 'spark', p => ball(p, [-11.9, 11.4, 35.6], 1.6), C.fire, [[-15, 8, 32], [-9, 15, 39]], { h: 0.9, mat: 'leather' }),
+  onHead(body, 'match', p => cone(p, [3.4, 14.8, 23.6], [17, 11.4, 31], 0.9, 0.8), C.wood, [[0, 8, 20], [20, 18, 34]], { h: 1, mat: 'cloth' }), onHead(body, 'spark', p => ball(p, [17.6, 11.3, 31.4], 2), C.fire, [[14, 8, 27], [21, 15, 35]], { h: 0.9, mat: 'leather' }),
   ...hands(body, C.skin), ...shoes(body, { upper: C.shoe, sole: C.ink, mat: 'metal' }),
 ]

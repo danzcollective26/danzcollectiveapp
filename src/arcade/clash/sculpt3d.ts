@@ -107,6 +107,9 @@ const turned = (a: V, b: V, h: THREE.Vector3, out: THREE.Quaternion) => {
 }
 const bend = (a: V, b: V, c: V, way: number, out: THREE.Vector3) => out.set(c[0] - b[0], c[1] - b[1], c[2] - b[2]).cross(moved.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])).multiplyScalar(way).normalize()
 
+/** Where BAULDOZER takes his flight case by. */
+const HANDLE: V = [-49, 153, -14]
+
 /** What moves hanging cloth: how fast the body goes, forward and up, and whether it lies on the floor. */
 export interface Wind { ahead: number; up: number; time: number; still: boolean; lying: boolean }
 
@@ -141,8 +144,8 @@ export class SculptPose {
   private get holds() { return 'item' in this.index }
   private matrix = new THREE.Matrix4(); private one = new THREE.Vector3(1, 1, 1); private at = v(); private tiny = new THREE.Vector3(0.001, 0.001, 0.001)
   /** The bone turns by `turn` around `from`, which ends up at `to`. */
-  private set(bone: string, turn: THREE.Quaternion, from: V, to: V, shown = true) {
-    const size = shown ? this.one : this.tiny
+  private set(bone: string, turn: THREE.Quaternion, from: V, to: V, shown: boolean | number = true) {
+    const size = shown ? this.one.setScalar(+shown) : this.tiny
     this.at.set(...from).multiply(size).applyQuaternion(turn); this.at.set(to[0] - this.at.x, to[1] - this.at.y, to[2] - this.at.z)
     this.put(this.index[bone], this.matrix.compose(this.at, turn, size))
   }
@@ -161,7 +164,7 @@ export class SculptPose {
 
     const open = name === 'grab' || name === 'cast' || name === 'fly' || name === 'lie' || name === 'limp' || name === 'held' || name === 'lift' || name === 'hurl' || name === 'elbow' || name === 'knee' || name === 'hurtHead' || name === 'hurtGut' || name === 'hurtSpin' || name === 'hurtShock' || name === 'flyUp' || name === 'flyFold' || name === 'crash' || name === 'slump'
     this.open = open
-    const punch = f.state === 'attack' && !open
+    const punch = f.state === 'attack' && !open, kit = this.holds && f.def === 'bauldozer'
     for (const side of ['L', 'R'] as const) {
       const lead = side === 'L', s = j[side], rest = this.rest[side], hand: V = lead ? [r.px, r.py, r.pz] : [r.qx, r.qy, r.qz]
       // The shoulder goes after the hand: up with a raised arm, forward with a blow.
@@ -176,7 +179,7 @@ export class SculptPose {
       const straight = Math.max(0, Math.min(1, (far - 62) / 26)), goal = (lead ? 1 : -1) * (open ? 0.5 : punch ? 1.25 * straight : 0.25)
       this.roll[side] += (goal - this.roll[side]) * Math.min(1, 0.5 * k)
       ay.set(arm.end[0] - arm.joint[0], arm.end[1] - arm.joint[1], arm.end[2] - arm.joint[2]).normalize()
-      const held = !lead && this.holds && !this.slung
+      const held = !lead && this.holds && !this.slung && !kit, swung = !lead && kit && f.state === 'attack' && (f.move === 'heavy' || f.move === 'special' || f.move === 'antiair' || f.move === 'super')
       if (held) {
         // An axe rests over the shoulder, goes back in the wind-up and comes round in an arc; the hand closes round it.
         this.aim += (this.point(f, name) - this.aim) * (1 - 0.42 ** k)
@@ -185,6 +188,12 @@ export class SculptPose {
         ax.crossVectors(moved.set(way.y, -way.x, 0), way).normalize()
         this.set('item', a.setFromRotationMatrix(m4.makeBasis(ax, moved.crossVectors(way, ax), way)), j.item, grip, !this.bare)
       } else b.premultiply(turn.setFromAxisAngle(ay, this.roll[side]))
+      // The flight case: by its handle, following the arm, or thrown for good in a DROP.
+      if (swung) {
+        const up = v().copy(ay).negate(); az.set(0, 0, 1).addScaledVector(up, -up.z).normalize()
+        a.setFromRotationMatrix(m4.makeBasis(az, up, moved.crossVectors(az, up)))
+        this.set('item', a, HANDLE, [arm.end[0] + ay.x * 14, arm.end[1] + ay.y * 14, arm.end[2] + ay.z * 14], f.move !== 'super' || dropTime(f) === 'enter' ? 1.3 : false)
+      } else if (kit && !lead) this.set('item', hips, j.hips, hipsAt)
       this.set(`grip${side}`, b, s.wrist, arm.end); this.set(`fist${side}`, b, s.wrist, arm.end, !open); this.set(`open${side}`, b, s.wrist, arm.end, open)
 
       const hip = this.carried(hips, j.hips, hipsAt, s.hip), foot: V = lead ? [r.ax, r.ay + 13, r.az] : [r.bx, r.by + 13, r.bz], toes = lead ? r.at : r.bt
@@ -195,7 +204,7 @@ export class SculptPose {
       this.set(`shin${side}`, b, s.knee, leg.joint); this.set(`knee${side}`, half.slerpQuaternions(a, b, 0.5), s.knee, leg.joint)
       this.set(`foot${side}`, a.setFromAxisAngle(Z, -toes * RAD).multiply(turn.setFromAxisAngle(Y, (lead ? 66 : 44) * RAD)), s.ankle, leg.end)
     }
-    if (this.holds && this.slung) {
+    if (this.holds && this.slung && !kit) {
       const way = v().set(-0.62, 0.78, 0).applyQuaternion(chest); ax.set(0, 0, 1).applyQuaternion(chest)
       this.set('item', a.setFromRotationMatrix(m4.makeBasis(ax, moved.crossVectors(way, ax), way)), j.item, this.carried(chest, j.chest, chestAt, [4, 168, -34]), !this.bare)
     }

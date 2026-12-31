@@ -23,7 +23,7 @@ export const parts = [
   neckband(body, C.dark), headPart(body, C.skin), onHead(body, 'hair', hair, C.hair, [[-42, 8, -46], [42, 86, 42]], { h: 2 }),
   onHead(body, 'glasses', glasses, C.frame, [[-26, 24, -6], [26, 39, 33]], { h: 0.7, mat: 'leather' }),
   onHead(body, 'plugs', p => ball(flat(p), [23.2, 20.2, -2], 2.2), C.frame, [[-27, 16, -6], [27, 24, 2]], { h: 1.3, mat: 'metal' }),
-  onHead(body, 'pick', p => cone(p, [-3.6, 14.6, 23.4], [-12, 11.4, 36], 0.8, 0.62), C.wood, [[-14, 9, 20], [0, 17, 39]], { h: 1, mat: 'cloth' }),
+  onHead(body, 'pick', p => cone(p, [3.6, 14.6, 23.4], [18, 11, 31], 0.95, 0.75), C.wood, [[0, 8, 20], [21, 17, 34]], { h: 1, mat: 'cloth' }),
   { name: 'gauntlet', f: sleeve, box: [[-104, 150, -26], [-34, 226, 62]], h: 2.4, rig: 'foreR', mat: 'leather', color: C.orange, paint: [strip(p => g(p)[0] - 21, 1.1, C.deep), strip(p => g(p)[0] - 38, 1.1, C.deep), [p => 6 - g(p)[0], C.deep]] },
   { name: 'bolts', f: bolts, box: [[-104, 150, -30], [-34, 226, 62]], h: 1.7, rig: 'foreR', mat: 'metal', color: C.deep, paint: [] },
   ...hands(body, C.skin, ['L']), ...big, ...shoes(body, { upper: C.shoe, sole: C.sole }),
