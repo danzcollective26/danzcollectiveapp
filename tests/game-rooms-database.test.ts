@@ -32,6 +32,8 @@ before(async () => {
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_seis.sql'))}`))
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_game_rooms.sql'))}`))
   await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_danz_game_rooms_polish.sql'))}`))
+  // Fase 3: especiales rehechas en el servidor y mesas con premio jugadas allí.
+  await db.exec(await read(`supabase/migrations/${files.find(file => file.endsWith('_seis_premio_servidor.sql'))}`))
 })
 beforeEach(async () => { await db.exec('begin') })
 afterEach(async () => { await db.exec('rollback') })
@@ -222,4 +224,40 @@ test('whoever leaves mid-game gets the seat back with the code, and a bot never 
   assert.equal(back.me, cSeat)
   assert.equal(back.game_state!.seats[cSeat].bot, false)
   assert.equal(back.game_state!.strobe.length, 0)
+})
+
+type Prize = Room & { prize: boolean; award: { won: boolean; points: number; reason: string } | null }
+test('a prize table is played on the server against the house, pays by rivals and keeps the weekly cap', async () => {
+  const wins: Prize['award'][] = []
+  let tables = 0
+  for (; tables < 25 && wins.length < 4; tables += 1) {
+    const table = await one<Prize>(A, 'select public.danz_seis_prize_start($1,$2) v', [1, 'Ana'])
+    assert.equal(table.prize, true)
+    assert.equal(table.status, 'playing')
+    assert.equal(table.game_state!.seats[1].bot, true)
+    let end = table
+    for (let moves = 0; moves < 900 && end.status === 'playing'; moves += 1) {
+      end = await one<Prize>(A, 'select public.danz_room_act($1,$2,$3) v', [table.id, end.version, choose(end.game_state!)])
+    }
+    end = await view(A, table.id) as Prize
+    assert.equal(end.status, 'over')
+    assert.ok(end.award, 'el resultado queda apuntado')
+    if (end.award!.won) wins.push(end.award)
+    await fails(A, 'select public.danz_room_start($1)', [table.id], '55000')
+  }
+  assert.ok(wins.length >= 1, `ninguna victoria en ${tables} mesas`)
+  assert.deepEqual(wins.slice(0, 3).map(award => award!.points), wins.slice(0, 3).map(() => 4))
+  if (wins.length === 4) assert.equal(wins[3]!.reason, 'week-limit')
+  const status = await one<{ week: number; week_max: number; points: number[] }>(A, 'select public.danz_seis_prize_status() v')
+  assert.equal(status.week, Math.min(3, wins.length))
+  assert.deepEqual(status.points, [4, 7, 10])
+})
+
+test('the phone never sees the rivals of a prize table', async () => {
+  const table = await one<Prize>(A, 'select public.danz_seis_prize_start($1,$2) v', [2, 'Ana'])
+  const text = JSON.stringify(table)
+  assert.equal(table.game_state!.seats.length, 3)
+  assert.ok(!/"seed"|"rng"/.test(text), 'sin semilla en la vista')
+  assert.equal(typeof (table.game_state as unknown as { deck: unknown }).deck, 'number', 'del mazo solo se ve cuántas quedan')
+  assert.ok(table.game_state!.seats.every(seat => !('hand' in seat)), 'de los rivales solo se ve cuántas cartas tienen')
 })

@@ -15,6 +15,8 @@ export type RoomView = {
   id: string; code: string; game: 'seis'; status: 'lobby' | 'playing' | 'over' | 'closed'; seats: number; bots: boolean
   version: number; round: number; deadline: string | null; now: string; host: boolean; me: number | null
   players: RoomPlayer[]; game_state: RoomGame | null
+  /** Mesa con premio contra la casa, y su resultado cuando acaba. */
+  prize?: boolean; award?: { won: boolean; points: number; reason: string } | null
 }
 
 const CODE = /^[A-HJ-NP-Z2-9]{5}$/

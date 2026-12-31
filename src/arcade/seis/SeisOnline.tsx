@@ -8,6 +8,7 @@ import { SPECIAL_INFO } from './cardInfo'
 import { choices, COLOR_HEX, PHASE_HELP } from './tableParts'
 import { playCue } from './feel.ts'
 import { cleanAlias, cleanCode, entryCue, freshEntries, logLine, present, roomError, secondsLeft, seatNames, toState, validCode, type RoomEntry, type RoomView } from './online.ts'
+import { prizeLine } from './resume.ts'
 import './seis.css'
 import { useWakeLock } from '../wakeLock'
 
@@ -24,7 +25,7 @@ const stored = (key: string) => { try { return localStorage.getItem(key) } catch
 
 type Rpc = { data: unknown; error: { code?: string; message?: string } | null }
 
-export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () => void; initialCode?: string }) {
+export default function SeisOnline({ onBack, initialCode = '', prize }: { onBack: () => void; initialCode?: string; prize?: { rivals: number; alias: string } }) {
   const auth = useAuth()
   const [alias, setAlias] = useState(() => { try { return localStorage.getItem(ALIAS_KEY) ?? '' } catch { return '' } })
   const [code, setCode] = useState(cleanCode(initialCode))
@@ -111,11 +112,27 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   // Al volver a abrir SEIS se recupera la última mesa de este móvil.
   const resumed = useRef(false)
   useEffect(() => {
-    if (!auth.user || resumed.current || initialCode) return
+    if (!auth.user || resumed.current || initialCode || prize) return
     resumed.current = true
     const id = stored(ROOM_KEY)
     if (id) void refresh(id)
   }, [auth.user, initialCode, refresh])
+
+  // Mesa con premio: se abre sola contra la casa, y se puede pedir otra al acabar.
+  const prizeStarted = useRef(false)
+  const startPrize = useCallback(async () => {
+    if (!prize) return
+    setBusy(true); setError('')
+    const response = await call('danz_seis_prize_start', { p_opponents: prize.rivals, p_alias: prize.alias }).catch(() => ({ data: null, error: { code: 'net' } }))
+    setBusy(false)
+    if (response.error || !response.data) { setError(response.error?.code === '54000' ? 'Has jugado muchas mesas con premio en una hora. Prueba un poco más tarde.' : response.error?.code === '42501' ? 'Para el premio hacen falta correo confirmado e Instagram verificado.' : 'No se ha podido abrir la mesa con premio. Comprueba la conexión y vuelve a probar.'); return }
+    show(response.data)
+  }, [prize, call, show])
+  useEffect(() => {
+    if (!auth.user || !prize || prizeStarted.current) return
+    prizeStarted.current = true
+    void startPrize()
+  }, [auth.user, prize, startPrize])
 
   // Mesas abiertas para volver a entrar.
   useEffect(() => {
@@ -260,6 +277,12 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
   </section>
 
   const invited = validCode(cleanCode(initialCode))
+  if (!room && prize) return <section className="seis-online" aria-label="SEIS con premio">
+    <small>CON PREMIO · CONTRA LA CASA</small><h1>SEIS</h1>
+    <p role="status">{busy ? 'Preparando la mesa en el servidor…' : error || 'Preparando la mesa…'}</p>
+    {error && <button type="button" className="seis-call" onClick={() => void startPrize()}>REINTENTAR</button>}
+    <button type="button" onClick={onBack}>VOLVER</button>
+  </section>
   if (!room) return <section className="seis-online" aria-label="SEIS online">
     <small>{invited ? 'TE HAN INVITADO' : 'CADA UNO EN SU MÓVIL'}</small><h1>SEIS ONLINE</h1>
     <label className="seis-online-field"><span>TU NOMBRE EN LA MESA</span><input value={alias} maxLength={14} placeholder="EJ. LAURA" onChange={event => setAlias(event.target.value)} /></label>
@@ -330,7 +353,7 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
     : legal.length ? `Tu turno${left !== null ? ` (${left}s)` : ''}: color ${colorName(match.color)}${match.lock ? ` · tiene que ser ${symbolName(match.lock)}` : ' o mismo símbolo'}.`
     : `No tienes jugada. Pulsa ROBAR${left !== null ? ` (${left}s)` : ''}.`
   return <section className="seis-table seis-online-table" style={{ ['--tint' as string]: COLOR_HEX[match.color] }} aria-label="Partida online de SEIS">
-    <header className="seis-top"><div><small>ONLINE · MESA {room.code}</small><h1>SEIS</h1></div><div><button type="button" onClick={() => setConfirmLeave(true)}>SALIR</button></div></header>
+    <header className="seis-top"><div><small>{room.prize ? 'CON PREMIO · CONTRA LA CASA' : `ONLINE · MESA ${room.code}`}</small><h1>SEIS</h1></div><div><button type="button" onClick={() => setConfirmLeave(true)}>SALIR</button></div></header>
     {offline && <p role="status" className="seis-online-offline">Sin conexión. Reintentando…</p>}
     <div className="seis-rivals">{others.map(i => {
       const seat = match.players[i], active = (beat ? beat.seat === i : game.actor === i) && !ended
@@ -363,11 +386,12 @@ export default function SeisOnline({ onBack, initialCode = '' }: { onBack: () =>
       {playTurn && <button type="button" className={`seis-draw${!legal.length ? ' is-next' : ''}`} disabled={busy} onClick={() => void act('d')}>ROBAR</button>}
       {ended && <div className="seis-over">
         {game.winner !== null ? <h2 style={{ color: PLAYER_COLOR[game.winner] }}>{game.winner === me ? '¡HAS GANADO!' : `¡${names[game.winner]} GANA!`}</h2> : <h2>MESA TERMINADA</h2>}
-        <p>{game.winner === null ? 'Se ha ido la gente y la partida se queda aquí.' : game.capped ? 'Ya es de día: gana quien menos cartas arrastra.' : 'Se ha quedado sin cartas.'} Online · sin DANZPOINTS.</p>
+        <p>{game.winner === null ? 'Se ha ido la gente y la partida se queda aquí.' : game.capped ? 'Ya es de día: gana quien menos cartas arrastra.' : 'Se ha quedado sin cartas.'} {room.prize ? '' : ' Online · sin DANZPOINTS.'}</p>
+        {room.prize && <p className="seis-prize-result" role="status">{room.award ? prizeLine(room.award.won, room.award.points, room.award.reason) : 'Apuntando el resultado…'}</p>}
         {scoreboard && <p className="seis-online-score" aria-label="Marcador de la sala">MARCADOR · {scoreboard}</p>}
         <ol className="seis-online-log" aria-label="Últimas jugadas">{game.log.slice(-5).map((entry, k) => <li key={k}>{logLine(names, entry)}</li>)}</ol>
-        {room.host ? <button type="button" className="seis-call" disabled={busy || people.length < 2} onClick={() => void start()}>{people.length < 2 ? 'ESPERANDO A ALGUIEN PARA LA REVANCHA' : 'REVANCHA'}</button> : <p role="status">La revancha la lanza {people.find(player => player.host)?.alias ?? 'el anfitrión'}.</p>}
-        {people.length < room.seats && <button type="button" onClick={() => void share()}>{copied ? '¡ENLACE COPIADO!' : '📲 INVITAR A OTRA PERSONA'}</button>}
+        {room.prize ? <button type="button" className="seis-call" disabled={busy} onClick={() => { setRoom(null); void startPrize() }}>OTRA CON PREMIO</button> : room.host ? <button type="button" className="seis-call" disabled={busy || people.length < 2} onClick={() => void start()}>{people.length < 2 ? 'ESPERANDO A ALGUIEN PARA LA REVANCHA' : 'REVANCHA'}</button> : <p role="status">La revancha la lanza {people.find(player => player.host)?.alias ?? 'el anfitrión'}.</p>}
+        {!room.prize && people.length < room.seats && <button type="button" onClick={() => void share()}>{copied ? '¡ENLACE COPIADO!' : '📲 INVITAR A OTRA PERSONA'}</button>}
         <button type="button" onClick={() => void leave()}>SALIR</button>
       </div>}
     </div>

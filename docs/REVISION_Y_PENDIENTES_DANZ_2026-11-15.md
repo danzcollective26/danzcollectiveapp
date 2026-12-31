@@ -2466,3 +2466,14 @@ En la misma rama y PR que la fase 1 (PR 232), **sin publicar**.
 - **Pantallas:** derrota explicada con un consejo, confeti al ganar, chuleta de especiales en la pausa, ajustes en tres pestañas, mano en dos filas desde 11 cartas, forma de color más grande con contorno blanco y aro blanco en la carta jugable.
 - **Probado y descartado:** cerrar la guía a las 12 o 16 vueltas la acortaba (mediana de 87 a 32 turnos de mesa) pero el novato vaciaba la mano en 46 de 200 partidas en vez de 120: se deja como estaba.
 - **Pruebas:** `npm test` 1221/1221 (nueva `seis-catch.test.ts`, incluida una mesa que nunca se queda parada), Playwright SEIS 30/30, capturas a 360×640. **Sin probar:** móvil físico.
+
+### SEIS · fase 3 del examen del 30/12: premio jugado en el servidor
+
+En el PR 232, **sin publicar**. Necesita la migración `20261231090000_seis_premio_servidor.sql`, **sin aplicar**: la aplica el propietario, antes de publicar.
+
+- **Premio en el servidor:** «Con premio» abre una mesa contra la casa en el servidor (las mismas salas que el online). El móvil solo ve su mano y cuántas cartas tienen los demás: ni semilla ni mazo, así que ya no se puede trucar. Se juega una vez por mesa; si te vas o te echa el reloj, no cuenta.
+- **Puntos:** 4, 7 o 10 DANZPOINTS con 1, 2 o 3 rivales (propuesta de Claude, pendiente de que el propietario elija), nivel normal, mismos topes de 3 a la semana y 20 al año. Contador visible en los ajustes.
+- **Especiales nuevas en todas partes:** Wishlist, Resaca, Vinilo, Jack Gordo entre dos y la IA de Luz estrobo pasan al motor del servidor, así que el online y el premio juegan igual que la práctica. La paridad móvil-servidor se sigue comprobando (54 mesas).
+- **Pruebas nuevas** en `game-rooms-database.test.ts`: la mesa con premio paga según rivales, respeta el tope semanal, no deja revancha y no enseña semilla ni manos ajenas. `npm test` 1223/1223, Playwright SEIS 30/30.
+- **Sin probar:** contra la base real (la migración no está aplicada) y en móvil físico.
+- **Legal:** bases del premio, edad mínima y privacidad no son código: van a la lista de la reunión.

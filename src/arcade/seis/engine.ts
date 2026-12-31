@@ -408,14 +408,14 @@ export function aiAction(state: SeisState) {
     if (easy || state.level !== 'dificil') return 'o0'
     return `o${baseValue(state.wish[0]) <= baseValue(state.wish[1]) ? 0 : 1}`
   }
-  if (state.phase === 'resaca') return state.friendly ? (easy ? `r${roll(state, 2)}` : 'r1') : !easy && state.players[state.current].hand.length > 2 ? 'r1' : 'r0'
+  if (state.phase === 'resaca') return easy ? 'r0' : 'r1'
   if (state.phase === 'discard') return `q${easy ? state.players[state.current].hand[roll(state, state.players[state.current].hand.length)] : worstId(state.players[state.current].hand)}`
   if (state.phase === 'strobe') {
-    if (state.friendly && !easy) { const own = state.strobe.findIndex(item => item.player === state.current); if (own >= 0) return `l${own}` }
+    if (!easy) { const own = state.strobe.findIndex(item => item.player === state.current); if (own >= 0) return `l${own}` }
     return `l${easy ? roll(state, state.strobe.length) : bestIndex(state.strobe.map(item => item.card))}`
   }
   if (state.phase === 'give') {
-    if (!state.friendly || easy || state.give === null) return 'g-'
+    if (easy || state.give === null) return 'g-'
     const others = state.players.map((_, i) => i).filter(i => i !== state.current)
     const leader = others.reduce((best, i) => state.players[i].hand.length < state.players[best].hand.length ? i : best, others[0])
     return state.strobe[state.give]?.player === state.current ? `g${leader}` : 'g-'
@@ -608,7 +608,7 @@ function resolve(state: SeisState, special: Special | null) {
   }
   if (special === 'cambio' || special === 'flor-negra' || special === 'flor-blanca') { state.phase = 'color'; return }
   if (special === 'vinilo-rallado') {
-    harm(state, nextSeat(state), () => { const seat = state.players[nextSeat(state)]; seat.blind = true; if (state.friendly) seat.pendingDraw += 1 })
+    harm(state, nextSeat(state), () => { const seat = state.players[nextSeat(state)]; seat.blind = true; seat.pendingDraw += 1 })
     finish(state)
     return
   }
@@ -625,7 +625,7 @@ function resolve(state: SeisState, special: Special | null) {
   }
   const carried = state.stack?.count ?? 0
   delete state.stack
-  if (carried) say(state, `La ronda sube: ${carried + (special === 'doble-jack' ? 2 : state.friendly && state.players.length === 2 ? 3 : 4)} cartas para ${nameOf(state, nextSeat(state))}.`)
+  if (carried) say(state, `La ronda sube: ${carried + (special === 'doble-jack' ? 2 : state.players.length === 2 ? 3 : 4)} cartas para ${nameOf(state, nextSeat(state))}.`)
   if (special === 'doble-jack') {
     harm(state, nextSeat(state), () => { state.players[nextSeat(state)].pendingDraw += 2 + carried })
     finish(state)
@@ -633,7 +633,7 @@ function resolve(state: SeisState, special: Special | null) {
   }
   harm(state, nextSeat(state), () => {
     const seat = state.players[nextSeat(state)]
-    seat.pendingDraw += (state.friendly && state.players.length === 2 ? 3 : 4) + carried
+    seat.pendingDraw += (state.players.length === 2 ? 3 : 4) + carried
     seat.skip = true
   })
   finish(state)
@@ -758,7 +758,7 @@ function dispatch(state: SeisState, action: string) {
     if (index < 0 || index >= state.wish.length) return 'phase'
     seat.hand.push(state.wish[index])
     state.wish = state.wish.filter((_, item) => item !== index)
-    if (state.wish.length === 2 && state.friendly) {
+    if (state.wish.length === 2) {
       // Rehecha: te quedas una y el siguiente se come otra; la tercera vuelve al fondo del mazo.
       const target = nextSeat(state), eaten = state.wish.shift()!
       if (harm(state, target, () => { state.players[target].hand.push(eaten) })) say(state, `${nameOf(state, target)} se come una carta de la Wishlist.`)
@@ -783,15 +783,9 @@ function dispatch(state: SeisState, action: string) {
     return null
   }
   if (state.phase === 'resaca') {
-    if (action === 'r0' && state.friendly) {
+    if (action === 'r0') {
       draw(state, state.current, 1)
       say(state, `${nameOf(state, state.current)} se toma un caldo: roba una y pasa.`)
-      finish(state)
-      return null
-    }
-    if (action === 'r0') {
-      const id = seat.hand.splice(roll(state, seat.hand.length), 1)[0]
-      bury(state, id)
       finish(state)
       return null
     }

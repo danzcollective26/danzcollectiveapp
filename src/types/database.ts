@@ -321,6 +321,8 @@ export type Database = {
       danz_hotel_save: { Args: { p_data: Json; p_rev: number }; Returns: Json }
       danz_seis_start: { Args: { p_id: string; p_opponents: number; p_level: string; p_alias: string }; Returns: Json }
       danz_seis_submit: { Args: { p_id: string; p_actions: string }; Returns: Json }
+      danz_seis_prize_start: { Args: { p_opponents: number; p_alias: string }; Returns: Json }
+      danz_seis_prize_status: { Args: Record<string, never>; Returns: Json }
       danz_room_create: { Args: { p_game: string; p_seats: number; p_bots: boolean; p_alias: string }; Returns: Json }
       danz_room_join: { Args: { p_code: string; p_alias: string }; Returns: Json }
       danz_room_start: { Args: { p_room: string }; Returns: Json }

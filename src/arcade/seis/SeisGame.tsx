@@ -1,5 +1,5 @@
 import { useBackStep } from '../backStep'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { wantsDaily } from '../dailyBoard'
 import ArcadeLobby, { type LobbyMode } from '../ArcadeLobby'
 import SelectionReel from '../SelectionReel'
@@ -70,7 +70,7 @@ const TURN_MS = 10000
 const TOYS: { id: SeisToy; icon: string; label: string }[] = [{ id: 'vinyl', icon: '💿', label: 'Vinilo: haz scratch' }, { id: 'glass', icon: '🥂', label: 'Vaso: brindis' }, { id: 'ball', icon: '🪩', label: 'Bola de discoteca' }]
 const PRIZES = [
   { id: 'local', name: 'PRÁCTICA', note: 'En este navegador. No suma DANZPOINTS.' },
-  { id: 'ranked', name: 'CON PREMIO', note: 'El servidor rejuega la partida y decide los puntos.' },
+  { id: 'ranked', name: 'CON PREMIO', note: 'Se juega en el servidor, que decide los puntos.' },
 ]
 
 export default function SeisGame({ onBack }: { onBack: () => void }) {
@@ -369,18 +369,8 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       setMatch(null)
       return
     }
-    const id = crypto.randomUUID()
-    const alias = `DANZER-${auth.user.id.slice(0, 4).toUpperCase()}`
-    const response = await auth.client.rpc('danz_seis_start', { p_id: id, p_opponents: opponents, p_level: level, p_alias: alias })
-    const value = object(response.data)
-    const seed = Number(value.seed)
-    if (response.error || value.id !== id || !Number.isSafeInteger(seed) || seed < 1 || value.level !== level || Number(value.opponents) !== opponents) {
-      setNotice(response.error?.code === '42501' ? 'Confirma el correo y verifica Instagram para optar al premio.' : 'No se ha podido preparar la partida puntuable.')
-      setMatch(null)
-      return
-    }
-    ticket.current = { id }
-    setMatch(createMatch(seed, opponents, level))
+    // Fase 3: la partida con premio se juega entera en el servidor, como una mesa online contra la casa.
+    setPrizeTable({ rivals: opponents, alias: `DANZER-${auth.user.id.slice(0, 4).toUpperCase()}` })
   }
 
   function resume(saved: SeisSaved) {
@@ -427,6 +417,14 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
   const shoutMs = SHOUT_MS[match?.level ?? 'normal'] + (reduced ? 1500 : 0)
   const [shoutLeft, setShoutLeft] = useState<number | null>(null)
   const [cheat, setCheat] = useState(false)
+  const [prizeTable, setPrizeTable] = useState<{ rivals: number; alias: string } | null>(null)
+  const [prizeStatus, setPrizeStatus] = useState<{ week: number; week_max: number; year: number; year_max: number; points: number[] } | null>(null)
+  const loadPrizeStatus = useCallback(async () => {
+    if (!auth.user || !auth.client) return
+    const response = await auth.client.rpc('danz_seis_prize_status').then(value => value, () => ({ data: null, error: true }))
+    if (!response.error && response.data && typeof response.data === 'object') setPrizeStatus(response.data as typeof prizeStatus)
+  }, [auth.user, auth.client])
+  useEffect(() => { if (prize === 'ranked') void loadPrizeStatus() }, [prize, loadPrizeStatus])
   const [tab, setTab] = useState<'partida' | 'estilo' | 'numeros'>('partida')
   useEffect(() => {
     if (!shoutOn) { setShoutLeft(null); return }
@@ -473,6 +471,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
     else setPaused(true)
   })
 
+  if (prizeTable) return <SeisOnline prize={prizeTable} onBack={() => { setPrizeTable(null); void loadPrizeStatus() }} />
   if (online) return <SeisOnline initialCode={invite} onBack={() => { setInvite(''); setOnline(false) }} />
   if (!match) {
     const friendly = (mode === 'ia' && prize === 'local') || mode === 'movil'
@@ -485,7 +484,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
       event={progress.wins === 0 ? <p className="seis-lobby-chip">🎯 Gana quien se quede antes sin cartas</p> : <p className="seis-lobby-chip">🏆 {logros.size}/{LOGROS.length} logros{logros.size < GOLD_AT ? ` · ${GOLD_AT - logros.size} para el dorso de ORO` : ' · dorso de ORO listo'}</p>}
       notice={resumable || notice ? <>{resumable && <div className="seis-resume"><button type="button" className="seis-call" onClick={() => resume(resumable)}>SEGUIR LA PARTIDA</button><small>{savedLabel(resumable)}</small><button type="button" className="seis-resume-drop" onClick={() => { forgetTable(); setResumable(null) }}>Descartarla</button></div>}{notice && <p role="alert" className="seis-note">{notice}</p>}</> : undefined}
       onBack={onBack} onFriend={() => setOnline(true)}
-      action={{ label: 'JUGAR AHORA', hint: mode === 'aprende' ? 'No hace falta leer nada antes' : mode === 'reto' ? 'Misma mesa para todos hoy · sin DANZPOINTS' : mode === 'movil' ? 'Un solo móvil · sin DANZPOINTS' : prize === 'ranked' ? '10 DANZPOINTS si el servidor valida la victoria' : 'Práctica local · sin DANZPOINTS', onClick: () => void start() }}
+      action={{ label: 'JUGAR AHORA', hint: mode === 'aprende' ? 'No hace falta leer nada antes' : mode === 'reto' ? 'Misma mesa para todos hoy · sin DANZPOINTS' : mode === 'movil' ? 'Un solo móvil · sin DANZPOINTS' : prize === 'ranked' ? `${prizeStatus ? prizeStatus.points[Number(rivals) - 1] : PRIZE_POINTS[Number(rivals) - 1]} DANZPOINTS si ganas · se juega en el servidor` : 'Práctica local · sin DANZPOINTS', onClick: () => void start() }}
       help={<><h2>QUÉDATE SIN CARTAS.</h2><p>Juega una carta del mismo color o del mismo símbolo. Si no puedes, roba una: si encaja, sale sola.</p><p>Con una carta hay que decir <b>SEIS</b> antes del turno siguiente. Si no, robas dos.</p><p>Las especiales salen sobre cualquier color, menos Jack gordo: solo sobre un Jack o si no tienes otra jugada.</p><small>Yeppo vacila y, a veces, tapa un marrón. La práctica no suma DANZPOINTS. En el modo con premio el servidor reparte la semilla y rejuega tus decisiones.</small></>}
       settings={<div className="menu-setup-stack seis-lobby-settings">
       <div className="seis-tabs" role="tablist" aria-label="Ajustes de SEIS">{([['partida', 'PARTIDA'], ['estilo', 'ESTILO'], ['numeros', 'TUS NÚMEROS']] as const).map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
@@ -494,6 +493,7 @@ export default function SeisGame({ onBack }: { onBack: () => void }) {
         <SelectionReel label="Rivales" choices={RIVALS} value={rivals} onChange={setRivals} />
         <SelectionReel label="Nivel de la IA" choices={LEVELS} value={level} onChange={id => setLevel(id as Level)} />
         <SelectionReel label="Premio" choices={PRIZES} value={prize} onChange={setPrize} />
+        {prize === 'ranked' && <p className="seis-note seis-prize-count" role="status">{prizeStatus ? `Esta semana: ${prizeStatus.week}/${prizeStatus.week_max} victorias con premio · este año: ${prizeStatus.year}/${prizeStatus.year_max}.` : 'Inicia sesión para ver cuántas victorias con premio te quedan.'} Ganar paga {PRIZE_POINTS.map((points, i) => `${points} con ${i + 1} rival${i ? 'es' : ''}`).join(', ')}. Nivel normal, jugado en el servidor.</p>}
       </> : <>
         <SelectionReel label="Jugadores" choices={SEATS} value={seats} onChange={setSeats} />
         <div className="seis-names" role="group" aria-label="Nombres de los jugadores">{Array.from({ length: Number(seats) }, (_, i) => <label key={i} style={{ ['--pc' as string]: teams && seats === '4' ? (i % 2 ? '#ff5c8a' : '#c8f04a') : PLAYER_COLOR[i] }}><span>J{i + 1}</span><input value={names[i]} maxLength={14} placeholder={`JUGADOR ${i + 1}`} aria-label={`Nombre del jugador ${i + 1}`} onChange={event => setNames(list => list.map((item, k) => k === i ? event.target.value : item))} /></label>)}</div>
@@ -648,6 +648,8 @@ function LossWhy({ match }: { match: SeisState }) {
 function Confetti() {
   return <div className="seis-confetti" aria-hidden="true">{Array.from({ length: 36 }, (_, i) => <i key={i} style={{ ['--x' as string]: `${(i * 37) % 100}%`, ['--d' as string]: `${(i % 7) * 0.12}s`, ['--c' as string]: Object.values(COLOR_HEX)[i % 5], ['--r' as string]: `${(i * 53) % 360}deg` }} />)}</div>
 }
+/** DANZPOINTS for a prize win by number of rivals (the server decides; this is only the label before it answers). */
+const PRIZE_POINTS = [4, 7, 10]
 /** From this many cards the hand splits in two rows. */
 const HAND_ROWS_AT = 10
 /** Time to shout SEIS in solo games, by level. */
