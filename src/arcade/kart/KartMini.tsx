@@ -137,6 +137,17 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       held=new Set(Object.entries({a:state.a,b:state.b}).filter(([,v])=>v).map(([k])=>k))}
     raf=requestAnimationFrame(loop);return()=>cancelAnimationFrame(raf)
   },[moving])
+  // v15 SALA DE ESPERA: menus have their own music. Browsers only let sound start after a touch, so the first tap
+  // anywhere in the menu starts it; after a race PODIO keeps playing over the results until the next countdown.
+  useEffect(()=>{
+    if(moving)return
+    const want=()=>preferencesRef.current.sound&&preferencesRef.current.music&&!document.hidden
+    const go=()=>{if(!want()||['countdown','playing'].includes(state.current.phase))return;try{audio.current??=new KartAudio();audio.current.musicOn=true;audio.current.setLevels(preferencesRef.current.levels);if(!audio.current.loungePlaying)audio.current.lounge(state.current.phase==='finished'?'podium':'menu')}catch{/* no audio here */}}
+    const stop=()=>{if(!want()&&audio.current?.loungePlaying)audio.current.pause()}
+    document.addEventListener('pointerdown',go,true);document.addEventListener('keydown',go,true);document.addEventListener('click',stop)
+    if(audio.current&&state.current.phase!=='paused')go()
+    return()=>{document.removeEventListener('pointerdown',go,true);document.removeEventListener('keydown',go,true);document.removeEventListener('click',stop)}
+  },[moving])
   useEffect(()=>{let live=true;listHeads().then(heads=>{if(!live)return;for(const head of heads)rememberPortrait(head.id,head.png);setHeadsReady(1)}).catch(()=>{if(live)setHeadsReady(1)});return()=>{live=false}},[])
   useEffect(()=>{
     const parent=host.current;if(!parent)return

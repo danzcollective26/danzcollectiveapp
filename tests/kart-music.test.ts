@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SONGS, degreeNote, eventsAt, midiHz, songFor } from '../src/arcade/kart/music.ts'
+import { LOUNGE, SONGS, degreeNote, eventsAt, midiHz, songFor } from '../src/arcade/kart/music.ts'
 import { TRACKS, type TrackId } from '../src/arcade/kart/engine.ts'
 
 test('Every circuit has its own original loop',()=>{
@@ -26,4 +26,15 @@ test('v14: every other pass is a B section with a fill, and RING TECHNO has a sn
     const a=[12,13,14,15].flatMap(s=>eventsAt(song,bar,bar*16+s,false,0)).filter(e=>e.voice==='snare').length,b=[12,13,14,15].flatMap(s=>eventsAt(song,bar,bar*16+s,false,1)).filter(e=>e.voice==='snare').length
     assert.ok(b>a,`${id}: the B pass ends in a fill`)
     assert.ok(Array.from({length:16},(_,s)=>eventsAt(song,0,s)).flat().some(e=>e.voice==='snare'),`${id} has a snare`)}
+})
+
+test('v15: menus and results have their own songs, calmer than any circuit', () => {
+  const slowest = Math.min(...Object.values(SONGS).map(s => s.bpm))
+  assert.ok(LOUNGE.menu.bpm < slowest, 'SALA DE ESPERA is the calmest song')
+  assert.ok(LOUNGE.podium.scale.includes(4), 'PODIO is in a major key')
+  for (const song of Object.values(LOUNGE)) {
+    assert.equal(song.bass.length, 16); assert.equal(song.lead.length, 16)
+    const loop = Array.from({ length: 16*song.chords.length }, (_, i) => eventsAt(song, Math.floor(i/16), i)).flat()
+    assert.ok(loop.some(e => e.voice === 'kick') && loop.some(e => e.voice === 'lead'))
+  }
 })

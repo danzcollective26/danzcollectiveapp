@@ -1,5 +1,5 @@
 import { lapsOf, driftTier, raceOrder, type Race } from './engine.ts'
-import { KartMusic } from './music.ts'
+import { KartMusic, LOUNGE } from './music.ts'
 import { micHornId, type HornRef } from './garage.ts'
 
 /** Recorded horns: raw bytes from this device's vault, decoded once per audio context. */
@@ -128,7 +128,7 @@ export class KartAudio {
       this.rivalGain?.gain.setTargetAtTime(playing&&near&&near.d<240?.045*(1-near.d/240):0,now,.08);if(near)this.rival?.frequency.setTargetAtTime((46+near.o.speed*.6)*(1+(closing<0?.06:-.04)*Math.min(1,(near.o.speed-car.speed+40)/80)),now,.1)}
 this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
     const music=this.music,wantMusic=enabled&&this.musicOn&&s.phase==='playing'
-    if(music){if(wantMusic){music.play(s.track);music.setFinal(car.laps>=lapsOf(s)-1)}else if(music.playing)music.stop()}
+    if(music){if(wantMusic){music.play(s.track);music.setFinal(car.laps>=lapsOf(s)-1)}else if(music.playing&&s.phase!=='finished')music.stop()}
     const count=Math.ceil(s.countdown/1000)
     if(enabled&&s.phase==='countdown'&&count!==this.count)this.tone(270,.09)
     if(enabled&&this.phase==='countdown'&&s.phase==='playing')this.tone(810,.32)
@@ -145,7 +145,8 @@ this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
       // The fanfare is for a win; anything else gets a short, kind sign-off.
       if(car.finishedAt!==null&&raceOrder(s)[0]?.id===0)for(const [i,note] of [523,659,784,1047].entries())this.tone(note,.24,i*.12)
       else{this.tone(523,.16);this.tone(392,.24,.14)}
-      this.timer=setTimeout(()=>this.pause(),900)
+      // v15: after the sign-off the engine falls quiet and PODIO plays over the results (or silence, without MÚSICA).
+      this.timer=setTimeout(()=>{this.timer=null;if(this.musicOn&&enabled)this.lounge('podium');else this.pause()},900)
     }
     // DERRAPE: a rising ping each time the charge reaches a new turbo level (blue, orange, purple).
     const tier=car.drifting?driftTier(car.charge):0;if(enabled&&tier>this.tier&&s.phase==='playing')this.tone(600+tier*200,.08);this.tier=tier
@@ -161,6 +162,13 @@ this.tires?.gain.setTargetAtTime(playing&&car.drifting ? .08 : 0,now,.035)
     this.item=Boolean(car.item);this.shield=(car.shield??0)>0;this.spun=car.spun;this.waved=car.waved
     this.phase=s.phase;this.count=count;this.lap=car.laps;this.boosted=car.boosting>0;this.impacts=car.impacts;this.inService=car.service>0
   }
+  /** v15: music off the track (menus and results). Engine, tyres and traffic go silent; the context wakes up if needed. */
+  lounge(kind:'menu'|'podium'){
+    this.start();const ctx=this.context;if(!ctx||!this.music)return
+    for(const g of [this.motor,this.tires,this.rivalGain]){g?.gain.cancelScheduledValues(ctx.currentTime);g?.gain.setValueAtTime(0,ctx.currentTime)}
+    this.music.setFinal(false);this.music.playSong(LOUNGE[kind])
+  }
+  get loungePlaying(){return this.music?.title===LOUNGE.menu.name||this.music?.title===LOUNGE.podium.name}
   /** Prepares the recorded horns of this race's karts. */
   warm(refs:(string|undefined)[]){const ctx=this.context;if(ctx)for(const ref of refs)warmHorn(ctx,ref)}
   horn(id:HornRef='clasica'){const ctx=this.context;if(ctx?.state==='running'&&this.master)playHorn(ctx,this.master,id,.22*this.levels.horn)}

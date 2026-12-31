@@ -45,6 +45,18 @@ export const SONGS: Record<TrackId, Song> = {
     bass:[0,_,_,_,0,_,_,_,0,_,_,_,0,_,_,_], bassWave:'sine', bassCut:500,
     lead:[0,_,_,2,_,_,4,_,_,_,4,_,2,_,_,_], leadWave:'triangle', leadCut:2400, leadOctave:2, chords:[0,5,2,6] },
 }
+/** v15: off the track. SALA DE ESPERA sits under the menus (slow, warm, no kick on every beat);
+ * PODIO plays over the results, brighter and in a major key, so finishing sounds like an ending. */
+export const LOUNGE: Record<'menu' | 'podium', Song> = {
+  menu: { name:'SALA DE ESPERA', bpm:88, root:45, scale:[0,2,3,5,7,8,10],
+    kick:'x.........x.....', snare:'........x.......', hat:'..x...x...x...x.',
+    bass:[0,_,_,_,_,_,0,_,_,_,4,_,_,_,_,_], bassWave:'sine', bassCut:420,
+    lead:[_,_,_,_,4,_,_,_,_,_,_,_,2,_,_,_], leadWave:'triangle', leadCut:1600, leadOctave:2, chords:[0,5,3,6], pad:true },
+  podium: { name:'PODIO', bpm:112, root:48, scale:[0,2,4,5,7,9,11],
+    kick:'x.......x.......', snare:'....x.......x...', hat:'x.x.x.x.x.x.x.x.',
+    bass:[0,_,_,0,_,_,4,_,0,_,_,0,_,_,5,_], bassWave:'triangle', bassCut:700,
+    lead:[0,_,2,_,4,_,7,_,_,_,4,_,7,_,9,_], leadWave:'square', leadCut:2200, leadOctave:2, chords:[0,3,4,0], pad:true },
+}
 export const songFor = (track: TrackId) => SONGS[track] ?? SONGS.dock
 export const midiHz = (note: number) => 440*2**((note-69)/12)
 /** MIDI note of a scale degree (degrees beyond the scale climb an octave). */
@@ -92,8 +104,9 @@ export class KartMusic {
   }
   get playing() { return this.timer !== null }
   get title() { return this.song?.name ?? null }
-  play(track: TrackId) {
-    const song = songFor(track)
+  play(track: TrackId) { this.playSong(songFor(track)) }
+  /** Any song, including the menu and podium ones. */
+  playSong(song: Song) {
     if (this.timer && this.song === song) return
     this.stop(true); this.song = song; this.step = 0; this.loop = 0; this.final = false; this.next = this.ctx.currentTime+.06
     const now = this.ctx.currentTime; this.bus.gain.cancelScheduledValues(now); this.bus.gain.setValueAtTime(0, now); this.bus.gain.linearRampToValueAtTime(this.volume, now+.6)

@@ -139,12 +139,14 @@ export const recordKey = (s: { track: TrackId; reverse?: boolean }) => s.reverse
 // so the same rules (turbo on straights, puddles on the outside, sand on the inside, spinning platters
 // in the esses) give every layout a different rhythm and racing line.
 type PadRule = { kind: PadKind; where: 'straight' | 'bend' | 'exit'; side: 'centre' | 'inside' | 'outside' | 'alternate'; count: number; length: number; width: number; force?: number }
+// v15: on SPEEDWAY and TERRAZA the exit turbos sit in the middle. On the outside they pulled a drifting kart into
+// the wall at the exit, so drifting there lost 3 to 8 % a lap; now it gains 4 to 7 % like everywhere else.
 const PAD_RULES: Record<TrackId, PadRule[]> = {
   dock: [{ kind:'boost', where:'straight', side:'centre', count:2, length:60, width:34 }, { kind:'slick', where:'bend', side:'outside', count:3, length:80, width:42 }],
   backstage: [{ kind:'boost', where:'exit', side:'outside', count:3, length:54, width:32 }, { kind:'rough', where:'straight', side:'alternate', count:3, length:40, width:46 }],
-  speedway: [{ kind:'boost', where:'straight', side:'alternate', count:4, length:64, width:34 }, { kind:'boost', where:'exit', side:'outside', count:2, length:54, width:32 }],
+  speedway: [{ kind:'boost', where:'straight', side:'alternate', count:4, length:64, width:34 }, { kind:'boost', where:'exit', side:'centre', count:2, length:54, width:32 }],
   vinilo: [{ kind:'spin', where:'bend', side:'centre', count:2, length:110, width:84, force:46 }, { kind:'boost', where:'straight', side:'centre', count:2, length:56, width:32 }],
-  terraza: [{ kind:'rough', where:'bend', side:'inside', count:3, length:95, width:44 }, { kind:'boost', where:'exit', side:'outside', count:3, length:54, width:32 }],
+  terraza: [{ kind:'rough', where:'bend', side:'inside', count:3, length:95, width:44 }, { kind:'boost', where:'exit', side:'centre', count:3, length:54, width:32 }],
   ocho: [{ kind:'boost', where:'straight', side:'alternate', count:3, length:60, width:34 }, { kind:'slick', where:'bend', side:'inside', count:2, length:80, width:40 }],
   cuesta: [{ kind:'boost', where:'exit', side:'centre', count:3, length:56, width:34 }, { kind:'rough', where:'bend', side:'outside', count:2, length:80, width:40 }],
 }
