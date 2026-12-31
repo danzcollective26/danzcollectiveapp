@@ -30,7 +30,8 @@ function load(): Saved {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null
     if (raw) return { name: cleanName(raw.name), look: parseLook(raw.look) ?? DEFAULT_LOOK, wins: Number.isInteger(raw.wins) && raw.wins! >= 0 ? raw.wins! : 0, sound: raw.sound !== false, musica: raw.musica !== false, vibra: raw.vibra !== false, open: raw.open === true, home: raw.home === true, ...(typeof raw.de === "string" ? { de: raw.de } : {}) }
-    // quien ya jugaba al Idle Studio entra con su misma cara
+    // quien ya jugaba al Idle Studio entra con su misma cara; los demás, cada uno distinto
+    if (!localStorage.getItem("danz-idle-look-v1")) return { name: "", look: randomLook(), ...fresh }
     const d = loadIdleLook(localStorage)
     return { name: "", look: parseLook([d.skin, d.hair, d.cut, d.tee, d.gender, 0, 0]) ?? DEFAULT_LOOK, ...fresh }
   } catch { return { name: "", look: DEFAULT_LOOK, ...fresh } }

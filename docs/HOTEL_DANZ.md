@@ -204,7 +204,7 @@ Cambiar o regalar objetos, mensajes privados, más trabajos.
 - `sala=casa-<código>` lleva a la habitación de alguien. El código es el mismo que ya ven los demás en la sala; no lleva mote ni cuenta. Solo se entra si está dentro y con la puerta abierta.
 - `InviteWaiting` vuelve solo al hotel tras identificarse; en los demás juegos sigue el botón.
 
-## Un motivo para volver, también a solas (HD15, 31/12/2026, en rama)
+## Un motivo para volver, también a solas (HD15, 31/12/2026, publicado)
 
 - `retos.ts`: marcas personales de los nueve juegos y el reto de cada día. El reto sale de la fecha, sin servidor: el mismo para todo el mundo, dieciocho metas en total. Vale con bots.
 - Un sello por reto cumplido, guardado como número de día en `sellos`. No caducan. Con 7, 15 y 30 llegan la gallina, el podio y la carretilla, que no se venden.
@@ -212,3 +212,14 @@ Cambiar o regalar objetos, mensajes privados, más trabajos.
 - Primer día (`GUIA` en `bolsillo.ts`): cuatro pasos en cualquier orden, con aspa para saltarlo. Quien ya jugaba antes no lo ve.
 - `album.tsx`: sellos, objetos de cada sala (en sombra los que faltan) y marcas. Se abre desde las fichas.
 - Los datos nuevos van dentro de lo que ya guardaba el bolsillo: sin tablas nuevas.
+
+## Que se vea de 10 (HD16, 31/12/2026, en rama)
+
+- `letras.ts`: letra propia de 5×7 para paredes, fachadas y suelo. Ocupa lo mismo que la anterior.
+- `sombras()` en `room.ts`: una sombra de contacto bajo cada objeto, pintada con la sala. No cuesta nada por fotograma.
+- `estadio.ts`: el Estadio al aire libre, con gradas, focos, vallas, pista roja y público que salta con los goles. El escenario pasa a ser la grada de animación y conserva lo que hacía: lo que se dice encima sale en el marcador.
+- Gallinero de tierra rastrillada con tablón de salida y el pato en pedestal; el foco se pone rojo cuando mira. Gimnasio de tarima, con lienzo para Pintura y colchonetas para La Bomba. Cada puesto del Mercadillo vende algo distinto.
+- `pasos.ts`: House, Disco y Techno, ocho tiempos cada uno. Chutar mueve la pierna y el gol lo celebra el equipo que marca.
+- Ropa: siete cortes, cuatro prendas de arriba, tres de abajo y seis zapatillas. El aspecto son diez números; en la sala viaja partido en `l` (siete, los de siempre) y `x` (lo nuevo) para que quien no haya actualizado siga viendo a los demás. Quien entra por primera vez sale con un aspecto al azar.
+- En el Club y la Nave la gente se dibuja más clara, con filo de color, porque la noche se pinta encima.
+- Karts: la cámara mira tres baldosas por delante, hay flechas antes de las curvas y el semáforo da la salida. Colores llena la pantalla y, como Tiburones, se dirige arrastrando el dedo.

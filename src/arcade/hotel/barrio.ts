@@ -6,6 +6,9 @@ import { ball, COAL, CREAM, DARKWOOD, drum, eyes, face, FUN, GOLD, INK, legs, mv
 /** Colores de portada, para lomos, revistas y discos. */
 const FUNDAS = ["#e3123d", "#3b8fd1", "#ffd23f", "#7b4bc4", "#36b37e", "#ff8a3c", "#17131c", "#ff5fa8", "#fffdf5", "#2f6f6a"]
 
+/** Lo que vende cada puesto, por el color de su toldo: fruta, lámparas, libros, joyas, vinilos, pan y queso, flores y zapatillas. */
+const GENERO = ["#e3123d", "#ffb020", "#36a35a", "#7b4bc4", "#3b8fd1", "#ff8a3c", "#ff5fa8", "#3fb8ff"]
+
 export const barrio = {
   // ---------- la calle ----------
   coche(ctx, o, w, _d, tint, s) {
@@ -159,8 +162,15 @@ export const barrio = {
   puesto(ctx, o, w, _d, tint) {
     for (const x of [0.04, w - 0.12]) box(ctx, o, x, 0.08, 0, 0.08, 0.08, 52, C("#c98a4e")); box(ctx, o, 0.06, 0.2, 0, w - 0.12, 0.66, 14, C(DARKWOOD)); face(ctx, o, 0.87, 0.06, w - 0.06, 0, 13, tint); for (let i = 0; i < w * 3; i++) tri(ctx, at(o, 0.06 + i / 3, 0.875, 13), at(o, 0.06 + (i + 0.92) / 3, 0.875, 13), at(o, 0.06 + (i + 0.46) / 3, 0.875, 7), i % 2 ? CREAM : shade(tint, -0.2)); box(ctx, o, 0.02, 0.16, 14, w - 0.04, 0.74, 2, C("#e8c9a0"))
     // la mercancía cambia con el color del toldo
-    const k = tint.charCodeAt(1) % 4, n = Math.round(w * 2.6); for (let i = 0; i < n; i++) { const x = 0.24 + i * ((w - 0.36) / n), p = at(o, x, 0.56, 16), c = FUN[(i * 5 + k) % 6]!
-      if (k === 0) { for (const [a, b] of [[-3, 0], [3, 0], [0, -4]] as const) ball(ctx, mv(p, a, b - 2), 3.2, c) } else if (k === 1) { oval(ctx, mv(p, 0, -1), 5, 2.4, shade(c, -0.3)); fillPoly(ctx, [mv(p, -5, -1), mv(p, 5, -1), mv(p, 2.6, -9), mv(p, -2.6, -9)], c); oval(ctx, mv(p, 0, -9), 2.6, 1.4, CREAM) } else if (k === 2) { box(ctx, o, x - 0.13, 0.4, 16, 0.26, 0.3, 5 + (i % 3) * 3, C(c)) } else { oval(ctx, mv(p, 0, -5), 4.4, 5.6, c); oval(ctx, mv(p, 0, -5), 2, 2.8, "#33251a") } }
+    const k = Math.max(0, GENERO.indexOf(tint)), n = Math.round(w * (k === 2 || k === 4 ? 3.4 : 2.6)); for (let i = 0; i < n; i++) { const x = 0.24 + i * ((w - 0.36) / n), p = at(o, x, 0.56, 16), c = FUN[(i * 5 + k) % 6]!
+      if (k === 0) for (const [a, b] of [[-3, 0], [3, 0], [0, -4]] as const) ball(ctx, mv(p, a, b - 2), 3.2, ["#ff8a3c", "#e3123d", "#8fdc4a", "#ffd23f"][i % 4]!)
+      else if (k === 1) { oval(ctx, mv(p, 0, -1), 4, 2, DARKWOOD); px(ctx, p.x - 0.5, p.y - 6, STEEL, 1.4, 5); fillPoly(ctx, [mv(p, -6, -5), mv(p, 6, -5), mv(p, 3, -13), mv(p, -3, -13)], c); oval(ctx, mv(p, 0, -5), 5.6, 1.6, "#fff2c2") }
+      else if (k === 2) box(ctx, o, x - 0.1, 0.4, 16, 0.16, 0.34, 9 + ((i * 7) % 4), C(["#a3402f", "#3b5fa8", "#36704f", "#e8c9a0", "#7b4bc4"][i % 5]!))
+      else if (k === 3) { oval(ctx, mv(p, 0, -5), 4.6, 5.8, GOLD); oval(ctx, mv(p, 0, -6), 3.2, 4.2, "#5a2f46"); ball(ctx, mv(p, 0, 0), 2, c) }
+      else if (k === 4) { box(ctx, o, x - 0.06, 0.34, 16, 0.08, 0.44, 13, C(c)); side(ctx, o, x + 0.025, 0.46, 0.66, 19, 25, CREAM) }
+      else if (k === 5) { if (i % 2) { oval(ctx, mv(p, 0, -2), 7, 4.4, "#b9762f"); oval(ctx, mv(p, -1, -3), 5.4, 3, "#e0a052"); hair(ctx, mv(p, -3, -4), mv(p, -1, -1), "#8f5a22"); hair(ctx, mv(p, 0, -5), mv(p, 2, -2), "#8f5a22") } else { drum(ctx, o, x, 0.56, 16, 0.17, 6, "#ffd86b"); oval(ctx, mv(p, 1, -7), 1.4, 0.8, "#d9a52f") } }
+      else if (k === 6) { drum(ctx, o, x, 0.56, 16, 0.1, 6, "#8e939c"); for (const [a, b] of [[-3.4, -9], [3.4, -9], [0, -13]] as const) { hair(ctx, mv(p, 0, -5), mv(p, a, b), "#36a35a"); ball(ctx, mv(p, a, b), 3, c); oval(ctx, mv(p, a, b), 1, 1, "#ffe066") } }
+      else for (const a of [-2.6, 2.6]) { oval(ctx, mv(p, a, a * 0.5 - 1), 3, 2.6, c); oval(ctx, mv(p, a, a * 0.5 + 1), 3.2, 1.2, CREAM); px(ctx, p.x + a - 1, p.y + a * 0.5 - 3, INK, 2, 1) } }
     for (let i = 0; i < w * 3; i++) { const a = i / 3, b = (i + 1) / 3, c = i % 2 ? CREAM : tint; fillPoly(ctx, [at(o, a, 0, 56), at(o, b, 0, 56), at(o, b, 0.98, 44), at(o, a, 0.98, 44)], c); fillPoly(ctx, [at(o, a, 0.98, 44), at(o, b, 0.98, 44), at(o, b, 0.98, 39), at(o, a, 0.98, 39)], shade(c, -0.16)) }
   },
   ropero(ctx, o, w, _d, tint) { for (const x of [0.1, w - 0.18]) { box(ctx, o, x, 0.2, 0, 0.08, 0.6, 3, C(COAL)); box(ctx, o, x, 0.46, 3, 0.08, 0.08, 40, C(STEEL)) } box(ctx, o, 0.1, 0.46, 42, w - 0.2, 0.08, 2.4, C(STEEL)); const n = Math.round(w * 4); for (let i = 0; i < n; i++) { const x = 0.2 + i * ((w - 0.4) / n), c = [tint, "#3b8fd1", "#ffd23f", "#7b4bc4", "#fffdf5", "#36b37e", "#e3123d"][(i * 3) % 7]!; box(ctx, o, x, 0.24, 15 + ((i * 5) % 7), 0.12, 0.54, 25 - ((i * 5) % 7), C(c)); if (i % 3 === 0) side(ctx, o, x + 0.125, 0.4, 0.62, 24, 32, shade(c, -0.35)) } },

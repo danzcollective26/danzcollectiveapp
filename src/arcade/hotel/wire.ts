@@ -12,8 +12,13 @@ import { TOPE } from "./gracias.ts"
 import { PORTALS, ROOMS, type RoomId } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
 
-/** piel, pelo, corte, camiseta, género, pantalón, accesorio */
-export type Look = [number, number, number, number, number, number, number]
+/** piel, pelo, corte, color de arriba, género, color de abajo, accesorio, prenda, abajo, zapatillas */
+export type Look = [number, number, number, number, number, number, number, number, number, number]
+/** Los tres cortes del Idle Studio y cuatro del hotel. */
+export const CORTES = [...CUTS, "Rizos", "Trenzas", "Rapado", "Cresta"]
+export const PRENDAS = [{ name: "Camiseta" }, { name: "Sudadera", prenda: "sudadera" }, { name: "Tirantes", prenda: "tirantes" }, { name: "Chaqueta", prenda: "chaqueta" }] as const
+export const ABAJO = [{ name: "Pantalón" }, { name: "Bermudas", abajo: "corto" }, { name: "Falda", abajo: "falda" }] as const
+export const ZAPATOS = ["#f4f4f0", "#26262b", "#e3123d", "#3b8fd1", "#ffd23f", "#d9ff6b"]
 export const PLAIN_SHIRTS = ["#d9ff6b", "#e94f6b", "#3a6ea5", "#f2b533", "#7b4bc4", "#36b37e", "#ef7d3c", "#2a2a2e"]
 export const SHIRT_COUNT = TEE_COLORS.length + PLAIN_SHIRTS.length
 export const PANTS = ["#26324f", "#3a3a40", "#8a6a4a", "#1f2a24", "#8b8f9a", "#7a2440"]
@@ -21,20 +26,26 @@ export const ACCESSORIES: Array<{ name: string; acc: Accessory[] }> = [
   { name: "Nada", acc: [] }, { name: "Gorra", acc: ["cap"] }, { name: "Gafas", acc: ["glasses"] },
   { name: "Cascos", acc: ["headphones"] }, { name: "Gorro", acc: ["beanie"] }, { name: "Barba", acc: ["beard"] },
 ]
-const LOOK_SIZES = [SKINS.length, HAIRS.length, CUTS.length, SHIRT_COUNT, 2, PANTS.length, ACCESSORIES.length]
-export const DEFAULT_LOOK: Look = [1, 0, 0, 0, 0, 0, 0]
+const LOOK_SIZES = [SKINS.length, HAIRS.length, CORTES.length, SHIRT_COUNT, 2, PANTS.length, ACCESSORIES.length, PRENDAS.length, ABAJO.length, ZAPATOS.length]
+const VIEJO = 7
+export const DEFAULT_LOOK: Look = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 export const randomLook = (rnd = Math.random): Look => LOOK_SIZES.map((n) => Math.floor(rnd() * n)) as Look
 
 export function parseLook(v: unknown): Look | null {
-  if (!Array.isArray(v) || v.length !== LOOK_SIZES.length) return null
-  return v.every((n, i) => Number.isInteger(n) && n >= 0 && n < LOOK_SIZES[i]!) ? (v.slice() as Look) : null
+  if (!Array.isArray(v) || (v.length !== LOOK_SIZES.length && v.length !== VIEJO)) return null
+  const full = [...v, 0, 0, 0].slice(0, LOOK_SIZES.length)
+  return full.every((n, i) => Number.isInteger(n) && n >= 0 && n < LOOK_SIZES[i]!) ? (full as Look) : null
 }
+/** En la sala viaja partido en dos: lo de siempre, que entiende quien aún tiene la versión anterior, y lo nuevo. */
+export const packLook = (look: Look) => ({ l: [...look.slice(0, 2), look[2] % CUTS.length, ...look.slice(3, VIEJO)], x: [look[2], ...look.slice(VIEJO)] })
+const unpackLook = (l: unknown, x: unknown): Look | null => (Array.isArray(l) && Array.isArray(x) && l.length === VIEJO && x.length === 4 ? parseLook([...l.slice(0, 2), x[0], ...l.slice(3), ...x.slice(1)]) : null) ?? parseLook(l)
 
 export function specOf(look: Look): AvatarSpec {
   const tee = TEE_COLORS[look[3]] ?? { shirt: PLAIN_SHIRTS[look[3] - TEE_COLORS.length]!, mark: ["#101011", "#f3eee2"] }
   return {
+    ...("prenda" in PRENDAS[look[7]]! ? { prenda: (PRENDAS[look[7]] as { prenda: AvatarSpec["prenda"] }).prenda } : {}), ...("abajo" in ABAJO[look[8]]! ? { abajo: (ABAJO[look[8]] as { abajo: AvatarSpec["abajo"] }).abajo } : {}), espalda: true,
     skin: SKINS[look[0]]!, hair: HAIRS[look[1]]!, cut: look[2], gender: look[4], shirt: tee.shirt, mark: tee.mark,
-    pants: PANTS[look[5]]!, shoes: "#f4f4f0", acc: ACCESSORIES[look[6]]!.acc,
+    pants: PANTS[look[5]]!, shoes: ZAPATOS[look[9]]!, acc: ACCESSORIES[look[6]]!.acc,
   }
 }
 
@@ -54,7 +65,7 @@ export function cleanChat(v: unknown): string {
 }
 
 export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
-export const BAILES = ["De lado", "Manos arriba", "La vuelta"]
+export const BAILES = ["House", "Disco", "Techno"]
 export const EMOTES = ["👋", "❤️", "😂", "🔥", "👏", "😴", "🦆", "🦈", "⚽", "👑", "😱", "🍹", "🏁", "💣", "🎨", "🎡"]
 /** Los cuatro primeros los sirve cualquier barra; los de la cafetería son los que se llevan a las mesas. */
 export const DRINKS = [
@@ -168,7 +179,7 @@ export function parseWire(v: unknown): Wire | null {
 export type Member = { id: string; name: string; look: Look; at: number; away: boolean; /** Acaba de entrar y aún no sabe cómo va la sala: no puede llevarla. */ nuevo?: boolean }
 export function parseMember(id: string, v: unknown): Member | null {
   if (!isId(id) || /^(casa|bot|cliente):/.test(id) || !isObj(v)) return null
-  const look = parseLook(v.l)
+  const look = unpackLook(v.l, v.x)
   const name = cleanName(v.n)
   if (!look || !name || typeof v.at !== "number" || !Number.isFinite(v.at)) return null
   return { id, name: moteMalo(name) ? HUESPED : name, look, at: v.at, away: v.v === true, ...(v.r === 0 ? { nuevo: true } : {}) }
