@@ -167,7 +167,7 @@ con un botón para ir. «Probar con bots» completa hasta cuatro con bots, siemp
 ## Noche, música y fluidez
 
 - El Club y La Nave se ven de noche, con focos lentos y sin destellos; con «reducir movimiento» quedan quietos. Tres bailes al compás de la sala.
-- Sonido propio en `sonido.ts` (ya no usa el de Idle Studio): house a 124 en El Club y techno a 134 en La Nave, con limitador. Medido con un filtro que imita el altavoz de un móvil, la música suena unos 15 dB más que antes; **falta oírla en un móvil**. Sonido, música y vibración se quitan por separado.
+- Sonido propio, sin archivos: las notas de quince músicas en `musica.ts`, el fondo de cada sala en `ambiente.ts`, los avisos de las partidas en `avisos.ts`, los murmullos en `voces.ts` y quien lo toca todo en `sonido.ts`, con limitador. Volúmenes medidos con un filtro que imita el altavoz de un móvil; **falta oírlo en un móvil** (HD14, en rama). Sonido, música y vibración se quitan por separado; el fondo y los avisos van con el sonido.
 - El cielo y la viñeta se guardan ya pintados. En reposo se pinta a unos 30 fotogramas y con un panel abierto a unos 12. **Sin medir en un móvil real.**
 
 ## Teclado, lector de pantalla y texto ampliado
@@ -198,7 +198,7 @@ abre OPERACIÓN BAFLE en píxel (`cabinet`), con el menú propio del juego.
 
 Cambiar o regalar objetos, mensajes privados, más trabajos.
 
-## Que lleguen los amigos (HD13, 31/12/2026, en rama)
+## Que lleguen los amigos (HD13, 31/12/2026, publicado)
 
 - `src/entrada.ts` convierte `/hotel` en la dirección de siempre antes de cargar la app. `vite.config.ts` crea `dist/hotel/index.html` con la tarjeta del enlace y `vercel.json` la sirve.
 - `sala=casa-<código>` lleva a la habitación de alguien. El código es el mismo que ya ven los demás en la sala; no lleva mote ni cuenta. Solo se entra si está dentro y con la puerta abierta.

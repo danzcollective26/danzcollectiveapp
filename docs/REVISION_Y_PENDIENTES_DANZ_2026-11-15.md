@@ -2063,7 +2063,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 ### HD13 — HOTEL DANZ, bloque 1: que lleguen los amigos, 31/12/2026
 
 - **Pedido**: primer bloque de «Todo, empezando por los fallos» (30/12), enseñándolo antes de publicar.
-- **Implementado y probado en rama, sin publicar**:
+- **Publicado el 31/12 (PR 236, `b1eadfd`) por orden del propietario (tarjeta «Sí, publícalo y sigue»)**:
   - Enlace propio `/hotel?sala=…`, con título e imagen del hotel al pegarlo en un chat (recorte de la portada aprobada, que no se toca). Los enlaces antiguos siguen valiendo.
   - La entrada dice dónde te esperan. Sin cuenta ofrece entrar con ella o mirar a solas, y tras identificarse vuelve sola al hotel.
   - «Abrir e invitar» en la habitación propia. Sin cuenta, «Invitar» explica por qué hace falta.
@@ -2072,6 +2072,22 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
   - En la biblioteca pasa del puesto 18 al 4: «Con amigos, en directo».
 - **Sin hacer**: saber si la gente vuelve. Pide guardar días por cuenta en Supabase: permiso y consulta legal aparte.
 - **Sin comprobar**: la tarjeta en un WhatsApp real y dos móviles reales.
+
+### HD14 — HOTEL DANZ, bloque 2: que suene a DANZ, 31/12/2026
+
+- **Petición:** la misma tarjeta de HD13, «Sí, publícalo y sigue»: el bloque 2 se enseña antes de publicarlo.
+- **Implementado y probado en rama, sin publicar**:
+  - Quince músicas propias escritas en notas (`musica.ts`), con entrada, cambio, bajada y vuelta. Tardan entre 1:48 y 3 minutos en repetirse; El Club pasa de 15 segundos a 2:04. Ninguna suena en más de dos salas. En el vestíbulo, el bajo sigue a los acordes.
+  - Al cambiar de sala, una música baja y la otra entra en el golpe siguiente.
+  - Fondo propio en las dieciocho salas públicas (`ambiente.ts`): olas, vasos, coches, gente, gallinas, bolos, proyector.
+  - Juegos (`avisos.ts`): tres, dos, uno; tictac de La Bomba a ritmo fijo y más grave si la llevas; motor y campanada por vuelta en karts; gota al pintar; pitidos en los últimos cinco segundos de Fútbol y Pintura. La música espera sin bombo, acompaña y aprieta al final, solo para quien juega.
+  - Pasos propios según el suelo, ascensor, metro y un murmullo distinto por personaje (`voces.ts`): sílabas inventadas, no imitan a nadie.
+  - Los ruidos flojos suben: de 25 dB de diferencia a 14, medido con un filtro que imita el altavoz de un móvil.
+- **Elegido por Claude, sin aprobar:** las melodías, qué música va en cada sala y los tonos de los murmullos.
+- **Pruebas:** `hotelSonido.test.ts` (nueve) y una prueba de navegador que lee las notas que suenan.
+- **Sin probar:** oído por una persona, móvil real y iPhone con el interruptor de silencio.
+- **Falta del colectivo:** voces y un tema propio (lista de la reunión).
+- **Revertir:** revertir el PR. No toca cuentas, servidor ni partidas guardadas.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
