@@ -256,6 +256,8 @@ test('every place has its own shape, both teams can reach the plate and nobody s
 })
 
 test('the settings on the cover open and the next mission starts without going through the list', async ({ page }) => {
+  // It sets up three battles in a row: on GitHub's slowest machines each one takes several seconds to build.
+  test.setTimeout(120_000)
   await alone(page)
   await page.evaluate('merendola.menu()')
   await page.locator('.p-tuerca').click()
@@ -266,16 +268,16 @@ test('the settings on the cover open and the next mission starts without going t
   await page.evaluate('merendola.start(MISIONES[0]); merendola.finish(true)')
   // The first mission leads to a short battle, and that battle back to the story
   await expect(page.locator('#en2')).toHaveText('Tu primera batalla')
-  await next(); await expect.poll(where).toBe('playprimera0')
+  await next(); await expect.poll(where, { timeout: 30_000 }).toBe('playprimera0')
   await expect(page.locator('#telon')).toBeHidden()
   // Losing it offers the rematch in the big button
   await page.evaluate('merendola.s.score[1] = 50; merendola.finish()'); await expect(page.locator('#en2')).toHaveText('Revancha')
-  await next(); await expect.poll(where).toBe('playprimera0'); await expect(page.locator('#telon')).toBeHidden()
+  await next(); await expect.poll(where, { timeout: 30_000 }).toBe('playprimera0'); await expect(page.locator('#telon')).toBeHidden()
   await page.evaluate('merendola.s.score[0] = 50; merendola.finish()')
   await expect(page.locator('#en2')).toHaveText('Seguir la historia')
   // The second mission shows its card first: who asks for it and what for
   await next(); await expect(page.locator('#story')).toBeVisible(); await expect(page.locator('#mt')).toHaveText(await page.evaluate('MISIONES[1].n') as string)
-  await page.locator('#mplay').click(); await expect.poll(where).toBe('playcamp1')
+  await page.locator('#mplay').click(); await expect.poll(where, { timeout: 30_000 }).toBe('playcamp1')
   expect(await page.evaluate(`localStorage.getItem('merendola.modo')`)).toBe('"batalla"')
 })
 

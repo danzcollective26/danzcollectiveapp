@@ -160,3 +160,8 @@
 .drop-game .drop-card p.drop-streak{color:#fff8e6}.drop-streak b{font:400 26px/1 'Drop Anton',Impact,Arial,sans-serif;color:#ffd23f}
 .drop-opened img[height="40"]{border-radius:6px;object-fit:cover}
 @media (orientation:landscape) and (max-height:540px){.drop-card>.drop-won{grid-column:2}}
+.arcade-console-menu .drop-dare{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border:3px solid #0b0716;border-radius:14px;background:#d9ff3d;color:#0b0716}
+.drop-dare p{flex:1 1 100%;margin:0;font:400 18px/1.1 'Lilita One',Impact,sans-serif}
+.arcade-console-menu .drop-dare button{min-height:46px;padding:0 14px;border:0;border-radius:10px;background:#0b0716;color:#fff8e6;font:400 18px/1 'Lilita One',Impact,sans-serif}
+.drop-versus{display:grid;gap:3px;padding:10px 12px;border-radius:10px;border:2px solid #ff6fa8;background:#2b2150;color:#fff8e6;font-size:15px}
+.drop-versus b{font:400 26px/1 'Drop Anton',Impact,Arial,sans-serif;letter-spacing:.02em}.drop-versus.is-ahead{border-color:#d9ff3d}.drop-versus.is-ahead b{color:#d9ff3d}.drop-versus small{font-size:12px;color:#d8d0ef}

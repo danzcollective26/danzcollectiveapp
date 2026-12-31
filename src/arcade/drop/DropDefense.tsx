@@ -10,6 +10,8 @@ import { pulse } from '../../feel/haptics'
 import { BOARD, CHALLENGES, STEP, clearedWaves, leaveAfter, DEFENSES, DIFFICULTIES, ENEMIES, HEADLINERS, MAPS, MAX_LEVEL, TUNE, UNLOCKS, WAVES, BRANCHES, aimDefense, canAim, unlocked, type DefenseAim, starLocked, startAfter, towerName, type DefenseLevel, canRush, comboOf, isDark, momentOf, MOMENTS, reachOf, enemyPoint, jammed, mapOf, buildDefense, callWave, upgradeDefense, createDrop, defenseStats, earlyBonus, mikeNeed, mvpOf, banned, bossOf, nightOfDay, priceOf, DAY_RULES, FEATS, ROOM_STARS, type Medal, pauseDrop, rushBonus, sellDefense, sellValue, startDrop, starsOf, stepDrop, upgradeCost, useMike, waveSummary, type Defense, type DefenseBranch, type DefenseType, type DropDifficulty, type DropEvent, type DropState, type EnemyType } from './engine'
 import { createDropAudio, type DropAudio } from './audio'
 import { MEDAL_NAME, goldOf, medalNote, readDays, readMedals, saveDay, saveMedals, streakOf } from './keep'
+import { compareMarks, dareFromAddress, dareLink, dayOf, markOf, sayBill, sayMark, sayNight, type DropDare } from './dare'
+import { forgetChallenge, shareChallenge } from '../butano/challenge'
 import Board3D, { type Board3DHandle } from './Board3D'
 import type { Pace } from './stage3d'
 import './drop.css'
@@ -83,8 +85,11 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const [selected, setSelected] = useState<DefenseType>('altavoz')
   // Empty pad under consideration: the first tap shows the reach there, the second one builds.
   const [plan, setPlan] = useState<number | null>(null)
-  const total = allStars(records), have = (t: DefenseType) => game.day ? !banned(game, t) : unlocked(t, total)
+  const total = allStars(records), have = (t: DefenseType) => game.dare ? !banned(game, t) : game.day ? !banned(game, t) : unlocked(t, total)
   const [medals, setMedals] = useState(readMedals), [won, setWon] = useState<{ type: DefenseType; medal: Medal }[]>([]), gold = useMemo(() => goldOf(medals), [medals])
+  // A friend's mark that came in the link: it waits in the menu, and leaves the address so a reload does not bring it back.
+  const [rival, setRival] = useState(dareFromAddress), [sent, setSent] = useState('')
+  useEffect(() => { if (rival) forgetChallenge() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [opened, setOpened] = useState<DefenseType[]>([]), [newRooms, setNewRooms] = useState<DropDifficulty[]>([])
   // Fast-forward like Bloons/Kingdom Rush. Only the clock runs faster; the engine steps stay at 50 ms.
   const [speedIndex, setSpeedIndex] = useState(0)
@@ -157,11 +162,13 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   }, [audio, running, game.phase])
   const bossIn = game.enemies.some(e => ENEMIES[e.type].boss), tense = game.lives <= Math.ceil(DIFFICULTIES[game.difficulty].lives / 3)
   useEffect(() => { audio.mood({ night: game.difficulty, on: game.phase === 'wave' || game.phase === 'paused' && game.resumePhase === 'wave', wave: game.wave, boss: bossIn, tense }) }, [audio, game.difficulty, game.phase, game.resumePhase, game.wave, bossIn, tense])
-  const play = () => { audio.start(); if (state.current.phase !== 'paused') { setNewRecord(false); setOpened([]); setNewRooms([]); setWon([]) } commit(startDrop(state.current, state.current.difficulty)); requestArcadeFullscreen() }
-  const start = (pick: Choice = mode) => { setNewRecord(false); setPlan(null); setOpened([]); setNewRooms([]); setWon([]); audio.start(); const fresh = freshNight(pick); if (banned(fresh, selected) || !fresh.day && !unlocked(selected, total)) setSelected(banned(fresh, 'altavoz') ? 'luz' : 'altavoz'); commit(startDrop(fresh)); requestArcadeFullscreen() }
+  const play = () => { audio.start(); setSent(''); if (state.current.phase !== 'paused') { setNewRecord(false); setOpened([]); setNewRooms([]); setWon([]) } commit(startDrop(state.current, state.current.difficulty)); requestArcadeFullscreen() }
+  const takeDare = (d: DropDare) => { setRival(null); setSent(''); setNewRecord(false); setPlan(null); setOpened([]); setNewRooms([]); setWon([]); audio.start(); const fresh: DropState = { ...createDrop(d.room, dayOf(d)), dare: d }; if (banned(fresh, selected)) setSelected('luz'); commit(startDrop(fresh)); requestArcadeFullscreen() }
+  const send = async () => { const mark = markOf(state.current); if (!mark) return; const how = await shareChallenge(`DROP DEFENSE, ${sayNight(mark)}: ${sayMark(mark)}. A ver si me pasas.`, dareLink(mark, window.location.origin)); setSent(how === 'copied' ? 'Enlace copiado. Pégaselo a quien quieras.' : how === 'failed' ? 'No se ha podido compartir.' : '') }
+  const start = (pick: Choice = mode) => { setSent(''); setNewRecord(false); setPlan(null); setOpened([]); setNewRooms([]); setWon([]); audio.start(); const fresh = freshNight(pick); if (banned(fresh, selected) || !fresh.day && !unlocked(selected, total)) setSelected(banned(fresh, 'altavoz') ? 'luz' : 'altavoz'); commit(startDrop(fresh)); requestArcadeFullscreen() }
   const goAfter = () => { audio.start(); commit(startAfter(state.current)); requestArcadeFullscreen() }
   /** The next room up the ladder that is already open. */
-  const next = game.day ? undefined : MODE_ORDER.slice(MODE_ORDER.indexOf(game.difficulty) + 1).find(m => roomOpen(m, total))
+  const next = game.day || game.dare ? undefined : MODE_ORDER.slice(MODE_ORDER.indexOf(game.difficulty) + 1).find(m => roomOpen(m, total))
   const nextNight = () => { if (!next) return; setMode(next); start(next) }
   /** Leaving an AFTER HOURS night ends it with its mark: the results come first, the menu after. */
   const toMenu = () => { setSheetPad(null); const ended = leaveAfter(state.current); if (ended !== state.current) { setPlan(null); commit(ended); return } setPlan(null); setFloaters([]); setPops([]); writeSaved(null); commit(freshNight(modeRef.current)) }
@@ -170,6 +177,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (game.phase !== 'won' && game.phase !== 'lost') return
     if (game.phase === 'won') { const fresh = saveMedals(game); if (fresh.length) { setWon(fresh); setMedals(readMedals()) } }
+    if (game.dare && !game.day?.key) { setNewRecord(false); return }
     if (game.day) { setNewRecord(saveDay(game.day.key, { won: game.phase === 'won', lives: game.lives, wave: game.wave })); return }
     if (game.after) {
       const survived = clearedWaves(game); if (survived <= WAVES) { setNewRecord(false); return }
@@ -268,6 +276,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   const mikeOn = game.mikeUntil > game.elapsed
   const over = game.phase === 'won' || game.phase === 'lost'
   const level = DIFFICULTIES[game.difficulty], map = mapOf(game), need = mikeNeed(game.mikeLevel)
+  const mine = over ? markOf(game) : null, dare = game.dare, gap = mine && dare ? compareMarks(mine, dare) : 0, chasing = dare?.kind === 'after' && game.phase === 'won'
   const firstTower = game.phase === 'build' && game.wave === 0 && !game.defenses.length
 
   if (game.phase === 'ready') {
@@ -279,7 +288,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     const d = createDrop(room, mode === 'hoy' ? today : undefined), stars = total, all = TYPES.reduce((n, t) => n + (medals[t]?.length ?? 0), 0)
     return <ArcadeLobby title="DROP DEFENSE" art={`${ART}${is3d ? '3d/' : ''}cover.webp`} accent="#ff6fa8" modesLabel="Noche de DROP DEFENSE" modes={modes} mode={mode} onMode={setMode}
       summary={mode === 'hoy' ? `${rule.name}: ${lower(rule.note)}` : `${MAPS[room].name} · ${WAVES} oleadas · aforo ${d.lives} · caja ${d.money}`}
-      event={stars > 0 || streak > 0 ? <p className="drop-lobby-chip">{stars > 0 && `★ ${stars}/${MODE_ORDER.length * 3} estrellas`}{stars > 0 && streak > 0 && ' · '}{streak > 0 && `racha de ${streak} ${streak === 1 ? 'día' : 'días'}`}</p> : undefined}
+      event={rival ? <div className="drop-dare" role="status"><p>Te pican en {sayNight(rival)}: <b>{sayMark(rival)}</b></p><button type="button" onClick={() => takeDare(rival)}>ACEPTAR EL PIQUE</button><button type="button" aria-label="Quitar el pique" onClick={() => setRival(null)}>✕</button></div> : stars > 0 || streak > 0 ? <p className="drop-lobby-chip">{stars > 0 && `★ ${stars}/${MODE_ORDER.length * 3} estrellas`}{stars > 0 && streak > 0 && ' · '}{streak > 0 && `racha de ${streak} ${streak === 1 ? 'día' : 'días'}`}</p> : undefined}
       onBack={onBack}
       ranking={{ boards: TABLES, start: mode === 'hoy' ? undefined : boardOf(mode) }}
       action={{ label: 'JUGAR AHORA', hint: mode === 'hoy' ? 'Cambia cada día. Las cinco defensas, prestadas por hoy' : 'Clasifican las oleadas superadas en AFTER HOURS', onClick: () => start() }}
@@ -415,7 +424,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     <div className="drop-ticker">
       {is3d && boss && <div className="drop-boss3d" role="img" aria-label={`${ENEMIES[boss.type].name}: ${Math.ceil(boss.hp)} de ${Math.ceil(boss.maxHp)}`}><i style={{ transform: `scaleX(${Math.max(0, boss.hp / boss.maxHp)})` }}/><b>{ENEMIES[boss.type].name}<small>{Math.ceil(Math.max(0, boss.hp / boss.maxHp) * 100)} %</small></b></div>}
       <p className="drop-message">
-        <span role="status">{plan !== null && running ? game.money < priceOf(game, selected) ? `${DEFENSES[selected].name}: faltan ${priceOf(game, selected) - game.money} de caja.` : `Hasta aquí llega. Toca otra vez para montar.` : firstTower ? game.day ? `${DAY_RULES[game.day.rule].name}: ${lower(DAY_RULES[game.day.rule].note)}` : 'Toca una placa ✚ para ver hasta dónde llega.' : shownMessage}</span>
+        <span role="status">{plan !== null && running ? game.money < priceOf(game, selected) ? `${DEFENSES[selected].name}: faltan ${priceOf(game, selected) - game.money} de caja.` : `Hasta aquí llega. Toca otra vez para montar.` : firstTower ? game.dare ? `PIQUE: supera ${sayMark(game.dare)}.` : game.day ? `${DAY_RULES[game.day.rule].name}: ${lower(DAY_RULES[game.day.rule].note)}` : 'Toca una placa ✚ para ver hasta dónde llega.' : shownMessage}</span>
         {game.phase === 'build' && !firstTower && plan === null && <span className="drop-countdown" aria-hidden="true"> · {Math.ceil((game.buildEndsAt - game.elapsed) / 1000)} s</span>}
       </p>
       {preview.length > 0 && <div className="drop-preview" aria-label={`Próxima oleada: ${preview.map(([t, n]) => `${n} ${ENEMIES[t].name}`).join(', ')}${summary?.stampede ? ', y cierra una estampida de hippies' : ''}${summary?.moment ? `. ${MOMENTS[summary.moment].name}: ${MOMENTS[summary.moment].note}` : ''}`}>
@@ -434,28 +443,33 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
     {sheetTower && running && <TowerSheet tower={sheetTower} money={game.money} day={game.day} look={shown} locked={starLocked(game, sheetTower)} combo={comboOf(game, sheetTower)} key={sheetTower.pad} onUpgrade={upgrade} onAim={aim} onSell={sell} onClose={() => setSheetPad(null)}/>}
     {!running && <Overlay key={over ? 'over' : 'paused'}>
       <div className="drop-card">
-        <span className="drop-kicker">{map.name} · {game.day ? `NOCHE DEL DÍA: ${DAY_RULES[game.day.rule].name}` : level.name} · {game.after ? game.retired ? 'AFTER HOURS · TE PLANTAS' : `AFTER HOURS · OLEADA ${game.wave}` : `OLEADA ${Math.max(1, game.wave)}/${WAVES}`}</span>
+        <span className="drop-kicker">{map.name} · {game.dare ? `PIQUE${game.day ? `: ${DAY_RULES[game.day.rule].name}` : ''}` : game.day ? `NOCHE DEL DÍA: ${DAY_RULES[game.day.rule].name}` : level.name} · {game.after ? game.retired ? 'AFTER HOURS · TE PLANTAS' : `AFTER HOURS · OLEADA ${game.wave}` : `OLEADA ${Math.max(1, game.wave)}/${WAVES}`}</span>
         <h1>{game.phase === 'won' ? 'NOCHE SALVADA.' : game.phase === 'lost' ? game.after ? `${clearedWaves(game)} OLEADAS SUPERADAS.` : 'AFORO DESBORDADO.' : 'EN PAUSA.'}</h1>
-        {game.phase === 'won' && !game.day && <p className="drop-stars" aria-label={`${stars} estrellas de 3`}>{starText(stars)}</p>}
-        <p>{over ? `${game.kills} ${game.kills === 1 ? 'colado frenado' : 'colados frenados'} · ${game.after ? `tu récord: ${Math.max(records[game.difficulty]?.after ?? 0, clearedWaves(game))} oleadas` : `aforo ${game.lives}/${level.lives}`}${newRecord ? game.after ? ' · ¡nuevo récord!' : ' · ¡nuevo récord en esta noche!' : ''}` : `Aforo ${game.lives}/${level.lives} · caja ${game.money}. La noche espera.`}</p>
-        {over && game.day && <p className="drop-streak">{streakNow > 0 ? <><b>{streakNow}</b> {streakNow === 1 ? 'noche del día salvada' : 'noches del día seguidas'}</> : 'Mañana hay otra sala y otra regla. Esta puedes repetirla hasta medianoche.'}</p>}
-        {game.phase !== 'paused' && !game.after && !game.day && <ul className="drop-goals" aria-label="Estrellas de la noche">
+        {game.phase === 'won' && !game.day && !game.dare && <p className="drop-stars" aria-label={`${stars} estrellas de 3`}>{starText(stars)}</p>}
+        <p>{over ? `${game.kills} ${game.kills === 1 ? 'colado frenado' : 'colados frenados'} · ${game.after ? dare ? 'AFTER HOURS' : `tu récord: ${Math.max(records[game.difficulty]?.after ?? 0, clearedWaves(game))} oleadas` : `aforo ${game.lives}/${level.lives}`}${newRecord ? game.after ? ' · ¡nuevo récord!' : ' · ¡nuevo récord en esta noche!' : ''}` : `Aforo ${game.lives}/${level.lives} · caja ${game.money}. La noche espera.`}</p>
+        {over && dare && mine && <div className={`drop-versus${gap > 0 ? ' is-ahead' : ''}`} role="status"><b>{gap > 0 ? '¡PIQUE GANADO!' : chasing ? 'TE FALTA EL AFTER.' : gap === 0 ? 'EMPATE.' : 'TE GANA.'}</b><span>Tú: {sayMark(mine)}</span><span>Tu colega: {sayMark(dare)}</span><small>Su cartel: {sayBill(dare)}</small></div>}
+        {over && game.day?.key && <p className="drop-streak">{streakNow > 0 ? <><b>{streakNow}</b> {streakNow === 1 ? 'noche del día salvada' : 'noches del día seguidas'}</> : 'Mañana hay otra sala y otra regla. Esta puedes repetirla hasta medianoche.'}</p>}
+        {game.phase !== 'paused' && !game.after && !game.day && !game.dare && <ul className="drop-goals" aria-label="Estrellas de la noche">
           <li className={game.phase === 'won' ? 'is-done' : undefined}>Salvar la noche</li>
           <li className={game.phase === 'won' && game.lives >= level.lives * .75 ? 'is-done' : undefined}>Guardar tres cuartos del aforo</li>
           <li className={game.phase === 'won' && challenge.done(game) ? 'is-done' : undefined}>Reto: {lower(challenge.label)}</li>
         </ul>}
-        {over && game.after && clearedWaves(game) > WAVES && boardOf(game.difficulty) && <ScoreRank board={boardOf(game.difficulty)!} score={clearedWaves(game)} boards={TABLES}/>}
+        {over && game.after && !dare && clearedWaves(game) > WAVES && boardOf(game.difficulty) && <ScoreRank board={boardOf(game.difficulty)!} score={clearedWaves(game)} boards={TABLES}/>}
         {opened.map(t => <p key={t} className="drop-mvp drop-opened"><img src={towerArt(t, 1, undefined, shown)} alt="" width="56" height="56"/><span><small>DEFENSA NUEVA</small><b>{DEFENSES[t].name}</b> {DEFENSES[t].note}</span></p>)}
         {over && newRooms.map(m => <p key={m} className="drop-mvp drop-opened"><img src={`/arcade/modos/drop-${m}.webp`} alt="" width="56" height="40"/><span><small>SALA NUEVA</small><b>{MAPS[m].name}</b> {MAPS[m].note}</span></p>)}
         {over && won.length > 0 && <ul className="drop-won" aria-label="Medallas nuevas">{([1, 2, 3] as Medal[]).filter(m => won.some(w => w.medal === m)).map(m => <li key={m} className={`drop-medal is-${m} is-won`}><i aria-hidden="true"/><b>{MEDAL_NAME[m]}</b> {won.filter(w => w.medal === m).map(w => SHORT[w.type]).join(', ')}</li>)}</ul>}
         {over && leakers.length > 0 && <p className="drop-leaks"><small>SE TE HAN COLADO</small><span>{leakers.map(([t, n]) => <i key={t}><img src={enemyArt(t, shown)} alt={ENEMIES[t].name} width="34" height="34"/><b>{n}</b></i>)}</span><em>{ENEMIES[leakers[0][0]].name}: {lower(ENEMIES[leakers[0][0]].trait)}</em></p>}
         {mvp && <p className="drop-mvp"><img src={towerArt(mvp.type, mvp.level, mvp.branch, shown)} alt="" width="56" height="56"/><span><small>MVP DE LA NOCHE</small><b>{towerName(mvp)}</b> {Math.round(mvp.dealt ?? 0).toLocaleString('es-ES')} de daño</span></p>}
+        {dare && gap > 0 && <button type="button" className="drop-play" onClick={() => void send()}>SE LA DEVUELVO</button>}
         {game.phase === 'won' && next && <button type="button" className="drop-play" onClick={nextNight}>SIGUIENTE NOCHE: {DIFFICULTIES[next].name}</button>}
-        {game.phase === 'won' && !game.day && <button type="button" className={next ? 'drop-after' : 'drop-play'} onClick={goAfter}>SEGUIR EN AFTER HOURS<small>Sin última oleada, con todo lo montado</small></button>}
-        <button type="button" className={game.phase === 'won' && !game.day ? 'drop-again' : 'drop-play'} onClick={play}>{game.phase === 'paused' ? 'SEGUIR LA NOCHE' : game.phase === 'won' ? 'REPETIR ESTA NOCHE' : 'OTRA NOCHE'}</button>
+        {game.phase === 'won' && !game.day && (!dare || chasing) && <button type="button" className={next ? 'drop-after' : 'drop-play'} onClick={goAfter}>SEGUIR EN AFTER HOURS<small>Sin última oleada, con todo lo montado</small></button>}
+        <button type="button" className={game.phase === 'won' && !game.day && (!dare || chasing) || dare && gap > 0 ? 'drop-again' : 'drop-play'} onClick={play}>{game.phase === 'paused' ? 'SEGUIR LA NOCHE' : dare ? 'REVANCHA' : game.phase === 'won' ? 'REPETIR ESTA NOCHE' : 'OTRA NOCHE'}</button>
         {game.phase === 'paused' && <><Volumes audio={audio} muted={muted} onMuted={setMuted}/><LookPicker look={shown} onLook={setLook}/></>}
+        {mine && !dare && mine.kind !== 'lost' && <button type="button" className="drop-send" onClick={() => void send()}>PICAR A UN COLEGA</button>}
+        {game.phase === 'paused' && rival && <small className="drop-note">Tienes un pique esperando en el menú.</small>}
+        {sent && <small className="drop-note" role="status">{sent}</small>}
         <button type="button" className="drop-menu" onClick={toMenu}>{game.phase === 'paused' ? game.after ? 'PLANTARSE Y GUARDAR LA MARCA' : 'DEJAR LA NOCHE Y VOLVER AL MENÚ' : 'CAMBIAR DE NOCHE'}</button>
-        {!game.after && <small className="drop-note">{over && game.day ? 'La noche del día no da DANZPOINTS ni estrellas.' : over ? 'Las noches no dan DANZPOINTS. La clasificación es la de AFTER HOURS.' : 'La noche se guarda en este móvil aunque cierres la app.'}</small>}
+        {!game.after && <small className="drop-note">{over && game.dare ? 'Un pique no da DANZPOINTS ni estrellas.' : over && game.day ? 'La noche del día no da DANZPOINTS ni estrellas.' : over ? 'Las noches no dan DANZPOINTS. La clasificación es la de AFTER HOURS.' : 'La noche se guarda en este móvil aunque cierres la app.'}</small>}
       </div>
     </Overlay>}
   </section>

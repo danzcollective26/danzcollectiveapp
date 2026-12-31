@@ -1,3 +1,4 @@
+import type { DropDare } from './dare.ts'
 /**
  * DROP DEFENSE: la culpa es de Mike — pure, deterministic tower defense engine.
  * One path, fixed build pads (touch-friendly), five defenses, ten waves and Mike's ability.
@@ -41,6 +42,8 @@ export type DropState = {
   cleared?: number
   /** The night of the day: which date it belongs to and the house rule it is played under. */
   day?: { key: string; rule: DayRule }
+  /** The mark a friend sent in a link. The night is played to beat it. */
+  dare?: DropDare
   /** Defenses the neighbour has had silenced, and until when. */
   hush?: { pad: number; until: number }[]
   /** AFTER HOURS ended because the player chose to stop. */
@@ -322,7 +325,7 @@ export function startDrop(s: DropState, difficulty: DropDifficulty = s.difficult
   if (s.phase === 'paused') return { ...s, phase: s.resumePhase }
   if (s.phase !== 'ready' && s.phase !== 'won' && s.phase !== 'lost') return s
   const buildMs = DIFFICULTIES[difficulty].buildMs
-  return { ...createDrop(difficulty, day), phase: 'build', buildEndsAt: buildMs, message: `FASE DE MONTAJE. La primera oleada llega en ${buildMs / 1000} s.` }
+  return { ...createDrop(difficulty, day), ...(s.dare ? { dare: s.dare } : {}), phase: 'build', buildEndsAt: buildMs, message: `FASE DE MONTAJE. La primera oleada llega en ${buildMs / 1000} s.` }
 }
 export function pauseDrop(s: DropState): DropState {
   return s.phase === 'build' || s.phase === 'wave' ? { ...s, phase: 'paused', resumePhase: s.phase } : s
