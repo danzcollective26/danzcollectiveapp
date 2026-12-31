@@ -17,7 +17,7 @@ import { DIFFICULTY_PACE, readKartPreferences, saveKartPreferences, type KartPre
 import { hapticFor, pulse } from './haptics'
 import { NO_STATS, trackStats, type RaceStats } from './stats'
 import { wantsDaily } from '../dailyBoard'
-import { dailyChallenge, isDaily, saveDailyBest } from './daily'
+import { dailyChallenge, isDaily, saveDailyBest, type DailyChallenge } from './daily'
 import { createRace, startRace, pauseRace, stepRace, raceOrder, withCrew, TRACKS, lapsOf, formatRaceTime, readKartBest, recordKey, saveKartBest, NO_INPUT, DISC_MAX, DRIFT_TIERS, driftTier, type Race, type KartMode, type TrackId, type KartInput, type Point } from './engine'
 import '../versusControls.css'
 import { recordResult } from './unlocks'
@@ -48,6 +48,8 @@ const grid=(mode:KartMode,track:TrackId,prefs:KartPreferences,career?:Career):Ra
 
 export default function KartMini({onBack}:{onBack:()=>void}){
   const [preferences,setPreferences]=useState(readKartPreferences),preferencesRef=useRef(preferences);preferencesRef.current=preferences
+  // RETO DEL DÍA is decided when the lights go out: finishing after midnight or changing the ambience later keeps it.
+  const dailyRun=useRef<DailyChallenge|null>(null)
   const state=useRef(grid('race','dock',preferences)),[hud,setHud]=useState<Race>(state.current)
   const [career,setCareerState]=useState(readCareer),careerRef=useRef(career),[outcome,setOutcome]=useState<CareerOutcome|null>(null)
   const setCareer=(next:Career)=>{careerRef.current=next;setCareerState(next);saveCareer(next)}
@@ -143,10 +145,10 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       if(next.phase==='countdown'){release.current={tier:0,until:0}}
       if(next.phase==='countdown')callout.current={text:'',until:0}
       publish+=dt;if(audio.current)audio.current.musicOn=preferencesRef.current.music;audio.current?.tick(next,preferencesRef.current.sound)
-      if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;{const d=dailyChallenge();if(isDaily(d,next,preferencesRef.current.venue))saveDailyBest(d.key,next.cars[0].finishedAt)}if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
+      if(next.phase==='finished'&&!recorded&&next.mode==='time'&&next.cars[0].finishedAt!==null){recorded=true;{const d=dailyRun.current;if(d)saveDailyBest(d.key,next.cars[0].finishedAt)}if(saveKartBest(recordKey(next),next.cars[0].finishedAt,next.cars[0].build)){setBest(next.cars[0].finishedAt);setNewBest(true)}
         recorder.sample(next);if(saveGhost(recordKey(next),recorder.finish(next.cars[0].finishedAt,next.cars[0].build.color)))state.current={...state.current,ghost:friendGhostFor(recordKey(next))??readGhost(recordKey(next))}}
       if(next.mode==='time'&&next.phase==='playing')recorder.sample(next)
-      if(next.phase==='countdown'){recorded=false;counted=false;recorder.reset();stats.current=NO_STATS}
+      if(next.phase==='countdown'){{const d=dailyChallenge();dailyRun.current=isDaily(d,next,preferencesRef.current.venue)?d:null}recorded=false;counted=false;recorder.reset();stats.current=NO_STATS}
       // Results unlock garage cosmetics (local only, no DANZPOINTS).
       const finish=next.cars[0].finishedAt
       if(next.phase==='finished'&&!counted&&next.mode==='career'){
@@ -208,8 +210,8 @@ export default function KartMini({onBack}:{onBack:()=>void}){
       {hud.phase==='playing'&&lastLapBanner&&<div className="kart-launch is-final" role="status">ÚLTIMA VUELTA</div>}
       {tutorialText?<div className="kart-callout kart-tutorial" role="status">{tutorialText}</div>:hud.phase==='playing'&&!lastLapBanner&&callout.current.until>hud.elapsed&&<div className="kart-callout" role="status">{callout.current.text}</div>}
     </GameSurface>{controller(0)}</div>
-    <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:hud.mode==='career'?`MODO CARRERA · ${CUPS[nextEvent(career).cup].name}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
-    {!moving&&<KartMenu race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onRestart={restart} onDaily={daily} stats={raceStats} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
+    <footer className="kart-foot" aria-hidden={!moving}>{hud.mode==='time'?`CONTRARRELOJ · ${buildName(p1.build)}`:hud.mode==='career'?`COPAS · ${CUPS[nextEvent(career).cup].name}`:'CARRERA LOCAL · SIN DANZPOINTS'}<span>GAS acelera · FRENO detiene · DERRAPE también da gas · BOXES repara</span></footer>
+    {!moving&&<KartMenu daily={dailyRun.current} race={hud} prefs={preferences} ready={ready} error={error} renderMode={renderMode} newBest={newBest} unlocked={unlocked} career={career} outcome={outcome} onCareer={onCareer} showSettings={settingsOpen} studio={studio} onPlay={play} onExit={exit} onRetry={()=>setRetry(n=>n+1)} onChoose={choose} onRestart={restart} onDaily={daily} stats={raceStats} onBuild={configure} onPreferences={change=>{clear();if(change.sound===false)audio.current?.pause();const next={...preferencesRef.current,...change};preferencesRef.current=next;setPreferences(next);// Paused: never wipe the race in progress; the change applies to the next one.
       if(('reverse' in change||'items' in change||'difficulty' in change)&&hud.phase!=='paused')choose(hud.mode,hud.track)}} onReset={()=>choose(hud.mode,hud.track)} onStudio={setStudio} onFriend={friend} medals={{crewMs,best}}/>}
   </section>
 }

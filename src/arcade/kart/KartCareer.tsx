@@ -26,15 +26,15 @@ export default function KartCareer({career,onAction}:{career:Career;onAction:(ac
       </div>})}
       {shop.length>0&&<details className="kart-career-store"><summary>TIENDA · {SHOP_PRICE} FICHAS CADA UNA</summary><p>Llévate ya lo que aún no has ganado corriendo. Los trofeos de copa no se venden.</p>{shop.map(item=><div key={item.key} className="kart-career-upgrade"><span><b>{item.name}</b><small>{item.how}</small></span><button type="button" disabled={career.fichas<SHOP_PRICE} onClick={()=>onAction({type:'cosmetic',key:item.key})} aria-label={`Comprar ${item.name} por ${SHOP_PRICE} fichas`}>{SHOP_PRICE}</button></div>)}</details>}
       <details className="kart-career-store"><summary>LOGROS · {done}/{goals.length}</summary><ul className="kart-achievements">{goals.map(g=><li key={g.id} className={g.done?'is-done':''}><b>{g.done?'✓ ':''}{g.name}</b><small>{g.how}</small></li>)}</ul></details>
-      <small>Las fichas solo existen en el Arcade: sin DANZPOINTS ni premios reales. Las mejoras solo cuentan en el modo carrera.</small>
+      <small>Las fichas solo existen en el Arcade: sin DANZPOINTS ni premios reales. Las mejoras solo cuentan en COPAS.</small>
     </div>
   </div>
 }
 export function CareerResult({outcome}:{outcome:CareerOutcome}){
   return <div className="kart-career-result" role="status">
-    <p><b>{outcome.place}º</b> · +{outcome.fichas} FICHAS</p>
-    {outcome.done&&<p>{outcome.champion?'¡CAMPEÓN DE COPA!':`${outcome.standing}º EN LA COPA`}{outcome.reward&&<> · Premio: <b>{outcome.reward}</b></>}</p>}
+    <p><b>{outcome.place}.º</b> · +{outcome.fichas} FICHAS</p>
+    {outcome.done&&<p>{outcome.champion?'¡COPA GANADA!':`${outcome.standing}.º EN LA COPA`}{outcome.reward&&<> · Premio: <b>{outcome.reward}</b></>}</p>}
     {outcome.unlockedCup&&<p>Se abre la <b>{outcome.unlockedCup}</b>.</p>}
-    {outcome.done&&!outcome.champion&&outcome.standing!>3&&<p>Pasa por el taller y vuelve a intentarlo.</p>}
+    {outcome.done&&!outcome.champion&&!outcome.unlockedCup&&outcome.standing!>2&&<p>Para abrir la siguiente copa hay que quedar 1.º o 2.º. Pasa por el taller y vuelve a intentarlo.</p>}
   </div>
 }

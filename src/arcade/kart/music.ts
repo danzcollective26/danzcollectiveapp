@@ -21,7 +21,7 @@ export const SONGS: Record<TrackId, Song> = {
     bass:[_,_,0,_,_,_,0,_,_,_,0,_,_,_,2,_], bassWave:'sawtooth', bassCut:520,
     lead:[_,_,_,4,_,_,2,_,_,_,_,4,_,_,_,_], leadWave:'square', leadCut:1500, leadOctave:2, chords:[0,5,3,4], pad:true },
   backstage: { name:'RING TECHNO', bpm:130, root:38, scale:[0,1,3,5,7,8,10],
-    kick:'x...x...x...x...', snare:'........', hat:'x.x.x.x.x.x.x.x.', open:'..x...x...x...x.',
+    kick:'x...x...x...x...', snare:'....x.......x..x', hat:'x.x.x.x.x.x.x.x.', open:'..x...x...x...x.',
     bass:[_,0,0,0,_,0,0,0,_,0,0,0,_,0,0,1], bassWave:'sawtooth', bassCut:380,
     lead:[0,_,7,_,2,_,9,0,_,4,_,7,1,_,2,_], leadWave:'sawtooth', leadCut:1100, leadOctave:2, chords:[0,0,1,0] },
   speedway: { name:'VELOCIDAD PUNTA', bpm:150, root:40, scale:[0,2,3,5,7,8,10],
