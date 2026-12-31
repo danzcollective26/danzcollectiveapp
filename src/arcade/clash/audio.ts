@@ -18,6 +18,8 @@ export interface ClashAudio {
   events(list: ClashEvent[], mood?: ClashMood): void
   /** Music outside the fight, or none. */
   scene(what: Scene | null, place?: ClashStageName): void
+  /** The sound takes this long to reach the ear: the fight's music starts that much earlier. */
+  setLag(ms: number): void
   setMuted(muted: boolean): void; resume(): void; close(): void
 }
 /** Any beat past the way in. */
@@ -47,6 +49,7 @@ export function createClashAudio(): ClashAudio {
   let noise: AudioBuffer | null = null
   let curve: Float32Array<ArrayBuffer> | null = null
   let muted = false
+  let lag = 0
   /** Beats since the round began, and since a DROP landed. */
   let since = 0, dropping = -1
   /** The music has stopped for a DROP: beats it still waits for the hit. */
@@ -161,15 +164,17 @@ export function createClashAudio(): ClashAudio {
       else tone(freq, freq, 0.13, vol * soft, high === 'sawtooth' ? 'square' : high, t, 'synth')
     }
   }
+  /** To be early for this beat is to be a little short of the next: beats never change speed. */
+  const early = () => lag ? 4 * SIXTEENTH - lag / 1000 : 0
   const groove = (mood: ClashMood) => {
     if (waiting) {
       // Only the beat, while everybody waits for the DROP to land.
-      waiting--; since++; burst(0.05, 0.3, 1700, 0, 'music'); return
+      waiting--; since++; burst(0.05, 0.3, 1700, early(), 'music'); return
     }
     const section = dropping >= 0 ? 'drop' : sectionOf(mood, since)
-    perform(score(mood.place, section, dropping >= 0 ? dropping : since), mood.place)
+    perform(score(mood.place, section, dropping >= 0 ? dropping : since), mood.place, early())
     // A floor that is with you claps along.
-    if (section === 3 || section === 'drop') for (const late of [0, 0.014, 0.03]) burst(0.03, 0.16, 1300 * vary(), late, 'music')
+    if (section === 3 || section === 'drop') for (const late of [0, 0.014, 0.03]) burst(0.03, 0.16, 1300 * vary(), early() + late, 'music')
     if (dropping >= 0 && ++dropping >= DROP_BEATS) { dropping = -1; since = 4 * Math.ceil(since / 4) - 1 }
     if (ctx && crowd && ctx.currentTime > busy) crowd.gain.setTargetAtTime(restOf(mood) * CROWD, ctx.currentTime, 0.5)
     since++
@@ -263,6 +268,7 @@ export function createClashAudio(): ClashAudio {
       playing = { what, place, beat: 0, next: ctx!.currentTime + (what === 'menu' ? 0.1 : 1.3), timer: window.setInterval(pump, 100) }
       if (what === 'menu') { cheer(0, 0, 0); open(2600, 0.3) } else { open(what === 'win' ? 9000 : 4000, 0.4, 1); cheer(what === 'win' ? 0.7 : 0.1, what === 'win' ? 1.5 : 0, what === 'win' ? 0.12 : 0.05) }
     },
+    setLag(ms) { lag = ms },
     setMuted(value) { muted = value; if (master && ctx) master.gain.setValueAtTime(value ? 0 : 0.9, ctx.currentTime) },
     resume() { const c = ensure(); if (c?.state === 'suspended') void c.resume().catch(() => undefined) },
     close() { stopLoop(); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', hide); if (ctx) void ctx.close().catch(() => undefined); ctx = null; master = music = sfx = synth = crowd = null; sweep = null },
