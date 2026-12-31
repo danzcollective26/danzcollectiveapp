@@ -516,6 +516,10 @@ Prueba jugable de cuatro misiones (calle, metro, garaje y azotea), en 3D o en p�
 
 Fútbol callejero cuatro contra cuatro en 3D: historia con los doce, equipo propio, carrera, copa, reto diario y liga por jornadas con partidos en directo. Publicación pedida por el propietario el 27/12. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=rey-del-cano`. Pendiente: probarlo en dos móviles reales, aprobar la portada, torneo mensual con equipos de fuera y dos jugadores en la misma pantalla.
 
+## Balonia, 31/12
+
+Fútbol realista en 3D (once en estadio o cuatro en la calle) con carrera, liga y torneos. Vive en su propia web de Cloudflare (repositorio privado `danzcollective26/balonia`, solo archivos estáticos) por petición del propietario, para que quepa más gente. La biblioteca lo abre en otra pestaña: en un marco de otro dominio el navegador guardaría una partida aparte. La liga con gente, en Supabase, está sin aplicar. Portada provisional hecha con el propio juego. Rey del Caño sigue como estaba.
+
 ## Futbolín Backstage (FB01), 29/12
 
 Futbolín en 3D por parejas, petición del propietario: ocho mesas con diseño propio, La gira, Modo Marrón, doce desafíos, camiseta y mesa personalizables, dos en un móvil y online de hasta cuatro. Portada con manos y la flor, sin caras. En rama y **sin publicar**; fluidez, tacto y online pendientes de probar en móviles reales. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=futbolin-backstage`. Detalle en el registro (FB01).

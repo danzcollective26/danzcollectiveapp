@@ -5,7 +5,7 @@ import { RankingButton } from './ranking/Ranking'
 import { ALL_BOARDS } from './ranking/boards'
 import './arcadeChooser.css'
 
-type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'maleta' | 'merendola' | 'letra' | 'bafle' | 'cano' | 'futbolin' | 'local' | 'hotel'
+type ArcadeChoice = 'snake' | 'groove' | 'collecta' | 'kart' | 'drop' | 'seis' | 'clash' | 'pinball' | 'mike' | 'butano' | 'maleta' | 'merendola' | 'letra' | 'bafle' | 'cano' | 'futbolin' | 'local' | 'hotel' | 'balonia'
 /** The approved cover, whole. Phones download a copy resized to what they show; the full one stays as the source. */
 const cover = (src: string, width: number, height: number, small: string, eager = false) => <img src={src} srcSet={`/arcade/thumbs/${small}.webp ${small.split('-').at(-1)}w, ${src} ${width}w`} sizes="54px" alt="" width={width} height={height} decoding="async" loading={eager ? undefined : 'lazy'}/>
 const FEATURED_COVER = <img src="/arcade/jack-approved-mobile.webp" srcSet="/arcade/thumbs/jack-480.webp 480w, /arcade/jack-approved-mobile.webp 720w" sizes="(max-width:700px) 42vw, 300px" alt="" width={720} height={960} decoding="async" fetchPriority="high"/>
@@ -30,6 +30,8 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   { id: 'merendola', name: 'Merendola Blindada', detail: 'Tanques de juguete, historia y en directo', art: cover('/arcade/merendola/portada-v7.webp', 900, 1200, 'merendola-180') },
   // Drawn from scratch as an action poster. Published by the owner on 27/12.
   { id: 'bafle', name: 'Operación Bafle', detail: 'Correr y disparar, 4 misiones', art: cover('/arcade/bafle/portada-v8.webp', 900, 1200, 'bafle-180') },
+  // Lives on its own Cloudflare site and opens in its own tab. Provisional cover made with the game itself.
+  { id: 'balonia', name: 'BALONIA', detail: 'Fútbol en 3D: carrera, liga y torneos', art: cover('/arcade/balonia/portada-v1.webp', 800, 1200, 'balonia-180') },
   // Made with the game itself. The owner has not approved it as the final cover yet.
   { id: 'cano', name: 'Rey del Caño', detail: 'Fútbol callejero, historia y liga', art: cover('/arcade/rey-del-cano/portada-v1.webp', 800, 1200, 'cano-180') },
   // Made with the game itself: hands and the flower, no faces. Pending the owner's approval.
@@ -39,6 +41,7 @@ const GAMES: { id: ArcadeChoice; name: string; detail: string; art: ReactNode }[
   // Takes the place of the pixel Idle Studio, which still opens from its own link with its own save.
   { id: 'local', name: 'EL LOCAL', detail: 'Tu propio club: 12 salas y 6 ciudades', art: cover('/arcade/idle-local/el-local-cover-v1.webp', 1080, 1440, 'local-180') },
 ]
+export const BALONIA_URL = 'https://balonia.danzcollective.workers.dev/'
 export const ARCADE_GAME_COUNT = GAMES.length
 export default function ArcadeChooser({ onSelect, onDaily }: { onSelect: (choice: ArcadeChoice) => void; onDaily: (game: DailyGame) => void }) {
   const today = dailyBoard(), done = today.filter(entry => entry.done).length

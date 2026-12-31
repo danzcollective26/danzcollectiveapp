@@ -93,7 +93,7 @@ import SnakeCompetition from './arcade/SnakeCompetition'
 import { useSnakeCompetition } from './arcade/useSnakeCompetition'
 import GameCover, { GAME_TITLE, GAME_SHORT_TITLE } from './arcade/GameCover'
 import type { DailyGame } from './arcade/dailyBoard'
-import ArcadeChooser, { ARCADE_GAME_COUNT } from './arcade/ArcadeChooser'
+import ArcadeChooser, { ARCADE_GAME_COUNT, BALONIA_URL } from './arcade/ArcadeChooser'
 import ArcadeLaunch from './arcade/ArcadeLaunch'
 import Yeppo, { markYeppoWelcomeDone, type YeppoDemoRequest } from './yeppo/Yeppo'
 import { setYeppoEnabled } from './yeppo/settings'
@@ -409,6 +409,8 @@ export default function App() {
     try { enterPage(url) } catch { /* Local navigation remains available. */ }
     setPage('arcade'); setArcadeGame('merendola')
   }
+  // Its own site and tab: a frame from another domain would keep a separate copy of the saved progress.
+  const openBalonia = () => { window.open(BALONIA_URL, '_blank', 'noopener') }
   const openCano = () => {
     cancelSectionTransition()
     dispatch({ type: 'pause' }); gameScreen.leave()
@@ -615,7 +617,7 @@ export default function App() {
 
         {page === 'arcade' && arcadeGame === null && <section className="content inner-page arcade-library" aria-label="Biblioteca ARCADANZ">
           <header className="arcade-library-heading"><h1>Arcade</h1><p>{ARCADE_GAME_COUNT} juegos hechos en casa.</p></header>
-          <ArcadeChooser onSelect={choice => choice === 'bafle' ? openBafle() : choice === 'cano' ? openCano() : choice === 'futbolin' ? openFutbolin() : choice === 'hotel' ? openHotel() : choice === 'local' ? openLocal() : choice === 'mike' ? openMike() : choice === 'butano' ? openButano() : choice === 'maleta' ? openMaleta() : choice === 'merendola' ? openMerendola() : choice === 'letra' ? openLetra() : choice === 'pinball' ? openPinball() : choice === 'clash' ? openClash() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} onDaily={openDaily} />
+          <ArcadeChooser onSelect={choice => choice === 'balonia' ? openBalonia() : choice === 'bafle' ? openBafle() : choice === 'cano' ? openCano() : choice === 'futbolin' ? openFutbolin() : choice === 'hotel' ? openHotel() : choice === 'local' ? openLocal() : choice === 'mike' ? openMike() : choice === 'butano' ? openButano() : choice === 'maleta' ? openMaleta() : choice === 'merendola' ? openMerendola() : choice === 'letra' ? openLetra() : choice === 'pinball' ? openPinball() : choice === 'clash' ? openClash() : choice === 'seis' ? openSeis() : choice === 'drop' ? openDrop() : choice === 'kart' ? openKart() : choice === 'collecta' ? openCollecta() : choice === 'groove' ? openGroove(true) : openSnake()} onDaily={openDaily} />
           <SnakeCompetition key={auth.user?.id??'guest'} competition={competition} onSignIn={()=>go('cuenta')} />
         </section>}
         {page === 'arcade' && arcadeGame === 'collecta' && <Suspense fallback={<p className="arcade-loading" role="status">Abriendo DANZ Collecta…</p>}><CollectaHub controls={collectaControls} onControls={setCollectaControls} onArena={() => openArena()} onSolo={() => openArena('arena-solo')} onChase={openChase} onBack={() => go('arcade')}/></Suspense>}
