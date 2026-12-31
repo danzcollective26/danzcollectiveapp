@@ -588,3 +588,12 @@
 .seis-corner .seis-pip{width:11px;height:11px;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
 .seis-card.big .seis-corner .seis-pip{width:14px;height:14px}
 .seis-hand .seis-play.is-ok .seis-card{box-shadow:0 0 0 2px #fff,0 0 0 4px #101011,0 0 16px #d9ff6b99,0 6px 14px #000a}
+.seis-reacts{display:flex;justify-content:center;gap:6px;margin:6px 0}
+.seis-reacts button{width:44px;height:44px;border:1px solid #ffffff22;border-radius:999px;background:#ffffff10;font-size:22px;line-height:1}
+.seis-reacts button:active{transform:scale(.9)}
+.seis-react-toast{position:absolute;z-index:40;top:76px;left:50%;transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:999px;background:#101011ee;border:1px solid #ffffff33;color:#f3f0e8;font:600 15px system-ui,sans-serif;animation:seis-react-pop 2.6s ease both;pointer-events:none}
+.seis-react-toast span{font-size:24px;vertical-align:middle}
+@keyframes seis-react-pop{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0}}
+.seis-kick{margin-left:auto;min-height:32px;padding:0 10px;border:1px solid #ff5c8a88;border-radius:999px;background:transparent;color:#ff8fb0;font:700 12px system-ui,sans-serif}
+.seis-invite-who{display:block;margin-bottom:4px;color:#d9ff6b;font:400 15px/1.2 'Lilita One',Impact,sans-serif;letter-spacing:.03em}
+@media (prefers-reduced-motion:reduce){.seis-react-toast{animation:none}}

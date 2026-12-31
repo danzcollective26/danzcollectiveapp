@@ -10,7 +10,9 @@ export type RoomGame = {
 }
 /** Una jugada del registro, con la foto pública de la mesa justo después. */
 export type RoomEntry = { n: number; seat: number; a: string; top: number; color: number; cards: number[] }
-export type RoomPlayer = { alias: string; seat: number | null; me: boolean; host: boolean; wins: number; left: boolean }
+export type RoomPlayer = { alias: string; seat: number | null; me: boolean; host: boolean; wins: number; left: boolean; react?: string | null; react_n?: number }
+/** Seis reacciones fijas, sin texto libre. */
+export const REACTIONS = ['👏', '😂', '😱', '🔥', '😴', '🌸'] as const
 export type RoomView = {
   id: string; code: string; game: 'seis'; status: 'lobby' | 'playing' | 'over' | 'closed'; seats: number; bots: boolean
   version: number; round: number; deadline: string | null; now: string; host: boolean; me: number | null
@@ -108,6 +110,6 @@ export function roomError(code: string | undefined, message = '') {
   if (code === '40001') return 'La mesa ha cambiado mientras jugabas. Mírala y vuelve a tocar.'
   if (code === '54000') return 'Demasiadas mesas en una hora. Prueba en un rato.'
   if (code === '42501') return 'Inicia sesión para jugar online.'
-  if (code === '22023') return /alias/i.test(message) ? 'Pon un nombre de 2 a 14 letras.' : /two/i.test(message) ? 'Hacen falta al menos dos personas.' : 'Esa jugada no vale ahora.'
+  if (code === '22023') return /alias/i.test(message) ? 'Ese nombre no vale en la mesa: usa de 2 a 14 letras y nada feo.' : /two/i.test(message) ? 'Hacen falta al menos dos personas.' : 'Esa jugada no vale ahora.'
   return 'No se ha podido conectar con la mesa.'
 }

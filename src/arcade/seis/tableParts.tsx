@@ -8,15 +8,13 @@ export const PHASE_HELP: Record<string, string> = {
   swap: 'Cambio de pareja: ¿con quién cambias tu mano entera?',
   color: 'Elige el color que manda ahora.', demand: 'Si quieres, exige un símbolo o número (o ninguno).',
   'panas-who': '¿Con quién haces panas?', 'panas-how': '¿Protección mutua o intercambio de carta?',
-  wishlist: 'Wishlist: quédate una de estas tres.', order: 'Ordena las que vuelven al mazo.',
-  resaca: 'Estás de resaca: elige cómo pasarla.', discard: 'Descarta una carta.', strobe: 'Luz estrobo: quédate con una de las enseñadas.',
+  wishlist: 'Wishlist: quédate una. El siguiente se come otra.', order: 'Ordena las que vuelven al mazo.',
+  resaca: 'Estás de resaca: roba una y pasa, o roba dos y tira la que quieras.', discard: 'Descarta una carta.', strobe: 'Luz estrobo: quédate con una de las enseñadas.',
   give: '¿Te la quedas o se la das a alguien?', yeppo: 'Yeppo te ayuda: ¿escudo o robar y jugar?', boon: 'Flor negra: ¿escudo o consejo?',
 }
 
-/** Help line for a phase; friendly tables use the reworked Wishlist and Resaca. */
+/** Help line for a phase. */
 export function phaseHelp(match: SeisState) {
-  if (match.phase === 'wishlist') return 'Wishlist: quédate una. El siguiente se come otra.'
-  if (match.phase === 'resaca') return 'Estás de resaca: roba una y pasa, o roba dos y tira la que quieras.'
   return PHASE_HELP[match.phase] ?? 'Elige'
 }
 

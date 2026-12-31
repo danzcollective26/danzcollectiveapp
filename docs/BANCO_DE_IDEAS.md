@@ -149,3 +149,11 @@ Copiar este bloque:
 - Alpi hace la foto de las seis: necesita el visto bueno del propietario.
 - Saber en qué nivel se queda la gente (medir el uso) y que el servidor compruebe las marcas: decisiones aparte, no solo de este juego.
 - Más bolos y más niveles.
+
+### SEIS · lo que queda de la fase 4 del examen del 30/12 (guardado, sin hacer)
+
+- **Clasificación del reto del día comprobada en el servidor:** mandar las jugadas del primer intento, rejugarlas con la semilla del día y ordenar por turnos. El motor del servidor ya es igual que el del móvil (fase 3).
+- **Temporadas:** rangos por temporada con tapetes y dorsos nuevos; logros guardados en la cuenta, no solo en el navegador. Necesita dibujos del colectivo.
+- **Modo torneo para fiestas:** mesa de evento al mejor de 3 con cuadro para quien organiza.
+- **Vista previa del enlace propia de SEIS (og:image):** hoy la app tiene una sola vista previa; una por juego necesita servir páginas distintas según el enlace.
+- **Contadores anónimos:** saber si se acaba la primera partida, si se invita y dónde se abandona. Decidir antes con qué herramienta y qué texto de privacidad.

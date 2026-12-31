@@ -2477,3 +2477,14 @@ En el PR 232, **sin publicar**. Necesita la migración `20261231090000_seis_prem
 - **Pruebas nuevas** en `game-rooms-database.test.ts`: la mesa con premio paga según rivales, respeta el tope semanal, no deja revancha y no enseña semilla ni manos ajenas. `npm test` 1223/1223, Playwright SEIS 30/30.
 - **Sin probar:** contra la base real (la migración no está aplicada) y en móvil físico.
 - **Legal:** bases del premio, edad mínima y privacidad no son código: van a la lista de la reunión.
+
+### SEIS · fase 4 del examen del 30/12: comunidad
+
+En el PR 232, **sin publicar**. La parte de servidor va en la misma migración de la fase 3 (sin aplicar).
+
+- **Invitado sin muro:** quien abre una invitación sin cuenta ve quién le invita y cuánta gente hay (`danz_room_peek`, sin cuenta), y puede jugar una contra Yeppo mientras.
+- **Compartir:** la imagen dice «YO» en vez de «TÚ», enseña la carta que cerró la mesa en el hueco libre y lleva el enlace; el texto del reto también lleva el enlace.
+- **Online:** seis reacciones fijas (como mucho una cada 2 s), quien abre la mesa puede echar a alguien (no puede volver a entrar) y los nombres con insultos no se aceptan.
+- **Racha del reto del día:** días seguidos ganando a la primera; repetir no cuenta.
+- **Guardado para más adelante** en `docs/BANCO_DE_IDEAS.md`: clasificación del reto en el servidor, temporadas, modo torneo, vista previa propia del enlace y contadores anónimos.
+- **Pruebas:** nuevas en `game-rooms-database.test.ts` (nombres, echar, reacciones, quién invita). `npm test` 1224/1224, Playwright SEIS 30/30. **Sin probar:** con dos móviles reales y contra la base real.

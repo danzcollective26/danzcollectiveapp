@@ -76,8 +76,29 @@ export function readDaily(day = dailyDay()): SeisDaily {
   } catch { /* First try today. */ }
   return { day, played: 0, won: false, best: null }
 }
+/** Racha del reto: días seguidos en los que el PRIMER intento fue victoria (repetir no cuenta). */
+const STREAK_KEY = 'danz-seis-daily-streak-v1'
+export type SeisStreak = { last: string; streak: number; best: number }
+const dayBefore = (day: string) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) }
+export function readStreak(today = dailyDay()): SeisStreak {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STREAK_KEY) ?? '') as Partial<SeisStreak>
+    const last = typeof saved.last === 'string' ? saved.last : '', best = positive(saved.best)
+    const alive = last === today || last === dayBefore(today)
+    return { last, streak: alive ? positive(saved.streak) : 0, best }
+  } catch { return { last: '', streak: 0, best: 0 } }
+}
+function recordStreak(day: string, won: boolean) {
+  const current = readStreak(day)
+  if (current.last === day) return current
+  const streak = won ? current.streak + 1 : 0
+  const next = { last: won ? day : current.last, streak, best: Math.max(current.best, streak) }
+  try { localStorage.setItem(STREAK_KEY, JSON.stringify(next)) } catch { /* optional */ }
+  return next
+}
 export function recordDaily(day: string, won: boolean, turns: number) {
   const current = readDaily(day)
+  if (current.played === 0) recordStreak(day, won)
   const next: SeisDaily = { day, played: current.played + 1, won: current.won || won, best: won ? Math.min(current.best ?? turns, turns) : current.best }
   try { localStorage.setItem(DAILY_KEY, JSON.stringify(next)) } catch { /* Kept for this session only. */ }
   return next

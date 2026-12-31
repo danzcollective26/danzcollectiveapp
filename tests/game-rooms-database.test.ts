@@ -261,3 +261,18 @@ test('the phone never sees the rivals of a prize table', async () => {
   assert.equal(typeof (table.game_state as unknown as { deck: unknown }).deck, 'number', 'del mazo solo se ve cuántas quedan')
   assert.ok(table.game_state!.seats.every(seat => !('hand' in seat)), 'de los rivales solo se ve cuántas cartas tienen')
 })
+
+test('names are kept clean, the host can send someone away for good, and reactions are fixed', async () => {
+  await fails(A, 'select public.danz_room_create($1,$2,$3,$4)', ['seis', 2, false, 'put4 madre'], '22023')
+  const made = await openTable(3, false)
+  const peek = await one<{ host: string; seats: number; taken: number }>(C, 'select public.danz_room_peek($1) v', [made.code])
+  assert.deepEqual(peek, { host: 'ANA', seats: 3, taken: 2, status: 'lobby' })
+  const reacted = await one<Room & { players: { react: string | null; react_n: number }[] }>(B, 'select public.danz_room_react($1,$2) v', [made.id, '🔥'])
+  assert.equal(reacted.players.find(player => player.alias === 'BEA')!.react, '🔥')
+  await fails(B, 'select public.danz_room_react($1,$2)', [made.id, 'hola'], '22023')
+  await fails(B, 'select public.danz_room_kick($1,$2)', [made.id, 'ANA'], '42501')
+  await one<Room>(A, 'select public.danz_room_start($1) v', [made.id])
+  const after = await one<Room>(A, 'select public.danz_room_kick($1,$2) v', [made.id, 'Bea'])
+  assert.equal(after.players.find(player => player.alias === 'BEA')?.left, true)
+  await fails(B, 'select public.danz_room_join($1,$2)', [made.code, 'Bea'], 'P0002')
+})

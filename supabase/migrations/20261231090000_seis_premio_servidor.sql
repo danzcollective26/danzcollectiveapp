@@ -2,6 +2,7 @@ begin;
 -- SEIS, fase 3 del examen del 30/12: la partida con premio se juega entera en el servidor, como el online.
 -- El móvil ya no conoce la semilla ni las manos de los rivales: no se puede trucar.
 -- Puntos según el número de rivales, con los mismos topes de siempre (3 a la semana, 20 al año), y un contador.
+-- Y la parte de comunidad de la fase 4 que necesita servidor: nombres limpios, echar, reacciones y quién invita.
 
 -- 1. Especiales rehechas (examen del 30/12), iguales que en el móvil: Wishlist, Resaca, Vinilo, Jack Gordo entre dos y la IA de Luz estrobo.
 create or replace function danz_private.seis_harm(s danz_private.seis_state, player int, effect text) returns danz_private.seis_state language plpgsql immutable set search_path='' as $$
@@ -226,7 +227,7 @@ begin
   if not found then raise exception 'Room unavailable' using errcode='42501'; end if;
   select * into me from danz_private.game_room_players where room_id = p_room and user_id = u and left_at is null;
   if not found then raise exception 'Room unavailable' using errcode='42501'; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('alias', alias, 'seat', seat, 'me', user_id = me.user_id, 'host', user_id = r.host, 'wins', wins, 'left', left_at is not null) order by joined_at, user_id), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('alias', alias, 'seat', seat, 'me', user_id = me.user_id, 'host', user_id = r.host, 'wins', wins, 'left', left_at is not null, 'react', react, 'react_n', react_n) order by joined_at, user_id), '[]'::jsonb)
     into players from danz_private.game_room_players where room_id = p_room and (left_at is null or (seat is not null and r.status in ('playing','over')));
   return jsonb_build_object(
     'id', r.id, 'code', r.code, 'game', r.game, 'status', case when r.status <> 'closed' and r.expires_at <= clock_timestamp() then 'closed' else r.status end,
@@ -302,6 +303,96 @@ declare f text;
 begin
   foreach f in array array['danz_private.seis_prize_start(int,text)', 'danz_private.seis_prize_status()', 'public.danz_seis_prize_start(int,text)', 'public.danz_seis_prize_status()']
   loop execute format('revoke all on function %s from public, anon; grant execute on function %s to authenticated', f, f); end loop;
+end $$;
+
+-- 3. Comunidad (fase 4): nombres limpios, echar de la mesa, reacciones fijas y saber quién invita.
+alter table danz_private.game_room_players add column if not exists kicked boolean not null default false;
+alter table danz_private.game_room_players add column if not exists react text;
+alter table danz_private.game_room_players add column if not exists react_n int not null default 0;
+alter table danz_private.game_room_players add column if not exists react_at timestamptz;
+
+-- Nombres en la mesa: sin insultos ni palabras feas, aunque se escriban con números (3 por e, 4 por a...).
+create or replace function danz_private.room_alias(p_alias text) returns text language plpgsql immutable set search_path='' as $$
+declare a text := upper(btrim(coalesce(p_alias, ''))); plain text;
+begin
+  if length(a) not between 2 and 14 or a ~ '[@<>[:cntrl:]]' then raise exception 'Invalid alias' using errcode='22023'; end if;
+  plain := translate(lower(a), 'áéíóúüàèìòùñ0134578$@', 'aeiouuaeiounoieastbsa');
+  plain := regexp_replace(plain, '[^a-z]', '', 'g');
+  if plain ~ '(puta|puto|polla|coño|cono|joder|mierda|cabron|maricon|zorra|gilipolla|subnormal|retrasad|follar|nazi|hitler|negrata|sudaca|mongol|porno|chocho|fuck|shit|bitch|nigg|cunt|dick|whore)' then
+    raise exception 'Invalid alias' using errcode='22023';
+  end if;
+  return a;
+end $$;
+
+create or replace function danz_private.room_join(p_code text, p_alias text) returns jsonb language plpgsql security definer set search_path='' as $$
+declare u uuid := danz_private.points_user(); a text := danz_private.room_alias(p_alias); r danz_private.game_rooms; p danz_private.game_room_players;
+begin
+  select * into r from danz_private.game_rooms where code = upper(btrim(coalesce(p_code, ''))) for update;
+  if not found or r.status = 'closed' or r.expires_at <= clock_timestamp() then raise exception 'Room not found' using errcode='P0002'; end if;
+  select * into p from danz_private.game_room_players where room_id = r.id and user_id = u;
+  if found and p.kicked then raise exception 'Room not found' using errcode='P0002'; end if;
+  if found and p.left_at is null then return jsonb_build_object('id', r.id, 'code', r.code); end if;
+  -- Vuelve a su asiento en una partida en marcha (Yeppo se lo guardaba).
+  if found and r.status = 'playing' and p.seat is not null then
+    update danz_private.game_room_players set left_at = null, strikes = 0, alias = a where room_id = r.id and user_id = u;
+    if r.game = 'seis' then perform danz_private.seis_room_human(r.id, p.seat); end if;
+    perform danz_private.room_bump(r.id);
+    return jsonb_build_object('id', r.id, 'code', r.code);
+  end if;
+  if r.status not in ('lobby','over') then raise exception 'Room already playing' using errcode='55000'; end if;
+  if (select count(*) from danz_private.game_room_players where room_id = r.id and left_at is null) >= r.seats then raise exception 'Room full' using errcode='53400'; end if;
+  insert into danz_private.game_room_players(room_id, user_id, alias) values (r.id, u, a)
+  on conflict (room_id, user_id) do update set alias = excluded.alias, left_at = null, seat = null, strikes = 0, joined_at = clock_timestamp();
+  perform danz_private.room_bump(r.id);
+  return jsonb_build_object('id', r.id, 'code', r.code);
+end $$;
+
+-- Echar a alguien: solo quien abrió la mesa. Si la partida va en marcha, su asiento pasa a Yeppo. No puede volver a entrar.
+create or replace function danz_private.room_kick(p_room uuid, p_alias text) returns jsonb language plpgsql security definer set search_path='' as $$
+declare l record; target uuid; target_seat int;
+begin
+  select * into l from danz_private.room_lock(p_room);
+  if (l.r).host <> (l.me).user_id then raise exception 'Only the host kicks' using errcode='42501'; end if;
+  if (l.r).prize then raise exception 'Prize table' using errcode='55000'; end if;
+  select user_id, seat into target, target_seat from danz_private.game_room_players where room_id = p_room and alias = upper(btrim(coalesce(p_alias, ''))) and left_at is null and user_id <> (l.me).user_id order by joined_at limit 1;
+  if target is null then raise exception 'Seat not found' using errcode='22023'; end if;
+  update danz_private.game_room_players set left_at = clock_timestamp(), kicked = true where room_id = p_room and user_id = target;
+  if (l.r).status = 'playing' and (l.r).game = 'seis' and target_seat is not null then perform danz_private.seis_room_bot(p_room, target_seat); end if;
+  perform danz_private.room_settle(p_room, target, (l.r).status);
+  perform danz_private.room_bump(p_room);
+  return danz_private.room_view(p_room);
+end $$;
+-- Sin texto libre: seis reacciones fijas, y como mucho una cada dos segundos.
+create or replace function danz_private.room_react(p_room uuid, p_react text) returns jsonb language plpgsql security definer set search_path='' as $$
+declare l record;
+begin
+  if p_react not in ('👏','😂','😱','🔥','😴','🌸') then raise exception 'Invalid reaction' using errcode='22023'; end if;
+  select * into l from danz_private.room_lock(p_room);
+  if (l.me).react_at is not null and (l.me).react_at > clock_timestamp() - interval '2 seconds' then return danz_private.room_view(p_room); end if;
+  update danz_private.game_room_players set react = p_react, react_n = react_n + 1, react_at = clock_timestamp() where room_id = p_room and user_id = (l.me).user_id;
+  perform danz_private.room_bump(p_room);
+  return danz_private.room_view(p_room);
+end $$;
+-- Quien llega por un enlace ve quién le invita y si hay sitio, aunque aún no tenga cuenta.
+create or replace function danz_private.room_peek(p_code text) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare r danz_private.game_rooms; host_alias text; taken int;
+begin
+  select * into r from danz_private.game_rooms where code = upper(btrim(coalesce(p_code, ''))) and not prize;
+  if not found or r.status = 'closed' or r.expires_at <= clock_timestamp() then return null; end if;
+  select alias into host_alias from danz_private.game_room_players where room_id = r.id and user_id = r.host;
+  select count(*) into taken from danz_private.game_room_players where room_id = r.id and left_at is null;
+  return jsonb_build_object('host', host_alias, 'seats', r.seats, 'taken', taken, 'status', r.status);
+end $$;
+create or replace function public.danz_room_kick(p_room uuid, p_alias text) returns jsonb language sql security invoker set search_path='' as $$ select danz_private.room_kick(p_room, p_alias) $$;
+create or replace function public.danz_room_react(p_room uuid, p_react text) returns jsonb language sql security invoker set search_path='' as $$ select danz_private.room_react(p_room, p_react) $$;
+create or replace function public.danz_room_peek(p_code text) returns jsonb language sql security invoker set search_path='' as $$ select danz_private.room_peek(p_code) $$;
+do $$
+declare f text;
+begin
+  foreach f in array array['danz_private.room_kick(uuid,text)', 'danz_private.room_react(uuid,text)', 'public.danz_room_kick(uuid,text)', 'public.danz_room_react(uuid,text)']
+  loop execute format('revoke all on function %s from public, anon; grant execute on function %s to authenticated', f, f); end loop;
+  foreach f in array array['danz_private.room_peek(text)', 'public.danz_room_peek(text)']
+  loop execute format('revoke all on function %s from public; grant execute on function %s to anon, authenticated', f, f); end loop;
 end $$;
 notify pgrst, 'reload schema';
 commit;
