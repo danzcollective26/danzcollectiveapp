@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lapsOf, createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
+import { lapsOf, createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, RIVALS, trafficLane, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
 
 const GAS:KartInput={...NO_INPUT,throttle:1}
 function advance(s:Race,time:number,frame:number,input:KartInput=GAS){let remaining=time;while(remaining>0){const dt=Math.min(remaining,frame);s=stepRace(s,[input,input],dt);remaining-=dt}return s}
@@ -295,10 +295,21 @@ const lap3=(mode:'race'|'time',id:TrackId,reverse:boolean,drifts:boolean)=>{
 test('DERRAPE pays: drifting the bends beats following the road on every circuit, by at least 5%',()=>{
   for(const id of Object.keys(TRACKS) as TrackId[]){const plain=lap3('time',id,false,false).time,drift=lap3('time',id,false,true).time;assert.ok(drift<plain*.95,`${id}: ${drift} vs ${plain}`)}
 })
-test('Crew Race: following the road without drifting wins at most 2 of 7 circuits; drifting wins at least 5',()=>{
-  const wins=(drifts:boolean)=>(Object.keys(TRACKS) as TrackId[]).filter(id=>lap3('race',id,false,drifts).place===1)
-  const plain=wins(false),drift=wins(true)
-  assert.ok(plain.length<=2,`no drift wins ${plain}`);assert.ok(drift.length>=5,`drift wins ${drift}`)
+test('v14 Crew Race: you start at the back and a clean, drifting driver comes through the field',()=>{
+  const grid=createRace('race','dock');assert.ok(grid.cars.slice(1).every(c=>c.distance>grid.cars[0].distance),'the crew lines up ahead of you')
+  const place=(id:TrackId)=>{let s=startRace(createRace('race',id)),f=0
+    while(s.phase!=='finished'&&f++<12000){const c=s.cars[0];let i=s.phase==='countdown'?NO_INPUT:cpuInput(s,c,RIVALS[0].style);if((c.health<.48||c.tires<.4)&&!c.pitRequested&&!c.pitHeld&&!c.pit)i={...i,pit:true};s=stepRace(s,[i],1000/60)}
+    return raceOrder(s).findIndex(c=>c.id===0)+1}
+  const places=(Object.keys(TRACKS) as TrackId[]).map(place),podiums=places.filter(p=>p<=3).length
+  assert.ok(podiums>=4,`podiums from the back: ${places}`);assert.ok(places.some(p=>p<=2),`gains places somewhere: ${places}`)
+})
+test('v14 TRÁFICO: a slower kart on your line is passed on its open side; rubbing is free, ramming is not',()=>{
+  const road=trackPoint(TRACKS.speedway,.3);let s:Race={...createRace('race','speedway'),phase:'playing',countdown:0}
+  const me={...s.cars[1],x:road.x,y:road.y,angle:road.angle,speed:200},slow={...s.cars[2],x:road.x+Math.cos(road.angle)*60-Math.sin(road.angle)*8,y:road.y+Math.sin(road.angle)*60+Math.cos(road.angle)*8,angle:road.angle,speed:150}
+  s={...s,cars:[{...s.cars[0],x:road.x-900,y:road.y-900},me,slow,{...s.cars[3],x:road.x-800,y:road.y-800}]}
+  assert.ok(trafficLane(s,me)<-20,'goes round the right of a kart sitting slightly left');assert.equal(trafficLane({...s,cars:[s.cars[0],me]},me),0)
+  const touch=stepRace({...s,cars:[{...s.cars[0],x:road.x,y:road.y,angle:road.angle,speed:180,progress:.3,distance:.3},{...s.cars[1],x:road.x+Math.cos(road.angle)*34,y:road.y+Math.sin(road.angle)*34,angle:road.angle,speed:150,progress:.3,distance:.3}]},[GAS,GAS],1000/120)
+  assert.equal(touch.cars[0].impacts,0,'a 30 km/h nudge from behind costs nothing')
 })
 test('A drift locks to its side: easing the wheel keeps it and its charge, braking ends it',()=>{
   const road=trackPoint(TRACKS.speedway,.02);let s:Race={...createRace('time','speedway'),phase:'playing',countdown:0};s.cars[0]={...s.cars[0],x:road.x,y:road.y,angle:road.angle-.3,progress:.02,speed:170,steering:.8}

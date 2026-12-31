@@ -106,7 +106,7 @@ export const NO_TUNE:Tune={engine:0,turbo:0,grip:0,armor:0}
 export function kartStats(build:KartBuild,tune:Tune=NO_TUNE){
   const chassis=CHASSIS.find(c=>c.id===build.chassis)??CHASSIS[0],wheels=WHEELS.find(w=>w.id===build.wheels)??WHEELS[0]
   const level=(n:number)=>Math.max(0,Math.min(4,Math.floor(n)||0)),e=level(tune.engine),t=level(tune.turbo),g=level(tune.grip),a=level(tune.armor)
-  return {speed:198*chassis.speed*wheels.speed*(1+e*.025),acceleration:1.6*chassis.acceleration*wheels.acceleration*(1+e*.03),
+  return {speed:198*chassis.speed*wheels.speed*(1+e*.035),acceleration:1.6*chassis.acceleration*wheels.acceleration*(1+e*.03),
     steering:2.65*chassis.steering*(1+g*.012),grip:wheels.grip*(1+g*.03),drift:wheels.drift*(1+g*.02),durability:chassis.durability*(1+a*.15),tireDurability:wheels.durability*(1+a*.1),
     boost:1.39+t*.03,boostTime:1+t*.1}
 }

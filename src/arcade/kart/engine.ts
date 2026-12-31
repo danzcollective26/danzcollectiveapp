@@ -85,7 +85,7 @@ export function driftSteer(dir: 1 | -1, steering: number) { return dir*clamp(.6+
 /** Crew top speed before each driver's own step. Crew Race: tuned so that drifting wins and just
  * following the road rarely does. The career keeps its own ladder (each cup multiplies this by its pace). */
 /** v13 ladder (expert review): CREW RACE sits between COPA PLATA and COPA ORO instead of above ORO. */
-export const CREW_PACE = { race: .92, career: .88 }
+export const CREW_PACE = { race: .85, career: .84 }
 /** Each rival's pace is normalised to the stock kart, so their style (not their parts) decides who is fast. */
 const RIVAL_TRIM = [1, 1, .99, 1.01], STOCK_SPEED = kartStats(DEFAULT_BUILD).speed
 export const NO_INPUT: KartInput = { turn: 0, drift: false, brake: false, throttle:0, pit:false }
@@ -404,7 +404,9 @@ export function clearOfTrack(track: Track, x: number, y: number, margin: number)
 export function createRace(mode: KartMode = 'race', track: TrackId = 'dock',builds:readonly KartBuild[]=[],reverse=false,career:{tune?:Tune;cpuPace?:number}={}): Race {
   const course = courseOf({ track, reverse }), count = withCrew(mode) ? 4 : mode === 'duel' ? 2 : 1
   const cars = Array.from({ length: count }, (_, id): Car => {
-    const progress = .02-id*.014, p = trackPoint(course, progress), side = id%2 ? -20 : 20
+    // v14: with the crew on track you start at the back of the grid; the race is the comeback, not the getaway.
+    const slot = withCrew(mode) ? (id === 0 ? count-1 : id-1) : id
+    const progress = .02-slot*.014, p = trackPoint(course, progress), side = slot%2 ? -20 : 20
     const build=normalizeBuild(builds[id],{...DEFAULT_BUILD,color:KART_COLORS[id%KART_COLORS.length],chassis:id===2?'hauler':id===3?'sprint':'club',wheels:id===1?'grip':id===2?'endurance':'street',livery:id===1?'rayas':id===2?'cuadros':id===3?'llamas':'liso',glow:id===3?'#ff6fa8':id===1?'#2fd3e0':'off'})
     return { ...(id===0&&career.tune?{tune:career.tune}:{}), id, x: p.x-Math.sin(p.angle)*side, y: p.y+Math.cos(p.angle)*side, angle: p.angle, speed: 0, progress: wrap(progress), distance: progress, laps: 0, checkpoint: 1, charge: 0, boosting: 0, drifting: false, finishedAt: null, lapAt: 0, bestLap: null,build,steering:0,health:1,tires:1,damageCooldown:0,impacts:0,pitRequested:false,pitHeld:false,pit:null,service:0,tow:0,stops:0 }
   })
@@ -435,17 +437,29 @@ export const RIVALS = [
   { name: 'TITO PIT', tag: 'EL TANQUE', line: 'Por dentro y sin frenar.', style: { inside: 26, drift: false, brakeAt: 1.15, shortcut: false, look: .9 } },
   { name: 'LA ZURDA', tag: 'LA AFILADA', line: 'Frena tarde y conoce el atajo.', style: { inside: 14, drift: false, brakeAt: 1, shortcut: true, look: 1.2 } },
 ] as const
-const PLAIN: RivalStyle = { inside: 0, drift: false, brakeAt: .85, shortcut: false, look: 1 }
+export const PLAIN: RivalStyle = { inside: 0, drift: false, brakeAt: .85, shortcut: false, look: 1 }
 /** Name on labels and results: your P1/P2, or the crew driver's name. */
 /** Solo, the player is TÚ (P1/P2 also reads like a race position); in DUELO both stay P1 and P2. */
 export function racerName(mode: KartMode, id: number) { return withCrew(mode) && id > 0 ? RIVALS[(id-1) % RIVALS.length].name : mode !== 'duel' && id === 0 ? 'TÚ' : `P${id+1}` }
 /** Mild, honest catch-up: a rival a third of a lap behind P1 drives 4% harder, one ahead eases off 4%. Never more. */
 export function crewBand(s: Race, car: Car): number {
   const p1 = s.cars[0]; if (!p1 || p1.finishedAt !== null) return 1
-  return clamp(1+(p1.distance-car.distance)*.12, .96, 1.04)
+  return clamp(1+(p1.distance-car.distance)*.2, .93, 1.04)
 }
-export function cpuInput(s: Race, car: Car): KartInput {
-  const track = courseOf(s), style: RivalStyle = withCrew(s.mode) && car.id > 0 ? RIVALS[(car.id-1) % RIVALS.length].style : PLAIN
+/** Sideways nudge (track units, + = left of the road) a CPU kart takes because of the karts around it. */
+export function trafficLane(s: Race, car: Car): number {
+  const c = Math.cos(car.angle), n = Math.sin(car.angle)
+  let shift = 0
+  for (const o of s.cars) {
+    if (o.id === car.id || o.finishedAt !== null || o.pit) continue
+    const dx = o.x-car.x, dy = o.y-car.y, along = dx*c+dy*n, side = -dx*n+dy*c
+    if (along > 0 && along < 95 && Math.abs(side) < KART_RADIUS*2+6 && o.speed < car.speed+12) shift += (side >= 0 ? -1 : 1)*(KART_RADIUS*2+8-Math.abs(side))
+  }
+  return clamp(shift, -46, 46)
+}
+/** `as` drives any kart, the player's included, with a given style: tests and balance runs use it as a stand-in driver. */
+export function cpuInput(s: Race, car: Car, as?: RivalStyle): KartInput {
+  const track = courseOf(s), style: RivalStyle = as ?? (withCrew(s.mode) && car.id > 0 ? RIVALS[(car.id-1) % RIVALS.length].style : PLAIN)
   const ahead = car.progress + (46+car.speed*.15*style.look)/track.length, road = trackPoint(track, ahead), bend = bendAt(track, ahead)
   // LA ZURDA: with a turbo in hand, the ATAJO. She aims down its middle and the lap keeps counting.
   const sc = track.shortcut
@@ -465,6 +479,9 @@ export function cpuInput(s: Race, car: Car): KartInput {
   // ...and it dodges whatever moves: the far side from a forklift, drone or tonearm.
   const hazard = track.hazards.find(h => SOLID.includes(h.kind) && ((h.at-car.progress+1.5)%1)-.5 > 0 && ((h.at-car.progress+1.5)%1)-.5 < .05)
   if (hazard) { const eta = (((hazard.at-car.progress+1.5)%1)-.5)*track.length/Math.max(60, car.speed), state = hazardState(track, hazard, s.elapsed+eta*1000); if (state.active || hazard.kind === 'arm') lane = hazard.kind === 'arm' ? -hazard.side*30 : -Math.sign(state.lateral || 1)*28 }
+  // v14 TRÁFICO: a kart right ahead on the same line is passed on the side with more room, and the leader of a
+  // pair closes the door on whoever sits in its slipstream. Without this the crew ran nose to tail and nobody passed.
+  lane = clamp(lane+trafficLane(s, car), -(ROAD_WIDTH/2-KART_RADIUS), ROAD_WIDTH/2-KART_RADIUS)
   const point = { x: road.x-Math.sin(road.angle)*lane, y: road.y+Math.cos(road.angle)*lane }
   const difference = angleDifference(Math.atan2(point.y-car.y,point.x-car.x),car.angle)
   // MOMO holds a drift through every big bend and lets go on the exit for the boost.
@@ -605,8 +622,9 @@ function integrate(s: Race, inputs: readonly KartInput[], dt: number): Race {
     const nx=dx/d,ny=dy/d,closing=Math.max(0,-((Math.cos(second.angle)*second.speed-Math.cos(first.angle)*first.speed)*nx+(Math.sin(second.angle)*second.speed-Math.sin(first.angle)*first.speed)*ny))
     // v13: contact bounces a little instead of sticking: the kart that runs into the other loses speed, the one hit gets nudged.
     const push=(KART_RADIUS*2-d)/2+Math.min(6,closing*.03)
-    const firstBehind=dx*Math.cos(first.angle)+dy*Math.sin(first.angle)>0,bounce=Math.min(40,closing*.35)
-    const a1=hit(first,closing),b1=hit(second,closing)
+    const firstBehind=dx*Math.cos(first.angle)+dy*Math.sin(first.angle)>0,bounce=Math.min(18,closing*.18)
+    // v14: rubbing while you pass is part of racing; only a real ram (closing 80+) costs health and vinilos.
+    const ram=closing>=80?closing:0,a1=hit(first,ram),b1=hit(second,ram)
     cars[a]={...a1,x:first.x-nx*push,y:first.y-ny*push,speed:Math.max(0,a1.speed-(firstBehind?bounce:-bounce*.3))}
     cars[b]={...b1,x:second.x+nx*push,y:second.y+ny*push,speed:Math.max(0,b1.speed-(firstBehind?-bounce*.3:bounce))}
   }
