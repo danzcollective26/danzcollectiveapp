@@ -633,7 +633,7 @@ Encargo del propietario (tarjeta «¿Con qué bloque de TEKNO K.O. sigo ahora?»
 - **Pruebas nuevas:** `clash-loops.test.ts` (19 series, 132 combates cada una, tope 25 %) y `clash-balance.test.ts` (añade NORMAL).
 - **Sin probar** con personas ni con cascos reales. **Revertir:** revertir el PR y dejar `RULES` en 8, no en 6.
 
-## DANZPORTER v14 — examen del equipo completo (89 especialistas simulados), 31/12/2026 (PR nueva, sin mergear)
+## DANZPORTER v14 — examen del equipo completo (89 especialistas simulados), 31/12/2026 (PR 240, publicado el 31/12)
 
 Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos»).
 
@@ -644,6 +644,13 @@ Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos�
 - **Bloque 5, después:** MISIONES DE LA SEMANA (tres, pagan fichas); tienda con precios por pieza; RIVALES LEYENDA tras la COPA DE LA NOCHE; varias frases por rival; COMPARTIR RESULTADO (PNG hecho en el móvil).
 - **Bloque 6, por dentro:** `compileAsync` en la carga; recuento anónimo de partidas como OPERACIÓN BAFLE (CONTAR PARTIDAS en AJUSTES); mando en los menús.
 - **Sin hacer:** menos llamadas de dibujo (caché de materiales), música en menús y podio, abrir esquinas de SPEEDWAY y TERRAZA, y la prueba de presupuesto de dibujo en e2e (aquí el 3D cae al 2D y no se puede medir). Depende del colectivo: permiso de las caras, voces y prueba con 5 personas. Sin probar en móvil físico.
+
+## DANZPORTER v15 — lo que quedó fuera de la v14, 31/12/2026 (PR nueva, sin mergear)
+
+- **Música fuera de la pista:** SALA DE ESPERA (88 BPM, la más tranquila) suena en los menús desde el primer toque, porque el navegador no deja sonar nada antes; PODIO (mayor, 112 BPM) suena sobre los resultados hasta la siguiente cuenta atrás. Respeta SONIDO, MÚSICA y el volumen de AJUSTES, y calla al salir de la app.
+- **Derrape que compensa en SPEEDWAY y TERRAZA:** los turbos de salida de curva estaban por fuera y llevaban al kart que derrapa contra el muro. Ahora van al centro. Simulado con el motor real: derrapar pasa de perder 2,6 % y 7,9 % por carrera a ganar 4,0 % y 6,7 %. Nuevo test que exige que derrapar gane al menos un 2 % en los siete circuitos. Los récords antiguos de esos dos circuitos pueden caer más fácil.
+- **Carga gráfica medida bien:** `data-draw-calls` ahora suma todas las pasadas de la imagen (antes leía 1 con el brillo activo). Medido en Chromium sin tarjeta gráfica, calidad ALTA: unos 360 dibujos por imagen de media y 500 de pico, casi la mitad en los cuatro karts (unos 50 piezas cada uno). Probado compartir materiales iguales, quitar el contorno de los karts lejanos y las sombras de los neones: la diferencia quedó dentro del ruido y se ha quitado. Bajarlo de verdad pide rehacer el modelo del kart con menos piezas.
+- **Sin probar:** cómo suena la música nueva (solo leída y con tests), móvil real y FPS.
 
 ## TEKNO K.O. · Club vivo y los doce más suyos (31/12/2026)
 

@@ -766,6 +766,8 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
   setPlainBoxes(true)
   // With bloom the scene is drawn into its own multisampled target, so the canvas needs no antialias of its own.
   const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',alpha:false})
+  // v15: count every pass of a frame (scene, bloom), not only the last one: data-draw-calls used to read 1 with bloom on.
+  renderer.info.autoReset=false
   // Cap the total pixel workload on large/high-DPR phones without forcing
   // the cockpit down to a blurry 1x canvas on ordinary devices.
   const maxDpr=lite?1:Math.min(window.devicePixelRatio||1,prefs.quality==='high'?2.25:1.75)
@@ -886,7 +888,7 @@ export function createPremiumKartRenderer(parent:HTMLElement,read:()=>Race,advan
     budget+=now-lastRaf;lastRaf=now
     const drawingStep=lite?1000/30:1000/60
     if(['playing','countdown'].includes(read().phase)&&budget<drawingStep-.25){frame=requestAnimationFrame(render);return}
-    budget%=drawingStep
+    budget%=drawingStep;renderer.info.reset()
     const dt=Math.min(250,Math.max(0,now-last));last=now;advance(dt);const s=read(),p=s.cars[0]
     const view=effectiveCamera(options().camera,s.mode),firstPerson=view==='cockpit',chase=view==='chase',perspective=firstPerson||chase
     const follow=view==='follow'&&['playing','countdown'].includes(s.phase)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lapsOf, createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, RIVALS, trafficLane, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
+import { lapsOf, createRace, locate, slopeAt, startRace, pauseRace, stepRace, cpuInput, TRACKS, REVERSE_TRACKS, courseOf, hazardState, pitPoint, padAt, trackPoint, NO_INPUT, projectTrack, updateCheckpoint, ROAD_WIDTH, KART_RADIUS, RACE_LAPS, raceOrder, RIVALS, trafficLane, PLAIN, type RivalStyle, type Car, type Race, type TrackId, type KartInput } from '../src/arcade/kart/engine.ts'
 
 const GAS:KartInput={...NO_INPUT,throttle:1}
 function advance(s:Race,time:number,frame:number,input:KartInput=GAS){let remaining=time;while(remaining>0){const dt=Math.min(remaining,frame);s=stepRace(s,[input,input],dt);remaining-=dt}return s}
@@ -351,4 +351,20 @@ test('RALLY ISOMÉTRICA: stick up drives away from the camera, not north',async(
 test('v14 RELAJADA: gas held through the lights never stalls the engine',()=>{
   const run=(easy:boolean)=>{let s:Race={...startRace(createRace('race','dock')),...(easy?{easy:true}:{})};for(let i=0;i<61;i++)s=stepRace(s,[GAS],1000/20);return s.cars[0]}
   assert.equal(run(false).launch,'early');assert.ok((run(false).stall??0)>0,'normal still stalls');assert.equal(run(true).stall??0,0)
+})
+
+test('v15 DERRAPE: drifting through the bends pays off on every circuit', () => {
+  const lap = (track: TrackId, style: RivalStyle) => {
+    let r = startRace(createRace('time', track, [], false, {})), t = 0
+    while (r.phase !== 'finished' && t < 300000) {
+      let input = cpuInput(r, { ...r.cars[0], id: 100 } as Car, style)
+      if (r.phase === 'countdown') input = { ...NO_INPUT, throttle: r.countdown < 300 ? 1 : 0 }
+      r = stepRace(r, [input], 1000/120); t += 1000/120
+    }
+    return r.cars[0].finishedAt ?? Infinity
+  }
+  for (const track of Object.keys(TRACKS) as TrackId[]) {
+    const plain = lap(track, PLAIN), drift = lap(track, { ...RIVALS[0].style, inside: 0 })
+    assert.ok(drift < plain*.98, `${track}: drifting ${drift} ms vs ${plain} ms`)
+  }
 })
