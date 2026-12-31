@@ -2454,3 +2454,15 @@ Encargo del propietario (30/12, 22:30: «Con todo», las cuatro fases del examen
 - **Lector de pantalla:** dice cada jugada y la carta de la mesa. Con «reducir movimiento» la IA ya no juega de golpe.
 - **Pruebas:** `npm test` 1198/1198, Playwright de SEIS 30/30 (móvil y tableta), capturas a 390×844. **Sin probar:** móvil físico, premio real contra producción y online con dos móviles.
 - **Revertir:** revertir el PR. Las partidas guardadas usan claves nuevas (`danz-seis-resume-v1`, `danz-seis-pending-v1`).
+
+### SEIS · fase 2 del examen del 30/12: que se sienta de 10
+
+En la misma rama y PR que la fase 1 (PR 232), **sin publicar**.
+
+- **Grito con tiempo:** en solitario hay 4 s (fácil), 2,6 s (normal) o 1,8 s (difícil) para cantar SEIS; 1,5 s más con movimiento reducido. Vale también en el premio: si no llega, se manda «me lo callo», que el servidor ya conoce.
+- **¡TE PILLÉ!:** en amistosas (no en mesa básica ni en la guía), un rival con una carta se calla 1 de cada 3, 5 o 9 veces según el nivel. El botón sale en todo rival con una carta: si se calló, roba dos; si lo cantó, robas tú una. Si llega su turno, se libra.
+- **Especiales rehechas, solo en amistosas** (el premio y el online siguen con las de antes hasta la fase 3): Wishlist te quedas una y el siguiente se come otra; Resaca roba una y pasa, o roba dos y tira la que quiera; Vinilo además hace robar una; Jack Gordo entre dos hace robar tres; la IA ya no se queda la carta de Luz estrobo, regala la suya al que va ganando.
+- **Rivales:** la personalidad se sortea en cada mesa; la conservadora pesa menos. Medido (600 mesas por caso): entre tres, cada rival gana del 31,6 al 35,3 % (antes del 27,8 al 38,8 %).
+- **Pantallas:** derrota explicada con un consejo, confeti al ganar, chuleta de especiales en la pausa, ajustes en tres pestañas, mano en dos filas desde 11 cartas, forma de color más grande con contorno blanco y aro blanco en la carta jugable.
+- **Probado y descartado:** cerrar la guía a las 12 o 16 vueltas la acortaba (mediana de 87 a 32 turnos de mesa) pero el novato vaciaba la mano en 46 de 200 partidas en vez de 120: se deja como estaba.
+- **Pruebas:** `npm test` 1221/1221 (nueva `seis-catch.test.ts`, incluida una mesa que nunca se queda parada), Playwright SEIS 30/30, capturas a 360×640. **Sin probar:** móvil físico.
