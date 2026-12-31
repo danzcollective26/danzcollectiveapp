@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CALM, DROP_BEATS, VENUES, fightOf, loop, score, sectionOf, type Section } from '../src/arcade/clash/music.ts'
+import { CALM, DROP_BEATS, VENUES, dropAlive, fightOf, loop, moveAt, tuneAt, score, sectionOf, type Section } from '../src/arcade/clash/music.ts'
 import { HYPE_MAX, createClash } from '../src/arcade/clash/engine.ts'
 
 const PLACES = ['pista', 'estudio', 'puerta'] as const, SECTIONS: Section[] = [0, 1, 2, 3, 'drop']
@@ -32,4 +32,23 @@ test('the section follows life, HYPE and the deciding round', () => {
 
 test('menu, victory and defeat sound different', () => {
   for (const place of PLACES) assert.equal(new Set((['menu', 'win', 'lose'] as const).map(w => JSON.stringify(Array.from({ length: 32 }, (_, b) => loop(w, place, b))))).size, 3)
+})
+
+test('each place has a tune of eight notes that comes round every eight bars and goes with the chord', () => {
+  for (const place of PLACES) {
+    assert.equal(VENUES[place].tune.length, 8)
+    const heard = (from: number) => JSON.stringify(Array.from({ length: 32 }, (_, i) => score(place, 2, from + i).filter(n => n.part === 'lead')))
+    assert.equal(heard(32), heard(64)); assert.notEqual(JSON.stringify([0, 1, 2, 3, 4, 5, 6, 7].map(b => tuneAt(place, b))), JSON.stringify([8, 9, 10, 11, 12, 13, 14, 15].map(b => tuneAt(place, b))))
+    // Also when the floor holds its breath, and in the quiet part.
+    for (const section of [1, 2, 3, 'drop'] as Section[]) for (let beat = 0; beat < 32; beat++) assert.equal(score(place, section, beat).some(n => n.part === 'lead'), tuneAt(place, beat).length > 0, `${place} ${section} ${beat}`)
+    for (const scene of ['menu', 'win', 'lose'] as const) assert.ok(Array.from({ length: 16 }, (_, b) => loop(scene, place, b)).flat().some(n => n.part === 'lead'))
+  }
+  // No note half a tone away from the chord; at the door that rub is on purpose.
+  for (const place of ['pista', 'estudio'] as const) for (const [, n] of [...VENUES[place].tune, [0, VENUES[place].ask], [0, VENUES[place].reply]]) for (const c of VENUES[place].chord) assert.ok(![1, 11].includes(((n - c) % 12 + 12) % 12), `${place} ${n} ${c}`)
+  assert.equal(moveAt('estudio', 8), 5); assert.equal(moveAt('estudio', 40), 5)
+})
+
+test('a DROP is on its way until it can no longer land', () => {
+  const s = createClash({ p1: 'mesm', p2: 'leonidas' }), f = s.fighters[0]; assert.equal(dropAlive(s), false)
+  f.move = 'super'; f.frame = 5; assert.equal(dropAlive(s), true); f.frame = 60; assert.equal(dropAlive(s), false)
 })

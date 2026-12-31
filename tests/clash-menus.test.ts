@@ -46,3 +46,8 @@ test('buttons say their key, and no letter of the game is smaller than 14 px', (
     assert.deepEqual(small, [], file)
   }
 })
+
+test('music and effects have three volumes, and old settings keep the normal one', () => {
+  const src = readFileSync(new URL('../src/arcade/clash/ClashSettings.tsx', import.meta.url), 'utf8')
+  assert.match(src, /'MÚSICA', pad\.music/); assert.match(src, /'EFECTOS', pad\.sfx/); assert.match(src, /v === 0 \|\| v === 50 \? v : 100/)
+})

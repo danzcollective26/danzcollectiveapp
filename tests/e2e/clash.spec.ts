@@ -340,3 +340,31 @@ for (const [width, height] of [[390, 844], [360, 640], [844, 390]]) test(`everyt
   // Nothing smaller than 14 px to read.
   expect(await menu.evaluate(root => [...root.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 14).map(e => e.textContent))).toEqual([])
 })
+
+test('the menus are heard, music and effects are set apart, and no recording is asked for', async ({ page }) => {
+  await setup(page)
+  const asked: string[] = []; page.on('request', r => { if (r.url().includes('/voces/')) asked.push(r.url()) })
+  await page.addInitScript(() => {
+    const Real = window.AudioContext, w = window as unknown as { sounds: number; made: number }; w.sounds = 0; w.made = 0
+    window.AudioContext = class extends Real { constructor() { super(); w.made++ } createOscillator() { w.sounds++; return super.createOscillator() } }
+  })
+  const heard = () => page.evaluate(() => (window as unknown as { sounds: number }).sounds)
+  await page.goto('/test?seccion=arcade&juego=tekno-ko')
+  await startMode(page, 'APRENDE')
+  const menu = page.getByRole('region', { name: 'TEKNO K.O.' })
+  await menu.getByRole('button', { name: 'Ajustes' }).click()
+  const panel = page.getByRole('dialog', { name: 'Ajustes' })
+  // Without music, what is counted from here on is only the buttons.
+  await panel.getByRole('group', { name: 'MÚSICA' }).getByRole('button', { name: 'NO', exact: true }).click()
+  await panel.getByRole('group', { name: 'EFECTOS' }).getByRole('button', { name: 'BAJO' }).click()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('danz-clash-setup-v1')!).pad)).toMatchObject({ music: 0, sfx: 50 })
+  await panel.getByRole('button', { name: 'LISTO' }).click()
+  expect(await heard()).toBeGreaterThan(0); expect(await page.evaluate(() => (window as unknown as { made: number }).made)).toBe(1)
+  await menu.getByRole('button', { name: /JUGAR AHORA/ }).click()
+  await expect(page.locator('.clash-stage canvas').first()).toBeVisible()
+  // With the sound off there is nothing else to set.
+  await page.getByRole('button', { name: 'Pausa' }).click({ timeout: 20_000 }); await page.getByRole('button', { name: 'AJUSTES' }).click()
+  await page.getByRole('dialog', { name: 'Ajustes' }).getByRole('group', { name: 'SONIDO' }).getByRole('button', { name: 'NO' }).click()
+  await expect(page.getByRole('group', { name: 'EFECTOS' })).toHaveCount(0)
+  expect(asked).toEqual([])
+})
