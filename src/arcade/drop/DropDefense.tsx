@@ -273,7 +273,7 @@ export default function DropDefense({ onBack }: { onBack: () => void }) {
   if (game.phase === 'ready') {
     const today = nightOfDay(), days = readDays(), done = days[today.key], streak = streakOf(days, today.key), rule = DAY_RULES[today.rule], room = mode === 'hoy' ? today.room : mode
     const modes: LobbyMode[] = [
-      { id: 'hoy', name: 'NOCHE DEL DÍA', note: `${rule.name} · ${MAPS[today.room].name}`, image: `/arcade/modos/drop-${today.room}.webp`, today: true, stat: done ? done.won ? `Salvada · ${done.lives} de aforo` : `Hasta oleada ${done.wave}` : 'Sin jugar' },
+      { id: 'hoy', name: 'NOCHE DEL DÍA', note: rule.name, image: '/arcade/modos/drop-hoy.webp', today: true, stat: done ? done.won ? `Salvada · ${done.lives} de aforo` : `Hasta oleada ${done.wave}` : 'Sin jugar' },
       ...MODE_ORDER.map(id => ({ id, name: DIFFICULTIES[id].name, note: HOW_HARD[id], image: `/arcade/modos/drop-${id}.webp`, stat: recordLabel(records[id], id), locked: roomOpen(id, total) ? undefined : `Se abre con ${ROOM_STARS[id]} ★` })),
     ]
     const d = createDrop(room, mode === 'hoy' ? today : undefined), stars = total, all = TYPES.reduce((n, t) => n + (medals[t]?.length ?? 0), 0)
