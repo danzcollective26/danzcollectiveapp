@@ -906,3 +906,25 @@ test('a reason to come back: the first day, a mark after each game, the daily st
   await page.getByRole('button', { name: 'Marcas', exact: true }).click(); await expect(page.locator('.hd-marca').filter({ hasText: ' s' }).first()).toBeVisible(); await foto('6-marcas')
   expect(errors).toEqual([]); await context.close()
 })
+
+test('the wardrobe grows, everyone arrives different and Colores is steered with a finger', async ({ browser }, info) => {
+  test.setTimeout(90_000)
+  const { page, context, errors } = await enter(browser, info, null, 'Ana'), room = page.locator('.hd-room')
+  // lo elegido en el armario se ve en la sala
+  await page.getByRole('button', { name: 'Cambiar de ropa' }).click()
+  for (const n of ['Rizos', 'Sudadera', 'Falda']) { await page.getByRole('button', { name: n, exact: true }).click(); await expect(page.getByRole('button', { name: n, exact: true })).toHaveAttribute('aria-pressed', 'true') }
+  await page.getByRole('button', { name: 'Ponérmelo' }).click()
+  expect(await page.evaluate(() => { const s = (window as any).__hotel.self.spec; return [s.cut, s.prenda, s.abajo] })).toEqual([3, 'sudadera', 'falda'])
+  await travel(page, 'recreativos')
+  await page.locator('.hd-play').click()
+  await page.locator('[data-kind=colores]').getByRole('button', { name: 'Probar con bots' }).click()
+  await page.getByRole('button', { name: 'Empezar ya' }).click()
+  await expect(room).toHaveAttribute('data-phase', /music|stop/, { timeout: 20_000 })
+  const donde = () => page.evaluate(() => { const s = (window as any).__hotel.self; return s.x + s.y }), box = (await page.locator('.hd-canvas').boundingBox())!
+  const antes = await donde(), x = box.x + box.width / 2, y = box.y + box.height / 2
+  // arrastrar hacia abajo la lleva hacia abajo, sin mover la cámara
+  await page.mouse.move(x, y - 60); await page.mouse.down(); await page.mouse.move(x, y + 90, { steps: 6 })
+  await expect.poll(donde).toBeGreaterThan(antes + 1)
+  await page.mouse.up()
+  expect(errors).toEqual([]); await context.close()
+})

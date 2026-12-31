@@ -7,7 +7,7 @@ import { centre, MOUTH, PITCH, kickFrom, rollBall, shootAt } from "../src/arcade
 import { CIRCUIT, driveKart, houseFoot, KART, KART_GOAL, kartAt, MAZE_WALLS, PRIZE, type Kart } from "../src/arcade/hotel/parque.ts"
 import { rideAt, RIDES } from "../src/arcade/hotel/toboganes.ts"
 import { COLS, findPath, inside, isWalk, ROWS, type XY } from "../src/arcade/hotel/plano.ts"
-import { cleanChat, cleanName, hostOf, parseAbroad, parseLook, parseMember, parsePartida, NADIE, parseCenso, parseWire, randomLook, specOf, THINGS, Throttle, type Member } from "../src/arcade/hotel/wire.ts"
+import { cleanChat, cleanName, hostOf, parseAbroad, parseLook, parseMember, parsePartida, NADIE, parseCenso, packLook, parseWire, randomLook, specOf, THINGS, Throttle, type Look, type Member } from "../src/arcade/hotel/wire.ts"
 import { BARS, chairAt, CLIENT_SEATS, GRID, HOUSE, isWater, ITEMS, MACHINES, PANELS, PLACES, sceneOf, seatDir, TAPS } from "../src/arcade/hotel/room.ts"
 import { hops, liftIn, LIFT_STOPS, METRO_STOPS, PORTALS, PUBLIC_ROOMS, roomAt, roomDef, roomOfKind, ROOMS } from "../src/arcade/hotel/salas.ts"
 import { CATALOG, DOOR_AT, firstCasa, fits, MAX_ITEMS, objAt, objIndex, packCasa, parseCasa, SIZES, type Casa } from "../src/arcade/hotel/casa.ts"
@@ -511,7 +511,7 @@ test("la portería: qué gente hay, a qué ritmo se manda y con qué partida se 
 })
 
 test("la cuenta manda, salvo lo que este dispositivo no había subido; lo jugado sin cuenta no se pierde", () => {
-  const look = [0, 0, 0, 0, 0, 0, 0] as [number, number, number, number, number, number, number]
+  const look = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] as Look
   const f = (coins: number, done: string[] = []): Ficha => ({ b: { ...newBolsillo("2026-01-01"), coins, done }, name: "Ana", look, wins: 1 })
   assert.deepEqual(parseFicha(JSON.parse(JSON.stringify(packFicha(f(77, ["pato"]))))), f(77, ["pato"])); assert.equal(parseFicha({ b: {} }), null)
   const nueva = elige({ rev: 0, ficha: null }, null, f(300)); assert.equal(nueva.copia.b.coins, 300); assert.ok(nueva.sube && nueva.gasta && nueva.copia.dirty)

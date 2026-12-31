@@ -2096,7 +2096,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 ### HD15 — HOTEL DANZ, bloque 3: un motivo para volver, también a solas, 31/12/2026
 
 - **Petición:** tarjeta del 31/12, «Sí, publícalo y sigue»: el bloque 3 se enseña antes de publicarlo.
-- **Implementado y probado en rama, sin publicar**:
+- **Publicado el 31/12 (PR 242) por orden suya**, con todo esto:
   - Al acabar una partida se lee tu marca y tu mejor marca en ese juego.
   - Reto de hoy, igual para todo el mundo: un sello y 25 fichas. Sin castigo por faltar. Premios a los 7, 15 y 30 sellos.
   - Cuatro bots con carácter, que aprietan si ganas tres seguidas y aflojan si pierdes dos.
@@ -2106,6 +2106,21 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Pruebas:** `hotelRetos.test.ts` (seis) y una prueba de navegador del primer día al álbum.
 - **Sin probar:** dificultad de los bots con personas y móvil real.
 - **Revertir:** revertir el PR. Los datos nuevos del bolsillo se ignoran.
+
+### HD16 — HOTEL DANZ, bloque 4: que se vea de 10, 31/12/2026
+
+- **Petición:** «Todo, empezando por los fallos» (30/12) y tarjeta del 31/12, «Sí, publícalo y sigue». Se enseña antes de publicar.
+- **Implementado y probado en rama, sin publicar**:
+  - Sombra de contacto bajo cada objeto en las 19 salas.
+  - Estadio al aire libre con público, Gallinero de tierra y Gimnasio de tarima, lienzo y colchonetas. Puestos del Mercadillo distintos.
+  - Chutar, celebrar el gol y tres bailes: House, Disco y Techno.
+  - Cuatro cortes de pelo, prendas de arriba y de abajo y zapatillas. Aspecto al azar la primera vez.
+  - Gente más clara en el Club y la Nave. Cámara adelantada, flechas y semáforo en los karts.
+  - Letra propia en los rótulos. Colores a toda la pantalla y dirigido con el dedo, igual que Tiburones.
+- **Elegido por Claude, sin aprobar:** el aspecto de las salas, la ropa y los pasos. El escenario del Estadio pasa a ser grada y conserva el micrófono y el marcador.
+- **Pruebas:** `hotelArte.test.ts` (cuatro) y una prueba de navegador del armario y del dedo en Colores.
+- **Sin probar:** móvil real.
+- **Revertir:** revertir el PR. El aspecto guardado con ropa nueva volvería al de fábrica.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
