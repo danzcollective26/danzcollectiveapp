@@ -15,7 +15,7 @@ const MANIA = {
 // El Numerito: con aciertos a compás y daño, o un bailazo, la estrella se vuelve dorada y lanza esto una vez
 const NUMERO = {
   frena: ['¡Todo pringado!', 'frena a los rivales cercanos'], compas: ['¡Música, maestro!', 'todo el equipo recarga al doble'], recarga: ['¡Manos locas!', 'recarga al doble un buen rato'], corre: ['¡A toda mecha!', 'sale disparado y embiste'],
-  dulce: ['¡Barra libre!', 'recupera mucha vida'], carga: ['¡Doble enchufe!', 'dos especiales seguidos'], aguanta: ['¡Ni un rasguño!', 'nada le hace daño unos segundos'], cerca: ['¡Aire!', 'una onda golpea a los que tiene cerca'],
+  dulce: ['¡Postre doble!', 'recupera mucha vida'], carga: ['¡Doble enchufe!', 'dos especiales seguidos'], aguanta: ['¡Ni un rasguño!', 'nada le hace daño unos segundos'], cerca: ['¡Aire!', 'una onda golpea a los que tiene cerca'],
   embiste: ['¡Cabezazo!', 'embiste con escudo'], cura: ['¡Merienda para todos!', 'cura a todo el equipo'], furia: ['¡Se acabó la broma!', 'un disparo gigante'], vista: ['¡Os veo a todos!', 'tu equipo ve a los rivales y les pega más']
 };
 {

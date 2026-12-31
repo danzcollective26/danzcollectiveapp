@@ -16,11 +16,11 @@ export const UPGRADES: { id: UpgradeId; name: string; note: string; costs: numbe
 ]
 export type Cup = { id: string; name: string; note: string; pace: number; pay: number; events: [TrackId, boolean][]; reward: string; venue?: VenueId }
 export const CUPS: Cup[] = [
-  { id:'bronce', name:'COPA BRONCE', note:'La crew va suave. Aprende los circuitos.', pace:.92, pay:1, events:[['dock',false],['speedway',false],['backstage',false]], reward:'ALERÓN GT' },
-  { id:'plata', name:'COPA PLATA', note:'Ya no regalan nada. Pasa por el taller.', pace:1.00, pay:1.4, events:[['vinilo',false],['terraza',false],['dock',true]], reward:'LLANTAS ORO' },
-  { id:'oro', name:'COPA ORO', note:'La crew a fondo, inversos y EL OCHO.', pace:1.06, pay:1.8, events:[['backstage',true],['ocho',false],['vinilo',true]], reward:'VINILO TIGRE' },
-  { id:'danz', name:'COPA DANZ', note:'La final. Sin taller completo, ni lo intentes.', pace:1.12, pay:2.3, events:[['terraza',true],['cuesta',false],['vinilo',false],['ocho',true]], reward:'VINILO ESTRELLAS' },
-  { id:'noche', name:'COPA DE LA NOCHE', note:'Cinco carreras de noche, solo faros y farolas. La crew no perdona.', pace:1.17, pay:2.8, venue:'night', events:[['cuesta',true],['dock',false],['ocho',false],['speedway',true],['backstage',false]], reward:'NEÓN LUNA' },
+  { id:'bronce', name:'COPA BRONCE', note:'La crew va suave. Aprende los circuitos.', pace:.9, pay:1, events:[['dock',false],['speedway',false],['backstage',false]], reward:'ALERÓN GT' },
+  { id:'plata', name:'COPA PLATA', note:'Ya no regalan nada. Pasa por el taller.', pace:1.02, pay:1.4, events:[['vinilo',false],['terraza',false],['dock',true]], reward:'LLANTAS ORO' },
+  { id:'oro', name:'COPA ORO', note:'La crew a fondo, inversos y EL OCHO.', pace:1.10, pay:1.8, events:[['backstage',true],['ocho',false],['vinilo',true]], reward:'VINILO TIGRE' },
+  { id:'danz', name:'COPA DANZ', note:'La final. Con el taller a medias, se sufre.', pace:1.17, pay:2.3, events:[['terraza',true],['cuesta',false],['vinilo',false],['ocho',true]], reward:'VINILO ESTRELLAS' },
+  { id:'noche', name:'COPA DE LA NOCHE', note:'Cinco carreras de noche, solo faros y farolas. La crew no perdona.', pace:1.23, pay:2.8, venue:'night', events:[['cuesta',true],['dock',false],['ocho',false],['speedway',true],['backstage',false]], reward:'NEÓN LUNA' },
 ]
 export const POINTS = [10, 6, 3, 1], FICHAS = [300, 200, 120, 60]
 export type CupRun = { cup: number; event: number; points: number[] }
@@ -86,6 +86,10 @@ export function recordCareerRace(c: Career, order: number[]): { career: Career; 
 
 /** v13 TIENDA: any garage cosmetic that is not a cup trophy can be bought early with fichas. */
 export const SHOP_PRICE = 400
+/** v14: the shop has prices by part, from a cheap neon to a big spoiler, instead of 400 for everything. */
+export const PART_PRICES: Record<string, number> = { glow: 300, rims: 500, livery: 700, spoiler: 900 }
+export const priceOf = (key: string) => PART_PRICES[key.split(':')[0]] ?? SHOP_PRICE
 export function buyCosmetic(c: Career, key: string): Career {
-  return c.bought.includes(key) || c.fichas < SHOP_PRICE ? c : { ...c, fichas: c.fichas-SHOP_PRICE, bought: [...c.bought, key] }
+  const price = priceOf(key)
+  return c.bought.includes(key) || c.fichas < price ? c : { ...c, fichas: c.fichas-price, bought: [...c.bought, key] }
 }

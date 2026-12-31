@@ -42,7 +42,7 @@ test('VINYL CUT in 3D is the main mode: it opens, cuts, pauses and goes back to 
 test('the previous Vinyl Cut is still there as ARCADE RETRO', async ({ page }) => {
   await open(page); await selectReel(page, 'Modo de Groove Ninja', 'RETRO')
   await page.locator('.arcade-console-menu').getByRole('button', { name: 'JUGAR AHORA', exact: true }).click()
-  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing', { timeout: 15_000 }); await expect(page.locator('.gn-panel')).toHaveAttribute('data-mode', 'cut')
+  await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing', { timeout: 15_000 })
 })
 
 test('ARCADE RETRO keeps its records round on an upright phone', async ({ page }) => {
@@ -51,4 +51,15 @@ test('ARCADE RETRO keeps its records round on an upright phone', async ({ page }
   await expect(page.locator('.gn-panel')).toHaveAttribute('data-status', 'playing', { timeout: 15_000 })
   const ratio = await page.locator('.gn-board .gn-lives circle').first().evaluate(el => { const r = el.getBoundingClientRect(); return r.width / r.height })
   expect(Math.abs(ratio - 1)).toBeLessThan(.06)
+})
+
+test('the night of today opens from its poster and from Retos de hoy; the hard one waits for a win', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('danz-groove-music-v1', 'practice'))
+  await open(page); const menu = page.locator('.arcade-console-menu')
+  await menu.getByRole('button', { name: 'CAMBIAR' }).click()
+  await expect(page.getByRole('button', { name: /NOCHE DIFÍCIL/ })).toContainText('Cierra una noche')
+  await page.getByRole('button', { name: /NOCHE DE HOY/ }).click()
+  await expect(game(page)).toBeVisible({ timeout: 20_000 }); await expect(game(page)).toContainText('HOY 1/6')
+  await page.goto('/?seccion=arcade&juego=groove-ninja&reto=hoy')
+  await expect(page.locator('.arcade-console-menu')).toContainText('NOCHE DE HOY')
 })

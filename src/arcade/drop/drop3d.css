@@ -150,3 +150,18 @@
  .drop-card>.drop-leaks,.drop-card>.drop-mvp{grid-column:2}
 }
 @media (orientation:landscape) and (min-width:900px) and (min-height:541px){.is-3d .drop-picker button span{font-size:17px}}
+/* Medals: three per defense. */
+.drop-legend-traits li .drop-medal,.drop-medal{display:flex;align-items:center;gap:6px;color:#9d92c4}
+.drop-legend-traits li .drop-medal span{display:inline}
+.drop-medal i{flex:0 0 14px;width:14px;height:14px;border-radius:50%;border:2px solid #5a4a7a;box-sizing:border-box}
+.drop-legend-traits li .drop-medal.is-won,.drop-medal.is-won{color:#fff8e6}
+.drop-medal.is-won i{border-color:#fff8e6}.drop-medal.is-1.is-won i{background:#d8683a}.drop-medal.is-2.is-won i{background:#c9d2dc}.drop-medal.is-3.is-won i{background:#ffc21f}
+.drop-won{display:flex;flex-wrap:wrap;flex-direction:column;gap:6px 14px;margin:0;padding:8px 10px;list-style:none;border-radius:10px;background:#2b2150;font:400 15px/1.1 'Drop Anton',Impact,Arial,sans-serif;letter-spacing:.02em}
+.drop-game .drop-card p.drop-streak{color:#fff8e6}.drop-streak b{font:400 26px/1 'Drop Anton',Impact,Arial,sans-serif;color:#ffd23f}
+.drop-opened img[height="40"]{border-radius:6px;object-fit:cover}
+@media (orientation:landscape) and (max-height:540px){.drop-card>.drop-won{grid-column:2}}
+.arcade-console-menu .drop-dare{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border:3px solid #0b0716;border-radius:14px;background:#d9ff3d;color:#0b0716}
+.drop-dare p{flex:1 1 100%;margin:0;font:400 18px/1.1 'Lilita One',Impact,sans-serif}
+.arcade-console-menu .drop-dare button{min-height:46px;padding:0 14px;border:0;border-radius:10px;background:#0b0716;color:#fff8e6;font:400 18px/1 'Lilita One',Impact,sans-serif}
+.drop-versus{display:grid;gap:3px;padding:10px 12px;border-radius:10px;border:2px solid #ff6fa8;background:#2b2150;color:#fff8e6;font-size:15px}
+.drop-versus b{font:400 26px/1 'Drop Anton',Impact,Arial,sans-serif;letter-spacing:.02em}.drop-versus.is-ahead{border-color:#d9ff3d}.drop-versus.is-ahead b{color:#d9ff3d}.drop-versus small{font-size:12px;color:#d8d0ef}

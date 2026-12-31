@@ -24,7 +24,8 @@ const ACABADO = `#include <dithering_fragment>
   float r=1.-max(dot(N,V),0.);r=r*r*r;q+=mix(b,vec3(.75,.88,1.),.5)*smoothstep(.25,.6,r)*max(N.y*.5+.5,0.)*.38;gl_FragColor=vec4(q+totalEmissiveRadiance,1.);}`;
 const CONTORNO = ['attribute vec3 on;attribute vec3 color;varying vec3 tono;void main(){tono=color*.20+vec3(.03,.012,.035);vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*on);p.xyz+=n*min(.018+.0024*-p.z,.14);gl_Position=projectionMatrix*p;}', 'varying vec3 tono;void main(){gl_FragColor=vec4(tono,1.);}'];
 // Cada tanque lleva su par de materiales: así giran sus ruedas (rd: centro de la rueda de cada vértice) y puede destellar al recibir
-const RUEDAN = 'attribute vec3 rd;uniform float giro;vec3 rueda(vec3 v,vec2 c){if(rd.z<.5)return v;float s=sin(giro),k=cos(giro);vec2 u=v.yz-c;return vec3(v.x,c.x+u.x*k-u.y*s,c.y+u.x*s+u.y*k);}\n';
+// Brazos: rd.z = 2 + peso marca los del piloto; «brazo» dice cuánto sube cada uno (x, y) y cuánto se abren (z, w)
+const RUEDAN = 'attribute vec3 rd;uniform float giro;uniform vec4 brazo;vec3 gira(vec3 v,float a,float b){float s=sin(a),k=cos(a);v=vec3(v.x,v.y*k+v.z*s,v.z*k-v.y*s);s=sin(b);k=cos(b);return vec3(v.x*k-v.y*s,v.x*s+v.y*k,v.z);}vec3 rueda(vec3 v,vec2 c){if(rd.z<.5)return v;if(rd.z>1.5){float w=dot(c,c)>.5?rd.z-2.:smoothstep(.6,1.,rd.z-2.),l=position.x<0.?-1.:1.;vec2 b=l<0.?brazo.xz:brazo.yw;vec3 o=vec3(l*.5,.66,-.02)*step(.5,dot(c,c));return gira(v-o,b.x*w,-l*b.y*w)+o;}float s=sin(giro),k=cos(giro);vec2 u=v.yz-c;return vec3(v.x,c.x+u.x*k-u.y*s,c.y+u.x*s+u.y*k);}\n';
 // Dibujos sobre la pintura: rd.z = -1 marca los vértices pintados. Se calculan en el dibujado, así no hay texturas que cargar
 const DIBUJA = `uniform float dib;varying vec3 vQ;varying float vT;
 float dado(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
@@ -50,10 +51,10 @@ vec3 pinta(vec3 c){
 }
 `;
 function pinturas(dibujo = 0) {
-  const giro = { value: 0 }, dib = { value: dibujo }, M = new T3.MeshToonMaterial({ vertexColors: true, gradientMap: grad }), L = new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { giro }, vertexShader: RUEDAN + CONTORNO[0].replace('vec4(position,1.)', 'vec4(rueda(position,rd.xy),1.)').replace('normalMatrix*on', 'normalMatrix*rueda(on,vec2(0.))'), fragmentShader: CONTORNO[1] });
-  M.onBeforeCompile = s => { s.uniforms.giro = giro; s.vertexShader = RUEDAN + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=rueda(objectNormal,vec2(0.));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=rueda(transformed,rd.xy);'); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', ACABADO); };
+  const giro = { value: 0 }, brazo = { value: new T3.Vector4(0, 0, 0, 0) }, dib = { value: dibujo }, M = new T3.MeshToonMaterial({ vertexColors: true, gradientMap: grad }), L = new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { giro, brazo }, vertexShader: RUEDAN + CONTORNO[0].replace('vec4(position,1.)', 'vec4(rueda(position,rd.xy),1.)').replace('normalMatrix*on', 'normalMatrix*rueda(on,vec2(0.))'), fragmentShader: CONTORNO[1] });
+  M.onBeforeCompile = s => { s.uniforms.giro = giro; s.uniforms.brazo = brazo; s.vertexShader = RUEDAN + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=rueda(objectNormal,vec2(0.));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=rueda(transformed,rd.xy);'); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', ACABADO); };
   if (dibujo) { const f = M.onBeforeCompile; M.onBeforeCompile = s => { f(s); s.uniforms.dib = dib; s.vertexShader = 'varying vec3 vQ;varying float vT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=position;vT=rd.z<-.5?1.:0.;').replace('#include <begin_vertex>\ntrans', '#include <begin_vertex>\nvQ=position;vT=rd.z<-.5?1.:0.;\ntrans'); s.fragmentShader = DIBUJA + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(vT>.5)diffuseColor.rgb=pinta(diffuseColor.rgb);'); }; }
-  return { M, L, giro };
+  return { M, L, giro, brazo };
 }
 
 // Caja redondeada
@@ -95,10 +96,6 @@ class Build {
   geo() {
     const g = new T3.BufferGeometry(), f = (k, a) => g.setAttribute(k, new T3.Float32BufferAttribute(a, 3));
     f('position', this.p); f('normal', this.n); f('color', this.c); f('on', this.o); if (this.rueda) f('rd', this.r); g.computeBoundingSphere(); return g;
-  }
-  // Lo mismo partido en cuatro, para no dibujar lo que queda a la espalda
-  cuartos() {
-    const q = [0, 1, 2, 3].map(() => new Build()); for (let i = 0; i < this.p.length; i += 9) { const d = q[(this.p[i] > 0 ? 1 : 0) + (this.p[i + 2] > 0 ? 2 : 0)]; for (const k of 'pnco') for (let h = 0; h < 9; h++) d[k].push(this[k][i + h]); } return q.filter(d => d.p.length).map(d => d.geo());
   }
 }
 function solid(geo, o = {}) {
@@ -163,7 +160,7 @@ const SHELL = {
   blanca: b => b.add(sph(.36, 12, 10), '#ffcf3f').add(sph(.12, 8, 6), '#d99118', .2, .2, .2).add(sph(.1, 8, 6), '#d99118', -.25, .1, .2),
   gambin: b => b.add(sph(.27, 12, 10), '#ffe14a', 0, 0, 0, 0, 0, 0, 1, 1, 1.5).add(sph(.09, 8, 6), '#d9b01c', 0, 0, .42)
 };
-const cache = {}, geo = (k, f) => cache[k] || (cache[k] = (b => (f(b), (b.hecha || b.geo())))(new Build()));
+const cache = {}, geo = (k, f, luego) => cache[k] || (cache[k] = (b => { f(b); const g = b.hecha || b.geo(); if (luego) luego(g); return g; })(new Build()));
 
 const eyesOf = e => b => { for (const s of [-1, 1]) b.add(sph(e[3], 12, 10), '#ffffff', s * e[0], 0, e[2], 0, 0, 0, 1, 1.12, .6).add(sph(e[3] * .55, 10, 8), INK, s * e[0] * .92, 0, e[2] + e[3] * .42, 0, 0, 0, 1, 1.1, .5).add(sph(e[3] * .2, 6, 6), '#ffffff', s * e[0] * .92 + .04, .05, e[2] + e[3] * .72); };
 

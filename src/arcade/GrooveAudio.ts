@@ -16,7 +16,6 @@ export class GrooveAudio {
   private muted = false
   private generation = 0
   private closed = false
-  private lastScratchAt = -1
 
   async start(elapsed: number, muted: boolean, backing = true) {
     const generation = ++this.generation
@@ -132,12 +131,6 @@ export class GrooveAudio {
     const t = this.context.currentTime + .005, base = [0, 0, 220, 261.63, 329.63][Math.min(4, multiplier)] || 220
     for (const cents of [-6, 6]) this.tone(t, base * Math.pow(2, cents / 1200), .18, .06, 'sawtooth')
     this.tone(t, base * 2, .14, .035, 'triangle')
-  }
-  scratch(direction: number) {
-    if (this.context && !this.muted && this.context.currentTime - this.lastScratchAt >= .055) {
-      this.lastScratchAt = this.context.currentTime
-      this.tone(this.context.currentTime + .003, direction > 0 ? 170 : 700, .075, .08, 'sawtooth', direction > 0 ? 700 : 170)
-    }
   }
   /** A miss: the needle drags across the record. */
   stumble() { if (this.context && !this.muted) { const t = this.context.currentTime + .005; this.tone(t, 220, .25, .07, 'sawtooth', 70); this.crack(t, .22, 900, 300, .12, .8) } }

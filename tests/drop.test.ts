@@ -27,7 +27,7 @@ test('every night has its own venue: pads beside every lane, apart from each oth
     for (const lane of map.lanes) assert.ok(pathLength(lane) > 1800, `${map.name}: lane long enough to defend`)
     shapes.add(JSON.stringify(map.lanes))
   }
-  assert.equal(shapes.size, 3, 'three different layouts')
+  assert.equal(shapes.size, 5, 'five different layouts')
   assert.equal(MAPS.lleno.lanes.length, 2, 'the full house opens two doors')
 })
 
@@ -307,7 +307,7 @@ test('AFTER HOURS: a saved night goes on with everything standing, gets harder a
   s = callWave(s); assert.equal(s.wave, 11)
   assert.equal(stepDrop({ ...s, queue: [], enemies: [] }, 50).phase, 'build', 'clearing a wave never ends the after')
   assert.ok(canRush({ ...s, queue: [], enemies: [{ id: 1, type: 'hippies', distance: 5, hp: 1, maxHp: 1, slowUntil: 0, stunUntil: 0 }] }))
-  assert.deepEqual([10, 11, 15, 16, 20, 30].map(bossCount), [1, 0, 1, 0, 2, 3]); assert.equal(waveQueue(20).filter(q => q.type === 'segurata').length, 2); assert.ok(!waveSummary(12).boss)
+  assert.deepEqual([10, 11, 15, 16, 20, 30].map(bossCount), [1, 0, 1, 0, 2, 3]); assert.equal(waveQueue(20).filter(q => ['segurata', 'vecino', 'promotor'].includes(q.type)).length, 2); assert.ok(!waveSummary(12).boss)
   for (let w = 11; w < 30; w++) assert.ok(hpFor('waterparty', w + 1) > hpFor('waterparty', w))
   assert.ok(hpFor('segurata', 15) > hpFor('segurata', 10)); assert.ok(waveQueue(40).length < 220, 'the crowd stays drawable')
   assert.equal(createDrop().after, undefined, 'a new night starts clean')
@@ -405,4 +405,99 @@ test('the night remembers who got in, by kind, for the results', () => {
   const after = stepDrop({ ...s, phase: 'wave', wave: 2, queue: [], enemies: [who(1, 'hippies'), who(2, 'hippies'), who(3, 'tentacion')] }, 50)
   assert.deepEqual(after.leaks, { hippies: 2, tentacion: 1 }); assert.equal(after.leaked, 3)
   assert.equal(startDrop({ ...after, phase: 'lost' }).leaks, undefined, 'a new night starts clean')
+})
+
+/** A night in the middle of a wave, with these defenses standing and these people inside. */
+const scene = (make: Partial<DropState>, enemies: Partial<DropState['enemies'][number]>[] = []): DropState => ({ ...callWave(startDrop(createDrop(make.difficulty, make.day))), queue: [], ...make,
+  enemies: enemies.map((e, i) => ({ id: i + 1, type: 'waterparty', lane: 0, distance: 200, hp: 500, maxHp: 500, slowUntil: 0, stunUntil: 0, ...e } as DropState['enemies'][number])) })
+const tower = (pad: number, type: 'altavoz' | 'luz' | 'barrera' | 'laser' | 'taquilla', more: object = {}) => ({ pad, type, level: 1 as const, cooldown: 0, shotAt: 0, target: null, ...more })
+
+test('each new room brings its own boss and its own face, and AFTER HOURS takes turns with the three', async () => {
+  const { bossOf } = await import('../src/arcade/drop/engine.ts'), types = (w: number, room?: 'azotea' | 'parking') => new Set(waveQueue(w, room).map(q => q.type))
+  assert.ok(types(10).has('segurata')); assert.ok(types(10, 'azotea').has('vecino')); assert.ok(types(10, 'parking').has('promotor'))
+  for (let w = 1; w <= WAVES; w++) assert.ok(!types(w).has('globero') && !types(w).has('influencer'), 'the three old rooms keep their ten waves')
+  assert.ok(types(6, 'azotea').has('globero')); assert.ok(types(6, 'parking').has('influencer'))
+  assert.ok(types(12).has('globero') && types(12).has('influencer'))
+  assert.equal(new Set([10, 15, 20].map(w => bossOf('normal', w))).size, 3)
+})
+
+test('the neighbour shuts up the dearest defense for a while, and the promoter lets three more in', async () => {
+  const { TUNE, jammedPads } = await import('../src/arcade/drop/engine.ts')
+  let s = scene({ difficulty: 'azotea', wave: 10, defenses: [tower(0, 'altavoz', { spent: 50 }), tower(5, 'luz', { spent: 300 })] }, [{ type: 'vecino', hp: 9000, maxHp: 9000 }])
+  s = run(s, TUNE.hushEvery / 2 + 100); assert.deepEqual([...jammedPads(s)], [5])
+  s = run(s, TUNE.hushMs + 100); assert.equal(jammedPads(s).size, 0, 'and then it plays again')
+  let p = scene({ difficulty: 'parking', wave: 10 }, [{ type: 'promotor', hp: 9000, maxHp: 9000 }])
+  p = run(p, TUNE.listEvery / 2 + 100); assert.equal(p.enemies.length, 1 + TUNE.listSize)
+  assert.ok(p.enemies.slice(1).every(e => e.cheap), 'his guests pay almost nothing')
+})
+
+test('balloons take whole hits, and whoever is near someone live walks faster', async () => {
+  const { MAPS, TUNE } = await import('../src/arcade/drop/engine.ts'), pad = MAPS.normal.pads.findIndex(p => Math.hypot(p.x - pointAt(200).x, p.y - pointAt(200).y) < 100)
+  let s = scene({ defenses: [tower(pad, 'altavoz')] }, [{ type: 'globero', guard: TUNE.guard }])
+  s = stepDrop(s, 50); assert.equal(s.enemies[0].hp, 500); assert.equal(s.enemies[0].guard, TUNE.guard - 1)
+  const walked = (friend: string) => { const n = run(scene({}, [{}, { type: friend as 'hippies', distance: 210 }]), 500); return n.enemies[0].distance - 200 }
+  assert.ok(Math.abs(walked('influencer') / walked('hippies') - TUNE.liveSpeed) < .02)
+})
+
+test('the night of the day: the same for everybody, a new one every date, and each rule changes the night', async () => {
+  const { DAY_RULES, nightOfDay, priceOf, upgradeCost, startAfter, isDark, START_MONEY: base } = await import('../src/arcade/drop/engine.ts')
+  assert.deepEqual(nightOfDay('2026-12-31'), nightOfDay('2026-12-31'))
+  const nights = Array.from({ length: 35 }, (_, i) => { const n = nightOfDay(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)); return `${n.rule} ${n.room}` })
+  assert.equal(new Set(nights).size, 35, 'thirty-five nights before one repeats')
+  const on = (rule: keyof typeof DAY_RULES) => startDrop(createDrop('normal', { key: '2027-01-01', rule })), plain = startDrop(createDrop())
+  assert.equal(buildDefense(on('singraves'), 0, 'altavoz').defenses.length, 0); assert.equal(buildDefense(on('singraves'), 0, 'luz').defenses.length, 1); assert.ok(on('singraves').money > base)
+  assert.ok(isDark(on('aoscuras'))); assert.ok(!isDark(plain))
+  assert.ok(priceOf(on('rebajas'), 'luz') < priceOf(plain, 'luz')); assert.ok(upgradeCost(tower(0, 'luz'), on('rebajas').day) > upgradeCost(tower(0, 'luz')))
+  assert.ok(waveQueue(3, 'normal', 'hippies').length > waveQueue(3).length)
+  assert.equal(on('fiesta').lives, Math.ceil(plain.lives / 2)); assert.ok(on('resaca').money > plain.money)
+  const loaded = scene({ mike: 99 }, [{}]); assert.notEqual(useMike(loaded), loaded); const hungover = { ...loaded, day: on('resaca').day }; assert.equal(useMike(hungover), hungover)
+  const saved: DropState = { ...on('fiesta'), phase: 'won', wave: WAVES }; assert.equal(startAfter(saved), saved, 'it ends when it ends')
+})
+
+test('medals: only saved nights count, three per defense, and what each night and streak keeps', async () => {
+  const { medalsOf } = await import('../src/arcade/drop/engine.ts')
+  const box = new Map<string, string>(); (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => box.set(k, v) }
+  const { saveMedals, readMedals, goldOf, saveDay, readDays, streakOf } = await import('../src/arcade/drop/keep.ts')
+  const night: DropState = { ...startDrop(createDrop()), phase: 'won', defenses: [tower(0, 'altavoz', { level: 4, branch: 'a', dealt: 900 }), tower(1, 'luz', { dealt: 100 })] }
+  assert.deepEqual(medalsOf({ ...night, phase: 'lost' }), [])
+  assert.deepEqual(medalsOf(night).map(m => m.type + m.medal), ['altavoz1', 'altavoz2', 'altavoz3', 'luz1'])
+  assert.equal(saveMedals(night).length, 4); assert.equal(saveMedals(night).length, 0, 'each one is won once'); assert.deepEqual([...goldOf(readMedals())], ['altavoz'])
+  const won = { won: true, lives: 5, wave: 10 }
+  for (const key of ['2026-12-30', '2026-12-31', '2027-01-01']) assert.ok(saveDay(key, won))
+  assert.ok(!saveDay('2027-01-01', { won: false, lives: 0, wave: 4 }), 'a worse try does not erase the good one')
+  assert.equal(streakOf(readDays(), '2027-01-01'), 3); assert.equal(streakOf(readDays(), '2027-01-02'), 3, 'today is still to be played'); assert.equal(streakOf(readDays(), '2027-01-03'), 0)
+  box.set('danz-drop-medals-v1', '"roto"'); assert.deepEqual(readMedals(), {})
+})
+
+test('balance of the new rooms: a varied defense saves them and four towers do not', async () => {
+  const { MAPS, mikeNeed, pathLength, upgradeDefense } = await import('../src/arcade/drop/engine.ts')
+  const night = (mode: 'azotea' | 'parking', pick: ('altavoz' | 'luz' | 'barrera')[]) => {
+    const map = MAPS[mode], seen = (p: { x: number; y: number }) => map.lanes.reduce((n, lane) => { let c = 0; for (let d = 0; d < pathLength(lane); d += 10) { const q = pointAt(d, lane); if (Math.hypot(q.x - p.x, q.y - p.y) < 110) c++ } return n + c }, 0)
+    const order = map.pads.map((p, i) => [seen(p), i]).sort((a, b) => b[0] - a[0]).map(x => x[1]); let s = startDrop(createDrop(mode))
+    for (let t = 0; t < 40 * 60000 && (s.phase === 'build' || s.phase === 'wave'); t += 50) {
+      if (s.defenses.length < pick.length) s = buildDefense(s, order[s.defenses.length], pick[s.defenses.length])
+      else for (const d of s.defenses) if (d.level < 4) s = upgradeDefense(s, d.pad, d.type === 'barrera' ? 'b' : 'a')
+      if (s.mike >= mikeNeed(s.mikeLevel) && s.enemies.length > 5) s = useMike(s)
+      s = stepDrop(s, 50)
+    }
+    return s.phase
+  }
+  for (const mode of ['azotea', 'parking'] as const) {
+    assert.equal(night(mode, ['altavoz', 'luz', 'barrera', 'altavoz', 'luz', 'altavoz', 'altavoz', 'luz']), 'won', mode)
+    assert.equal(night(mode, ['luz', 'altavoz', 'altavoz', 'luz']), 'lost', mode)
+  }
+})
+
+test('picking on a friend: the night and the mark travel in the link, and whatever is not one is refused', async () => {
+  const { compareMarks, dayOf, markOf, packDare, unpackDare } = await import('../src/arcade/drop/dare.ts')
+  const end: DropState = { ...startDrop(createDrop('parking', { key: '2027-01-01', rule: 'rebajas' })), phase: 'won', wave: WAVES, lives: 7, elapsed: 605_000, defenses: [tower(0, 'altavoz'), tower(1, 'altavoz'), tower(2, 'taquilla')] }
+  const mark = markOf(end)!; assert.deepEqual(mark, { room: 'parking', rule: 'rebajas', kind: 'won', main: 7, tie: 605, bill: { altavoz: 2, taquilla: 1 } })
+  assert.match(packDare(mark), /^[a-z0-9-]+$/); assert.deepEqual(unpackDare(packDare(mark)), mark)
+  const after = markOf({ ...end, day: undefined, phase: 'lost', after: true, wave: 17, cleared: 16, kills: 412 })!; assert.equal(after.kind, 'after'); assert.deepEqual(unpackDare(packDare(after)), after)
+  assert.equal(markOf({ ...end, phase: 'paused' }), null); assert.equal(markOf({ ...end, phase: 'lost', wave: 1, cleared: 0 }), null, 'nothing to brag about')
+  for (const bad of [null, '', 'd1', 'd1-90w-7-gt-20001', 'd1-40w-zz-gt-20001', 'd1-40w-7-gt-zzzzz', 'd2-40w-7-gt-20001', 'd1-41a-g-gt-20001', '<script>']) assert.equal(unpackDare(bad), null, String(bad))
+  assert.ok(compareMarks(mark, { ...mark, main: 6 }) > 0); assert.ok(compareMarks(mark, { ...mark, tie: 700 }) > 0, 'the quicker one wins a tie'); assert.equal(compareMarks(mark, mark), 0)
+  assert.ok(compareMarks({ ...mark, kind: 'lost', main: 9 }, mark) < 0)
+  assert.equal(dayOf(mark, { key: 'hoy', rule: 'rebajas', room: 'parking' })?.key, 'hoy'); assert.equal(dayOf(mark, { key: 'hoy', rule: 'fiesta', room: 'parking' })?.key, '')
+  assert.deepEqual(startDrop({ ...end, dare: mark }).dare, mark, 'the rematch is against the same mark')
 })

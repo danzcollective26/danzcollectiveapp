@@ -167,7 +167,7 @@ con un botón para ir. «Probar con bots» completa hasta cuatro con bots, siemp
 ## Noche, música y fluidez
 
 - El Club y La Nave se ven de noche, con focos lentos y sin destellos; con «reducir movimiento» quedan quietos. Tres bailes al compás de la sala.
-- Sonido propio en `sonido.ts` (ya no usa el de Idle Studio): house a 124 en El Club y techno a 134 en La Nave, con limitador. Medido con un filtro que imita el altavoz de un móvil, la música suena unos 15 dB más que antes; **falta oírla en un móvil**. Sonido, música y vibración se quitan por separado.
+- Sonido propio, sin archivos: las notas de quince músicas en `musica.ts`, el fondo de cada sala en `ambiente.ts`, los avisos de las partidas en `avisos.ts`, los murmullos en `voces.ts` y quien lo toca todo en `sonido.ts`, con limitador. Volúmenes medidos con un filtro que imita el altavoz de un móvil; **falta oírlo en un móvil** (HD14, publicado el 31/12/2026). Sonido, música y vibración se quitan por separado; el fondo y los avisos van con el sonido.
 - El cielo y la viñeta se guardan ya pintados. En reposo se pinta a unos 30 fotogramas y con un panel abierto a unos 12. **Sin medir en un móvil real.**
 
 ## Teclado, lector de pantalla y texto ampliado
@@ -198,8 +198,17 @@ abre OPERACIÓN BAFLE en píxel (`cabinet`), con el menú propio del juego.
 
 Cambiar o regalar objetos, mensajes privados, más trabajos.
 
-## Que lleguen los amigos (HD13, 31/12/2026, en rama)
+## Que lleguen los amigos (HD13, 31/12/2026, publicado)
 
 - `src/entrada.ts` convierte `/hotel` en la dirección de siempre antes de cargar la app. `vite.config.ts` crea `dist/hotel/index.html` con la tarjeta del enlace y `vercel.json` la sirve.
 - `sala=casa-<código>` lleva a la habitación de alguien. El código es el mismo que ya ven los demás en la sala; no lleva mote ni cuenta. Solo se entra si está dentro y con la puerta abierta.
 - `InviteWaiting` vuelve solo al hotel tras identificarse; en los demás juegos sigue el botón.
+
+## Un motivo para volver, también a solas (HD15, 31/12/2026, en rama)
+
+- `retos.ts`: marcas personales de los nueve juegos y el reto de cada día. El reto sale de la fecha, sin servidor: el mismo para todo el mundo, dieciocho metas en total. Vale con bots.
+- Un sello por reto cumplido, guardado como número de día en `sellos`. No caducan. Con 7, 15 y 30 llegan la gallina, el podio y la carretilla, que no se venden.
+- `bots.ts`: Paco despistado, Loli deprisa, Manolo lento y seguro, Puri la difícil. Salen en orden sorteado. El nivel (0 a 2) sube tras tres victorias seguidas y baja tras dos derrotas; solo cuenta en partidas con bots y una sola persona.
+- Primer día (`GUIA` en `bolsillo.ts`): cuatro pasos en cualquier orden, con aspa para saltarlo. Quien ya jugaba antes no lo ve.
+- `album.tsx`: sellos, objetos de cada sala (en sombra los que faltan) y marcas. Se abre desde las fichas.
+- Los datos nuevos van dentro de lo que ya guardaba el bolsillo: sin tablas nuevas.

@@ -16,11 +16,11 @@ export const UNLOCK_RULES: Rule[] = [
   { part:'glow', id:'#ff6fa8', how:'Gana en la Curva del Vinilo para desbloquearlo.', earned: p => won(p, 'vinilo') },
   { part:'glow', id:'#2fd3e0', how:'Gana en el Backstage Ring para desbloquearlo.', earned: p => won(p, 'backstage') },
   { part:'glow', id:'#ba9efa', how:'Gana una carrera en sentido inverso para desbloquearlo.', earned: p => p.wins.some(w => w.endsWith('-r')) },
-  { part:'spoiler', id:'gt', how:'Gana la COPA BRONCE del modo carrera.', trophy: true, earned: cup('bronce') },
-  { part:'rims', id:'oro', how:'Gana la COPA PLATA del modo carrera.', trophy: true, earned: cup('plata') },
-  { part:'livery', id:'tigre', how:'Gana la COPA ORO del modo carrera.', trophy: true, earned: cup('oro') },
-  { part:'livery', id:'estrellas', how:'Gana la COPA DANZ del modo carrera.', trophy: true, earned: cup('danz') },
-  { part:'glow', id:'#ffe08a', how:'Gana la COPA DE LA NOCHE del modo carrera.', trophy: true, earned: cup('noche') },
+  { part:'spoiler', id:'gt', how:'Gana la COPA BRONCE en COPAS.', trophy: true, earned: cup('bronce') },
+  { part:'rims', id:'oro', how:'Gana la COPA PLATA en COPAS.', trophy: true, earned: cup('plata') },
+  { part:'livery', id:'tigre', how:'Gana la COPA ORO en COPAS.', trophy: true, earned: cup('oro') },
+  { part:'livery', id:'estrellas', how:'Gana la COPA DANZ en COPAS.', trophy: true, earned: cup('danz') },
+  { part:'glow', id:'#ffe08a', how:'Gana la COPA DE LA NOCHE en COPAS.', trophy: true, earned: cup('noche') },
 ]
 const list = (v: unknown) => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 24))] : []
 export function readProgress(): KartProgress {

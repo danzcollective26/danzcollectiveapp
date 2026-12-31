@@ -526,6 +526,10 @@ Prueba jugable aparte del Idle Studio y de EL EDIFICIO: un hotel de 14 salas y u
 
 HD07 (27/12): directo solo con cuenta, moderación y partida en la cuenta. Migración aplicada. HD08 (27/12): publicación pedida por el propietario, con entrada en la biblioteca y portada provisional; **directo entre móviles reales pendiente de probar**. HD10 (28/12): revisión con once especialistas simulados; fallos claros arreglados en rama. Detalle en `docs/HOTEL_DANZ.md`. HD10 y HD11 (28/12): revisión con especialistas simulados y sus mejoras (jugar juntos, chat, noche, economía, primera visita), publicadas el 30/12 (PR 202). HD12 (30/12): fallos del examen completo, en rama y sin publicar.
 
+HD14 (31/12): bloque 2 del examen, «que suene a DANZ»: quince músicas largas, fondo por sala, avisos de oído en los juegos, pasos y murmullos. Publicado (PR 237).
+
+HD15 (31/12): bloque 3 del examen, «un motivo para volver, también a solas»: marcas personales, reto de hoy con sellos, bots con carácter, primer día guiado y álbum. En rama, sin publicar.
+
 ## Letra pequeña (LP01) — tiendas, trolas y trampas en 3D, 27/12
 
 Nació como página suelta y el propietario pidió llevarlo a la app. Publicación pedida por él el 27/12; **salas y fluidez pendientes de probar en móviles reales**. El juego entero está en `public/arcade/letra-pequena/` (three.js r128 propio, sin compilar, en un marco del mismo origen) y `src/arcade/letra/` le presta la conexión, la salida y el atrás. Se abre desde la biblioteca, `/test` y `?seccion=arcade&juego=letra-pequena`. De una a cuatro personas: contra la máquina, pasándose un móvil o en directo con código de sala. Los personajes son los doce del colectivo, modelados en 3D (`colectivo.js`, `gente/`), más ocho vecinos. Detalle, pruebas y pendientes en el registro (LP01).
@@ -597,7 +601,7 @@ Versión tipo juego de hotel en `src/arcade/hotel/`: una planta, tu personaje, p
 
 ## TEKNO K.O. · Golpes, agarres y K.O. (31/12/2026)
 
-Encargo del propietario (tarjeta «¿Por qué bloque de TEKNO K.O. empiezo?»: «Golpes, agarres y K.O.»). **Sin publicar**; falta que lo pruebe y lo apruebe. Solo cambia lo que se ve, se oye y se nota en la mano: las reglas del combate son las mismas (`RULES` sigue en 6).
+Encargo del propietario (tarjeta «¿Por qué bloque de TEKNO K.O. empiezo?»: «Golpes, agarres y K.O.»). **Publicado** por orden suya el 31/12 (PR 239). Solo cambia lo que se ve, se oye y se nota en la mano: las reglas del combate son las mismas (`RULES` sigue en 6).
 
 - **Cuatro agarres** (`GRAB` y `GRABS` en `rig3d.ts`): por la cadera (JUANFRANELA, JOKANNON, ALPIXEL), empujón (CHICHA-BASS, M$M, MONOLITO), zancadilla (LUISMÍSIL, RON007, TOMYHAWK) y por encima de la cabeza (COSA NOSTRA, LEÓNIDAS, BAULDOZER). El reparto es de Claude. Quien lanza aguanta el gesto hasta que el otro cae, y un K.O. por agarre queda en las manos, no flotando.
 - **Objetos:** el hacha hace un arco y se cuelga a la espalda al agarrar; BAULDOZER pega con su propia maleta (antes salía otra); la linterna va dentro del puño y con la lente clara; palillo y cerilla de perfil. Cuatro cuerpos recocidos.
@@ -608,3 +612,15 @@ Encargo del propietario (tarjeta «¿Por qué bloque de TEKNO K.O. empiezo?»: �
 - **Vibración:** según la fuerza, distinta al ganar y al perder, y aviso del DROP rival.
 - **Versión del combate** (`fightOnly` en `room.ts`): cambiar nombres, frases o colores ya no caduca las repeticiones. Este cambio las caduca una última vez, y un duelo online pide que los dos tengan la versión nueva.
 - **Sin probar** en un teléfono real; sonido sin escuchar. **Revertir:** revertir el PR.
+
+## DANZPORTER v14 — examen del equipo completo (89 especialistas simulados), 31/12/2026 (PR nueva, sin mergear)
+
+Informe: nota 6,2, techo 8,5. El usuario pidió hacer los seis bloques («Todos»).
+
+- **Bloque 1, arreglos:** vueltas reales en resultados y en la ayuda; la copa se abre quedando 1.º o 2.º; COPAS y CAJAS DANZ en todos los textos; textos neutros; pausa con REINICIAR y SALIR a la vista; accesos CIRCUITO y GARAJE en la portada (fila opcional `shortcuts` de ArcadeLobby, solo la usa DANZPORTER); reto del día fijado al salir; flecha del jugador en el minimapa; cuenta atrás más arriba; tutorial fuera del minimapa; KM/H a 12 px; caja en RING TECHNO.
+- **Bloque 2, remontar:** con LA CREW sales cuarto; `trafficLane` hace que los karts pasen por el lado libre; rozarse no daña (solo embestidas de 80+); CREW RACE a .85, copas de .90 a 1.23 sobre .84; motor del taller +3,5 % por nivel. Simulado, no jugado por personas.
+- **Bloque 3, en la mano:** giro algo más suave a alta velocidad; AYUDA AL VOLANTE (por defecto en móvil); RELAJADA sin calado y con muros que dañan menos; cámara de persecución más alta; con gas automático desaparece GAS; chispas 1, 2 y 4 por rueda.
+- **Bloque 4, sonido:** golpes con ruido y clic audible en altavoz de móvil; sonido de salida perfecta y de calado; motor con filtro que abre; motor del rival cercano; sección B y redobles en la música; volumen de música, efectos y claxon. Medido en código, no escuchado.
+- **Bloque 5, después:** MISIONES DE LA SEMANA (tres, pagan fichas); tienda con precios por pieza; RIVALES LEYENDA tras la COPA DE LA NOCHE; varias frases por rival; COMPARTIR RESULTADO (PNG hecho en el móvil).
+- **Bloque 6, por dentro:** `compileAsync` en la carga; recuento anónimo de partidas como OPERACIÓN BAFLE (CONTAR PARTIDAS en AJUSTES); mando en los menús.
+- **Sin hacer:** menos llamadas de dibujo (caché de materiales), música en menús y podio, abrir esquinas de SPEEDWAY y TERRAZA, y la prueba de presupuesto de dibujo en e2e (aquí el 3D cae al 2D y no se puede medir). Depende del colectivo: permiso de las caras, voces y prueba con 5 personas. Sin probar en móvil físico.

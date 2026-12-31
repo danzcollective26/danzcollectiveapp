@@ -3,14 +3,15 @@ export const GROOVE_BEAT = 500
 export const GROOVE_VINYLS = ['CUT 01', 'CUT 02', 'CUT 03', 'CUT 04'] as const
 /** Record label paper: mustard, brick, cream and olive (warm, no neon). */
 export const GROOVE_COLORS = ['#d9a23c', '#b5482f', '#eadbb5', '#7a8a3a'] as const
-/** Warm enamel per pad direction (matches the 3D arrows): Scratch sparks use these, never the label pastels. */
-export const SCRATCH_ENAMEL = { left: '#e39a2e', down: '#b5482f', up: '#efe2c0', right: '#8c9a3a' } as const
-export type GrooveMode = 'cut' | 'scratch'
 export type GrooveWeapon = 'katana' | 'twin' | 'needle'
+/**
+ * Three ways of playing, not three sizes: the katana pays for cutting several at once, the double edge forgives
+ * your aim and the needle only pays in full when the cut goes through the middle.
+ */
 export const GROOVE_WEAPONS = {
-  katana: { name: 'KATANA', detail: 'EQUILIBRADA', radius: 61, hazard: 45, points: 100, color: '#e8a13a' },
-  twin: { name: 'DOBLE FILO', detail: 'MÁS ALCANCE', radius: 84, hazard: 68, points: 80, color: '#d9824a' },
-  needle: { name: 'AGUJA', detail: 'PRECISIÓN +25%', radius: 43, hazard: 36, points: 125, color: '#f0c86a' },
+  katana: { name: 'KATANA', detail: 'MULTICORTE TRIPLE', tip: 'CORTAR VARIOS DE UN TAJO PAGA EL TRIPLE.', radius: 61, hazard: 45, points: 100, centred: 130, multi: 3, precise: .3, color: '#e8a13a' },
+  twin: { name: 'DOBLE FILO', detail: 'MÁS ALCANCE', tip: 'LLEGA MÁS LEJOS QUE NINGUNA.', radius: 90, hazard: 45, points: 110, centred: 110, multi: 1, precise: .2, color: '#d9824a' },
+  needle: { name: 'AGUJA', detail: 'AL CENTRO ×2', tip: 'POR EL CENTRO DEL DISCO PAGA EL DOBLE.', radius: 48, hazard: 34, points: 70, centred: 190, multi: 1, precise: .36, color: '#f0c86a' },
 } as const
 export type GrooveSpecial = 'normal' | 'gold' | 'freeze' | 'arrow' | 'combo' | 'split'
 export type GroovePoint = { x: number; y: number }
@@ -23,57 +24,21 @@ export const GROOVE_DIRECTIONS = {
 export type GrooveCutDirection = keyof typeof GROOVE_DIRECTIONS
 export type GrooveSequence = { id: number; next: number; directions: GrooveCutDirection[] }
 export type GrooveDisc = { id: number; kind: 'vinyl' | 'feedback'; layer: number; born: number; x: number; drift: number; launch: number; spin: number; special?: GrooveSpecial; axis?: 'x' | 'y'; direction?: GrooveCutDirection; sequence?: number; step?: number; originY?: number; size?: number; fragment?: boolean }
-/** Scratch Session is a dance-pad reading: arrows climb to a marker and you swipe their way on the pulse. */
-export type SwipeDirection = 'left' | 'down' | 'up' | 'right'
-export const SWIPE_DIRECTIONS: SwipeDirection[] = ['left', 'down', 'up', 'right']
-export const SWIPE_ARROWS: Record<SwipeDirection, string> = { left: '←', down: '↓', up: '↑', right: '→' }
-export const SWIPE_NAMES: Record<SwipeDirection, string> = { left: 'IZQUIERDA', down: 'ABAJO', up: 'ARRIBA', right: 'DERECHA' }
-export type ScratchStep = { dir: SwipeDirection; offset: number }
-const steps = (dirs: string, offsets: number[]) => dirs.split(' ').map((d, i) => ({ dir: ({ L: 'left', D: 'down', U: 'up', R: 'right' } as const)[d as 'L' | 'D' | 'U' | 'R'], offset: offsets[i] }))
-export const SCRATCH_PATTERNS: { name: string; steps: ScratchStep[] }[] = [
-  { name: 'PASO BÁSICO', steps: steps('L R L R', [0, 500, 1000, 1500]) },
-  { name: 'SUBE Y BAJA', steps: steps('U D U', [0, 500, 1000]) },
-  { name: 'CRUZADO', steps: steps('L U R D', [0, 500, 1000, 1500]) },
-  { name: 'DOBLE PASO', steps: steps('L L R R', [0, 500, 1000, 1500]) },
-  { name: 'IDA Y VUELTA', steps: steps('L D R D', [0, 500, 1000, 1500]) },
-  { name: 'PREGUNTA', steps: steps('U L R', [0, 500, 1500]) },
-  // Final-stage phrases (from 40 s): faster runs, off-beat entries and longer sequences.
-  { name: 'ESCALERA', steps: steps('L D U R U', [0, 250, 500, 750, 1500]) },
-  { name: 'CONTRATIEMPO', steps: steps('R L U D', [250, 750, 1250, 1750]) },
-  { name: 'RÁFAGA', steps: steps('L R L R U D', [0, 250, 500, 1000, 1250, 1500]) },
-  { name: 'GALOPE', steps: steps('L R R L R R', [0, 250, 500, 1000, 1250, 1500]) },
-  { name: 'MOLINO', steps: steps('U R D L U', [0, 250, 500, 750, 1000]) },
-  { name: 'SÍNCOPA', steps: steps('D U D U R', [0, 750, 1000, 1750, 2000]) },
-  { name: 'LLAMADA Y RESPUESTA', steps: steps('L U R L D R', [0, 250, 500, 1500, 1750, 2000]) },
-  { name: 'TRESILLO', steps: steps('L D R U', [0, 750, 1500, 2000]) },
-]
-/** Stage 1 teaches two phrases, stage 2 uses the six that stay on the pulse, stage 3 adds the final-stage set. */
-export function scratchPatternCount(time: number) { const stage = grooveStage(time); return stage === 1 ? 2 : stage === 2 ? 6 : SCRATCH_PATTERNS.length }
-/** Every phrase (completed or missed) advances the cycle, so a phrase never repeats back to back. */
-export function nextScratchPattern(state: Pick<GrooveState, 'scratches' | 'misses'>, time: number, ahead = 0) { return (state.scratches + state.misses + ahead) % scratchPatternCount(time) }
-/** The first phrases of a Scratch Session are a warm-up: wider timing window and missing them costs no life. */
-export const SCRATCH_WARMUP = 2
-export function scratchWarmup(state: Pick<GrooveState, 'scratches' | 'misses'>) { return state.scratches + state.misses < SCRATCH_WARMUP }
-export type GrooveScratch = { id: number; until: number; turns: number; pattern: number; firstAt: number; window: number; perfect: number }
 export type GrooveSpark = { id: number; x: number; y: number; color: string; born: number; label: string; layer?: number; angle?: number; rotation?: number; velocity?: GroovePoint; special?: GrooveSpecial; size?: number; precise?: boolean; onBeat?: boolean }
-/** A cut through the inner 30 % of the vinyl counts as centred. Visual feedback only: never changes score. */
-export const GROOVE_PRECISE_RATIO = .3
 /** Half-width of the on-beat window for Vinyl Cut (ms). */
 export const GROOVE_ON_BEAT = 80
 export type GrooveState = {
-  status: 'ready' | 'playing' | 'paused' | 'over' | 'complete'; mode: GrooveMode; elapsed: number; score: number; combo: number; bestCombo: number;
-  lives: number; hits: number; misses: number; scratches: number; nextScratchAt: number; discs: GrooveDisc[];
-  scratch: GrooveScratch | null; sparks: GrooveSpark[]; seed: number; nextId: number; beat: number; message: string;
-  weapon: GrooveWeapon; flightTime: number; freezeUntil: number; nextWaveAt: number; wave: number; golds: number; multiCuts: number; strokeHits: number; perfects: number; judgement: string; doubleUntil: number; strokeDoubleUntil: number;
+  status: 'ready' | 'playing' | 'paused' | 'over' | 'complete'; elapsed: number; score: number; combo: number; bestCombo: number;
+  lives: number; hits: number; misses: number; discs: GrooveDisc[];
+  sparks: GrooveSpark[]; seed: number; nextId: number; beat: number; message: string;
+  weapon: GrooveWeapon; flightTime: number; freezeUntil: number; nextWaveAt: number; wave: number; golds: number; multiCuts: number; strokeHits: number; perfects: number; doubleUntil: number; strokeDoubleUntil: number;
   cutSequence: GrooveSequence | null; sequences: number; beatMs: number;
-  /** Cuts landed on the beat (±80 ms): worth ×1,5. */
+  /** Cuts landed on the beat (±80 ms). */
   onBeats: number;
   /** AL BEAT only counts where the pulse is exact (the 120 BPM rehearsal). Real songs use an approximate BPM, so it stays off there. */
   exactBeat: boolean;
-  /** Next Scratch phrase, already climbing while the current one ends: no silent gaps between phrases. */
-  scratchQueue: { at: number; pattern: number } | null;
-  /** Audio output delay to compensate (ms, from the player's calibration). Scratch timing is judged against what they hear. */
-  latency: number; lastTiming: number | null;
+  /** Audio output delay to compensate (ms, from the player's calibration). */
+  latency: number;
 }
 
 export const GROOVE_MAX_LATENCY = 300
@@ -85,26 +50,24 @@ export function latencyFromTaps(offsets: number[]): number | null {
   const median = sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2
   return Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(median / 5) * 5))
 }
-export function initialGroove(seed = 27, mode: GrooveMode = 'cut', weapon: GrooveWeapon = 'katana', bpm = 120, latency = 0, exactBeat = true): GrooveState {
-  return { status: 'ready', mode, elapsed: 0, score: 0, combo: 0, bestCombo: 0, lives: 5, hits: 0, misses: 0, scratches: 0, nextScratchAt: 0,
-    discs: [], scratch: null, sparks: [], seed: Math.max(1, Math.floor(seed) % 2147483647), nextId: 1, beat: -1,
-    weapon, flightTime: 0, freezeUntil: 0, nextWaveAt: 0, wave: 0, golds: 0, multiCuts: 0, strokeHits: 0, perfects: 0, judgement: '', doubleUntil: 0, strokeDoubleUntil: 0,
-    cutSequence: null, sequences: 0, onBeats: 0, exactBeat, scratchQueue: null, latency: Number.isFinite(latency) ? Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(latency))) : 0, lastTiming: null, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
-    message: mode === 'cut' ? 'DORADOS ×3 · HIELO RALENTIZA · SIGUE LAS FLECHAS.' : 'SIGUE LAS FLECHAS Y TERMINA CADA GESTO EN SU PULSO.' }
+export function initialGroove(seed = 27, weapon: GrooveWeapon = 'katana', bpm = 120, latency = 0, exactBeat = true): GrooveState {
+  return { status: 'ready', elapsed: 0, score: 0, combo: 0, bestCombo: 0, lives: 5, hits: 0, misses: 0,
+    discs: [], sparks: [], seed: Math.max(1, Math.floor(seed) % 2147483647), nextId: 1, beat: -1,
+    weapon, flightTime: 0, freezeUntil: 0, nextWaveAt: 0, wave: 0, golds: 0, multiCuts: 0, strokeHits: 0, perfects: 0, doubleUntil: 0, strokeDoubleUntil: 0,
+    cutSequence: null, sequences: 0, onBeats: 0, exactBeat, latency: Number.isFinite(latency) ? Math.max(0, Math.min(GROOVE_MAX_LATENCY, Math.round(latency))) : 0, beatMs: 60_000 / (Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? bpm : 120),
+    message: 'DORADOS ×3 · HIELO RALENTIZA · SIGUE LAS FLECHAS.' }
 }
 /** The last 10 seconds are the DROP: denser waves, no red speakers, double points and no lives lost to escaped records. */
 export const GROOVE_DROP = 50_000
 export function grooveDrop(state: Pick<GrooveState, 'elapsed'>) { return state.elapsed >= GROOVE_DROP }
 export function grooveStage(time: number) { return Math.min(3, 1 + Math.floor(time / 20_000)) }
-export function grooveMultiplier(combo: number) { return Math.min(4, 1 + Math.floor(combo / 5)) }
-/** Pattern offsets are authored at 120 BPM; distance and points stay unchanged. */
-export function scratchOffset(state: GrooveState, offset: number) { return offset * state.beatMs / GROOVE_BEAT }
-/** First mark of the phrase after one whose last mark is at lastTarget: two beats later, on a beat. */
-export function scratchNextFirst(state: Pick<GrooveState, 'beatMs'>, lastTarget: number) { return Math.ceil((lastTarget + 2 * state.beatMs - 1) / state.beatMs) * state.beatMs }
+/** Clean cuts in a row for each step of the multiplier: ×4 takes 24. */
+export const GROOVE_COMBO_STEP = 8
+export function grooveMultiplier(combo: number) { return Math.min(4, 1 + Math.floor(combo / GROOVE_COMBO_STEP)) }
 function nextWave(state: GrooveState, stage: number, long = false) {
   if (grooveDrop(state)) return (Math.round(state.elapsed / state.beatMs * 2) / 2 + 1.5) * state.beatMs
-  if (state.beatMs === GROOVE_BEAT) return state.elapsed + [1400, 1200, 1000][stage - 1] + (long ? 250 : 0)
-  return (Math.round(state.elapsed / state.beatMs * 2) / 2 + [3, 2.5, 2][stage - 1] + (long ? .5 : 0)) * state.beatMs
+  if (state.beatMs === GROOVE_BEAT) return state.elapsed + [1400, 1000, 750][stage - 1] + (long ? 250 : 0)
+  return (Math.round(state.elapsed / state.beatMs * 2) / 2 + [3, 2, 1.5][stage - 1] + (long ? .5 : 0)) * state.beatMs
 }
 export function discPosition(disc: GrooveDisc, time: number): GroovePoint {
   const age = Math.max(0, (time - disc.born) / 1000)
@@ -167,7 +130,7 @@ function spawnWave(state: GrooveState) {
   state.nextWaveAt = nextWave(state, stage, layout === 3)
 }
 function clone(state: GrooveState): GrooveState {
-  return { ...state, discs: [...state.discs], sparks: [...state.sparks], scratch: state.scratch ? { ...state.scratch } : null, cutSequence: state.cutSequence ? { ...state.cutSequence } : null }
+  return { ...state, discs: [...state.discs], sparks: [...state.sparks], cutSequence: state.cutSequence ? { ...state.cutSequence } : null }
 }
 function spark(state: GrooveState, point: GroovePoint, color: string, label: string) {
   state.sparks.push({ id: state.nextId++, ...point, color, born: state.elapsed, label })
@@ -175,7 +138,7 @@ function spark(state: GrooveState, point: GroovePoint, color: string, label: str
 }
 function miss(state: GrooveState, message: string) {
   state.lives = Math.max(0, state.lives - 1); state.misses++; state.combo = 0; state.message = message
-  if (!state.lives) { state.status = 'over'; state.discs = []; state.scratch = null; state.cutSequence = null }
+  if (!state.lives) { state.status = 'over'; state.discs = []; state.cutSequence = null }
 }
 function reward(state: GrooveState, base: number) {
   state.combo++; state.bestCombo = Math.max(state.bestCombo, state.combo)
@@ -190,27 +153,8 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
   const slowed = Math.max(0, Math.min(state.elapsed, previous.freezeUntil) - previous.elapsed)
   state.flightTime += state.elapsed - previous.elapsed - slowed * .5
   const beat = Math.floor(state.elapsed / state.beatMs)
-  if (state.mode === 'cut' && state.elapsed >= state.nextWaveAt) spawnWave(state)
+  if (state.elapsed >= state.nextWaveAt) spawnWave(state)
   state.beat = beat
-  if (state.mode === 'scratch' && !state.scratch && state.elapsed >= state.nextScratchAt) {
-    const queued = state.scratchQueue && state.scratchQueue.at >= state.elapsed + state.beatMs ? state.scratchQueue : null
-    state.scratchQueue = null
-    const pattern = queued ? queued.pattern : nextScratchPattern(state, state.elapsed)
-    const firstAt = queued ? queued.at : Math.ceil((state.elapsed + state.beatMs * (scratchWarmup(state) ? 4 : 2)) / state.beatMs) * state.beatMs
-    // Warm-up phrases teach the reading: a wider window and no lives at stake.
-    const window = scratchWarmup(state) ? 300 : [230, 190, 160][grooveStage(state.elapsed) - 1]
-    const steps = SCRATCH_PATTERNS[pattern].steps
-    state.scratch = { id: state.nextId++, until: firstAt + scratchOffset(state, steps.at(-1)!.offset) + window, turns: 0, pattern, firstAt, window, perfect: 0 }
-    state.judgement = 'PREPÁRATE'
-    state.message = `${SCRATCH_PATTERNS[pattern].name}: ${steps.length} FLECHAS AL PULSO.`
-  }
-  if (state.scratch && state.elapsed - state.latency > state.scratch.firstAt + scratchOffset(state, SCRATCH_PATTERNS[state.scratch.pattern].steps[state.scratch.turns].offset) + state.scratch.window) {
-    const warmup = scratchWarmup(state)
-    state.scratch = null; state.scratchQueue = null; state.nextScratchAt = state.elapsed + 750; state.judgement = 'FUERA DE TIEMPO'
-    if (warmup) { state.misses++; state.combo = 0; state.message = 'SE ESCAPÓ LA FLECHA · CALENTAMIENTO: NO PIERDES VIDA. DESLIZA CUANDO TOQUE LA MARCA.' }
-    else if (grooveDrop(state)) state.combo = 0
-    else miss(state, 'SE ESCAPÓ LA FLECHA. PREPARA LA SIGUIENTE FRASE.')
-  }
   if (state.status === 'playing') {
     const remaining: GrooveDisc[] = []
     const expiredSequence = state.cutSequence ? state.discs.find(disc => disc.sequence === state.cutSequence!.id && state.flightTime - disc.born > 450 && discPosition(disc, state.flightTime).y > 860)?.sequence : undefined
@@ -232,12 +176,12 @@ export function advanceGroove(previous: GrooveState, milliseconds: number): Groo
   }
   state.sparks = state.sparks.filter(particle => state.elapsed - particle.born < 750)
   if (state.elapsed >= GROOVE_DURATION && state.status === 'playing') {
-    state.status = 'complete'; state.discs = []; state.scratch = null; state.cutSequence = null; state.message = 'SESIÓN COMPLETADA.'
+    state.status = 'complete'; state.discs = []; state.cutSequence = null; state.message = 'SESIÓN COMPLETADA.'
   }
   return state
 }
-export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePoint): GrooveState {
-  if (previous.status !== 'playing' || previous.mode !== 'cut' || ![from.x, from.y, to.x, to.y].every(Number.isFinite) || Math.hypot(to.x - from.x, to.y - from.y) < 7) return previous
+export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePoint, centred = true): GrooveState {
+  if (previous.status !== 'playing' || ![from.x, from.y, to.x, to.y].every(Number.isFinite) || Math.hypot(to.x - from.x, to.y - from.y) < 7) return previous
   const dx = to.x - from.x, dy = to.y - from.y
   const along = (disc: GrooveDisc) => { const p = discPosition(disc, previous.flightTime); return (p.x - from.x) * dx + (p.y - from.y) * dy }
   const caught = previous.discs.filter(disc => {
@@ -272,11 +216,14 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
       cutCount++
       const boost = state.strokeDoubleUntil > state.elapsed ? 2 : 1
       if (boost === 2 && !boostConsumed) { state.doubleUntil = 0; boostConsumed = true }
-      // A cut that lands on the beat (what the player hears, ±80 ms) is worth ×1,5: the groove in Groove Ninja.
+      // A cut that lands on the beat (what the player hears, ±80 ms) is called out, with no extra points: songs have an approximate pulse and medals are the same with any music.
       const phase = ((state.elapsed - state.latency) % state.beatMs + state.beatMs) % state.beatMs
       const onBeat = state.exactBeat && !disc.fragment && Math.min(phase, state.beatMs - phase) <= GROOVE_ON_BEAT
       if (onBeat) state.onBeats++
-      const points = reward(state, Math.round(GROOVE_WEAPONS[state.weapon].points * (disc.fragment ? .5 : disc.special === 'gold' ? 3 : disc.special === 'arrow' ? 2 : 1) * (onBeat ? 1.5 : 1)) * boost); state.hits++
+      // Perpendicular distance to the swipe line: pointer samples are short, so the segment itself may end before the centre.
+      const weapon = GROOVE_WEAPONS[state.weapon], precise = centred && Math.abs((position.x - from.x) * dy - (position.y - from.y) * dx) / Math.hypot(dx, dy) <= weapon.radius * (disc.size ?? 1) * weapon.precise
+      if (precise) state.perfects++
+      const points = reward(state, Math.round((precise ? weapon.centred : weapon.points) * (disc.fragment ? .5 : disc.special === 'gold' ? 3 : disc.special === 'arrow' ? 2 : 1)) * boost); state.hits++
       state.message = disc.special === 'gold' ? '¡DORADO! TRIPLE PUNTUACIÓN.' : disc.special === 'freeze' ? '¡HIELO! VUELO A CÁMARA LENTA DURANTE 3 SEGUNDOS.' : disc.special === 'arrow' ? '¡CORTE DE PRECISIÓN! DOBLE PUNTUACIÓN.' : 'CORTE LIMPIO. BUSCA UN DOBLE CORTE.'
       if (disc.special === 'freeze') state.freezeUntil = state.elapsed + 3000
       if (disc.special === 'combo') { state.doubleUntil = state.elapsed + 4000; state.message = '¡COMBO DISC! TU PRÓXIMA PASADA PUNTÚA ×2. TIENES 4 SEGUNDOS.' }
@@ -299,8 +246,7 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
       spark(state, position, GROOVE_COLORS[disc.layer], onBeat ? `AL BEAT +${points}` : `+${points}`)
       if (onBeat) state.sparks.at(-1)!.onBeat = true
       Object.assign(state.sparks.at(-1)!, {
-        // Perpendicular distance to the swipe line: pointer samples are short, so the segment itself may end before the centre.
-        precise: Math.abs((position.x - from.x) * dy - (position.y - from.y) * dx) / Math.hypot(dx, dy) <= GROOVE_WEAPONS[state.weapon].radius * (disc.size ?? 1) * GROOVE_PRECISE_RATIO,
+        precise,
         special: disc.special,
         size: disc.size,
         layer: disc.layer, angle: Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI,
@@ -313,7 +259,7 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
   if (cutCount && state.status === 'playing') {
     state.strokeHits += cutCount
     if (state.strokeHits > 1) {
-      const bonus = 100 * (cutCount - (previous.strokeHits === 0 ? 1 : 0)) * (state.strokeDoubleUntil > state.elapsed ? 2 : 1)
+      const bonus = 100 * GROOVE_WEAPONS[state.weapon].multi * grooveMultiplier(state.combo) * (cutCount - (previous.strokeHits === 0 ? 1 : 0)) * (state.strokeDoubleUntil > state.elapsed ? 2 : 1)
       state.score += bonus
       if (previous.strokeHits < 2) state.multiCuts++
       // One channel per event: the MULTICORTE label says it all, the message line keeps its last tip.
@@ -324,7 +270,7 @@ export function cutGroove(previous: GrooveState, from: GroovePoint, to: GroovePo
   return state
 }
 export function beginGrooveCut(state: GrooveState): GrooveState {
-  return state.mode === 'cut' && state.status === 'playing'
+  return state.status === 'playing'
     ? { ...state, strokeHits: 0, strokeDoubleUntil: state.doubleUntil > state.elapsed ? state.doubleUntil : 0 } : state
 }
 // Keyboard alternative uses the visible layer number; it never awards DANZPOINTS.
@@ -340,65 +286,28 @@ export function keyCutGroove(previous: GrooveState, layer: number, direction: Gr
   const p = discPosition(disc, previous.flightTime)
   const state = beginGrooveCut(previous)
   const vector = GROOVE_DIRECTIONS[direction === 'x' ? 'right' : direction === 'y' ? 'down' : direction]
-  const next = cutGroove(state, { x: p.x - vector.x * 8, y: p.y - vector.y * 8 }, { x: p.x + vector.x * 8, y: p.y + vector.y * 8 })
-  // Keyboard cuts always pass through the centre, so they never claim a PERFECTO.
-  if (next !== state) next.sparks = next.sparks.map(spark => spark.precise ? { ...spark, precise: false } : spark)
-  return next
-}
-/** Swipe columns, dance-pad order. Used for feedback position only. */
-export const SWIPE_COLUMNS: Record<SwipeDirection, number> = { left: 140, down: 260, up: 380, right: 500 }
-export const SWIPE_RECEPTOR_Y = 205
-/** Dance-pad arrows climb this many board px per ms of lead time. */
-export const PAD_SPEED = .26
-/** A completed swipe in one of four directions, judged against the current arrow of the phrase. */
-export function swipeGroove(previous: GrooveState, dir: SwipeDirection): GrooveState {
-  if (previous.status !== 'playing' || previous.mode !== 'scratch' || !previous.scratch || !SWIPE_DIRECTIONS.includes(dir)) return previous
-  const state = clone(previous), scratch = state.scratch!
-  const steps = SCRATCH_PATTERNS[scratch.pattern].steps, step = steps[scratch.turns]
-  const timing = state.elapsed - state.latency - scratch.firstAt - scratchOffset(state, step.offset)
-  if (timing < -scratch.window) { state.judgement = 'ESPERA A QUE LLEGUE'; return state }
-  if (timing > scratch.window) return state
-  if (dir !== step.dir) { state.judgement = `FLECHA EQUIVOCADA · ERA ${SWIPE_ARROWS[step.dir]}`; state.combo = 0; return state }
-  scratch.turns++
-  const perfect = Math.abs(timing) <= 95
-  state.lastTiming = Math.round(timing)
-  if (perfect) { scratch.perfect++; state.perfects++ }
-  // Early/late feedback teaches the player which way to correct; scoring is unchanged.
-  state.judgement = perfect ? 'PERFECTO' : timing < 0 ? 'BIEN · PRONTO' : 'BIEN · TARDE'
-  // Every arrow on the pulse scores and feeds the combo, like a dance pad; only judged arrows inside the window count.
-  reward(state, perfect ? 100 : 50)
-  spark(state, { x: SWIPE_COLUMNS[dir], y: SWIPE_RECEPTOR_Y }, SCRATCH_ENAMEL[dir], perfect ? 'PERFECTO' : 'BIEN')
-  if (scratch.turns === steps.length) {
-    const bonus = (100 + scratch.perfect * 50) * grooveMultiplier(state.combo) * (grooveDrop(state) ? 2 : 1)
-    state.score += bonus; state.scratches++; state.scratch = null
-    // The next phrase is already on its way: it starts two beats after this phrase's last mark.
-    const lastTarget = scratch.firstAt + scratchOffset(state, step.offset)
-    state.scratchQueue = { at: scratchNextFirst(state, lastTarget), pattern: nextScratchPattern(state, state.elapsed) }
-    state.nextScratchAt = state.elapsed
-    state.message = `¡FRASE COMPLETA! ${scratch.perfect}/${steps.length} PERFECTOS. SIGUE EL PASO.`; spark(state, { x: 320, y: 600 }, '#ffd23f', `PASO +${bonus}`)
-  }
-  return state
+  // Keyboard cuts always pass through the centre, so they never claim a PERFECTO nor its points.
+  return cutGroove(state, { x: p.x - vector.x * 8, y: p.y - vector.y * 8 }, { x: p.x + vector.x * 8, y: p.y + vector.y * 8 }, false)
 }
 export type GrooveMedal = 'ORO' | 'PLATA' | 'BRONCE'
-/** Medal thresholds [oro, plata, bronce]. Scratch scores every arrow since 20/12, so its bar is higher. */
-export const GROOVE_MEDALS: Record<GrooveMode, [number, number, number]> = { cut: [8000, 4000, 1500], scratch: [32000, 18000, 7000] }
-/** End-of-session medal: thresholds per mode (Scratch scores run higher). */
-export function grooveMedal(state: Pick<GrooveState, 'score' | 'mode'>): GrooveMedal | null {
-  const [gold, silver, bronze] = GROOVE_MEDALS[state.mode]
+/** Medal thresholds [oro, plata, bronce]. Set with simulated players of three levels: see docs, G39. */
+export const GROOVE_MEDALS: [number, number, number] = [160000, 95000, 40000]
+export function grooveMedal(state: Pick<GrooveState, 'score'>): GrooveMedal | null {
+  const [gold, silver, bronze] = GROOVE_MEDALS
   return state.score >= gold ? 'ORO' : state.score >= silver ? 'PLATA' : state.score >= bronze ? 'BRONCE' : null
 }
-export function selectGrooveWeapon(state: GrooveState, weapon: GrooveWeapon): GrooveState { return state.mode === 'cut' && weapon in GROOVE_WEAPONS ? { ...state, weapon } : state }
+export function selectGrooveWeapon(state: GrooveState, weapon: GrooveWeapon): GrooveState { return weapon in GROOVE_WEAPONS ? { ...state, weapon, message: `${GROOVE_WEAPONS[weapon].name}: ${GROOVE_WEAPONS[weapon].tip}` } : state }
 export function setGroovePlaying(state: GrooveState, playing: boolean): GrooveState {
   if (playing && (state.status === 'ready' || state.status === 'paused')) return { ...state, status: 'playing' }
   if (!playing && state.status === 'playing') return { ...state, status: 'paused' }
   return state
 }
-const RECORD_KEY = 'danz-groove-ninja-record-v1'
-export function readGrooveRecord(mode: GrooveMode = 'cut', music = 'practice') {
-  try { const value = Number(localStorage.getItem(`${RECORD_KEY}-${mode}${music === 'practice' ? '' : `-${music}`}`) ?? (mode === 'cut' && music === 'practice' ? localStorage.getItem(RECORD_KEY) : null)); return Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000 ? value : 0 } catch { return 0 }
+const RECORD_KEY = 'danz-groove-ninja-record-v1', recordKey = (music: string) => `${RECORD_KEY}-cut${music === 'practice' ? '' : `-${music}`}`
+export function readGrooveRecord(music = 'practice') {
+  try { const value = Number(localStorage.getItem(recordKey(music)) ?? (music === 'practice' ? localStorage.getItem(RECORD_KEY) : null)); return Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000 ? value : 0 } catch { return 0 }
 }
-export function saveGrooveRecord(score: number, mode: GrooveMode = 'cut', music = 'practice') {
-  const record = Math.max(readGrooveRecord(mode, music), Number.isSafeInteger(score) && score >= 0 && score <= 1_000_000 ? score : 0)
-  try { localStorage.setItem(`${RECORD_KEY}-${mode}${music === 'practice' ? '' : `-${music}`}`, String(record)) } catch { /* Optional practice record. */ }
+export function saveGrooveRecord(score: number, music = 'practice') {
+  const record = Math.max(readGrooveRecord(music), Number.isSafeInteger(score) && score >= 0 && score <= 1_000_000 ? score : 0)
+  try { localStorage.setItem(recordKey(music), String(record)) } catch { /* Optional practice record. */ }
   return record
 }

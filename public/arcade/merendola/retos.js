@@ -26,7 +26,56 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
   RETOS.bailes = { n: 'Bailes en platos rivales', meta: q => `Sumad ${q} bailes en platos rivales`, grito: '¡A bailar!', val: tuyo('bailes', misBailes), paso: avisa(misBailes, 'bailes') };
   RETOS.magdalenas = { n: 'Magdalenas aplastadas', meta: q => `Aplastad ${q} magdalenas`, grito: '¡Aplasta!', val: tuyo('magdalenas', g => g.me.dulces | 0), paso: avisa(g => g.me.dulces | 0, 'magdalenas') };
   RETOS.compas = { n: 'Disparos a compás', meta: q => `Acierta ${q} disparos a compás`, grito: '¡Sigue el aro!', val: cuenta('compas') };
-  RETOS.jefe = { n: 'Jefe', meta: () => 'Vence al jefe', grito: '¡Dale por detrás!', val: cuenta('jefe'), hud: g => { const b = g.tanks.find(t => t.boss); return [Math.ceil(b.hp / b.d.hp * 100), 100, Math.ceil(b.hp / b.d.hp * 100) + ' %']; } };
+  RETOS.jefe = { n: 'Jefe', meta: () => 'Vence al jefe', grito: '¡Dale por detrás!', val: cuenta('jefe'), hud: g => { const b = g.tanks.find(t => t.boss); return [Math.ceil(b.hp / b.d.hp * 100), 100, Math.ceil(b.hp / b.d.hp * 100) + ' %']; },
+    ini(g) { g.J = { f: 0, s: null, z: [], cae: [], prox: 0 }; }, paso(g, dt) { pelea(g, dt); } };
+
+  // ---------- Los jefes, en tres momentos ----------
+  // Al perder un tercio de vida para, avisa en el suelo, suelta su golpe y se queda mareado: ahí todo le duele el doble.
+  // Cada uno: [golpe, frase] del segundo momento y [golpe, frase] del tercero
+  const JEFES = {
+    zanahorios: [['llama', '¡Guarnición, a la mesa!'], ['lluvia', '¡Ración de verdura para todos!']], brocolon: [['ola', '¡Brocolón pisa fuerte!'], ['olas', '¡Brocolón MUY enfadado!']],
+    cubito: [['hielo', '¡Suelo recién fregado… y congelado!'], ['granizo', '¡Hielo para todas las copas!']], momirollo: [['rueda', '¡Que se me va el rollo!'], ['ruedas', '¡Rollo de doble capa!']],
+    troncoso: [['raiz', '¡Os voy a echar raíces!'], ['raices', '¡Esto se convierte en bosque!']], aguazombi: [['charco', '¡Se me sale todo por abajo!'], ['charcos', '¡Zona húmeda!']]
+  }, OTRO = [['ola', '¡Ahora voy en serio!'], ['lluvia', '¡Pues comida para todos!']];
+  const verdura = () => bolsa(b => b.add(cyl(.12, 2.4, .75, 10), '#ff8a1f', 0, 1.2, 0).add(cyl(.3, 1, .05, 6), '#5fbf3a', -.2, 2.8, 0, 0, 0, .3).add(cyl(.3, 1.1, .05, 6), '#79d14b', .2, 2.8, 0, 0, 0, -.3)), hielos = () => bolsa(b => b.add(rbox(1.7, 1.7, 1.7, .25), '#bfefff', 0, 1, 0, .3, .4, .2)), tocon = () => bolsa(b => b.add(cyl(.7, 2.6, .08, 7), '#8a5a32', 0, 1.2, 0).add(cyl(.4, 1.6, .05, 6), '#6f4526', .7, .7, .2, 0, 0, -.4).add(sph(.35, 8, 6), '#79d14b', -.35, 1.7, .2));
+  // Marca un círculo en el suelo y, al acabar el aviso, estalla
+  const marca = (g, x, z, r, t, o = {}) => { const J = g.J, m = disco(r, o.c || '#ff3b30', .2), b = new T3.Mesh(new T3.RingGeometry(r * .93, r, 40), new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false })); b.position.z = .03; m.add(b); m.position.set(x, g.ground(x, z) + .12, z); g.pon(m); let q = null; if (o.cae) { q = o.cae(); q.position.set(x, 60, z); g.pon(q); } J.z.push({ x, z, r, t, T: t, m, q, d: 26, ...o, m2: 0 }); };
+  const dale = (g, b, o, d) => { if (o.team || o.dead) return; o.damage(o.human ? d : d * .4, b, 0, ''); };
+  const golpes = {
+    llama(g) { const l = ['tenedor', 'momirollo']; l.forEach((id, i) => { const p = TODOS.find(p => p.id === id), t = g.crea(p, null, 1, { x: i ? 34 : -34, z: 34, unico: true, slot: 3 + i }); t.hp = t.d.hp *= .4; t.d.dmg *= .6; g.pushOut(t, 2); g.burst(t.x, 3, t.z, 20, ['#ffc233', '#ffffff', '#ff7a1f'], 10, .5); }); },
+    lluvia(g, b, d, n = 7) { for (let i = 0; i < n; i++) { const a = g.rnd(6.28), r = i ? g.rnd(15, 5) : 0; marca(g, C(g.me.x + Math.sin(a) * r, -42, 42), C(g.me.z + Math.cos(a) * r, -42, 42), 3.4, d + i * .16, { cae: verdura, c2: ['#ff8a1f', '#5fbf3a', '#ffd23f'] }); } },
+    granizo(g, b, d) { golpes.hielo(g, b, d); for (let i = 0; i < 6; i++) { const a = g.rnd(6.28), r = i ? g.rnd(14, 5) : 0; marca(g, C(g.me.x + Math.sin(a) * r, -42, 42), C(g.me.z + Math.cos(a) * r, -42, 42), 3.2, d + i * .2, { cae: hielos, c: '#2f9bff', c2: ['#bfefff', '#ffffff', '#6fd0ff'] }); } },
+    ola(g, b, d) { marca(g, b.x, b.z, 11, d, { d: 32, ola: 1 }); }, olas(g, b, d) { golpes.ola(g, b, d); marca(g, g.me.x, g.me.z, 5.5, d + 1, { d: 24, ola: 1 }); },
+    hielo(g, b, d) { g.J.hielo = g.now + d + 8; marca(g, b.x, b.z, 7, d, { d: 18, c: '#2f9bff', ola: 1 }); const m = disco(46, '#bfefff', .34); m.position.y = .1; g.pon(m); g.J.pista = m; },
+    rueda(g, b, d, n = 1) { const a = Math.atan2(g.me.x - b.x, g.me.z - b.z), m = disco(1, '#ff3b30', .3); m.geometry.dispose(); m.geometry = new T3.PlaneGeometry(6.4, 34).translate(0, -17, 0); m.rotation.set(-PI / 2, 0, a, 'YXZ'); m.rotation.set(-PI / 2, a, 0, 'YXZ'); m.position.set(b.x, g.ground(b.x, b.z) + .13, b.z); g.pon(m); g.J.rueda = { a, t: d, T: d, l: 1.25, m, n, da: new Set() }; },
+    ruedas(g, b, d) { golpes.rueda(g, b, d, 2); },
+    raiz(g, b, d, ab = 0) { const a = Math.atan2(g.me.x - b.x, g.me.z - b.z) + ab; for (let i = 1; i < 8; i++) { const x = b.x + Math.sin(a) * i * 5, z = b.z + Math.cos(a) * i * 5; if (Math.abs(x) < 43 && Math.abs(z) < 43) marca(g, x, z, 2.9, d + i * .12, { sube: tocon, c: '#b5651d', c2: ['#8a5a32', '#79d14b', '#5a3a1e'] }); } }, raices(g, b, d) { for (const s of [-.5, 0, .5]) golpes.raiz(g, b, d, s); },
+    charco(g, b, d, n = 3) { for (let i = 0; i < n; i++) { const a = g.rnd(6.28), r = i ? g.rnd(13, 7) : 0; marca(g, C(g.me.x + Math.sin(a) * r, -42, 42), C(g.me.z + Math.cos(a) * r, -42, 42), 4.6, d + i * .1, { d: 12, c: '#7bd63a', c2: ['#7bd63a', '#b6ff6b', '#ffffff'], queda: 6 }); } }, charcos(g, b, d) { golpes.charco(g, b, d, 5); }
+  };
+  function pelea(g, dt) {
+    const J = g.J, b = g.tanks.find(t => t.boss); if (!b) return; const id = b.p.cabeza || b.p.id, L = JEFES[id] || OTRO, v = b.hp / b.d.hp;
+    if (J.pista && J.hielo < g.now) { g.quita(J.pista); J.pista = null; }
+    if (b.dead) { for (const o of J.z) { g.quita(o.m); if (o.q) g.quita(o.q); } J.z = []; if (J.rueda) { g.quita(J.rueda.m); J.rueda = null; } J.s = null; return; }
+    // Cambio de momento, o repetir el golpe cada doce segundos (nueve en el último)
+    const sube = J.f < 2 && v <= (J.f ? .33 : .66); if (!J.s && (sube || J.f && g.now > J.prox)) {
+      if (sube) { J.f++; g.say(L[J.f - 1][1], 2.2, b.p); if (g.me.auto !== true) g.snd.talk(b.p, 'entra'); }
+      // Zanahorios llama a la guarnición una sola vez; luego repite la lluvia, más corta
+      const k = !sube && L[J.f - 1][0] === 'llama' ? 'lluvia' : L[J.f - 1][0], d = g.mis.ayuda ? 2.1 : sube ? 1.6 : 1.4; J.s = { t: d + (k.startsWith('rueda') ? 1.4 * (k === 'ruedas' ? 2 : 1) + .2 : .9) }; b.paron = g.now + J.s.t + 3; J.k = k; golpes[k](g, b, d, k === 'lluvia' && J.f < 2 ? 4 : 6); g.tone(150, 320, d * .8, .22, 'sawtooth');
+    }
+    if (J.s) { J.s.t -= dt; if (J.s.t <= 0) { J.s = null; J.prox = g.now + 3 + (J.f > 1 ? 9 : 12); b.paron = b.doble = g.now + 3; b.dizzy = 3; g.num(b.x, b.y + 4.6, b.z, '¡Doble!', '#ffd23f', 1.1); if (!J.dicho) { J.dicho = 1; g.say('¡Está mareado: ahora duele el doble!', 1.8); } } }
+    const R = J.rueda; if (R) {
+      R.t -= dt; R.m.material.opacity = R.t > 0 ? .2 + .25 * (1 - R.t / R.T) + .1 * Math.sin(g.now * 20) : .1; b.yaw = R.a;
+      if (R.t < 0) { b.x += Math.sin(R.a) * 27 * dt; b.z += Math.cos(R.a) * 27 * dt; g.pushOut(b, 2.4); b.v = 20; g.shake(.12); for (const o of g.tanks) if (!R.da.has(o) && H(o.x - b.x, o.z - b.z) < 4.6) { R.da.add(o); dale(g, b, o, 32); if (!o.team) { o.rx += Math.sin(R.a) * 6; o.rz += Math.cos(R.a) * 6; } } if (R.t < -R.l) { g.quita(R.m); J.rueda = null; b.v = 0; if (R.n > 1) golpes.rueda(g, b, .7, R.n - 1); } }
+    }
+    for (let i = J.z.length; i--;) { const o = J.z[i]; o.t -= dt; const k = C(1 - o.t / o.T, 0, 1);
+      if (!o.ya) { o.m.material.opacity = .16 + .4 * k * k + (o.t < .5 ? .12 * Math.sin(g.now * 34) : 0); if (o.q) { o.q.position.y = g.ground(o.x, o.z) + Math.max(0, o.t) * 38; o.q.rotation.y += dt * 7; } }
+      if (o.t <= 0 && !o.ya) { o.ya = 1; const y = g.ground(o.x, o.z), c = o.c2 || ['#ffffff', '#ffd23f', '#ff7a1f']; g.burst(o.x, y + 1, o.z, o.ola ? 34 : 16, c, o.ola ? 17 : 10, .45); if (g.H === undefined || g.now > g.H) { g.H = g.now + .1; g.snd.boom({ x: o.x, y, z: o.z }, o.ola ? 1.1 : .5); } g.shake(Math.min(.4, 6 / (4 + H(o.x - g.me.x, o.z - g.me.z)))); if (o.ola) for (let j = 0; j < 30; j++) { const a = j * .2094; g.bit(o.x + Math.sin(a) * 2, y + .8, o.z + Math.cos(a) * 2, Math.sin(a) * o.r * 1.8, 1.5, Math.cos(a) * o.r * 1.8, .7, .55, c[j % c.length], 0); } for (const t of g.tanks) if (H(t.x - o.x, t.z - o.z) < o.r + .6) dale(g, b, t, o.d);
+        if (o.sube) { o.q = o.sube(); o.q.position.set(o.x, y, o.z); g.pon(o.q); } o.m.children[0].visible = false; if (!o.queda) o.m.visible = false; o.fin = o.queda ? -o.queda : o.sube ? -1.1 : -.25; }
+      if (o.ya && o.queda) { o.m.material.opacity = .5 + .08 * Math.sin(g.now * 5); o.q2 = (o.q2 || 0) + dt; if (o.q2 > .5) { o.q2 = 0; for (const t of g.tanks) if (!t.team && !t.dead && H(t.x - o.x, t.z - o.z) < o.r) { t.slow = .6; dale(g, b, t, 7); } } }
+      if (o.ya && o.sube) o.q.scale.y = C(Math.min(-o.t * 9, (o.t + 1.1) * 4), .01, 1);
+      if (o.ya && o.t < o.fin) { g.quita(o.m); if (o.q) g.quita(o.q); J.z.splice(i, 1); }
+    }
+  }
   RETOS.batalla = { n: '', meta: q => `Ocupad el plato hasta ${q} puntos y aguantad ahí el último baile`, grito: '¡Al plato!', val: g => g.score[0] };
   RETOS.puntos = { n: '', meta: q => `Llegad a ${q} puntos antes que ellos`, grito: '¡Al plato!', val: g => g.score[0], contra: g => g.score[1], pierde: 'Se han comido los puntos antes que vosotros.' };
   RETOS.aguanta = { n: 'Segundos en pie', meta: q => `Aguanta ${q} segundos dando guerra`, grito: '¡Aguanta!', ini(g) { g.S = 0; },
@@ -146,7 +195,7 @@ const RETOS = {}, bolsa = (f, soft) => { const b = new Build(soft); f(b); return
     val: g => g.go[0], contra: g => g.go[1], tiempo: g => g.go[0] > g.go[1], pierde: 'Se acabó el partido sin ir ganando.'
   };
   // ---------- Oleadas ----------
-  const LOCURA = [['Normalitos', () => {}], ['¡Minis!', t => { t.size = .62; t.d.hp *= .55; t.d.speed *= 1.35; }], ['¡Gigantes!', t => { t.size = 1.45; t.d.hp *= 1.6; t.d.speed *= .75; }], ['¡Con prisa!', t => { t.d.speed *= 1.35; t.d.reload *= .85; }], ['¡Kamikazes!', t => { t.paz = true; t.kami = true; t.d.speed *= 1.3; t.d.hp *= .6; }]];
+  const LOCURA = [['Normalitos', () => {}], ['¡Minis!', t => { t.size = .62; t.d.hp *= .55; t.d.speed *= 1.35; }], ['¡Gigantes!', t => { t.size = 1.45; t.d.hp *= 1.6; t.d.speed *= .75; }], ['¡Con prisa!', t => { t.d.speed *= 1.35; t.d.reload *= .85; }], ['¡Petardos!', t => { t.paz = true; t.kami = true; t.d.speed *= 1.3; t.d.hp *= .6; }]];
   RETOS.oleadas = {
     n: 'Que no quede ni uno', meta: q => q > 99 ? 'Aguanta todas las oleadas que puedas' : `Supera ${q} oleadas`, grito: '¡Que vienen!', foes: 0, pals: 1, vidas: 4,
     ini(g) { g.ola = 0; g.sig = 1.5; g.mejoras = []; },
