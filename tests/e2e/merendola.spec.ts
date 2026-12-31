@@ -169,13 +169,14 @@ test('reloading in the middle of a battle gives the tank back, with the score th
 })
 
 test('whoever arrives with the match started waits inside the room and plays the next one', async ({ page, context }) => {
-  test.setTimeout(180_000); const rival = await context.newPage(); await battle(page, rival, context)
+  // Two phones drawing a battle while a third one loads: a slow machine needs more than a minute for it.
+  test.setTimeout(420_000); const rival = await context.newPage(); await battle(page, rival, context)
   const late = await context.newPage(); await late.setViewportSize({ width: 390, height: 844 }); await late.goto((await sentLink(page)).replace('?', '/index.html?'))
-  await expect(game(late).locator('#sbox')).toContainText('entras en la siguiente', { timeout: 60_000 })
-  await page.bringToFront(); await inside(page).evaluate('merendola.RED.canta(true)'); await expect(game(page).locator('#end')).toBeVisible()
-  await inside(page).evaluate('merendola.RED.quiere()'); await rival.bringToFront(); await expect(game(rival).locator('#end')).toBeVisible({ timeout: 30_000 })
+  await expect(game(late).locator('#sbox')).toContainText('entras en la siguiente', { timeout: 150_000 })
+  await page.bringToFront(); await inside(page).evaluate('merendola.RED.canta(true)'); await expect(game(page).locator('#end')).toBeVisible({ timeout: 30_000 })
+  await inside(page).evaluate('merendola.RED.quiere()'); await rival.bringToFront(); await expect(game(rival).locator('#end')).toBeVisible({ timeout: 60_000 })
   await inside(rival).evaluate('merendola.RED.quiere()')
-  await late.bringToFront(); await expect(game(late).locator('#hud')).toBeVisible({ timeout: 60_000 })
+  await late.bringToFront(); await expect(game(late).locator('#hud')).toBeVisible({ timeout: 150_000 })
 })
 
 /** The game page on its own, with its clock stopped so that the test moves it. */

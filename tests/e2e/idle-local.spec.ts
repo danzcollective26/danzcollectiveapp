@@ -71,7 +71,7 @@ test('the board hands orders, scenery, prizes and records, and the tour takes th
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as { city: number; discs: string[]; rooms: { level: number }[] }, KEY); expect(saved.city).toBe(1); expect(saved.discs).toHaveLength(2); expect(saved.rooms.filter(r => r.level)).toHaveLength(3); expect(errors).toEqual([])
 })
 test('the hands, the clothes, the paint, the team and the nights', async ({ page }) => {
-  test.setTimeout(300_000); await page.emulateMedia({ reducedMotion: 'reduce' })
+  test.setTimeout(480_000); await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   const rooms = Array.from({ length: 12 }, () => ({ level: 4, staff: 2, stock: 8, energy: 20 }))
   await page.addInitScript(([key, raw]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, raw) }, [KEY, JSON.stringify({ v: 1, loops: 5000, goal: 20, rooms, done: { mine: 12 } })])
@@ -82,17 +82,18 @@ test('the hands, the clothes, the paint, the team and the nights', async ({ page
   await expect(async () => {
     if (!await tries()) {
       // A slow machine can slide off the mark, and off it no card ever comes: it steps back in before looking again.
+      // At one or two frames a second the walk alone takes its 40 seconds and the queue moves at a third of its pace, so there is room for several goes.
       await walk(page, -1.95, -0.5)
       const keys = await (await page.waitForFunction(() => {
         const all = [...document.querySelectorAll('section[aria-label="¿Es el pase de hoy?"] button')].map(b => b.getBoundingClientRect())
         return all.length > 1 && all.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height }))
-      }, undefined, { timeout: 15_000 })).jsonValue()
+      }, undefined, { timeout: 45_000 })).jsonValue()
       if (!keys) throw new Error('No card')
       await page.mouse.click(keys[0].x + keys[0].width / 2, keys[0].y + keys[0].height / 2)
       for (const k of keys) { expect(k.height).toBeGreaterThanOrEqual(44); expect(k.x).toBeGreaterThanOrEqual(0); expect(k.x + k.width).toBeLessThanOrEqual(page.viewportSize()!.width) }
     }
-    await expect.poll(tries, { timeout: 8_000 }).toBeGreaterThan(0)
-  }).toPass({ timeout: 110_000 })
+    await expect.poll(tries, { timeout: 20_000 }).toBeGreaterThan(0)
+  }).toPass({ timeout: 270_000 })
   await page.getByRole('button', { name: /^Tú/ }).click(); await page.getByRole('button', { name: 'Cambiarme de ropa' }).click()
   const wardrobe = page.getByRole('region', { name: 'Tu ropa' });
   // The phone's Back undoes one step, it does not leave the game.
