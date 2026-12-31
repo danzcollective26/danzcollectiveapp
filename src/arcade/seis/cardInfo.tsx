@@ -7,15 +7,15 @@ export const SPECIAL_INFO: Record<Special, { icon: string; text: string }> = {
   'panas-fuerte': { icon: '🛡️', text: 'Protección larga con un pana durante dos vueltas.' },
   'jack-cruzado': { icon: '🔀', text: 'Cambia el sentido y el siguiente solo puede tirar Jack.' },
   drop: { icon: '💥', text: 'DROP: todos roban una y el siguiente se salta el turno.' },
-  resaca: { icon: '🥴', text: 'El siguiente, de resaca: descarta una o roba dos y elige.' },
-  wishlist: { icon: '📝', text: 'Mira tres cartas del mazo y quédate la que quieras.' },
+  resaca: { icon: '🥴', text: 'El siguiente, de resaca: roba una y pasa, o roba dos y tira la que quiera.' },
+  wishlist: { icon: '📝', text: 'Mira tres cartas del mazo: quédate una y el siguiente se come otra.' },
   cambio: { icon: '🎨', text: 'Elige color y, si quieres, exige un símbolo o número.' },
   'flor-negra': { icon: '🖤', text: 'Elige color y llévate escudo o consejo de Yeppo.' },
   'flor-blanca': { icon: '🤍', text: 'Comodín suave: elige color y Yeppo te da un consejo.' },
-  'vinilo-rallado': { icon: '💿', text: 'El siguiente juega a ciegas su próximo turno.' },
-  'luz-estrobo': { icon: '🔦', text: 'Todos enseñan una carta y tú eliges con cuál te quedas.' },
+  'vinilo-rallado': { icon: '💿', text: 'El siguiente roba una y juega a ciegas su próximo turno.' },
+  'luz-estrobo': { icon: '🔦', text: 'Todos enseñan una carta: elige una y dásela a quien quieras (también la tuya).' },
   'doble-jack': { icon: '➕2', text: 'El siguiente roba dos cartas.' },
-  'jack-gordo': { icon: '➕4', text: 'El siguiente roba cuatro y pierde el turno. Solo sobre un Jack o si no tienes otra.' },
+  'jack-gordo': { icon: '➕4', text: 'El siguiente roba cuatro (tres si sois dos) y pierde el turno. Solo sobre un Jack o si no tienes otra.' },
 }
 
 /** Symbol art for normal cards (the flower always has six petals). */

@@ -1,5 +1,9 @@
 /** SE-SHARE: a 1080×1350 picture of the table's result and joke awards, made on a canvas in the browser. */
-export type ShareCard = { title: string; subtitle: string; awards: { icon: string; title: string; who: string }[]; footer: string }
+export type ShareCard = { title: string; subtitle: string; awards: { icon: string; title: string; who: string }[]; footer: string; card?: { label: string; color: string } }
+/** Link printed on the picture and sent with it, so whoever sees it can open SEIS. */
+export const shareLink = () => `${location.origin}/?seccion=arcade&juego=seis`
+/** The picture speaks for whoever shares it: «TÚ» on the phone reads «YO» on the image. */
+const me = (who: string) => who.replace(/TÚ/g, 'YO')
 
 export async function shareResult(card: ShareCard) {
   const canvas = document.createElement('canvas')
@@ -15,7 +19,7 @@ export async function shareResult(card: ShareCard) {
   g.fillStyle = '#c8f04a'; g.font = '900 54px system-ui, sans-serif'; g.fillText('SEIS', 540, 120)
   g.fillStyle = '#fbf6e9'; g.font = 'italic 600 30px Georgia, serif'; g.fillText('Seis in the morning', 540, 168)
   g.fillStyle = '#fbf6e9'; g.font = '900 72px system-ui, sans-serif'
-  wrap(g, card.title, 540, 300, 960, 80)
+  wrap(g, me(card.title), 540, 300, 960, 80)
   g.fillStyle = '#c8d6cb'; g.font = '600 34px system-ui, sans-serif'; g.fillText(card.subtitle, 540, 420)
   card.awards.slice(0, 4).forEach((award, i) => {
     const x = i % 2 ? 560 : 80, y = 500 + Math.floor(i / 2) * 330
@@ -23,15 +27,27 @@ export async function shareResult(card: ShareCard) {
     g.strokeStyle = '#e8c46a88'; g.lineWidth = 3; roundRect(g, x, y, 440, 290, 28); g.stroke()
     g.font = '80px system-ui, sans-serif'; g.fillText(award.icon, x + 220, y + 105)
     g.fillStyle = '#e8c46a'; g.font = '900 28px system-ui, sans-serif'; wrap(g, award.title, x + 220, y + 165, 400, 34)
-    g.fillStyle = '#fbf6e9'; g.font = '800 32px system-ui, sans-serif'; g.fillText(award.who, x + 220, y + 255)
+    g.fillStyle = '#fbf6e9'; g.font = '800 32px system-ui, sans-serif'; g.fillText(me(award.who), x + 220, y + 255)
   })
+  // La carta que cerró la mesa llena el hueco cuando hay pocos premios.
+  if (card.card && card.awards.length !== 2 && card.awards.length < 4) {
+    // Sin premios va en el centro; con uno o tres, en el hueco de la derecha que queda libre.
+    const y = card.awards.length === 3 ? 830 : 490, x = card.awards.length ? 640 : 400
+    g.save(); g.translate(x + 140, y + 170); g.rotate(-0.06); g.translate(-(x + 140), -(y + 170))
+    g.fillStyle = '#fbf6e9'; roundRect(g, x, y, 280, 340, 30); g.fill()
+    g.fillStyle = card.card.color; roundRect(g, x + 14, y + 14, 252, 312, 22); g.fill()
+    g.fillStyle = '#101011'; g.font = '900 34px system-ui, sans-serif'; wrap(g, card.card.label, x + 140, y + 165, 230, 40)
+    g.restore()
+    g.fillStyle = '#c8d6cb'; g.font = '700 26px system-ui, sans-serif'; g.font = '700 22px system-ui, sans-serif'; g.fillText('LA CARTA QUE CERRÓ LA MESA', x + 140, y + 375)
+  }
   g.fillStyle = '#fbf6e9'; g.font = '800 30px system-ui, sans-serif'; g.fillText(card.footer, 540, 1250)
   g.fillStyle = '#c8f04a'; g.font = '900 30px system-ui, sans-serif'; g.fillText('DANZ COLLECTIVE', 540, 1296)
+  g.fillStyle = '#c8d6cb'; g.font = '600 24px system-ui, sans-serif'; g.fillText(shareLink().replace(/^https?:\/\//, ''), 540, 1205)
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
   if (!blob) return 'none'
   const file = new File([blob], 'seis-resultado.png', { type: 'image/png' })
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'SEIS', text: card.title }); return 'shared' } catch { return 'cancelled' }
+    try { await navigator.share({ files: [file], title: 'SEIS', text: `${me(card.title)} · Juega en ${shareLink()}` }); return 'shared' } catch { return 'cancelled' }
   }
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
