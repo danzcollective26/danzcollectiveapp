@@ -8,10 +8,10 @@ import { writeFileSync } from 'node:fs'
 const [, , site = 'http://127.0.0.1:4173', only] = process.argv
 /** `cut`: centre and height of the frame, in parts of the screen. `at` is where each one stands, `ticks` how old the sparks are. */
 const SHOTS = [
-  { file: 'arcade/modos/tekno-aprende', size: [570, 645], stage: 'pista', who: ['juanfranela', 'mesm'], a: { state: 'attack', move: 'heavy', frame: 12 }, b: { state: 'hitstun', frame: 2, stun: 12, combo: 1 }, at: [590, 768], cut: [0.525, 0.56, 0.86], hit: 'hit', note: ['1/6', 'ADELANTE + GOLPE'] },
-  { file: 'arcade/modos/tekno-arcade', size: [690, 660], stage: 'pista', who: ['leonidas', 'jokannon'], a: { state: 'win', frame: 30 }, b: { state: 'ko', frame: 60 }, at: [560, 800], cut: [0.545, 0.55, 0.86] },
-  { file: 'arcade/modos/tekno-hoy', size: [630, 660], stage: 'puerta', who: ['tomyhawk', 'monolito'], a: { state: 'hitstun', frame: 2, stun: 12, combo: 1 }, b: { state: 'attack', move: 'heavy', frame: 12 }, at: [590, 772], cut: [0.47, 0.57, 0.82], hit: 'hit' },
-  { file: 'arcade/modos/tekno-ia', size: [630, 660], stage: 'estudio', who: ['luismisil', 'cosanostra'], a: { state: 'hitstun', frame: 2, stun: 12, combo: 2 }, b: { state: 'attack', move: 'jab', frame: 5 }, at: [588, 772], cut: [0.5, 0.57, 0.8], hit: 'hit' },
+  { file: 'arcade/modos/tekno-aprende-2', size: [570, 645], stage: 'pista', who: ['juanfranela', 'mesm'], a: { state: 'attack', move: 'heavy', frame: 12 }, b: { state: 'hitstun', frame: 2, stun: 12, combo: 1 }, at: [590, 768], cut: [0.525, 0.56, 0.86], hit: 'hit' },
+  { file: 'arcade/modos/tekno-arcade-2', size: [690, 660], stage: 'pista', who: ['leonidas', 'jokannon'], a: { state: 'win', frame: 30 }, b: { state: 'ko', frame: 60 }, at: [560, 800], cut: [0.545, 0.55, 0.86] },
+  { file: 'arcade/modos/tekno-hoy-2', size: [630, 660], stage: 'puerta', who: ['bauldozer', 'roncero'], a: { state: 'hitstun', frame: 2, stun: 12, combo: 1 }, b: { state: 'attack', move: 'heavy', frame: 12 }, at: [590, 772], cut: [0.47, 0.57, 0.82], hit: 'hit' },
+  { file: 'arcade/modos/tekno-ia-2', size: [630, 660], stage: 'estudio', who: ['luismisil', 'cosanostra'], a: { state: 'hitstun', frame: 2, stun: 12, combo: 2 }, b: { state: 'attack', move: 'jab', frame: 5 }, at: [588, 772], cut: [0.5, 0.57, 0.8], hit: 'hit' },
 ].filter(s => !only || s.file.includes(only))
 const browser = await createRequire(import.meta.url)('playwright').chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH })
 await Promise.all(SHOTS.map(async shot => {
