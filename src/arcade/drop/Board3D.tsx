@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent as ReactMouseEvent, type Ref, type RefObject } from 'react'
-import { DEFENSES, MAPS, towerName, type DefenseType, type DropEvent, type DropState } from './engine'
+import { DEFENSES, MAPS, priceOf, towerName, type DefenseType, type DropEvent, type DropState } from './engine'
 import { createDropStage, type DropStage, type Insets, type Pace, type StageView } from './stage3d'
 
 export type Board3DHandle = { event: (e: DropEvent, game: DropState) => void }
@@ -61,7 +61,7 @@ export default function Board3D({ ref, live, game, view, selected, running, redu
     {map.pads.map((p, i) => {
       const d = game.defenses.find(x => x.pad === i), q = at(p, d ? .35 : 0)
       return <button key={i} type="button" className={`drop-pad drop-pad3d${d ? ' is-built' : ''}${view.plan?.pad === i ? ' is-plan' : ''}`} style={{ left: q.x, top: q.y }} tabIndex={running ? 0 : -1} onClick={() => onPad(i)}
-        aria-label={d ? `${towerName(d)} nivel ${d.level}: ver, mejorar o vender` : `Placa ${i + 1}: ${view.plan?.pad === i ? 'confirmar y montar' : 'ver el alcance de'} ${DEFENSES[selected].name} por ${DEFENSES[selected].cost}`}><span className="drop-pad-hit"/></button>
+        aria-label={d ? `${towerName(d)} nivel ${d.level}: ver, mejorar o vender` : `Placa ${i + 1}: ${view.plan?.pad === i ? 'confirmar y montar' : 'ver el alcance de'} ${DEFENSES[selected].name} por ${priceOf(game, selected)}`}><span className="drop-pad-hit"/></button>
     })}
     <div className="drop-labels" aria-hidden="true">
       {floaters.map(f => { const q = at(f, .8); return <span key={f.id} className={`drop-pop3d is-${f.kind}`} style={{ left: q.x, top: q.y }}>{f.text}</span> })}
