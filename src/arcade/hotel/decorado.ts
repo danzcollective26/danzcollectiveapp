@@ -12,7 +12,7 @@ export const EXTRAS: Item[] = [
   // vestíbulo: recepción de hotel antiguo
   i("relojpie", 24, 58), i("jarron", 21, 58, { tint: "#3b8fd1" }), i("armadura", 34, 58), i("buzon", 35, 58), i("telefono", 20, 63, { flip: true, tint: "#c22040" }), i("carrito", 23, 60),
   i("busto", 25, 64), i("busto", 30, 64, { tint: "gafas" }), i("perchero", 37, 62), i("globo", 37, 66), i("gato", 24, 67, { tint: "#ff9a4d", open: true }),
-  i("jardinera", 22, 71, { w: 2, tint: "#8f5a32" }), i("jardinera", 27, 71, { w: 2, tint: "#8f5a32" }), i("jarron", 33, 71, { tint: "#e94f6b" }), i("banco", 35, 71, { w: 2, seat: "sw", tint: "#8f5a32" }), i("papelera", 20, 68, { flip: true, tint: "#3b8fd1" }),
+  i("jardinera", 22, 71, { w: 2, tint: "#8f5a32" }), i("jardinera", 27, 71, { w: 2, tint: "#8f5a32" }), i("jarron", 33, 71, { tint: "#e94f6b" }), i("banco", 35, 71, { w: 2, seat: "sw", tint: "#8f5a32" }), i("papelera", 20, 68, { flip: true, tint: "#3b8fd1" }), i("cartelera", 20, 60, { flip: true, tint: "#ff7ab8" }),
   // cafetería
   i("tartas", 43, 58, { w: 2 }), i("tostadora", 45, 58, { tint: "#e94f6b" }), i("pizarra", 44, 60), i("rug", 45, 64, { w: 7, d: 3, tint: "#7a3b22", flat: true }), i("piano", 42, 66, { d: 2, flip: true, tint: "#3a2458" }), i("heladero", 55, 64, { d: 2, flip: true, tint: "#ff7ab8" }),
   i("chicles", 55, 60, { tint: "#e3123d" }), i("gato", 48, 65, { tint: "#6b6480", open: true }), i("jardinera", 49, 69, { w: 2, tint: "#c98a4e" }), i("papelera", 46, 69, { tint: "#36b37e" }), i("peluche", 43, 69, { tint: "#d9964a" }),

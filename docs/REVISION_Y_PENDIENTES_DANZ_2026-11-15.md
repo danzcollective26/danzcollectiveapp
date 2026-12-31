@@ -2050,7 +2050,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 ### HD12 — Fallos del examen completo de HOTEL DANZ, 30/12/2026
 
 - **Pedido**: examen con el equipo completo y «Todo, empezando por los fallos», enseñando cada bloque antes de publicar.
-- **Implementado y probado en rama, sin publicar**:
+- **Publicado el 30/12** por orden del propietario («Si publica», PR 222):
   - Premios: ganar deprisa a El Pato paga, la última nota de la 207 suena en el piano, el rastro de Luismi sale a la primera, la corona va con la persona, «12 objetos distintos», y La Hora DANZ se salta las noches de fiesta.
   - Partidas: cortes de hasta doce segundos, relojes atrasados, finales que no llegan, expulsiones, y dos aparatos con la misma cuenta sin perder ninguna partida.
   - Pantalla: reglas enteras antes de apuntarse, muñeco y «Ponérmelo» a la vista al vestirse, accesos escondidos con un cartel o panel delante, rótulos sin tapar y foto de cara.
@@ -2059,6 +2059,19 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Autorizado el 30/12**: `worker.js` subido a `danz-salas`; la migración `20261230160000_danz_hotel_care.sql` la pega el propietario en Supabase.
 - **Sin comprobar**: dos móviles reales, sonido de oído y un lector de pantalla de verdad.
 - **Después**: los cinco bloques del informe (amigos, sonido, volver, arte, cuidar a la gente).
+
+### HD13 — HOTEL DANZ, bloque 1: que lleguen los amigos, 31/12/2026
+
+- **Pedido**: primer bloque de «Todo, empezando por los fallos» (30/12), enseñándolo antes de publicar.
+- **Implementado y probado en rama, sin publicar**:
+  - Enlace propio `/hotel?sala=…`, con título e imagen del hotel al pegarlo en un chat (recorte de la portada aprobada, que no se toca). Los enlaces antiguos siguen valiendo.
+  - La entrada dice dónde te esperan. Sin cuenta ofrece entrar con ella o mirar a solas, y tras identificarse vuelve sola al hotel.
+  - «Abrir e invitar» en la habitación propia. Sin cuenta, «Invitar» explica por qué hace falta.
+  - Fotos con HOTEL DANZ, la sala y la dirección; al compartirlas va también el enlace.
+  - Los carteles abren las noches de la agenda con cartel, fecha, entradas y su página. Hay uno nuevo en el vestíbulo.
+  - En la biblioteca pasa del puesto 18 al 4: «Con amigos, en directo».
+- **Sin hacer**: saber si la gente vuelve. Pide guardar días por cuenta en Supabase: permiso y consulta legal aparte.
+- **Sin comprobar**: la tarjeta en un WhatsApp real y dos móviles reales.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 
@@ -2448,3 +2461,50 @@ Encargo del propietario (30/12, tarjeta «¿Qué mejoramos primero?»: «Fallos 
 - **Pruebas nuevas:** `letraNetwork.test.ts` (cortes de 25 a 120 s con 2 y 4 móviles), reglas y deudas en `letraRules.test.ts`, guardado sin conexión en `pwa.test.ts`.
 - **Sin probar:** móviles físicos y una partida online con dos móviles reales.
 - **Revertir:** revertir el PR. Las partidas guardadas y los premios se conservan (mismas claves `letra4.*`).
+
+### SEIS · fase 1 del examen del 30/12: arreglar lo roto
+
+Encargo del propietario (30/12, 22:30: «Con todo», las cuatro fases del examen https://claude.ai/artifact/Ee5NtP3s8msa5ZJPAMWe5b). Estado: en rama `claude/project-thread-v8it83`, **sin publicar**.
+
+- **Premio:** con 2 o 3 rivales el servidor rechazaba casi todas las victorias (las personalidades de la IA solo existían en el móvil). Ahora las personalidades solo juegan en práctica y la partida con premio se repite igual en el servidor. Prueba nueva: 54 mesas (1 a 3 rivales, tres niveles) comparadas con la copia del servidor. Sin migración. En producción no había ninguna partida con premio (`seis_runs` vacía el 30/12).
+- **Seguir la partida:** si se cierra la app, la mesa se guarda 12 h (la de premio, 44 min) y al volver sale «SEGUIR LA PARTIDA». El resultado con premio se reintenta 4 veces y, si falla, se manda al abrir SEIS otra vez (hasta 7 días). Mensajes claros cuando el servidor no lo da por bueno.
+- **Pantalla:** la pantalla no se apaga en partida ni en una mesa online. Elegir número: «NINGUNO» primero. Botones de color pintados del color. Letra Lilita One en títulos. Los mensajes de la mesa no tapan los carteles de pausa y final.
+- **Sonido y vibración:** silenciar SEIS ya no deja mudo el resto; la música respeta el silencio; mezcla nueva para altavoz de móvil; sonido de derrota, de turno y de «te llevas cartas». La vibración solo en tus jugadas, con su propio interruptor.
+- **Online:** aviso si se acabó el tiempo y la mesa jugó por ti.
+- **Lector de pantalla:** dice cada jugada y la carta de la mesa. Con «reducir movimiento» la IA ya no juega de golpe.
+- **Pruebas:** `npm test` 1198/1198, Playwright de SEIS 30/30 (móvil y tableta), capturas a 390×844. **Sin probar:** móvil físico, premio real contra producción y online con dos móviles.
+- **Revertir:** revertir el PR. Las partidas guardadas usan claves nuevas (`danz-seis-resume-v1`, `danz-seis-pending-v1`).
+
+### SEIS · fase 2 del examen del 30/12: que se sienta de 10
+
+En la misma rama y PR que la fase 1 (PR 232), **sin publicar**.
+
+- **Grito con tiempo:** en solitario hay 4 s (fácil), 2,6 s (normal) o 1,8 s (difícil) para cantar SEIS; 1,5 s más con movimiento reducido. Vale también en el premio: si no llega, se manda «me lo callo», que el servidor ya conoce.
+- **¡TE PILLÉ!:** en amistosas (no en mesa básica ni en la guía), un rival con una carta se calla 1 de cada 3, 5 o 9 veces según el nivel. El botón sale en todo rival con una carta: si se calló, roba dos; si lo cantó, robas tú una. Si llega su turno, se libra.
+- **Especiales rehechas, solo en amistosas** (el premio y el online siguen con las de antes hasta la fase 3): Wishlist te quedas una y el siguiente se come otra; Resaca roba una y pasa, o roba dos y tira la que quiera; Vinilo además hace robar una; Jack Gordo entre dos hace robar tres; la IA ya no se queda la carta de Luz estrobo, regala la suya al que va ganando.
+- **Rivales:** la personalidad se sortea en cada mesa; la conservadora pesa menos. Medido (600 mesas por caso): entre tres, cada rival gana del 31,6 al 35,3 % (antes del 27,8 al 38,8 %).
+- **Pantallas:** derrota explicada con un consejo, confeti al ganar, chuleta de especiales en la pausa, ajustes en tres pestañas, mano en dos filas desde 11 cartas, forma de color más grande con contorno blanco y aro blanco en la carta jugable.
+- **Probado y descartado:** cerrar la guía a las 12 o 16 vueltas la acortaba (mediana de 87 a 32 turnos de mesa) pero el novato vaciaba la mano en 46 de 200 partidas en vez de 120: se deja como estaba.
+- **Pruebas:** `npm test` 1221/1221 (nueva `seis-catch.test.ts`, incluida una mesa que nunca se queda parada), Playwright SEIS 30/30, capturas a 360×640. **Sin probar:** móvil físico.
+
+### SEIS · fase 3 del examen del 30/12: premio jugado en el servidor
+
+En el PR 232, **sin publicar**. Necesita la migración `20261231090000_seis_premio_servidor.sql`, **sin aplicar**: la aplica el propietario, antes de publicar.
+
+- **Premio en el servidor:** «Con premio» abre una mesa contra la casa en el servidor (las mismas salas que el online). El móvil solo ve su mano y cuántas cartas tienen los demás: ni semilla ni mazo, así que ya no se puede trucar. Se juega una vez por mesa; si te vas o te echa el reloj, no cuenta.
+- **Puntos:** 4, 7 o 10 DANZPOINTS con 1, 2 o 3 rivales (propuesta de Claude, pendiente de que el propietario elija), nivel normal, mismos topes de 3 a la semana y 20 al año. Contador visible en los ajustes.
+- **Especiales nuevas en todas partes:** Wishlist, Resaca, Vinilo, Jack Gordo entre dos y la IA de Luz estrobo pasan al motor del servidor, así que el online y el premio juegan igual que la práctica. La paridad móvil-servidor se sigue comprobando (54 mesas).
+- **Pruebas nuevas** en `game-rooms-database.test.ts`: la mesa con premio paga según rivales, respeta el tope semanal, no deja revancha y no enseña semilla ni manos ajenas. `npm test` 1223/1223, Playwright SEIS 30/30.
+- **Sin probar:** contra la base real (la migración no está aplicada) y en móvil físico.
+- **Legal:** bases del premio, edad mínima y privacidad no son código: van a la lista de la reunión.
+
+### SEIS · fase 4 del examen del 30/12: comunidad
+
+En el PR 232, **sin publicar**. La parte de servidor va en la misma migración de la fase 3 (sin aplicar).
+
+- **Invitado sin muro:** quien abre una invitación sin cuenta ve quién le invita y cuánta gente hay (`danz_room_peek`, sin cuenta), y puede jugar una contra Yeppo mientras.
+- **Compartir:** la imagen dice «YO» en vez de «TÚ», enseña la carta que cerró la mesa en el hueco libre y lleva el enlace; el texto del reto también lleva el enlace.
+- **Online:** seis reacciones fijas (como mucho una cada 2 s), quien abre la mesa puede echar a alguien (no puede volver a entrar) y los nombres con insultos no se aceptan.
+- **Racha del reto del día:** días seguidos ganando a la primera; repetir no cuenta.
+- **Guardado para más adelante** en `docs/BANCO_DE_IDEAS.md`: clasificación del reto en el servidor, temporadas, modo torneo, vista previa propia del enlace y contadores anónimos.
+- **Pruebas:** nuevas en `game-rooms-database.test.ts` (nombres, echar, reacciones, quién invita). `npm test` 1224/1224, Playwright SEIS 30/30. **Sin probar:** con dos móviles reales y contra la base real.

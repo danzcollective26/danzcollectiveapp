@@ -4,6 +4,7 @@ import { createPortal } from "react-dom"
 import { useAuth } from "../../auth/AuthProvider"
 import { useBackStep } from "../backStep.ts"
 import { shareInvite } from "../invite"
+import { nightDay, nightPlace, type Night } from "../../events/nights"
 import { medioTiempo, type HotelSound } from "./sonido.ts"
 import { buy, buyStyle, countOf, CURIOSO, grow, put, quiero, store as stow, type Bolsillo, type Event } from "./bolsillo.ts"
 import type { Bloqueado } from "./bloqueo.ts"
@@ -11,7 +12,7 @@ import type { Portal } from "./cuenta.ts"
 import { CATALOG, fits, objAt, shapeOf, type Placed } from "./casa.ts"
 import { GRACIAS } from "./gracias.ts"
 import { RASTROS } from "./llave.ts"
-import { BolosPanel, FaenaPanel, FotoPanel, InstrumentoPanel, polaroid, PruebaPanel } from "./manos.tsx"
+import { BolosPanel, FaenaPanel, comparte, DIRECCION, FotoPanel, InstrumentoPanel, NochePanel, polaroid, postal, PruebaPanel } from "./manos.tsx"
 import { nota, suena, type Ruido } from "./ruidos.ts"
 import { MACHINE_GAMES } from "./machines.tsx"
 import { Banner, GAMES } from "./Marcador.tsx"
@@ -32,7 +33,7 @@ export type HotelApi = {
   pocket: Bolsillo; setPocket: (b: Bolsillo) => void; event: (e: Event) => void
   sound: { current: HotelSound | null }; /** Calla el hotel mientras hay otra cosa sonando. */ calla: (on: boolean) => void
   /** Se guarda en la cuenta, no solo en el dispositivo. */ cuenta: boolean
-  censo: Censo; /** Las próximas noches de la agenda, ya escritas. */ noches: string[]; setSeeking: (k: Kind | null) => void
+  censo: Censo; /** Las próximas noches de la agenda. */ noches: Night[]; setSeeking: (k: Kind | null) => void
   /** Se puede escribir; si no, frases y gestos. */ chat: boolean
   muted: ReadonlySet<string>; bloqueados: Bloqueado[]; bloquear: (p: Bloqueado, on: boolean) => void
   /** Llevas la corona: va contigo de sala en sala. */ corona: { current: boolean }
@@ -42,7 +43,7 @@ export type HotelApi = {
 }
 /** Lo que suena al ir pasando discos en la jukebox: el primero es el de la sala. */
 const DISCOS = ["", "sala", "fashion", "video", "cocina", "seguridad"]
-type Hands = { i: number; kind: string; what: "notas" | "pulso" } | { what: "foto"; src: string; blob: Blob } | { what: "bolos"; pista: number; partida: boolean; ronda: number } | { what: "faena"; job: Job }
+type Hands = { i: number; kind: string; what: "notas" | "pulso" } | { what: "foto"; src: string; blob: Blob } | { what: "bolos"; pista: number; partida: boolean; ronda: number } | { what: "faena"; job: Job } | { what: "noche" }
 const MOTIVOS = [["insultos", "Insulta"], ["acoso", "Me molesta o me acosa"], ["datos", "Pide o cuenta datos personales"], ["nombre", "Su mote ofende"], ["otro", "Otra cosa"]] as const
 const hora = (t: number) => new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
 const cuando = (t: number) => (t - Date.now() < 12 * 36e5 ? `las ${hora(t)}` : `el ${new Date(t).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}`)
@@ -110,6 +111,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   if (!worldRef.current) {
     worldRef.current = new HotelWorld({ id, name: saved.name, look: saved.look }, {
       onHud: (h) => { if (worldRef.current) hotelRef.current.corona.current = worldRef.current.self.corona; setHud(h) },
+      onNoche: () => { setSheet(null); setPerson(null); setHands({ what: "noche" }) },
       onPerson: setPerson,
       onNote: setNote,
       onSay: (name, text) => setDicho((d) => [...d.slice(-5), { key: (d.at(-1)?.key ?? 0) + 1, text: `${name}: ${text}` }]),
@@ -169,7 +171,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   useEffect(() => { world.known = new Set(pocket.vistos) }, [world, pocket.vistos])
   useEffect(() => { world.pista = pocket.done.includes("llave") ? -1 : countOf(pocket.ever.llave) }, [world, pocket.done, pocket.ever.llave])
   useEffect(() => { world.luismi = pocket.done.includes("luismi") ? [] : RASTROS.filter((k) => !((pocket.ever.luismi as string[] | undefined) ?? []).includes(k)) }, [world, pocket.done, pocket.ever.luismi])
-  useEffect(() => { world.noches = hotel.noches }, [world, hotel.noches])
+  useEffect(() => { world.noches = hotel.noches.map((n) => `${n.title}: ${nightDay(n)}${nightPlace(n) ? `, en ${nightPlace(n)}` : ""}`) }, [world, hotel.noches])
 
   // cada sala suena distinta; el cine, en silencio
   useEffect(() => {
@@ -397,11 +399,11 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
   const share = (blob: Blob) => {
     const file = new File([blob], "hotel-danz.png", { type: "image/png" })
     const download = () => { const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 5_000) }
-    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch((e: unknown) => { if ((e as Error).name !== "AbortError") download() })
+    if (comparte()) navigator.share({ files: [file], text: `Esto es HOTEL DANZ. Entra: https://${DIRECCION}` }).catch((e: unknown) => { if ((e as Error).name !== "AbortError") download() })
     else download()
   }
   /** Foto de la sala tal como se ve. */
-  const photo = () => { setSheet(null); canvasRef.current?.toBlob((blob) => { if (blob) share(blob); else setNote("No ha salido la foto") }, "image/png") }
+  const photo = () => { setSheet(null); const c = canvasRef.current; if (c) postal(c, title).toBlob((blob) => { if (blob) share(blob); else setNote("No ha salido la foto") }, "image/png") }
   /** Fotomatón: destello, recorte alrededor de tu personaje y marco blanco. */
   const snap = () => {
     setFlash((v) => v + 1)
@@ -411,6 +413,16 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
       const at = w.onScreen(), dpr = c.width / Math.max(1, c.clientWidth), out = polaroid(c, at.x * dpr, at.y * dpr, Math.min(c.width, 74 * w.cam.k), savedRef.current.name)
       out.toBlob((blob) => { if (blob) setHands({ what: "foto", src: out.toDataURL("image/png"), blob }) }, "image/png")
     }, 420)
+  }
+  /** Un enlace a donde estás. En tu habitación, además, se abre la puerta. */
+  const invitar = () => {
+    if (!desk) { setSheet("people"); return }
+    if (mineHome && !saved.open) store({ ...saved, open: true })
+    void shareInvite("hotel", mineHome ? `casa-${id}` : here, mineHome ? "Te espero en mi habitación de HOTEL DANZ. Toca el enlace y entra." : `Te espero en HOTEL DANZ: ${def.name}. Toca el enlace y entra.`).then((r) => {
+      if (r === "copied") setNote(mineHome ? "Puerta abierta y enlace copiado. No te vayas: sin ti se cierra" : "Enlace copiado: quien lo abra aparece en esta sala")
+      else if (r === "failed") setNote(`Diles que estás en ${title}`)
+      else if (r === "shared" && mineHome) setNote("Puerta abierta. No te vayas: sin ti se cierra")
+    })
   }
   const applyLook = () => { store({ ...saved, look }); world.setSelf(saved.name, look); netRef.current?.update({ id, name: saved.name, look }); setSheet(null) }
   const mute = (who: string) => { const on = !muted.has(who); hotel.bloquear({ id: who, name: nombre(who) }, on); setPerson(null); setNote(on ? "Ya no verás lo que escriba ni entrará en tu habitación" : "Vuelves a ver lo que escriba") }
@@ -542,7 +554,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
     </div>
 
     {!mineHome && despejado && <button type="button" className="hd-home" onClick={() => { liftRef.current = null; go("casa") }}><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 1 1 7h2v8h4v-5h2v5h4V7h2z" /></svg>Mi habitación</button>}
-    {here !== "casa" && desk !== null && despejado && <button type="button" className="hd-home hd-invite" onClick={() => void shareInvite("hotel", here).then((r) => { if (r === "copied") setNote("Enlace copiado: quien lo abra aparece en esta sala"); if (r === "failed") setNote(`Diles que estás en ${title}`) })}>Invitar</button>}
+    {(mineHome ? desk !== null : here !== "casa" && (desk !== null || guest)) && despejado && <button type="button" className="hd-home hd-invite" onClick={invitar}>{mineHome && !saved.open ? "Abrir e invitar" : "Invitar"}</button>}
     <Banner hud={hud} />
     {shift && !playing && <div className="hd-shift" role="status"><div><b>{shift.job === "botones" ? `Maleta para: ${roomDef(shift.to!).name}` : JOBS[shift.job].name}</b><span>{shift.job === "botones" ? `${floorName(roomDef(shift.to!).floor)} · ${shift.done + 1} de ${BAGS}` : shift.job === "limpieza" ? `${shift.done} de ${LITTER}` : `${shift.done} servidos`}</span></div><strong data-late={shift.left < 10}>{Math.ceil(shift.left)}</strong><button type="button" className="hd-chip" onClick={hotel.endShift}>Dejarlo</button></div>}
     {note && <p className="hd-note" role="status">{note}</p>}
@@ -600,7 +612,7 @@ export function Sala({ arrival, hotel }: { arrival: Arrival; hotel: HotelApi }) 
         <button type="button" className="hd-icon" aria-label="Cambiar de ropa" aria-expanded={sheet === "look"} onClick={() => setSheet(sheet === "look" ? null : "look")}><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M5 2h1v1h4V2h1l4 2v4h-3v6H4V8H1V4z" /></svg></button>
       </div>}
     </div>
-    {hands && !sheet && !decor && (hands.what === "foto" ? <FotoPanel src={hands.src} onSave={() => share(hands.blob)} onClose={() => setHands(null)} />
+    {hands && !sheet && !decor && (hands.what === "noche" ? <NochePanel noches={hotel.noches} onClose={() => setHands(null)} /> : hands.what === "foto" ? <FotoPanel src={hands.src} onSave={() => share(hands.blob)} onClose={() => setHands(null)} />
       : hands.what === "notas" ? <InstrumentoPanel kind={hands.kind} onNote={(n) => world.touch(hands.i, n)} onClose={() => setHands(null)} />
       : hands.what === "bolos" ? <BolosPanel key={`${hands.pista}-${hands.ronda}`} ronda={hands.ronda} pista={hands.pista} inicio={hands.partida ? { en: world.pistas[hands.pista]!.en, bolas: hud.turno === null ? 0 : 1 } : null} tanteo={hands.partida ? hud.tanteo.map((p) => ({ name: p.name, puntos: p.puntos, yo: p.id === id, hecho: p.hecho })) : null} onTira={(t, en) => world.bola(hands.pista, t, en)} onRuido={ruido} onFin={() => setHands(null)} onClose={suelta} />
       : hands.what === "faena" ? (shift ? <FaenaPanel key={hands.job} job={hands.job} name={JOBS[hands.job].name} left={shift.left} done={shift.done} onDone={(paga) => hotelRef.current.served(here, paga)} onRuido={ruido} onClose={suelta} /> : null)
