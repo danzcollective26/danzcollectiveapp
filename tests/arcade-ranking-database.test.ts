@@ -11,6 +11,7 @@ before(async () => {
   await db.exec(await read('supabase/tests/platform.sql'))
   await db.exec("create schema danz_private; create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$")
   await db.exec(await read('supabase/migrations/20261228120000_arcade_clasificaciones.sql'))
+  await db.exec(await read('supabase/migrations/20261230220000_jack_hoy.sql'))
   for (const id of [A, B, C]) await db.query('insert into auth.users(id) values($1)', [id])
 })
 beforeEach(async () => { await db.exec('begin') })

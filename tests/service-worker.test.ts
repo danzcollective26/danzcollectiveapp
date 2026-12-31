@@ -64,3 +64,11 @@ test('the offline copy carries the cover and the lettering of ¿Y LAS LLAVES?',(
   const list=readFileSync(new URL('../scripts/build-service-worker.mjs',import.meta.url),'utf8')
   for(const file of ['/arcade/butano/portada-y-las-llaves-v1.webp','/fonts/press-start-2p/press-start-2p-latin-400.woff2']){assert.ok(list.includes(`'${file}'`),file);assert.ok(existsSync(new URL(`../public${file}`,import.meta.url)),file)}
 })
+
+test('a challenge of LA FUGA opens offline only in its own shape',()=>{
+  const context=createContext({BUILD:{version:'test',paths:[]},URL,self:{location:{origin:'https://danz.example'},addEventListener(){}}})
+  runInContext(source,context)
+  const opens=(q:string)=>{context.candidate=new URL(`https://danz.example/?seccion=arcade&juego=jack&pique=${q}`);return runInContext('publicGameNavigation(candidate)',context)}
+  assert.equal(opens('j1-abc-2-rs'),true)
+  for(const bad of ['j1-abc-9-rs','j1-abcdefg-1-rs','2-5','j1-abc-2-rs&token=x'])assert.equal(opens(bad),false,bad)
+})

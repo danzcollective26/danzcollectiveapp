@@ -149,3 +149,8 @@ Copiar este bloque:
 - Alpi hace la foto de las seis: necesita el visto bueno del propietario.
 - Saber en qué nivel se queda la gente (medir el uso) y que el servidor compruebe las marcas: decisiones aparte, no solo de este juego.
 - Más bolos y más niveles.
+
+## JACK, ideas del examen sin hacer (30/12/2026)
+
+- Que el servidor compruebe las marcas de LA FUGA repitiendo la partida: hay que guardar los giros y llevar el motor al servidor.
+- Voces y temas propios del colectivo en las salas: pendiente de la reunión.
