@@ -1,5 +1,5 @@
 /** Paneles del hotel: mapa, ascensor, tienda, decoración, trabajos y desafíos. */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { BOT_PAID, TURNOS, countOf, dealOf, FOREVER, priceOf, todays, type Bolsillo, type Challenge } from "./bolsillo.ts"
 import { CATALOG, FLOORS, MAX_ITEMS, objIndex, PAPERS, SIZE_PRICE, SIZES, type Group } from "./casa.ts"
 import { calendarioHora, horaDanz } from "./hora.ts"
@@ -14,19 +14,20 @@ import type { Abroad, Censo } from "./wire.ts"
 
 export function Coins({ n }: { n: number }) { return <span className="hd-coins"><i aria-hidden="true" />{n}</span> }
 
+/** Pinta un dibujo recortando el aire de alrededor, para que se vea grande. */
+export function pinta(c: HTMLCanvasElement, src: HTMLCanvasElement) {
+  const ctx = c.getContext("2d")
+  if (!ctx) return
+  const data = src.getContext("2d")!.getImageData(0, 0, src.width, src.height).data
+  let x0 = src.width, y0 = src.height, x1 = 0, y1 = 0
+  for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) if (data[(y * src.width + x) * 4 + 3]! > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(1.6, c.width / w, c.height / h)
+  ctx.clearRect(0, 0, c.width, c.height); ctx.imageSmoothingEnabled = k <= 1
+  ctx.drawImage(src, x0, y0, w, h, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k)
+}
 export function Picture({ o }: { o: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const c = ref.current, ctx = c?.getContext("2d"), src = objPicture(o)
-    if (!c || !ctx) return
-    // se recorta el aire de alrededor para que se vea grande
-    const data = src.getContext("2d")!.getImageData(0, 0, src.width, src.height).data
-    let x0 = src.width, y0 = src.height, x1 = 0, y1 = 0
-    for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) if (data[(y * src.width + x) * 4 + 3]! > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
-    const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(1.6, c.width / w, c.height / h)
-    ctx.clearRect(0, 0, c.width, c.height); ctx.imageSmoothingEnabled = k > 1 ? false : true
-    ctx.drawImage(src, x0, y0, w, h, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k)
-  }, [o])
+  useEffect(() => { if (ref.current) pinta(ref.current, objPicture(o)) }, [o])
   return <canvas ref={ref} width={128} height={104} aria-hidden="true" />
 }
 
@@ -141,16 +142,22 @@ export function JobsPanel({ jobs, pocket, here, onStart, onGo }: { jobs: Job[]; 
   return <section className="hd-sheet" aria-label="Trabajos"><h2>Trabajos</h2><p>{pocket.turnos < TURNOS ? `Hoy cobras enteros ${TURNOS - pocket.turnos === 1 ? "un turno más" : `${TURNOS - pocket.turnos} turnos más`}. Después, la mitad.` : "Hoy ya has hecho cinco turnos: los demás se cobran a la mitad."}</p>{jobs.map((j) => { const q = JOBS[j], at = q.where.includes(here); return <div key={j} className="hd-job"><div><b>{q.name}</b><small>{q.how}</small><em>Unas {pocket.turnos < TURNOS ? q.suele : Math.ceil(q.suele / 2)} fichas{q.time ? ` en ${q.time} segundos` : ""}{pocket.marcas[j] ? `. Tu mejor turno: ${pocket.marcas[j]}` : ""}</em></div>{at ? <button type="button" className="hd-main" onClick={() => onStart(j)}>Empezar</button> : <button type="button" className="hd-ghost" onClick={() => onGo(q.where[0]!)}>Ir</button>}</div> })}</section>
 }
 
-export function PocketPanel({ pocket, cuenta, busy, onJobs }: { pocket: Bolsillo; cuenta: boolean; /** En un turno o una partida no se cambia de trabajo. */ busy: boolean; onJobs: () => void }) {
+export function PocketPanel({ pocket, cuenta, busy, reto, onJobs, onAlbum }: { pocket: Bolsillo; /** El reto de hoy, ya montado. */ reto: ReactNode; onAlbum: () => void; cuenta: boolean; /** En un turno o una partida no se cambia de trabajo. */ busy: boolean; onJobs: () => void }) {
   const line = (c: Challenge, n: number, done: boolean) => <li key={c.id} className="hd-goal" data-done={done}><div><b>{c.name}</b><progress max={c.goal} value={done ? c.goal : n} aria-label={c.name} />{c.id === "llave" && !done && ultimaNota(n) && <q>{ultimaNota(n)}</q>}</div><small>{done ? "Hecho" : `${Math.min(n, c.goal)} de ${c.goal}`}</small><span>{c.prize && <Picture o={objIndex(c.prize)} />}<Coins n={c.coins} /></span></li>
+  // las tres que más cerca están; el resto, a un toque
+  const [todas, setTodas] = useState(false), falta = (c: Challenge) => (pocket.done.includes(c.id) ? 2 : 1 - countOf(pocket.ever[c.id]) / c.goal)
+  const largas = todas ? FOREVER : [...FOREVER].sort((a, b) => falta(a) - falta(b)).slice(0, 3)
   const meta = pocket.meta ? CATALOG[objIndex(pocket.meta)] : undefined
   return <section className="hd-sheet" aria-label="Fichas y desafíos">
     <h2>Tienes {pocket.coins} {pocket.coins === 1 ? "ficha" : "fichas"}</h2>
     {meta && <p className="hd-meta"><Picture o={objIndex(meta.id)} /><span><b>{meta.name}</b><progress max={meta.price} value={Math.min(meta.price, pocket.coins)} aria-label={`Ahorro para ${meta.name}`} /><small>{pocket.coins >= meta.price ? "Ya te llega: está en la tienda" : meta.price - pocket.coins === 1 ? "Te falta 1 ficha" : `Te faltan ${meta.price - pocket.coins} fichas`}</small></span></p>}
+    {reto}
+    <button type="button" className="hd-ghost" onClick={onAlbum}>Abrir el álbum</button>
     <p>Lo que mejor paga es jugar con gente: 30 por partida y 45 si ganas. Con bots, 4 y 8, hasta {BOT_PAID} partidas al día. Cada día que entras, 40 de regalo.</p>
     <button type="button" className="hd-ghost" disabled={busy} onClick={onJobs}>Buscar trabajo</button>
     <h3>Para hoy</h3><ul>{todays(pocket.day).map((c) => line(c, countOf(pocket.daily[c.id]), countOf(pocket.daily[c.id]) >= c.goal))}</ul>
-    <h3>Sin prisa</h3><ul>{FOREVER.map((c) => line(c, countOf(pocket.ever[c.id]), pocket.done.includes(c.id)))}</ul>
+    <h3>Sin prisa</h3><ul>{largas.map((c) => line(c, countOf(pocket.ever[c.id]), pocket.done.includes(c.id)))}</ul>
+    {!todas && <button type="button" className="hd-ghost" onClick={() => setTodas(true)}>Ver las {FOREVER.length}, {pocket.done.length} hechas</button>}
     <p><small>{cuenta ? "Tus fichas y tus cosas van con tu cuenta: las tendrás en cualquier móvil." : "Tus fichas y tus cosas se guardan solo en este móvil. Con cuenta, van contigo."} No son DANZPOINTS ni se compran con dinero.</small></p>
   </section>
 }

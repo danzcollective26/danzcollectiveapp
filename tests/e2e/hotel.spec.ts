@@ -883,3 +883,26 @@ test('each room has its own music and background, and a round tells you by ear w
   expect(errors).toEqual([])
   await context.close()
 })
+
+test('a reason to come back: the first day, a mark after each game, the daily stamp and the album', async ({ browser }, info) => {
+  test.setTimeout(60_000)
+  const { page, context, errors } = await enter(browser, info, null, 'Ana'), foto = async (n: string) => { if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/${n}.png` }) }
+  // el primer día aparece en cuanto se sabe andar, y se puede saltar
+  await page.locator('.hd-canvas').focus(); await page.keyboard.press('ArrowUp')
+  await expect(page.getByText('Tu primer día · 1 de 4')).toBeVisible({ timeout: 15_000 }); await foto('1-primer-dia')
+  await page.locator('.hd-paso > button').first().click(); await expect(page.locator('.hd-sheet')).toBeVisible(); await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Saltar el primer día' }).click(); await expect(page.locator('.hd-paso')).toHaveCount(0)
+  // El Pato, solo y contra bots: al ganar, tu marca
+  await travel(page, 'gallinero'); await arrived(page, 'gallinero'); await openGame(page, 'pato', true); await page.getByRole('button', { name: 'Empezar ya' }).click()
+  await expect.poll(() => page.evaluate(() => (window as any).__hotel.game.phase), { timeout: 12_000 }).toBe('music')
+  // a un paso de la meta, y solo se anda mientras el pato cuenta
+  await page.evaluate(() => { const w = (window as any).__hotel; w.self.prog = 12; const t = setInterval(() => { if (w.game.phase === 'idle' || w.game.phase === 'win') { clearInterval(t); return } w.setRun(w.game.phase === 'music') }, 30) })
+  await expect(page.locator('.hd-room')).toHaveAttribute('data-phase', 'win', { timeout: 20_000 })
+  await expect(page.getByText(/^Has llegado en .* primera marca\.$/)).toBeVisible(); await foto('2-marca')
+  await page.reload(); await page.getByRole('button', { name: 'ENTRAR AL HOTEL' }).click(); await arrived(page, 'vestibulo')
+  await page.locator('.hd-purse').click(); await expect(page.locator('.hd-reto')).toContainText('El reto de hoy'); await foto('3-fichas')
+  await page.getByRole('button', { name: 'Abrir el álbum' }).click(); await expect(page.locator('.hd-sellos li')).toHaveCount(30); await foto('4-sellos')
+  await page.getByRole('button', { name: 'Objetos', exact: true }).click(); await expect(page.locator('.hd-cosas li[data-visto=false]').first()).toBeVisible(); await foto('5-objetos')
+  await page.getByRole('button', { name: 'Marcas', exact: true }).click(); await expect(page.locator('.hd-marca').filter({ hasText: ' s' }).first()).toBeVisible(); await foto('6-marcas')
+  expect(errors).toEqual([]); await context.close()
+})

@@ -2079,7 +2079,7 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 ### HD14 — HOTEL DANZ, bloque 2: que suene a DANZ, 31/12/2026
 
 - **Petición:** la misma tarjeta de HD13, «Sí, publícalo y sigue»: el bloque 2 se enseña antes de publicarlo.
-- **Implementado y probado en rama, sin publicar**:
+- **Publicado el 31/12/2026 (PR 237)**:
   - Quince músicas propias escritas en notas (`musica.ts`), con entrada, cambio, bajada y vuelta. Tardan entre 1:48 y 3 minutos en repetirse; El Club pasa de 15 segundos a 2:04. Ninguna suena en más de dos salas. En el vestíbulo, el bajo sigue a los acordes.
   - Al cambiar de sala, una música baja y la otra entra en el golpe siguiente.
   - Fondo propio en las dieciocho salas públicas (`ambiente.ts`): olas, vasos, coches, gente, gallinas, bolos, proyector.
@@ -2091,6 +2091,20 @@ Elegida por el propietario («Limpieza y bocetos 3D»). Aprobada por el propieta
 - **Sin probar:** oído por una persona, móvil real y iPhone con el interruptor de silencio.
 - **Falta del colectivo:** voces y un tema propio (lista de la reunión).
 - **Revertir:** revertir el PR. No toca cuentas, servidor ni partidas guardadas.
+
+### HD15 — HOTEL DANZ, bloque 3: un motivo para volver, también a solas, 31/12/2026
+
+- **Petición:** tarjeta del 31/12, «Sí, publícalo y sigue»: el bloque 3 se enseña antes de publicarlo.
+- **Implementado y probado en rama, sin publicar**:
+  - Al acabar una partida se lee tu marca y tu mejor marca en ese juego.
+  - Reto de hoy, igual para todo el mundo: un sello y 25 fichas. Sin castigo por faltar. Premios a los 7, 15 y 30 sellos.
+  - Cuatro bots con carácter, que aprietan si ganas tres seguidas y aflojan si pierdes dos.
+  - Primer día guiado en cuatro pasos, que se puede saltar: 60 fichas y una seta gigante.
+  - Álbum con sellos, objetos por descubrir en sombra y marcas. La lista de desafíos enseña las tres más cercanas.
+- **Elegido por Claude, sin aprobar:** las metas, los premios, las cantidades y el carácter de cada bot.
+- **Pruebas:** `hotelRetos.test.ts` (seis) y una prueba de navegador del primer día al álbum.
+- **Sin probar:** dificultad de los bots con personas y móvil real.
+- **Revertir:** revertir el PR. Los datos nuevos del bolsillo se ignoran.
 
 ## IDLE STUDIO · EL EDIFICIO (IS-EDIF), 26/12/2026
 

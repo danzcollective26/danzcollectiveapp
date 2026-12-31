@@ -132,6 +132,11 @@ export const CATALOG: Obj[] = [
   { id: "moto", name: "Moto en el salón", price: 1800, group: "Caprichos", kind: "moto", w: 2, tint: "#7b4bc4" },
   { id: "coche", name: "Coche en el salón", price: 2500, group: "Caprichos", kind: "coche", w: 2, tint: "#ffc21a" },
   { id: "casillero", name: "Casillero de la 207", price: 0, group: "Pared", kind: "lamp", wall: "llavero", won: "Encuentra la llave de la 207" },
+  // los sellos del reto de hoy y el primer día
+  { id: "gallina", name: "Gallina de compañía", price: 0, group: "Rarezas", kind: "gallina", tint: "#fffdf5", won: "Reúne 7 sellos" },
+  { id: "podio", name: "Podio de salón", price: 0, group: "Rarezas", kind: "podio", w: 3, won: "Reúne 15 sellos" },
+  { id: "carretilla", name: "Carretilla elevadora", price: 0, group: "Rarezas", kind: "toro", w: 3, tint: "#f2a33c", won: "Reúne 30 sellos" },
+  { id: "seta", name: "Seta gigante", price: 0, group: "Rarezas", kind: "seta", tint: "#e3123d", won: "Completa tu primer día" },
 ]
 export const objIndex = (id: string) => CATALOG.findIndex((o) => o.id === id)
 

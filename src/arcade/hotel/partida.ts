@@ -12,7 +12,7 @@ export type Phase = "idle" | "lobby" | "ready" | "music" | "stop" | "out" | "win
 export type Seat = { id: string; name: string; bot: boolean; alive: boolean; chair: number | null }
 export type Partida = { kind: Kind; seed: number; phase: Phase; t: number; round: number; chairs: number[]; seats: Seat[]; champ: string | null; ends: number; /** Partida de prueba: se completa con bots y se avisa. */ bots: boolean; /** Quienes se han apuntado a la siguiente. */ next: Fila[] }
 export type Fila = { id: string; name: string }
-type Bot = { id: string; name: string }
+export type Bot = { id: string; name: string }
 /** Lo que el reloj necesita saber de la sala. */
 export type Mundo = { rnd: () => number; house?: Bot[]; tile?: (id: string) => XY | null; progress?: (id: string) => number; /** Ha llegado a donde iba. */ quieto?: (id: string) => boolean }
 

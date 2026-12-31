@@ -1,16 +1,18 @@
 /** El bolsillo: fichas, inventario, desafíos y habitación. Sin cuenta se guarda en el dispositivo; con ella, además en la cuenta (cuenta.ts). */
+import { apunta, type Rival } from "./bots.ts"
 import { CATALOG, firstCasa, FLOORS, MAX_ITEMS, objIndex, packCasa, PAPERS, parseCasa, SIZE_PRICE, SIZES, type Casa, type Placed } from "./casa.ts"
 import { GRACIAS } from "./gracias.ts"
 import { NOTAS_207, RASTROS } from "./llave.ts"
-import { KINDS, type Kind } from "./partida.ts"
+import { KINDS } from "./partida.ts"
+import { diaDe, mejora, PREMIOS, RETO_FICHAS, retoDe, type Jugada } from "./retos.ts"
 import { PUBLIC_ROOMS, type RoomId, type Way } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
 import { JOBS, type Job } from "./trabajos.ts"
 
 export type Event =
-  | { e: "game"; kind: Kind; won: boolean; bots: boolean }
+  | ({ e: "game"; bots: boolean } & Jugada)
   | { e: "room"; id: RoomId } | { e: "way"; way: Way } | { e: "ride"; r: number } | { e: "job"; pay: number; job?: Job; /** Encargos cumplidos. */ n?: number } | { e: "strike" }
-  | { e: "film" } | { e: "maze" } | { e: "drink" } | { e: "visit" } | { e: "guest" } | { e: "place"; /** Qué se ha colocado: cuentan objetos distintos. */ id?: string } | { e: "serve" } | { e: "bag" } | { e: "clean" }
+  | { e: "film" } | { e: "maze" } | { e: "drink" } | { e: "buy" } | { e: "visit" } | { e: "guest" } | { e: "place"; /** Qué se ha colocado: cuentan objetos distintos. */ id?: string } | { e: "serve" } | { e: "bag" } | { e: "clean" }
   /** Un tipo de objeto que se prueba por primera vez, Bau en su escondite de hoy y un diez en una prueba. */
   | { e: "find"; id: string } | { e: "bau"; id: RoomId } | { e: "pleno"; id: string }
   /** Una nota de la llave de la 207, en su orden. */
@@ -69,7 +71,7 @@ export const todays = (day: string): Challenge[] => DAILY.map((c) => ({ c, h: mi
 /** Una cosa a mitad de precio cada día, solo en la tienda. */
 export const dealOf = (day: string) => { const list = CATALOG.map((o, i) => ({ o, i })).filter(({ o }) => o.price >= 30); return list[mix(`${day}oferta`) % list.length]!.i }
 
-export type Bolsillo = { v: 1; coins: number; inv: Record<string, number>; casa: Casa; floors: number[]; papers: number[]; day: string; bots: number; /** Turnos cobrados hoy. */ turnos: number; /** Lo más que has hecho en un turno de cada trabajo. */ marcas: Record<string, number>; /** El objeto para el que ahorras. */ meta: string | null; daily: Record<string, string[] | number>; ever: Record<string, string[] | number>; done: string[]; /** Tipos de objeto ya probados. */ vistos: string[]; /** Regalos de una sola vez ya entregados. */ caja: number; /** Muebles puestos que esta versión no conoce: se guardan tal cual para no perderlos. */ raros?: number[][] }
+export type Bolsillo = { v: 1; coins: number; inv: Record<string, number>; casa: Casa; floors: number[]; papers: number[]; day: string; bots: number; /** Turnos cobrados hoy. */ turnos: number; /** Lo más que has hecho en un turno de cada trabajo. */ marcas: Record<string, number>; /** Tu mejor marca en cada juego. */ mejores: Record<string, number>; /** Los días que has cumplido el reto, y cuántos sellos son ya premio. */ sellos: number[]; /** Cómo de fuerte juegan contigo los bots. */ rivales: Record<string, Rival>; /** Qué pasos del primer día están hechos: un bit cada uno. */ guia: number; /** El objeto para el que ahorras. */ meta: string | null; daily: Record<string, string[] | number>; ever: Record<string, string[] | number>; done: string[]; /** Tipos de objeto ya probados. */ vistos: string[]; /** Regalos de una sola vez ya entregados. */ caja: number; /** Muebles puestos que esta versión no conoce: se guardan tal cual para no perderlos. */ raros?: number[][] }
 /** Lo que da probar un objeto nuevo. */
 export const CURIOSO = 2
 export const START = 150, GIFT = 40
@@ -78,7 +80,7 @@ export const BOT_PAID = 6
 /** Turnos que se cobran enteros cada día; los demás, a la mitad. */
 export const TURNOS = 5
 const FREE_FLOORS = FLOORS.flatMap((f, i) => (f[2] === 0 ? [i] : [])), FREE_PAPERS = PAPERS.flatMap((p, i) => (p[2] === 0 ? [i] : []))
-export const newBolsillo = (day = dayOf()): Bolsillo => ({ v: 1, coins: START, inv: { planta: 1, "cartel-rojo": 1 }, casa: firstCasa(), floors: FREE_FLOORS, papers: FREE_PAPERS, day, bots: 0, turnos: 0, marcas: {}, meta: null, daily: {}, ever: {}, done: [], vistos: [], caja: CAJA })
+export const newBolsillo = (day = dayOf()): Bolsillo => ({ v: 1, coins: START, inv: { planta: 1, "cartel-rojo": 1 }, casa: firstCasa(), floors: FREE_FLOORS, papers: FREE_PAPERS, day, bots: 0, turnos: 0, marcas: {}, mejores: {}, sellos: [], rivales: {}, guia: 0, meta: null, daily: {}, ever: {}, done: [], vistos: [], caja: CAJA })
 export const countOf = (v: string[] | number | undefined) => (Array.isArray(v) ? v.length : v ?? 0)
 
 /** Día nuevo: regalo de bienvenida y desafíos a cero. */
@@ -92,6 +94,18 @@ const REGALO = ["gata", "guitarra", "lava", "caja-sorpresa", "corazon", "interru
 export function openCaja(b: Bolsillo): { b: Bolsillo; news: string | null } {
   return b.caja >= CAJA ? { b, news: null } : { b: { ...b, caja: CAJA, inv: REGALO.reduce((inv, id) => add(inv, id, 1), b.inv) }, news: `Regalo del hotel: ${REGALO.length} objetos nuevos en tu armario` }
 }
+/** El primer día, paso a paso. Se puede saltar. */
+export const GUIA: Array<{ id: "juega" | "trabaja" | "compra" | "coloca"; name: string; line: string; hit: (e: Event) => boolean }> = [
+  { id: "juega", name: "Juega una partida", line: "Con gente o con bots. Elige juego y te llevo", hit: (e) => e.e === "game" },
+  { id: "trabaja", name: "Haz un turno", line: "Un minuto de trabajo y a cobrar", hit: turno },
+  { id: "compra", name: "Compra algo", line: "Ya tienes fichas. Alpi te espera", hit: (e) => e.e === "buy" },
+  { id: "coloca", name: "Colócalo en tu habitación", line: "Así se nota que vive alguien", hit: (e) => e.e === "place" },
+]
+export const GUIADO = (1 << GUIA.length) - 1, GUIA_FICHAS = 60
+export const pasoGuia = (b: Bolsillo) => GUIA.findIndex((_, i) => !(b.guia & (1 << i)))
+export const sinGuia = (b: Bolsillo): Bolsillo => ({ ...b, guia: GUIADO })
+export const retoHecho = (b: Bolsillo) => b.sellos.includes(diaDe(b.day))
+
 /** Lo que se cobra. Jugar con gente es lo que mejor paga del hotel. */
 export function payFor(e: Event, bots: number, turnos = 0): number {
   if (e.e === "job") return turnos >= TURNOS ? Math.ceil(e.pay / 2) : e.pay
@@ -106,6 +120,25 @@ export function happen(b: Bolsillo, e: Event): { b: Bolsillo; news: string[] } {
   let next: Bolsillo = { ...b, coins: b.coins + pay + (nuevo ? CURIOSO : 0), vistos: nuevo ? [...b.vistos, e.id] : b.vistos, bots: b.bots + (e.e === "game" && e.bots ? 1 : 0), turnos: b.turnos + (e.e === "job" && pay ? 1 : 0) }
   if (pay) news.push(e.e === "job" && b.turnos >= TURNOS ? `+${pay} fichas: a partir del sexto turno del día se cobra la mitad` : `+${pay} fichas`)
   if (e.e === "job" && e.job && e.n && e.n > (b.marcas[e.job] ?? 0)) { if (b.marcas[e.job]) news.push(`Tu mejor turno: ${e.n}`); next.marcas = { ...b.marcas, [e.job]: e.n } }
+  if (e.e === "game") {
+    if (e.marca !== undefined && mejora(e.kind, e.marca, b.mejores[e.kind])) next.mejores = { ...b.mejores, [e.kind]: e.marca }
+    if (e.bots) {
+      const era = b.rivales[e.kind] ?? [0, 0], es = apunta(era, e.won)
+      next.rivales = { ...b.rivales, [e.kind]: es }
+      if (es[0] !== era[0]) news.push(es[0] > era[0] ? "Los bots te han cogido la medida: aquí van a apretar más" : "Los bots aflojan un poco en este juego")
+    }
+    const reto = retoDe(b.day)
+    if (!retoHecho(b) && reto.ok(e)) {
+      const sellos = [...b.sellos, diaDe(b.day)], premio = PREMIOS.find((p) => p.sellos === sellos.length)
+      next = { ...next, sellos, coins: next.coins + RETO_FICHAS, inv: premio ? add(next.inv, premio.id, 1) : next.inv }
+      news.push(`Reto de hoy cumplido: sello ${sellos.length} y +${RETO_FICHAS} fichas${premio ? `. Te llevas: ${CATALOG[objIndex(premio.id)]!.name}` : ""}`)
+    }
+  }
+  if (b.guia !== GUIADO) {
+    const guia = GUIA.reduce((n, g, i) => (g.hit(e) ? n | (1 << i) : n), b.guia)
+    if (guia !== b.guia) next = guia === GUIADO ? { ...next, guia, coins: next.coins + GUIA_FICHAS, inv: add(next.inv, "seta", 1) } : { ...next, guia }
+    if (guia === GUIADO) news.push(`Primer día completo: +${GUIA_FICHAS} fichas y una seta gigante para tu cuarto`)
+  }
   const run = (list: Challenge[], where: "daily" | "ever") => {
     for (const c of list) {
       const id = where === "daily" ? `${next.day}:${c.id}` : c.id, hit = c.hit(e)
@@ -166,7 +199,11 @@ export function parseBolsillo(v: unknown): Bolsillo | null {
   for (const [o] of fuera) { const id = CATALOG[o!]?.id; if (id) inv[id] = (inv[id] ?? 0) + 1 }
   const tally = (t: unknown) => Object.fromEntries(Object.entries((t ?? {}) as object).filter(([, c]) => whole(c, 1e6) || (Array.isArray(c) && c.length < 300 && c.every((s) => typeof s === "string")))) as Bolsillo["daily"]
   const list = (t: unknown, len: number, free: number[]) => [...new Set([...free, ...(Array.isArray(t) ? t.filter((i): i is number => whole(i, len - 1)) : [])])]
-  return { v: 1, coins: q.coins, inv, casa, floors: list(q.floors, FLOORS.length, FREE_FLOORS), papers: list(q.papers, PAPERS.length, FREE_PAPERS), day: q.day, bots: whole(q.bots, 1e6) ? q.bots : 0, turnos: whole(q.turnos, 1e6) ? q.turnos : 0, marcas: Object.fromEntries(Object.entries((q.marcas ?? {}) as object).filter(([k, c]) => k in JOBS && whole(c, 999))), meta: typeof q.meta === "string" && CATALOG.some((o) => o.id === q.meta && !o.won) ? q.meta : null, daily: tally(q.daily), ever: tally(q.ever), done: Array.isArray(q.done) ? q.done.filter((s): s is string => FOREVER.some((c) => c.id === s)) : [], vistos: Array.isArray(q.vistos) ? [...new Set(q.vistos.filter((s): s is string => typeof s === "string" && s in GRACIAS))] : [], caja: whole(q.caja, 99) ? q.caja : 0, ...(raros.length ? { raros } : {}) }
+  return { v: 1, coins: q.coins, inv, casa, floors: list(q.floors, FLOORS.length, FREE_FLOORS), papers: list(q.papers, PAPERS.length, FREE_PAPERS), day: q.day, bots: whole(q.bots, 1e6) ? q.bots : 0, turnos: whole(q.turnos, 1e6) ? q.turnos : 0, marcas: Object.fromEntries(Object.entries((q.marcas ?? {}) as object).filter(([k, c]) => k in JOBS && whole(c, 999))), mejores: Object.fromEntries(Object.entries((q.mejores ?? {}) as object).filter(([k, c]) => (KINDS as string[]).includes(k) && whole(c, 9999) && c > 0)),
+    sellos: Array.isArray(q.sellos) ? [...new Set(q.sellos.filter((s): s is number => whole(s, 99_999)))].slice(0, 3000) : [],
+    rivales: Object.fromEntries(Object.entries((q.rivales ?? {}) as object).filter(([k, r]) => (KINDS as string[]).includes(k) && Array.isArray(r) && r.length === 2 && whole(r[0], 2) && Number.isInteger(r[1]) && Math.abs(r[1]) < 3)),
+    // quien ya jugaba antes de que hubiera primer día no lo necesita
+    guia: whole(q.guia, GUIADO) ? q.guia : GUIADO, meta: typeof q.meta === "string" && CATALOG.some((o) => o.id === q.meta && !o.won) ? q.meta : null, daily: tally(q.daily), ever: tally(q.ever), done: Array.isArray(q.done) ? q.done.filter((s): s is string => FOREVER.some((c) => c.id === s)) : [], vistos: Array.isArray(q.vistos) ? [...new Set(q.vistos.filter((s): s is string => typeof s === "string" && s in GRACIAS))] : [], caja: whole(q.caja, 99) ? q.caja : 0, ...(raros.length ? { raros } : {}) }
 }
 export function loadBolsillo(box: Box): Bolsillo { try { return parseBolsillo(JSON.parse(box.getItem(SIN_CUENTA) ?? "null")) ?? newBolsillo() } catch { return newBolsillo() } }
 /** Tal como se guarda. */

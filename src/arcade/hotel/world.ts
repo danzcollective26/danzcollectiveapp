@@ -5,6 +5,7 @@ import { dirFromDelta } from "../idle/studio/layout.ts"
 import { diamond, RES } from "../idle/studio/pixel.ts"
 import { CABINS, cabinSprite, carouselBase, carouselRoof, carSprite, CHUNK_LEN, horseSprite, kartSprite, SEAT_COLORS, trackSprite, wheelLegs, wheelSprite } from "./atracciones.ts"
 import { avisoDe, nivelDe, type Aviso } from "./avisos.ts"
+import { caracterDe, FALLA, PRISA, sortea, VOLANTE } from "./bots.ts"
 import { centre, kickFrom, MOUTH, PITCH, rollBall, shootAt, type Ball } from "./balon.ts"
 import { dayOf, type Event } from "./bolsillo.ts"
 import { packCasa, parseCasa, type Casa } from "./casa.ts"
@@ -69,8 +70,6 @@ export const VUELVE_MS = 12_000
 const TARDE_MS = 3_000, PREGUNTA_MS = 5_000
 const PARTY = ["#d9ff6b", "#ff7ab8", "#6ad7ff", "#f2b533", "#b18cff"]
 const seed = () => Math.floor(Math.random() * 1e9)
-/** Solo salen en las partidas de prueba, y siempre con «Bot» delante. */
-const BOTS = ["Paco", "Loli", "Manolo", "Puri"].map((n) => ({ id: `bot:${n}`, name: `Bot ${n}` }))
 const TEAM = ["#3fb8ff", "#ff5fa8"]
 export const TEAM_NAMES = ["Azul", "Rosa"]
 const row = (n: number, at: (i: number) => XY) => Array.from({ length: n }, (_, i) => at(i))
@@ -141,6 +140,20 @@ export class HotelWorld {
   private lastSay = 0
   private lastTap = 0
   private arranque = 0
+  /** Lo que cuenta para tu marca: cuándo se dio la salida, rondas aguantadas y veces que te ha visto el pato. */
+  private salida = 0
+  private aguante = 0
+  private pillado = 0
+  /** Cómo de fuerte juegan los bots contra ti en este juego, de 0 a 2. */
+  rival: (k: Kind) => number = () => 0
+  private get nivelBots() { return this.game.bots && humans(this.game) < 2 && this.game.seats.some((s) => s.id === this.me) ? this.rival(this.game.kind) : 0 }
+  private falla(id: string) { return Math.max(0.25, caracterDe(id).falla * FALLA[this.nivelBots]!) }
+  private tarda(id: string, ms: number) { return ms * caracterDe(id).ritmo * PRISA[this.nivelBots]! }
+  private marca(s: Partida, now: number): number | undefined {
+    const i = s.seats.findIndex((p) => p.id === this.me)
+    if (s.kind === "karts" || s.kind === "pato") return wonBy(s, this.me) ? Math.max(1, Math.round((now - this.salida) / 100)) : undefined
+    return s.kind === "pintura" ? this.painted(this.me) : s.kind === "bolos" ? s.chairs[i] ?? 0 : s.kind === "futbol" ? s.chairs[teamOf(s, this.me) ?? 0] ?? 0 : this.aguante
+  }
   private fugaAt = -1e9
   private greetAt = 0
   private hudKey = ""
@@ -328,7 +341,7 @@ export class HotelWorld {
       case "in": if (this.isHost && this.scene.def.kinds.includes(msg.k)) this.change(joinPartida(openPartida(this.game, msg.k, seed(), msg.b), from, p.name)); break
       case "nx": if (this.isHost) this.change(nextPartida(this.game, from, p.name, msg.on)); break
       case "off": if (this.isHost) this.change(leavePartida(this.game, from)); break
-      case "go": if (this.isHost && this.playing(from)) this.change(startPartida(this.game, BOTS)); break
+      case "go": if (this.isHost && this.playing(from)) this.change(startPartida(this.game, sortea(this.game.seed))); break
       case "obj": if (p.placed && this.valid(msg.i, msg.n)) this.use(msg.i, msg.n, p); break
       case "bola": {
         // en partida solo vale tu pista (o la de un bot, si lo dice la anfitriona) y con los bolos que de verdad quedaban
@@ -387,7 +400,7 @@ export class HotelWorld {
   quit() { if (this.corte) this.sinPartida("Has dejado la partida"); else if (this.isHost) this.change(leavePartida(this.game, this.me)); else this.send({ t: "off" }) }
   /** Repetir, o apuntarse a la siguiente si ahora no se juega. */
   again(on: boolean) { if (this.isHost) this.change(nextPartida(this.game, this.me, this.self.name, on)); else this.send({ t: "nx", on }) }
-  startNow() { if (humans(this.game) < 2 && !this.game.bots) return; if (this.isHost) this.change(startPartida(this.game, BOTS)); else this.send({ t: "go" }) }
+  startNow() { if (humans(this.game) < 2 && !this.game.bots) return; if (this.isHost) this.change(startPartida(this.game, sortea(this.game.seed))); else this.send({ t: "go" }) }
 
   /** El Pato: se anda mientras se aprieta. */
   setRun(on: boolean) {
@@ -856,9 +869,9 @@ export class HotelWorld {
       if (next.phase === "music" && kind === "silla") { p.ring = 0; p.path = [] }
       if (next.phase === "music" && kind === "pato" && prev.phase === "ready") { p.ring = 0; p.path = [] }
       if (next.phase === "music" && kind === "karts" && prev.phase === "ready") { p.path = []; p.ring = 0; p.kart = { p: 0, v: 0, on: false, spin: 0, t: 0 } }
-      if (next.phase === "stop" && s.alive) { if (kind === "silla") p.path = []; if (s.bot) this.bots.set(s.id, { at: now + (kind === "pato" ? 120 + Math.random() * 520 : 300 + Math.random() * 1000), chair: null }) }
+      if (next.phase === "stop" && s.alive) { if (kind === "silla") p.path = []; if (s.bot) this.bots.set(s.id, { at: now + this.tarda(s.id, kind === "pato" ? 120 + Math.random() * 520 : 300 + Math.random() * 1000), chair: null }) }
       if (kind === "bolos" && next.phase === "music") p.dir = "ne"
-      if (next.phase === "music" && s.bot) this.bots.set(s.id, { at: now + (kind === "bolos" ? 1_600 + Math.random() * 4_500 : 200 + Math.random() * 700), chair: null })
+      if (next.phase === "music" && s.bot) this.bots.set(s.id, { at: now + this.tarda(s.id, kind === "bolos" ? 1_600 + Math.random() * 4_500 : 200 + Math.random() * 700), chair: null })
       if (next.phase === "out" && !s.alive && prev.seats.find((q) => q.id === s.id)?.alive) {
         p.emote = { text: kind === "tiburon" ? "🦈" : kind === "bomba" ? "💥" : "😭", born: now }
         if (kind !== "silla") { p.path = []; p.fall = { born: now, to: OUT_SPOTS[kind][next.seats.indexOf(s)]! }; if (kind === "tiburon") this.splash(p); if (kind === "bomba") this.burst(p) }
@@ -869,16 +882,18 @@ export class HotelWorld {
     }
     // quien no juega deja libre la zona
     if (next.phase === "ready") for (const p of this.people.values()) if (!next.seats.some((s) => s.id === p.id) && inside(ARENA[kind], Math.round(p.x), Math.round(p.y))) this.route(p, OUT_SPOTS[kind][p.id.length % 8]!)
-    if (running(next) && !running(prev)) this.arranque = now
+    if (running(next) && !running(prev)) { this.arranque = now; this.aguante = 0; this.pillado = 0 }
+    if (next.phase === "music" && prev.phase === "ready") this.salida = now
+    if (next.phase === "out" && next.seats.some((s) => s.id === this.me && s.alive)) this.aguante++
     if (next.phase === "win") {
       const p = this.people.get(next.champ ?? "")
-      if (p) { p.dance = true; p.run = false; p.path = []; this.burst(p); if (p.house) this.say(p, "Bip. He ganado.") }
+      if (p) { p.dance = true; p.run = false; p.path = []; this.burst(p); if (p.house) this.say(p, caracterDe(p.id).gana) }
       const juego = next.seats.some((q) => q.id === this.me)
       this.on.onSound(!juego || wonBy(next, this.me) ? "win" : "fin")
       // la corona cambia de cabeza: la pierde quien ha jugado con ella puesta
       if (p) { for (const s of next.seats) { const q = this.people.get(s.id); if (q) q.corona = false } p.corona = true }
       // una partida que se acaba nada más empezar, porque los demás se van, no se cobra
-      if (juego) { if (now - this.arranque >= 15_000 || now - this.fugaAt > 1_500) this.on.onEvent({ e: "game", kind, won: wonBy(next, this.me), bots: humans(next) < 2 }); else this.on.onNote("Demasiado corta: esta partida no da fichas") }
+      if (juego) { if (now - this.arranque >= 15_000 || now - this.fugaAt > 1_500) this.on.onEvent({ e: "game", kind, won: wonBy(next, this.me), bots: humans(next) < 2, marca: this.marca(next, now), ...(kind === "pato" ? { limpio: this.pillado === 0 } : {}) }); else this.on.onNote("Demasiado corta: esta partida no da fichas") }
     }
     if ((next.phase === "idle" && prev.phase !== "idle") || (next.phase === "lobby" && running(prev))) {
       for (const p of this.people.values()) { p.run = false; p.prog = 0; if (p.kart) { p.kart = null; if (!p.house) { p.x = Math.round(p.x); p.y = Math.round(p.y) } } }
@@ -891,7 +906,7 @@ export class HotelWorld {
   /** El Pato ha visto a alguien: vuelta a la salida. */
   private caught(p: Person) {
     p.prog = 0; p.run = false; p.emote = { text: "😱", born: performance.now() }
-    if (p.id === this.me) { this.on.onSound("out"); this.on.onNote("¡Te ha visto! A la salida") }
+    if (p.id === this.me) { this.pillado++; this.on.onSound("out"); this.on.onNote("¡Te ha visto! A la salida") }
   }
   private goal(who: 0 | 1, score: Score) {
     this.score = score
@@ -967,7 +982,7 @@ export class HotelWorld {
     this.esperas(now)
     if (s.phase !== "idle" && !this.corte && s === this.game) {
       if (this.isHost) {
-        const next = tickPartida(s, dt * 1000, { rnd: Math.random, house: BOTS, tile: (id) => { const p = this.people.get(id); return p ? tileOf(p) : null }, quieto: (id) => !this.people.get(id)?.path.length, progress: (id) => (s.kind === "pintura" ? this.painted(id) : this.people.get(id)?.prog ?? 0) })
+        const next = tickPartida(s, dt * 1000, { rnd: Math.random, house: sortea(s.seed), tile: (id) => { const p = this.people.get(id); return p ? tileOf(p) : null }, quieto: (id) => !this.people.get(id)?.path.length, progress: (id) => (s.kind === "pintura" ? this.painted(id) : this.people.get(id)?.prog ?? 0) })
         if (next.phase !== s.phase) this.change(next); else this.game = next
       } else {
         this.game = { ...s, t: s.t + dt * 1000 }
@@ -1096,7 +1111,8 @@ export class HotelWorld {
     if (lane < 0 || !g.seats[lane]!.alive) { p.kart = null; p.x = Math.round(p.x); p.y = Math.round(p.y); return }
     if (g.phase === "music") {
       k.t = bot ? k.t : 0
-      const skill = 0.55 + (((g.seed >>> (lane * 3)) & 7) / 7) * 0.45 - (lane % 3) * 0.4
+      // con el tope, una persona que conduzca bien siempre puede ganarles
+      const skill = Math.min(1.3, 0.55 + (((g.seed >>> (lane * 3)) & 7) / 7) * 0.45 - (lane % 3) * 0.4 + (bot ? caracterDe(p.id).volante + VOLANTE[this.nivelBots]! : 0))
       for (let left = bot ? g.t / 1000 - k.t : dt; left > 1 / 120; left -= 1 / 60) {
         const step = bot ? 1 / 60 : Math.min(left, 1 / 60)
         if (bot) { k.on = houseFoot(k, skill); k.t += step }
@@ -1164,7 +1180,7 @@ export class HotelWorld {
       if (g.kind === "bolos") {
         if (g.phase !== "music" || s.chair === HECHO) continue
         plan.at = now + 3_600 + Math.random() * 2_600
-        const l = g.seats.indexOf(s), t = { x: 0, a: Math.round(((Math.random() < 0.5 ? -1 : 1) * 0.1 + (Math.random() + Math.random() - 1) * 0.26) * 1000) / 1000 }
+        const l = g.seats.indexOf(s), t = { x: 0, a: Math.round(((Math.random() < 0.5 ? -1 : 1) * 0.1 + (Math.random() + Math.random() - 1) * (0.12 + 0.14 * this.falla(s.id))) * 1000) / 1000 }
         this.bola(l, t, s.chair === null ? TODOS : this.pistas[l]!.en, s.id)
         continue
       }
@@ -1174,7 +1190,7 @@ export class HotelWorld {
         const team = teamOf(g, s.id)!, a = ARENA.futbol, b = this.ball, d = Math.hypot(p.x + 0.5 - b.x, p.y + 0.5 - b.y), way = team === 0 ? 1 : -1
         if (d < 1) {
           // a veces chuta y a veces solo la empuja: se le puede quitar
-          this.ball = Math.random() < 0.35 ? shootAt(b, team, (Math.random() - 0.5) * 6) : kickFrom(b, b.x - way * 0.5, b.y + (Math.random() - 0.5) * 0.8, way, (Math.random() - 0.5) * 1.4)
+          this.ball = Math.random() < 0.35 / PRISA[this.nivelBots]! ? shootAt(b, team, (Math.random() - 0.5) * (3 + 3 * this.falla(s.id))) : kickFrom(b, b.x - way * 0.5, b.y + (Math.random() - 0.5) * 0.8, way, (Math.random() - 0.5) * 1.4)
           this.shotBy = team
           this.send({ t: "kick", b: this.ball }); this.on.onSound("kick")
           plan.at = now + 900 + Math.random() * 500
@@ -1189,17 +1205,17 @@ export class HotelWorld {
       }
       if (g.kind === "bomba" || g.kind === "pintura") {
         if (g.phase !== "music") continue
-        plan.at = now + 700 + Math.random() * 400
+        plan.at = now + this.tarda(s.id, 700 + Math.random() * 400)
         const a = ARENA[g.kind], me = tileOf(p), any = () => ({ x: a.x + Math.floor(Math.random() * a.w), y: a.y + Math.floor(Math.random() * a.d) })
         let to = any()
         if (g.kind === "pintura") {
           // va a lo que aún no es suyo y queda cerca
           const mine = g.seats.indexOf(s), score = (q: XY) => (this.paint[(q.y - a.y) * a.w + q.x - a.x] === mine ? 9 : 0) + Math.abs(Math.hypot(q.x - me.x, q.y - me.y) - 4)
-          to = Array.from({ length: 5 }, any).sort((x, y) => score(x) - score(y))[0]!
+          to = Array.from({ length: Math.round(2 + 3 / Math.max(0.3, this.falla(s.id))) }, any).sort((x, y) => score(x) - score(y))[0]!
         } else {
           const h = holderOf(g), hp = h && this.people.get(h.id)
-          if (h?.id === s.id) { const prey = alive(g).filter((q) => q.id !== s.id).map((q) => this.people.get(q.id)!).filter(Boolean).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0]; if (prey && Math.random() > 0.15) { const t = tileOf(prey); to = { x: Math.max(a.x, Math.min(a.x + a.w - 1, t.x)), y: Math.max(a.y, Math.min(a.y + a.d - 1, t.y)) } } }
-          else if (hp && Math.random() > 0.25) to = Array.from({ length: 6 }, any).sort((x, y) => Math.hypot(y.x - hp.x, y.y - hp.y) - Math.hypot(x.x - hp.x, x.y - hp.y))[0]!
+          if (h?.id === s.id) { const prey = alive(g).filter((q) => q.id !== s.id).map((q) => this.people.get(q.id)!).filter(Boolean).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0]; if (prey && Math.random() > 0.15 * this.falla(s.id)) { const t = tileOf(prey); to = { x: Math.max(a.x, Math.min(a.x + a.w - 1, t.x)), y: Math.max(a.y, Math.min(a.y + a.d - 1, t.y)) } } }
+          else if (hp && Math.random() > 0.25 * this.falla(s.id)) to = Array.from({ length: 6 }, any).sort((x, y) => Math.hypot(y.x - hp.x, y.y - hp.y) - Math.hypot(x.x - hp.x, x.y - hp.y))[0]!
         }
         this.route(p, to); this.send({ t: "bot", id: s.id, ...to })
         continue
@@ -1213,7 +1229,7 @@ export class HotelWorld {
       }
       if (g.phase !== "stop") continue
       plan.chair = 0
-      const good = safeTiles(g), slip = Math.random() < 0.08 + g.round * 0.045
+      const good = safeTiles(g), slip = Math.random() < (0.08 + g.round * 0.045) * this.falla(s.id)
       const a = ARENA[g.kind]
       const to = slip ? { x: a.x + Math.floor(Math.random() * a.w), y: a.y + Math.floor(Math.random() * a.d) } : good.map((t) => ({ t, d: Math.hypot(t.x - p.x, t.y - p.y) + Math.random() })).sort((x, y) => x.d - y.d)[0]!.t
       this.route(p, to)
