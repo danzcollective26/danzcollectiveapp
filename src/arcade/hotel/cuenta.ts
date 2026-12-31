@@ -11,6 +11,11 @@ export type Copia = Ficha & { rev: number; dirty: boolean }
 type Box = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
+/** Corta una petición que tarda demasiado. Los iPhone anteriores a iOS 16 no traen `AbortSignal.timeout`. */
+export function corta(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms)
+  const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal
+}
 export function parseFicha(v: unknown): Ficha | null {
   if (!isObj(v)) return null
   const b = parseBolsillo(v.b)
@@ -43,8 +48,14 @@ export function elige(remota: { rev: number; ficha: Ficha | null }, copia: Copia
     return { copia: { ...suelta, rev: remota.rev, dirty: true }, sube: true, otra: null, gasta: true }
   }
   if (copia?.dirty && copia.rev === remota.rev) return { copia, sube: true, otra: null, gasta: false }
-  return { copia: { ...remota.ficha, rev: remota.rev, dirty: false }, sube: false, otra: !copia && usado(suelta.b) ? suelta : null, gasta: false }
+  // este móvil tenía cambios sin subir y la cuenta ha seguido en otro: se pregunta con cuál se queda
+  const otra = copia?.dirty && !misma(copia, remota.ficha) ? copia : !copia && usado(suelta.b) ? suelta : null
+  return { copia: { ...remota.ficha, rev: remota.rev, dirty: false }, sube: false, otra: otra && { b: otra.b, name: otra.name, look: otra.look, wins: otra.wins }, gasta: false }
 }
+/** La partida de este móvil que espera respuesta: se guarda aparte para no perderla si se cierra la app sin elegir. */
+const pendiente = (user: string) => `danz-hotel-pendiente-v1:${user}`
+export function loadPendiente(box: Box, user: string): Ficha | null { try { return parseFicha(JSON.parse(box.getItem(pendiente(user)) ?? "null")) } catch { return null } }
+export function savePendiente(box: Box, user: string, f: Ficha | null) { try { if (f) box.setItem(pendiente(user), JSON.stringify(packFicha(f))); else box.removeItem(pendiente(user)) } catch { /* sin guardar */ } }
 export const vacia = (box: Box) => { try { box.removeItem(SIN_CUENTA) } catch { /* nada que borrar */ } }
 
 export type Portal = { /** Cómo te conocen los demás; null si no se puede entrar en directo. */ me: string | null; why: "cuenta" | "cerrado" | "red" | null }
@@ -52,7 +63,7 @@ export type Portal = { /** Cómo te conocen los demás; null si no se puede entr
 export async function abre(client: Client): Promise<{ portal: Portal; rev: number; ficha: Ficha | null; ok: boolean; /** La cuenta trae algo que esta versión no entiende: no se toca. */ ilegible: boolean }> {
   const fallo = (why: Portal["why"]) => ({ portal: { me: null, why }, rev: 0, ficha: null, ok: false, ilegible: false })
   try {
-    const { data, error } = await client.rpc("danz_hotel_load").abortSignal(AbortSignal.timeout(6000))
+    const { data, error } = await client.rpc("danz_hotel_load").abortSignal(corta(6000))
     // PGRST202: la función todavía no existe en el servidor
     if (error) return fallo(error.code === "PGRST202" ? "cerrado" : "red")
     if (!isObj(data) || typeof data.me !== "string") return fallo("red")
@@ -62,6 +73,8 @@ export async function abre(client: Client): Promise<{ portal: Portal; rev: numbe
 }
 
 const ESPERA = 4000
+/** Una subida que falla se repite sola, cada vez con más calma. */
+const REINTENTOS = [10_000, 30_000, 60_000]
 /** Igual por dentro, venga en el orden que venga (el servidor reordena las claves). */
 const huella = (v: unknown): string => (Array.isArray(v) ? `[${v.map(huella)}]` : isObj(v) ? `{${Object.keys(v).sort().map((k) => `${k}:${huella(v[k])}`)}}` : JSON.stringify(v) ?? "")
 export const misma = (a: Ficha, b: Ficha) => huella(packFicha(a)) === huella(packFicha(b))
@@ -71,6 +84,7 @@ export class Guardado {
   private busy = false
   private again = false
   private closed = false
+  private fallos = 0
   private readonly client: Client
   private readonly user: string
   private copia: Copia
@@ -92,11 +106,13 @@ export class Guardado {
     if (!this.copia.dirty) return
     if (this.busy) { this.again = true; return }
     this.busy = true
+    let bien = false
     const sent = this.copia
     try {
-      const { data, error } = await this.client.rpc("danz_hotel_save", { p_data: packFicha(sent), p_rev: sent.rev }).abortSignal(AbortSignal.timeout(8000))
+      const { data, error } = await this.client.rpc("danz_hotel_save", { p_data: packFicha(sent), p_rev: sent.rev }).abortSignal(corta(8000))
       this.dudoso = error ? sent : this.dudoso
       if (!error && isObj(data) && Number.isInteger(data.rev)) {
+        bien = true
         const rev = data.rev as number
         const f = data.state === "saved" ? null : parseFicha(data.data)
         if (data.state === "saved") this.copia = { ...this.copia, rev, dirty: this.copia !== sent }
@@ -106,8 +122,10 @@ export class Guardado {
         this.dudoso = null
         saveCopia(localStorage, this.user, this.copia)
       }
-    } catch { this.dudoso = sent /* queda marcado y se reintenta con el siguiente cambio o al volver a entrar */ }
+    } catch { this.dudoso = sent }
     this.busy = false
+    if (bien) this.fallos = 0
+    else if (!this.closed) { window.clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.flush(), REINTENTOS[Math.min(this.fallos++, 2)]); this.again = false; return }
     if (this.again) { this.again = false; if (this.copia.dirty) void this.flush() }
   }
   close() { void this.flush(); this.closed = true }

@@ -191,7 +191,8 @@ test('football: the hotel hears that someone is looking for people, and the matc
   await expect.poll(async () => { await beto.page.evaluate(() => { const w = (window as any).__hotel; w.walk(Math.min(43, Math.max(30, Math.floor(w.ball.x))), Math.min(14, Math.max(7, Math.floor(w.ball.y)))) }); await shoot.dispatchEvent('pointerdown', {}, { timeout: 500 }).catch(() => {}); return ana.page.evaluate(() => (window as any).__hotel.game.chairs[1] ?? 0) }, { timeout: 45_000, intervals: [250] }).toBeGreaterThan(0)
   await expect(beto.page.locator('.hd-banner')).toContainText(/Azul 0 - [1-5] Rosa/)
   await ana.context.close()
-  await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-phase', 'win', { timeout: 10_000 })
+  // a cut keeps the seat for twelve seconds; after that the match is over for whoever is left
+  await expect(beto.page.locator('.hd-room')).toHaveAttribute('data-phase', 'win', { timeout: 20_000 })
   await expect(beto.page.locator('.hd-banner')).toContainText('GANA EL ROSA')
   expect([...ana.errors, ...beto.errors]).toEqual([])
   await beto.context.close()
@@ -382,7 +383,8 @@ test('your own room: buy, place, move and store things, then open the door to a 
   await beto.page.getByRole('button', { name: 'Mapa', exact: true }).click()
   await beto.page.getByRole('button', { name: /Ana Llama y pasa/ }).click()
   await arrived(beto.page, 'casa', 'online')
-  await expect(beto.page.getByText('Casa de Ana')).toBeVisible()
+  await expect(beto.page.getByRole('button', { name: /^Casa de Ana/ })).toBeVisible()
+  await expect(beto.page.getByText(/^Estás en Casa de Ana\. De visita/)).toBeAttached()
   await expect.poll(() => casa(beto.page)).toEqual(await casa(ana.page))
   await expect(beto.page.getByRole('button', { name: 'Decorar' })).toHaveCount(0)
   // The room and the coins are still there after reloading.
@@ -696,7 +698,7 @@ test('the chat can be closed, a block follows the account and covers whoever has
   await beto.context.close()
   await expect(ana.page.getByText('Nadie más por aquí')).toBeVisible()
   await ana.page.locator('.hd-place').click()
-  await expect(ana.page.getByText('Han estado aquí')).toBeVisible()
+  await expect(ana.page.getByText('Has coincidido con')).toBeVisible()
   await ana.page.getByRole('button', { name: 'Opciones de Beto' }).click()
   await expect(ana.page.getByRole('button', { name: 'Saludar' })).toHaveCount(0)
   await ana.page.getByRole('button', { name: 'Bloquear' }).click()
@@ -737,4 +739,58 @@ test('an invitation link puts a friend in the same room', async ({ browser }, in
   await arrived(beto, 'bolera', 'online'); await expect(beto).not.toHaveURL(/sala=/)
   await expect(ana.page.getByText('2 de 10 en la sala')).toBeVisible()
   await ana.context.close(); await context.close()
+})
+
+test('bad network and fair prizes: a short cut keeps the match, a lost ending is recovered, a quick win pays and the last note opens 207', async ({ page }) => {
+  await page.goto('/manifest.webmanifest')
+  const r = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p)
+    const { HotelWorld } = await at('/src/arcade/hotel/world.ts'), W = await at('/src/arcade/hotel/wire.ts'), LL = await at('/src/arcade/hotel/llave.ts')
+    let T = 1e5
+    performance.now = () => T
+    const q: Array<{ at: number; f: () => void }> = []
+    window.setTimeout = ((f: () => void, ms = 0) => { q.push({ at: T + ms, f }); return q.length }) as never
+    type P = { id: string; w: any; at: number; on: boolean; ev: any[]; notas: string[] }
+    const sala = (room: string) => {
+      const ps: P[] = [], S = { sordo: '', sync: () => { const ms = ps.filter(x => x.on).map(x => ({ id: x.id, name: x.id, look: W.DEFAULT_LOOK, at: x.at, away: false })); for (const x of ps) if (x.on) x.w.setMembers(ms, W.hostOf(ms)) },
+        entra: (id: string, at: number) => {
+          const ev: any[] = [], notas: string[] = [], on = new Proxy({}, { get: (_, k) => (a: any) => { if (k === 'onEvent') ev.push(a); if (k === 'onNote') notas.push(a) } })
+          const me: P = { id, w: new HotelWorld({ id, name: id, look: W.DEFAULT_LOOK }, on, { room, via: null }), at, on: true, ev, notas }
+          me.w.send = (m: any) => { if (me.on) for (const o of ps) if (o !== me && o.on && S.sordo !== o.id) { const v = W.parseWire(JSON.parse(JSON.stringify(m))); q.push({ at: T + 60, f: () => { if (v && o.on) o.w.receive(id, v) } }) } }
+          ps.push(me); S.sync(); me.w.send({ t: 'hola' }); return me
+        },
+        corre: (ms: number, ya?: () => boolean) => { for (const e = T + ms; T < e;) { T += 1000 / 60; for (const j of q.filter(j => j.at <= T)) { q.splice(q.indexOf(j), 1); j.f() } for (const x of ps) x.w.update(1 / 60, T); if (ya?.()) return true } return false } }
+      return S
+    }
+    const juego = (room: string, kind: string) => { const S = sala(room), a = S.entra('Ana', 1), b = S.entra('Bea', 2); S.corre(500); a.w.play(kind); S.corre(200); b.w.play(kind); S.corre(300); a.w.startNow(); return { S, a, b } }
+    const vivos = (p: P) => p.w.game.seats.filter((s: any) => s.alive).length, out: Record<string, unknown> = {}
+    for (const quien of ['Ana', 'Bea']) {
+      const { S, a, b } = juego('estadio', 'futbol'), x = quien === 'Ana' ? a : b, y = x === a ? b : a
+      S.corre(8000); x.on = false; x.w.goSolo(); S.sync(); S.corre(1500); const durante = x.w.game.phase
+      x.on = true; x.at = 9; S.sync(); x.w.send({ t: 'hola' }); S.corre(1500)
+      out[`corte ${quien}`] = [durante, x.w.game.phase, y.w.game.phase, vivos(x), vivos(y)]
+    }
+    { const { S, a, b } = juego('estadio', 'futbol'); S.corre(8000); b.on = false; b.w.goSolo(); S.sync(); S.corre(16_000); out.largo = [a.w.game.phase === 'music', b.w.game.phase === 'music', b.notas.some(n => n.includes('no cuenta'))] }
+    { const { S, a, b } = juego('gallinero', 'pato'); let fin = false
+      fin = S.corre(70_000, () => { a.w.setRun(a.w.game.phase === 'music'); return a.w.game.phase === 'win' }); S.corre(500)
+      out.pato = [fin, a.ev.filter(e => e.e === 'game' && e.won).length, b.ev.filter(e => e.e === 'game').length] }
+    { const { S, a, b } = juego('recreativos', 'colores'); S.corre(20_000, () => b.w.game.phase === 'stop'); S.corre(200); S.sordo = 'Bea'; S.corre(20_000, () => a.w.game.phase !== 'stop'); S.corre(300); const atascada = b.w.game.phase; S.sordo = ''; S.corre(12_000, () => b.w.game.phase === a.w.game.phase && a.w.game.phase !== 'stop'); out.perdido = [atascada, b.w.game.phase === a.w.game.phase] }
+    { const notas = LL.NOTAS_207; out.llave = notas.map((n: any, i: number) => { const S = sala(n.room), a = S.entra('Ana', 1); S.corre(300); a.w.pista = i; a.w.touch(a.w.things.findIndex((t: any) => t.kind === n.kind)); return a.ev.some(e => e.e === 'pista' && e.n === i) }) }
+    return out
+  })
+  for (const quien of ['Ana', 'Bea']) expect(r[`corte ${quien}`], quien).toEqual(['music', 'music', 'music', 2, 2])
+  expect(r.largo).toEqual([false, false, true]); expect(r.pato).toEqual([true, 1, 1]); expect(r.perdido).toEqual(['stop', true])
+  expect((r.llave as boolean[]).every(Boolean)).toBe(true)
+})
+
+test('the keyboard is enough: arrows walk, Enter uses what is near and the focus follows the panels', async ({ browser }, info) => {
+  const solo = await enter(browser, info, null, 'Sola', { signedIn: true }), { page } = solo
+  const donde = () => page.evaluate(() => { const w = (window as any).__hotel; return [w.self.x, w.self.y] as [number, number] })
+  await expect(page.locator('.hd-canvas')).toBeFocused(); await expect(page.getByText(/Estás en Vestíbulo/)).toBeAttached()
+  const antes = await donde(); await page.keyboard.press('ArrowUp'); await expect.poll(donde).not.toEqual(antes)
+  await page.evaluate(() => { const w = (window as any).__hotel; w.walk(28, 63) }); await expect.poll(donde, { timeout: 10_000 }).toEqual([28, 63])
+  await page.keyboard.press('ArrowUp'); await expect(page.getByText(/^Cerca: /)).toBeAttached()
+  await page.getByRole('button', { name: 'Mapa', exact: true }).click(); await expect(page.locator('.hd-sheet')).toBeFocused(); await expect(page.getByRole('button', { name: 'Invitar', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape'); await expect(page.locator('.hd-canvas')).toBeFocused()
+  expect(solo.errors).toEqual([]); await solo.context.close()
 })

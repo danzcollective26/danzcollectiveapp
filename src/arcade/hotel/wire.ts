@@ -7,7 +7,7 @@ import { CHAIRS, HECHO, KINDS, MAX_ROUND, MAX_SEATS, PATO_LEN, type Kind, type P
 import { parseCasa, packCasa, type Casa, type Wired } from "./casa.ts"
 import { PISTAS } from "./bolos.ts"
 import { COLS, ROWS } from "./plano.ts"
-import { HUESPED, moteMalo, sinFeas } from "./modales.ts"
+import { HUESPED, moteMalo, sinDatos, sinFeas } from "./modales.ts"
 import { TOPE } from "./gracias.ts"
 import { PORTALS, ROOMS, type RoomId } from "./salas.ts"
 import { RIDES } from "./toboganes.ts"
@@ -50,13 +50,7 @@ export function cleanName(v: unknown): string {
 
 /** Sin enlaces, correos ni teléfonos: la sala es para charlar, no para dejar datos. */
 export function cleanChat(v: unknown): string {
-  return sinFeas(clean(v, CHAT_MAX)
-    .replace(/(?:https?:\/\/|www\.)\S+/gi, "···")
-    .replace(/\S+@\S+\.\S+/g, "···")
-    .replace(/\b[\w-]+\.(?:com|es|net|org|io|gg|me|app|link|xyz)\b\S*/gi, "···")
-    .replace(/(^|\s)@[\w.]{3,}/g, "$1···")
-    .replace(/(?:\+?\d[\s.-]?){9,}/g, "··· ")
-    .trim())
+  return sinFeas(sinDatos(clean(v, CHAT_MAX)).trim())
 }
 
 export const PHRASES = ["¡Buenas!", "¿Jugamos?", "¡Temazo!", "Me lo he ganado", "¡Al agua!", "Voy a la barra", "Eso era mío", "¡Otra!", "Jajaja", "Me piro"]
@@ -70,13 +64,13 @@ export const DRINKS = [
 ]
 
 export type { Casa }
-export type Spot = { id: string; x: number; y: number; dance: boolean; /** Qué baile. */ b?: number; drink: number; busy: boolean }
+export type Spot = { id: string; x: number; y: number; dance: boolean; /** Qué baile. */ b?: number; drink: number; busy: boolean; /** Lleva la corona. */ c?: boolean }
 export type Score = [number, number]
 export type Wire =
   | { t: "hola" }
   | { t: "mv"; fx: number; fy: number; x: number; y: number }
   | { t: "bot"; id: string; x: number; y: number }
-  | { t: "st"; dance: boolean; b?: number; drink: number; busy: boolean }
+  | { t: "st"; dance: boolean; b?: number; drink: number; busy: boolean; c?: boolean }
   | { t: "ph"; i: number }
   | { t: "em"; i: number }
   | { t: "in"; k: Kind; b: boolean } | { t: "off" } | { t: "go" } | { t: "nx"; on: boolean }
@@ -152,7 +146,7 @@ export function parseWire(v: unknown): Wire | null {
     case "gol": { const s = parseScore(v.s); return s && (v.w === 0 || v.w === 1) ? { t: "gol", s, w: v.w } : null }
     case "mv": return real(v.fx, COLS - 1) && real(v.fy, ROWS - 1) && int(v.x, COLS) && int(v.y, ROWS) ? { t: "mv", fx: v.fx, fy: v.fy, x: v.x, y: v.y } : null
     case "bot": return isId(v.id) && int(v.x, COLS) && int(v.y, ROWS) ? { t: "bot", id: v.id, x: v.x, y: v.y } : null
-    case "st": return typeof v.dance === "boolean" && typeof v.busy === "boolean" && int(v.drink, DRINKS.length + 1) ? { t: "st", dance: v.dance, b: int(v.b, BAILES.length) ? v.b : 0, drink: v.drink, busy: v.busy } : null
+    case "st": return typeof v.dance === "boolean" && typeof v.busy === "boolean" && int(v.drink, DRINKS.length + 1) ? { t: "st", dance: v.dance, b: int(v.b, BAILES.length) ? v.b : 0, drink: v.drink, busy: v.busy, c: v.c === true } : null
     case "ph": return int(v.i, PHRASES.length) ? { t: "ph", i: v.i } : null
     case "em": return int(v.i, EMOTES.length) ? { t: "em", i: v.i } : null
     case "obj": return int(v.i, THINGS) && int(v.n, TOPE) ? { t: "obj", i: v.i, n: v.n } : null
@@ -164,20 +158,20 @@ export function parseWire(v: unknown): Wire | null {
       const b = parseBall(v.b), sc = parseScore(v.sc)
       if (!s || !b || !sc || !Array.isArray(v.p) || v.p.length > 40 || !Array.isArray(v.o) || v.o.length > THINGS) return null
       const p = v.p.filter((q): q is Spot => isObj(q) && isId(q.id) && int(q.x, COLS) && int(q.y, ROWS) && typeof q.dance === "boolean" && typeof q.busy === "boolean" && int(q.drink, DRINKS.length + 1))
-      return { t: "w", p: p.map(({ id, x, y, dance, b, drink, busy }) => ({ id, x, y, dance, b: int(b, BAILES.length) ? b : 0, drink, busy })), s, b, sc, o: v.o.filter((q): q is [number, number] => Array.isArray(q) && q.length === 2 && int(q[0], THINGS) && int(q[1], TOPE)).map(([i, n]) => [i, n]) }
+      return { t: "w", p: p.map(({ id, x, y, dance, b, drink, busy, c }) => ({ id, x, y, dance, b: int(b, BAILES.length) ? b : 0, drink, busy, c: c === true })), s, b, sc, o: v.o.filter((q): q is [number, number] => Array.isArray(q) && q.length === 2 && int(q[0], THINGS) && int(q[1], TOPE)).map(([i, n]) => [i, n]) }
     }
     default: return null
   }
 }
 
 /** Ficha de cada persona en la lista de presentes. */
-export type Member = { id: string; name: string; look: Look; at: number; away: boolean }
+export type Member = { id: string; name: string; look: Look; at: number; away: boolean; /** Acaba de entrar y aún no sabe cómo va la sala: no puede llevarla. */ nuevo?: boolean }
 export function parseMember(id: string, v: unknown): Member | null {
   if (!isId(id) || /^(casa|bot|cliente):/.test(id) || !isObj(v)) return null
   const look = parseLook(v.l)
   const name = cleanName(v.n)
   if (!look || !name || typeof v.at !== "number" || !Number.isFinite(v.at)) return null
-  return { id, name: moteMalo(name) ? HUESPED : name, look, at: v.at, away: v.v === true }
+  return { id, name: moteMalo(name) ? HUESPED : name, look, at: v.at, away: v.v === true, ...(v.r === 0 ? { nuevo: true } : {}) }
 }
 
 /** Cuánta gente hay en cada sala, y quién tiene la puerta abierta o busca con quién jugar. */
@@ -202,7 +196,8 @@ export function parseAbroad(id: string, v: unknown): Abroad | null {
 /** La anfitriona es quien lleva más tiempo con la sala a la vista. */
 export function hostOf(members: Member[]): string | null {
   const order = (a: Member, b: Member) => a.at - b.at || (a.id < b.id ? -1 : 1)
-  return ([...members].filter((m) => !m.away).sort(order)[0] ?? [...members].sort(order)[0])?.id ?? null
+  const saben = members.some((m) => !m.nuevo) ? members.filter((m) => !m.nuevo) : [...members]
+  return (saben.filter((m) => !m.away).sort(order)[0] ?? saben.sort(order)[0])?.id ?? null
 }
 
 /** Freno por persona: ráfaga corta y después un goteo. */
