@@ -16,11 +16,13 @@ export function focusFirst(root: HTMLElement) {
   if (root.contains(document.activeElement)) return
   (root.querySelector<HTMLElement>('.lobby-play,.clash-go:not(:disabled)') ?? inSight(root)[0])?.focus({ preventScroll: true })
 }
+/** The focus has gone from one button to another, for whoever wants to be heard. */
+export const MOVED = 'danz-clash-moved'
 function walk(root: HTMLElement, way: Way) {
   const all = inSight(root), from = all.indexOf(document.activeElement as HTMLElement)
   if (from < 0) { focusFirst(root); return }
   const to = nextSpot(all.map(el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } }), from, way)
-  if (to !== null) all[to].focus()
+  if (to !== null) { all[to].focus(); window.dispatchEvent(new Event(MOVED)) }
 }
 /** The shared cover closes its own panels with Escape. */
 const back = () => { const lobby = document.querySelector('.arcade-lobby'); if (lobby) (lobby.contains(document.activeElement) ? document.activeElement! : lobby).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); else stepBack() }

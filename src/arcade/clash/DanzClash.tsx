@@ -4,8 +4,8 @@ import { wantsDaily } from '../dailyBoard'
 import { invitedRoom } from '../invite'
 import { turnText } from '../turno'
 import { requestArcadeFullscreen } from '../arcadeFullscreen'
-import { createClashAudio, type ClashAudio } from './audio'
-import { CALM, fightOf } from './music'
+import { createClashAudio, type ClashAudio, type Tap } from './audio'
+import { dropAlive, fightOf } from './music'
 import { createCpu, cpuInput, dummyInput, levelName, DIFFICULTY_LABEL, LEVEL, type Cpu, type Difficulty, type DummyMode } from './ai'
 import { FIRST_SIGN, HYPE_MAX, NO_INPUT, ROUNDS_TO_WIN, ROUND_FRAMES, createClash, type Axis, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
 import { FIGHTERS, FIGHTER_IDS, ROSTER, fighterArt, fighterFace, type FighterDef } from './fighters'
@@ -13,7 +13,7 @@ import { ARCADE_KEY, ARCADE_STEPS, PATIENCE, arcadeLadder, arcadeResult, climbOf
 import { DAILY_KEY, RULES, dailyFor, dailyResult, dailyStars, dailyView, dayKey, parseDaily, shareDaily, startDailyRound, type Daily } from './daily'
 import { ENDINGS } from './endings'
 import { KEYS, anyPad, merge, padInput } from './pads'
-import { focusFirst, press, surface, useMenuPad } from './menuPad'
+import { MOVED, focusFirst, press, surface, useMenuPad } from './menuPad'
 import { lingering, type Trail } from './pad'
 import { ClashCombo } from './ClashCombo'
 import { keepTabInside } from '../menuSurface'
@@ -130,6 +130,9 @@ const clampAxis = (v: number): Axis => (v > 0 ? 1 : v < 0 ? -1 : 0)
 const RUN_TAPS = 4
 /** Fingers that were still hitting do not choose for you when the result comes up, in ms. */
 const RESULT_WAIT = 450
+/** Where a button is part of a menu and not of the fight, and the ones that go back. */
+const MENUS = '.arcade-lobby,.clash-menu,.clash-overlay,.clash-club,.clash-ending,.clash-visit', BACK = '.clash-back,.arcade-menu-back,.clash-done,.lobby-done,.lobby-close,.clash-leave'
+const levelsOf = ({ pad }: Setup) => ({ music: pad.music / 100, sfx: pad.sfx / 100 })
 /** How long the VS card stays, in ms. */
 const CARD_MS = 2700
 /** Seconds of the last round shown before the final blow. */
@@ -202,7 +205,12 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const setupRef = useRef(setup); setupRef.current = setup
 
   useEffect(() => { try { localStorage.setItem(SETUP_KEY, JSON.stringify(setup)) } catch { /* Setup stays in memory. */ } }, [setup])
-  useEffect(() => { audio.current?.setMuted(setup.muted); audio.current?.setLag(setup.pad.lag) }, [setup.muted, setup.pad.lag])
+  useEffect(() => { audio.current?.setMuted(setup.muted); audio.current?.setLag(setup.pad.lag); audio.current?.setLevels(levelsOf(setup)) }, [setup])
+  /** Made at the first tap: browsers do not allow it before. */
+  const listen = useCallback(() => {
+    if (!audio.current) { const now = setupRef.current; audio.current = createClashAudio(); audio.current.setMuted(now.muted); audio.current.setLag(now.pad.lag); audio.current.setLevels(levelsOf(now)) }
+    audio.current.resume(); return audio.current
+  }, [])
   useEffect(() => () => { audio.current?.close(); audio.current = null }, [])
 
   const releaseAll = useCallback(() => { touch.current = [emptyHeld(), emptyHeld()]; keys.current.clear(); latched.current[0].clear(); latched.current[1].clear() }, [])
@@ -219,11 +227,11 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   const countDown = () => {
     stopCount(); pausedRef.current = true; setCount(3)
     let left = 3
-    const beep = () => audio.current?.events([{ type: 'beat', player: 0, x: 700, y: 0, value: 3 - left }], { ...CALM, place: boutRef.current?.stage ?? 'pista' })
+    const beep = () => audio.current?.count(left)
     beep()
     counting.current = window.setInterval(() => {
-      left -= 1; setCount(left)
-      if (left > 0) { beep(); return }
+      left -= 1; setCount(left); beep()
+      if (left > 0) return
       stopCount(); pausedRef.current = false; if (entry.current === 'count') entry.current = 'done'
     }, 500)
   }
@@ -259,7 +267,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
 
   /** Sound and vibration of this frame. */
   const sense = (s: ClashState, events: ClashEvent[], me: PlayerId | null) => {
-    audio.current?.events(events, { ...fightOf(s), place: boutRef.current?.stage ?? setupRef.current.stage, lost: me !== null && s.winner === (me ? 0 : 1) })
+    audio.current?.events(events, { ...fightOf(s), place: boutRef.current?.stage ?? setupRef.current.stage, lost: me !== null && s.winner === (me ? 0 : 1), draw: s.winner === 'draw', cast: [s.fighters[0].def, s.fighters[1].def], drop: dropAlive(s) })
     if (setupRef.current.pad.vibrate) feel(events, me)
   }
   const tick = (): ClashEvent[] => {
@@ -459,10 +467,10 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (outside) audio.current?.scene(outside, place); else if (screen === 'night') audio.current?.scene(null)
     if (outside !== 'menu') return
-    const wake = () => { if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setupRef.current.muted); audio.current.setLag(setupRef.current.pad.lag) } audio.current.resume(); audio.current.scene('menu', place) }
+    const wake = () => { listen().scene('menu', place) }
     window.addEventListener('pointerup', wake); window.addEventListener('keydown', wake)
     return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake) }
-  }, [outside, place, screen])
+  }, [outside, place, screen, listen])
   useEffect(() => { if (paused && setup.mode !== 'online') audio.current?.scene(null) }, [paused, setup.mode])
 
   /** From the tap that starts or says ready: browsers only allow sound and full screen from a gesture. */
@@ -470,8 +478,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     requestArcadeFullscreen()
     // Phones only accept the lock once the page is in full screen.
     if (document.fullscreenElement) lockLandscape(); else document.addEventListener('fullscreenchange', lockLandscape, { once: true })
-    if (!audio.current) { audio.current = createClashAudio(); audio.current.setMuted(setup.muted); audio.current.setLag(setup.pad.lag) }
-    audio.current.resume()
+    listen()
   }
   const start = () => {
     const now = dayKey(new Date())
@@ -574,7 +581,7 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
   }
   const setButton = (player: PlayerId) => (button: 'a' | 'b' | 'c', held: boolean) => { touch.current[player][button] = held; if (held) latched.current[player].add(button) }
   const update = (patch: Partial<Setup>) => setSetup(prev => ({ ...prev, ...patch }))
-  const pickFighter = (player: PlayerId, id: FighterId) => setSetup(prev => { const fighters = [...prev.fighters] as Setup['fighters']; fighters[player] = id; return { ...prev, fighters } })
+  const pickFighter = (player: PlayerId, id: FighterId) => { listen().tap('pick', setup.stage, id); setSetup(prev => { const fighters = [...prev.fighters] as Setup['fighters']; fighters[player] = id; return { ...prev, fighters } }) }
   const pickControl = (player: PlayerId, kind: ClashControlKind) => setSetup(prev => { const controls = [...prev.controls] as Setup['controls']; controls[player] = kind; return { ...prev, controls } })
 
 
@@ -600,6 +607,20 @@ export default function DanzClash({ onBack }: { onBack: () => void }) {
     const frame = requestAnimationFrame(() => { const root = surface(); if (root && !root.closest('.arcade-lobby')) focusFirst(root) })
     return () => cancelAnimationFrame(frame)
   }, [showing]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Every button of the menus is heard, also with a pad or the keyboard. Picking a fighter has its own sound.
+  useEffect(() => {
+    if (screen === 'night') return
+    const say = (what: Tap) => listen().tap(what, setupRef.current.stage)
+    const click = (e: MouseEvent) => {
+      const button = e.target instanceof Element ? e.target.closest('button') : null
+      if (!button?.closest(MENUS) || button.closest('.clash-fighters') || button.closest('.clash-result') && performance.now() - ended.current < RESULT_WAIT) return
+      say(button.matches(BACK) ? 'back' : button.matches('.clash-go,.lobby-play') ? 'ready' : 'ok')
+    }
+    const moved = () => say('move')
+    window.addEventListener('click', click, true); window.addEventListener(MOVED, moved)
+    return () => { window.removeEventListener('click', click, true); window.removeEventListener(MOVED, moved) }
+  }, [screen, listen])
+  useEffect(() => { if (news.length) audio.current?.tap('prize', setupRef.current.stage) }, [news])
   const settings: SettingsProps = { pad: setup.pad, control: setup.controls[0], muted: setup.muted, vibration: canVibrate(), onControl: k => pickControl(0, k), onMuted: muted => update({ muted }),
     onPad: pad => { update({ pad }); if (pad.vibrate && !setup.pad.vibrate) navigator.vibrate?.(25) } }
   const looks = { ...settings, look: setup.look, onLook: (look: Setup['look']) => update({ look }) }

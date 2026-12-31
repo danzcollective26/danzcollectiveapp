@@ -6,7 +6,7 @@ import { createCpu, cpuInput, type Cpu } from './ai'
 import { createClashAudio, type ClashAudio } from './audio'
 import { ClashHud, createHud } from './ClashHud'
 import { NO_INPUT, createClash, stepClash, type ClashEvent, type ClashInput, type ClashState, type PlayerId } from './engine'
-import { fightOf } from './music'
+import { dropAlive, fightOf } from './music'
 import { FIGHTERS, FIGHTER_IDS, fighterArt, fighterFace } from './fighters'
 import { NIGHT_ROUND, fightersOf, newNight, placeOf, settle, stepNight, toShow, type Night } from './night'
 import { KEYS, merge, padInput, pads } from './pads'
@@ -41,7 +41,7 @@ export default function ClashNight({ look, reduced, onExit }: { look: '3d' | 're
     if (events.some(e => e.type === 'round')) s.timer = NIGHT_ROUND
     if (hud.current) (writer.current ??= createHud(hud.current, () => ({ sides: [], pads: false })))(s, events)
     // The show is silent: the club has its own music until somebody plays.
-    if (!show) audio.current?.events(events, { ...fightOf(s), place: placeOf(night.current!) })
+    if (!show) audio.current?.events(events, { ...fightOf(s), place: placeOf(night.current!), cast: [s.fighters[0].def, s.fighters[1].def], drop: dropAlive(s), draw: s.winner === 'draw' })
     if (s.winner !== null && s.phase === 'over') {
       if (now.phase === 'fight') { settle(now, s.winner); again() }
       else if (show && ++rest.current > 150) { rest.current = 0; toShow(now, Math.random); again() }
