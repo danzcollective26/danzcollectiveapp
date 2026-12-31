@@ -1,5 +1,6 @@
 /** Lo que se hace con las manos en una sala: tocar un instrumento, probar puntería o fuerza, y la foto del fotomatón. */
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
+import { nightDay, nightHours, nightPlace, type Night } from "../../events/nights"
 import { GRACIAS, NOTAS, punteria, veredicto } from "./gracias.ts"
 import { CAER, enPie, gritoBolos, RODAR, SITIOS, tirar, TODOS, type Tiro } from "./bolos.ts"
 import { BOLOS } from "./partida.ts"
@@ -89,16 +90,45 @@ export function PruebaPanel({ kind, onScore, onClose }: { kind: string; onScore:
 /** La foto del fotomatón: se recorta de la propia sala, contigo en medio. */
 export function polaroid(from: HTMLCanvasElement, x: number, y: number, side: number, name: string): HTMLCanvasElement {
   const out = document.createElement("canvas"), c = out.getContext("2d")!, S = 420
-  out.width = S + 60; out.height = S + 130
+  out.width = S + 60; out.height = S + 158
   c.fillStyle = "#fffdf5"; c.fillRect(0, 0, out.width, out.height)
   c.fillStyle = "#150d26"; c.fillRect(30, 30, S, S); c.imageSmoothingEnabled = false
   c.drawImage(from, x - side / 2, y - side / 2, side, side, 30, 30, S, S)
   c.fillStyle = "#17131c"; c.textAlign = "center"; c.font = "34px Bungee, system-ui, sans-serif"; c.fillText(name, out.width / 2, S + 78, S)
-  c.fillStyle = "#6d6478"; c.font = "600 20px system-ui, sans-serif"; c.fillText(`HOTEL DANZ · ${new Date().toLocaleDateString("es-ES")}`, out.width / 2, S + 110)
+  c.fillStyle = "#6d6478"; c.font = "600 20px system-ui, sans-serif"; c.fillText(`HOTEL DANZ · ${new Date().toLocaleDateString("es-ES")}`, out.width / 2, S + 108)
+  c.fillStyle = "#6d6478"; c.font = "600 17px system-ui, sans-serif"; c.fillText(DIRECCION, out.width / 2, S + 136)
   return out
 }
+/** Lo que se lee en las fotos: por ahí se entra. */
+export const DIRECCION = "danzcollectiveapp.vercel.app/hotel"
+/** La sala tal como se ve, con el nombre del hotel y por dónde se entra debajo. */
+export function postal(from: HTMLCanvasElement, sala: string): HTMLCanvasElement {
+  const out = document.createElement("canvas"), c = out.getContext("2d")!, w = from.width, k = Math.min(w, 1100) / 390, alto = Math.round(74 * k)
+  out.width = w; out.height = from.height + alto
+  c.drawImage(from, 0, 0)
+  c.fillStyle = "#1b1230"; c.fillRect(0, from.height, w, alto); c.fillStyle = "#d9ff6b"; c.fillRect(0, from.height, w, Math.max(2, 3 * k))
+  c.textAlign = "center"; c.textBaseline = "alphabetic"
+  c.font = `${Math.round(22 * k)}px Bungee, system-ui, sans-serif`; c.fillText("HOTEL DANZ", w / 2, from.height + 34 * k, w * 0.94)
+  c.fillStyle = "#fff"; c.font = `600 ${Math.round(13 * k)}px system-ui, sans-serif`; c.fillText(`${sala} · ${DIRECCION}`, w / 2, from.height + 57 * k, w * 0.94)
+  return out
+}
+/** Si este aparato abre el menú de compartir con una imagen dentro. */
+export const comparte = () => { try { return window.matchMedia("(pointer: coarse)").matches && Boolean(navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) } catch { return false } }
 export function FotoPanel({ src, onSave, onClose }: { src: string; onSave: () => void; onClose: () => void }) {
-  return <Cerca name="Tu foto" onClose={onClose}><img className="hd-foto" src={src} alt="Tu personaje en la sala, en una foto con marco blanco" /><button type="button" className="hd-main" onClick={onSave}>Guardar la foto</button></Cerca>
+  return <Cerca name="Tu foto" onClose={onClose}><img className="hd-foto" src={src} alt="Tu personaje en la sala, en una foto con marco blanco" /><button type="button" className="hd-main" onClick={onSave}>{comparte() ? "Compartir la foto" : "Guardar la foto"}</button></Cerca>
+}
+
+/** El cartel de verdad: las próximas noches del colectivo, con su sitio y sus entradas. */
+export function NochePanel({ noches, onClose }: { noches: Night[]; onClose: () => void }) {
+  const [i, setI] = useState(0), n = noches[i % Math.max(1, noches.length)]
+  if (!n) return null
+  return <Cerca name="Próximas noches" onClose={onClose}><article className="hd-noche" key={n.slug}>
+    {n.posterUrl ? <img src={n.posterUrl} alt={`Cartel de ${n.title}`} decoding="async" /> : null}
+    <h2>{n.title}</h2><p>{nightDay(n)}. {nightHours(n)}{nightPlace(n) && <><br />{nightPlace(n)}</>}</p>
+  </article>
+  <div className="hd-noche-pie">{n.ticketUrl && <a className="hd-main" href={n.ticketUrl} target="_blank" rel="noopener noreferrer">Entradas</a>}
+    <a className={n.ticketUrl ? "hd-ghost" : "hd-main"} href={`/?seccion=danzers&noche=${n.slug}`}>Ver la noche</a>
+    {noches.length > 1 && <button type="button" className="hd-ghost" onClick={() => setI(i + 1)}>Otra noche</button>}</div></Cerca>
 }
 
 /** Un trabajo de cerca: el turno entero se hace tocando el dibujo. */
