@@ -103,7 +103,7 @@ test('ARCADE keeps the climb of each fighter and opens the boss fight at the doo
   await menu.locator('.clash-fighters').getByRole('button', { name: /^CHICHA-BASS/ }).click()
   await menu.getByRole('button', { name: /JUGAR AHORA COMBATE 11/ }).click()
   const fight = page.getByRole('region', { name: /TEKNO K\.O\. — ARCADE/ })
-  await expect(fight.locator('.clash-name').nth(1)).toContainText('MONOLITO · CPU DIFÍCIL')
+  await expect(fight.locator('.clash-name').nth(1)).toContainText('MONOLITO · CPU DURO')
   await expect(fight.locator('.clash-stage canvas')).toHaveCount(1)
   await expect.poll(() => fight.locator('[data-timer]').textContent(), FIGHT_WAIT).not.toBe('60')
 })
