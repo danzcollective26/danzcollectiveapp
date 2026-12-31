@@ -487,3 +487,17 @@ test('balance of the new rooms: a varied defense saves them and four towers do n
     assert.equal(night(mode, ['luz', 'altavoz', 'altavoz', 'luz']), 'lost', mode)
   }
 })
+
+test('picking on a friend: the night and the mark travel in the link, and whatever is not one is refused', async () => {
+  const { compareMarks, dayOf, markOf, packDare, unpackDare } = await import('../src/arcade/drop/dare.ts')
+  const end: DropState = { ...startDrop(createDrop('parking', { key: '2027-01-01', rule: 'rebajas' })), phase: 'won', wave: WAVES, lives: 7, elapsed: 605_000, defenses: [tower(0, 'altavoz'), tower(1, 'altavoz'), tower(2, 'taquilla')] }
+  const mark = markOf(end)!; assert.deepEqual(mark, { room: 'parking', rule: 'rebajas', kind: 'won', main: 7, tie: 605, bill: { altavoz: 2, taquilla: 1 } })
+  assert.match(packDare(mark), /^[a-z0-9-]+$/); assert.deepEqual(unpackDare(packDare(mark)), mark)
+  const after = markOf({ ...end, day: undefined, phase: 'lost', after: true, wave: 17, cleared: 16, kills: 412 })!; assert.equal(after.kind, 'after'); assert.deepEqual(unpackDare(packDare(after)), after)
+  assert.equal(markOf({ ...end, phase: 'paused' }), null); assert.equal(markOf({ ...end, phase: 'lost', wave: 1, cleared: 0 }), null, 'nothing to brag about')
+  for (const bad of [null, '', 'd1', 'd1-90w-7-gt-20001', 'd1-40w-zz-gt-20001', 'd1-40w-7-gt-zzzzz', 'd2-40w-7-gt-20001', 'd1-41a-g-gt-20001', '<script>']) assert.equal(unpackDare(bad), null, String(bad))
+  assert.ok(compareMarks(mark, { ...mark, main: 6 }) > 0); assert.ok(compareMarks(mark, { ...mark, tie: 700 }) > 0, 'the quicker one wins a tie'); assert.equal(compareMarks(mark, mark), 0)
+  assert.ok(compareMarks({ ...mark, kind: 'lost', main: 9 }, mark) < 0)
+  assert.equal(dayOf(mark, { key: 'hoy', rule: 'rebajas', room: 'parking' })?.key, 'hoy'); assert.equal(dayOf(mark, { key: 'hoy', rule: 'fiesta', room: 'parking' })?.key, '')
+  assert.deepEqual(startDrop({ ...end, dare: mark }).dare, mark, 'the rematch is against the same mark')
+})
