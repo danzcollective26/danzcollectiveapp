@@ -33,6 +33,9 @@ import TuHub from './ui/TuHub'
 import HomeScreen from './ui/HomeScreen'
 import { useAdminAccess } from './admin/access'
 import type { AdminMfaEnrollment } from './admin/AdminMfa'
+import { entrada, leeInvitacion, type Destino } from './invitacion'
+import Bienvenida from './invita/Bienvenida'
+const Invitar = lazy(() => import('./invita/Invitar'))
 const InviteWaiting = lazy(() => import('./arcade/InviteWaiting'))
 const AdminPanel = lazy(() => import('./admin/AdminPanel'))
 const Account = lazy(() => import('./auth/Account'))
@@ -101,14 +104,14 @@ import DanzRadio from './music/DanzRadio'
 
 const collective = parseCollective(content)
 
-type Page = 'inicio' | 'pasaporte' | 'fotos' | 'arcade' | 'danzers' | 'danzin' | 'danzflor' | 'danzpoints' | 'cuenta' | 'admin' | 'tu'
+type Page = 'inicio' | 'pasaporte' | 'fotos' | 'arcade' | 'danzers' | 'danzin' | 'danzflor' | 'danzpoints' | 'cuenta' | 'admin' | 'tu' | 'invitar'
 function locationPage(): Page {
   const params = new URLSearchParams(window.location.search)
   if (params.get('panel') === 'admin') return 'admin'
   const value = params.get('seccion')
   if (value === 'musica') return 'danzin'
   if (value === 'noches') return 'danzers'
-  return ['inicio', 'pasaporte', 'fotos', 'arcade', 'danzers', 'danzin', 'danzflor', 'danzpoints', 'cuenta', 'admin', 'tu'].includes(value ?? '') ? value as Page : 'inicio'
+  return ['inicio', 'pasaporte', 'fotos', 'arcade', 'danzers', 'danzin', 'danzflor', 'danzpoints', 'cuenta', 'admin', 'tu', 'invitar'].includes(value ?? '') ? value as Page : 'inicio'
 }
 // Approved 02/12: five destinations. Old sections stay reachable from Tú, Noches and Inicio, and their URLs keep working.
 const pages: { id: Page; label: string }[] = [
@@ -118,7 +121,7 @@ const pages: { id: Page; label: string }[] = [
   { id: 'arcade', label: 'ARCADE' },
   { id: 'tu', label: 'TÚ' },
 ]
-const TU_GROUP: Page[] = ['tu', 'pasaporte', 'danzpoints', 'cuenta', 'fotos', 'danzflor', 'admin']
+const TU_GROUP: Page[] = ['tu', 'invitar', 'pasaporte', 'danzpoints', 'cuenta', 'fotos', 'danzflor', 'admin']
 const navGroup = (page: Page): Page => TU_GROUP.includes(page) ? 'tu' : page
 
 const launchPass = captureLaunchPass()
@@ -131,6 +134,7 @@ function locationGame(): 'snake' | 'groove' | 'arena' | 'arena-solo' | 'chase' |
 export default function App() {
   const auth = useAuth()
   const nights = useNights(auth.client)
+  const [invitacion, setInvitacion] = useState(() => leeInvitacion(window.location.pathname, window.location.hash))
   const [collectaControls, setCollectaControls] = useState(readCollectaControls)
   useEffect(() => saveCollectaControls(collectaControls), [collectaControls])
   const [yeppoDemo, setYeppoDemo] = useState<YeppoDemoRequest>({ id: 0, move: 'stroll' })
@@ -565,6 +569,13 @@ export default function App() {
     return () => { cancelSectionTransition(); window.removeEventListener('popstate', back) }
   }, [])
 
+  // The invitation takes the whole screen; nothing of the app shows until the person decides to come in.
+  const acepta = (to: Destino) => {
+    try { window.history.replaceState(null, '', entrada(to)) } catch { /* The app opens in memory. */ }
+    setInvitacion(null); setPage(to === 'musica' ? 'danzin' : to === 'noches' ? 'danzers' : to); window.scrollTo(0, 0)
+  }
+  if (invitacion) return <Bienvenida invitacion={invitacion} onEnter={acepta}/>
+
   return (
     <div className={`site-shell${quickArrival ? ' quick-arrival' : ''}`}>
       <header className="topbar">
@@ -716,6 +727,7 @@ export default function App() {
         )}
 
         {page === 'tu' && <section className="content inner-page"><h1 className="page-title">Tú</h1><TuHub name={auth.user ? 'DANZER' : null} adminAvailable={admin.member && !admin.loading} onOpen={go}/><div ref={setInstallSlot}/></section>}
+        {page === 'invitar' && <Suspense fallback={<p role="status">Abriendo las invitaciones…</p>}><Invitar onBack={() => go('tu')}/></Suspense>}
         {page === 'danzpoints' && <section className="content inner-page points-page"><button className="back" onClick={() => go('inicio')}>← VOLVER AL INICIO</button><h1 className="page-title">DANZPOINTS</h1><Suspense fallback={<p role="status">Abriendo DANZPOINTS…</p>}><DanzPoints key={auth.user?.id??'guest'} onSignIn={()=>go('cuenta')} /></Suspense></section>}
 
         {page === 'danzin' && (

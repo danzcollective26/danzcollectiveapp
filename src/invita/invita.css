@@ -1,0 +1,39 @@
+/* Invitations: the photograph and type of Home, and a cream card for the ones with a name on them. */
+.inv-welcome{position:relative;isolation:isolate;min-height:100dvh;display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:max(26px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));background:#101011;color:#f3f0e8;overflow:hidden}
+.inv-photo{position:absolute;z-index:-1;top:0;right:0;width:100%;height:62%;object-fit:cover;object-position:50% 0;-webkit-mask-image:linear-gradient(#0000004d,#000 24%,#000 45%,transparent);mask-image:linear-gradient(#0000004d,#000 24%,#000 45%,transparent)}
+.inv-wordmark{width:180px;height:auto}
+.inv-body{display:grid;justify-items:start;gap:16px;width:100%;max-width:520px}
+.inv-body>h1{margin:0;font-size:clamp(44px,12.2vw,76px);font-weight:700;letter-spacing:-.055em;line-height:.95}
+.inv-lead{margin:0;font-size:17px;line-height:1.45;color:#e6e3dc}
+.inv-enter{min-height:54px;padding:0 30px;font-size:17px}
+.inv-second{min-height:44px;padding:0;border:0;background:none;color:#f3f0e8;font:700 15px/1.3 Arial,Helvetica,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.inv-note{margin:0;font-size:14px;line-height:1.45;color:#a5a49e}
+
+.inv-card{box-sizing:border-box;width:100%;max-width:520px;padding:20px 22px 22px;border-radius:8px;background:#f3f0e8;color:#101011}
+.inv-card-top{display:flex;align-items:center;gap:10px;font-size:14px;color:#55534d}
+.inv-card-top img{padding:5px;border-radius:50%;background:#101011}
+.inv-card-name{margin:34px 0 8px;font-family:inherit;font-size:clamp(38px,11vw,60px);font-weight:700;letter-spacing:-.05em;line-height:1;color:#101011;overflow-wrap:anywhere}
+.inv-card-from{margin:0;font-size:17px;line-height:1.4;color:#101011;overflow-wrap:anywhere}
+
+.inv-make>section{max-width:520px;margin-bottom:48px}
+.inv-make h2{margin:0 0 6px;font-size:23px;letter-spacing:-.03em}
+.inv-make h2+p{margin:0 0 18px;color:#a5a49e;font-size:15px;line-height:1.5}
+.inv-form{display:grid;gap:18px;margin-top:22px}
+.inv-form label,.inv-form legend{font-size:14px;color:#c1beb6}
+.inv-form input{display:block;box-sizing:border-box;width:100%;min-height:50px;margin-top:7px;padding:0 14px;border:1px solid #5c5c59;border-radius:6px;background:#19191a;color:#f3f0e8;font:16px Arial,Helvetica,sans-serif}
+.inv-form fieldset{min-width:0;margin:0;padding:0;border:0}
+.inv-form fieldset div{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.inv-form fieldset button,.inv-plain{min-height:44px;padding:0 16px;border:1px solid #5c5c59;border-radius:999px;background:none;color:#f3f0e8;font:700 14px/1 Arial,Helvetica,sans-serif;cursor:pointer}
+.inv-form fieldset button[aria-pressed=true]{border-color:#f3f0e8;background:#f3f0e8;color:#101011}
+.inv-form .home-action{justify-self:start;min-height:52px}
+.inv-form .home-action:disabled{opacity:.45;cursor:default}
+.inv-said{min-height:20px;margin:0;font-size:14px;line-height:1.4;color:#c1beb6}
+.inv-link{margin:0 0 16px;padding:14px 0;border-block:1px solid #29292c;font-size:16px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.inv-actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.inv-welcome button:focus-visible,.inv-make button:focus-visible,.inv-make input:focus-visible{outline:3px solid #f3f0e8;outline-offset:3px}
+
+@media(min-width:760px){
+  .inv-welcome{padding:44px 6vw 56px}
+  .inv-photo{width:58%;height:100%;object-position:50% 20%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40%);mask-image:linear-gradient(90deg,transparent,#000 40%)}
+}
+@media(max-height:480px){.inv-body>h1{font-size:44px}.inv-welcome{gap:20px}.inv-card-name{margin-top:16px}}

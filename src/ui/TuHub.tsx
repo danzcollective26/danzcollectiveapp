@@ -1,11 +1,12 @@
 import './tuHub.css'
 
-export type TuDestination = 'pasaporte' | 'danzpoints' | 'fotos' | 'danzflor' | 'cuenta' | 'admin'
+export type TuDestination = 'pasaporte' | 'danzpoints' | 'fotos' | 'danzflor' | 'cuenta' | 'admin' | 'invitar'
 const ITEMS: { id: TuDestination; title: string; subtitle: string }[] = [
   { id: 'pasaporte', title: 'Mi pasaporte', subtitle: 'Pases, sellos de cada noche y galerías' },
   { id: 'danzpoints', title: 'DANZPOINTS', subtitle: 'Puntos y recompensas' },
   { id: 'fotos', title: 'Mis fotos', subtitle: 'Álbumes de tus noches' },
   { id: 'danzflor', title: 'DANZFLOR', subtitle: 'Moda y colecciones' },
+  { id: 'invitar', title: 'Invitar a DANZ', subtitle: 'Para alguien en concreto o para todo el mundo' },
   { id: 'cuenta', title: 'Mi cuenta', subtitle: 'Perfil, inicio de sesión y privacidad' },
 ]
 

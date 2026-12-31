@@ -1,6 +1,6 @@
 import './MobileBottomNav.css'
 
-export type DanzSection = 'inicio' | 'pasaporte' | 'fotos' | 'arcade' | 'danzers' | 'danzin' | 'danzflor' | 'danzpoints' | 'cuenta' | 'admin' | 'tu'
+export type DanzSection = 'inicio' | 'pasaporte' | 'fotos' | 'arcade' | 'danzers' | 'danzin' | 'danzflor' | 'danzpoints' | 'cuenta' | 'admin' | 'tu' | 'invitar'
 
 type Props = {
   page: DanzSection
@@ -17,7 +17,7 @@ const TABS: { id: MainTab; label: string; icon: string }[] = [
   { id: 'arcade', label: 'ARCADE', icon: 'arcade' },
   { id: 'tu', label: 'TÚ', icon: 'you' },
 ]
-const TU_GROUP: DanzSection[] = ['tu', 'pasaporte', 'danzpoints', 'cuenta', 'fotos', 'danzflor', 'admin']
+const TU_GROUP: DanzSection[] = ['tu', 'invitar', 'pasaporte', 'danzpoints', 'cuenta', 'fotos', 'danzflor', 'admin']
 export const navTab = (page: DanzSection): DanzSection => TU_GROUP.includes(page) ? 'tu' : page
 
 function NavIcon({ name }: { name: string }) {
